@@ -1,0 +1,232 @@
+# @satsy/api
+
+satsy.id REST API — NestJS 12 (ESM, TypeScript strict) + Swagger.
+
+## Run
+
+```bash
+cp .env.example .env
+npm install
+npm run db:up        # PostgreSQL 16 + pgvector on :5433
+npm run db:migrate
+npm run start:dev
+```
+
+| Address | Contents |
+|---------|----------|
+| `http://localhost:3100/api/v1/auth/google` | Start Google sign-in |
+| `http://localhost:3100/api/v1/auth/me` | The signed-in account |
+| `http://localhost:3100/api/v1/health/live` | Liveness probe |
+| `http://localhost:3100/api/v1/health/ready` | Readiness probe (memory indicators) |
+| `http://localhost:3100/docs` | Swagger UI |
+| `http://localhost:3100/docs/json` | OpenAPI JSON document |
+
+Swagger is deliberately mounted outside the `/api` global prefix, because every
+route under the prefix is already consumed by the catch-all `NotFoundController`.
+
+## Commands
+
+```bash
+npm run start:dev   # watch mode
+npm run build       # compile to dist/
+npm run lint        # oxlint
+npm test            # unit tests (vitest)
+npm run test:e2e    # HTTP and repository tests — needs a running database
+
+npm run db:up       # start the local PostgreSQL container
+npm run db:migrate  # apply pending migrations
+npm run db:revert   # undo the last migration
+npm run db:show     # which migrations have run
+npm run db:check    # print the difference between the entities and the database
+```
+
+`test:e2e` boots the whole AppModule and talks to PostgreSQL, so the database
+has to be up. That is deliberate: a readiness probe and a tenant-isolation rule
+are only worth testing against a real one — mocked repositories pass while the
+query they would have generated returns every row in the table.
+
+## Structure
+
+```
+src/
+├── main.ts                 # bootstrap + Swagger
+├── configure-app.ts        # global pipes/filters/interceptors, also used by the e2e tests
+├── app.module.ts
+├── common/
+│   ├── controllers/        # catch-all 404
+│   ├── filters/            # single error envelope
+│   └── interceptors/       # request logging
+├── config/                 # env validation (zod), config factory, Swagger
+├── common/types/           # unions shared with the gateway and the workers
+├── database/
+│   ├── database.module.ts  # global TypeORM module
+│   ├── data-source-options.ts  # shared by the app and the TypeORM CLI
+│   ├── data-source.ts      # CLI entry point only
+│   ├── scoped.repository.ts    # ownership + soft-delete enforcement
+│   ├── entities/           # one file per table, listed in index.ts
+│   └── migrations/         # hand-written SQL, listed in index.ts
+└── modules/
+    ├── health/             # example module: controller, DTO, module
+    └── items/              # reminders, tasks, notes, events, contacts
+```
+
+## Conventions
+
+- **ESM**: every local file import must end in `.js` (`./app.module.js`),
+  following `module: nodenext`.
+- **Env**: validated by zod at boot through `validateEnv`. An invalid env stops
+  the process instead of failing on the first request.
+- **Request validation**: a global `ValidationPipe` with `whitelist` and
+  `forbidNonWhitelisted`; just write a `class-validator` DTO per module.
+- **Swagger**: the `@nestjs/swagger` CLI plugin is enabled in `nest-cli.json`, so
+  DTO types and JSDoc comments become schemas automatically — `@ApiProperty` is
+  only needed for example values or extra descriptions.
+- **Errors**: every error comes out in the same shape
+  (`statusCode`, `error`, `message`, `path`, `requestId`, `timestamp`).
+
+## Database
+
+TypeORM 1.x over PostgreSQL 16 + pgvector. The schema is
+[03-model-data.md](../../docs/03-model-data.md); the first migration covers the
+phase 0 subset (`users`, `user_preferences`, `channel_links`,
+`channel_link_codes`, `messages`, `items`) and the rest arrives with the
+features that need it.
+
+- **`synchronize` is off, everywhere.** Schema changes come from a migration
+  file that was reviewed, or they do not happen.
+- **Migrations are written by hand, not generated.** The partial indexes the
+  scheduler depends on and the enum types do not survive a round trip through
+  entity metadata.
+- **Entities repeat every index, unique constraint and foreign key name** that
+  the migration creates. That is what makes `npm run db:check` a real drift
+  detector: it should always print *"schema is up to date"*, and anything else
+  means an entity and the database have parted ways.
+- **Entities and migrations are listed by hand** in `entities/index.ts` and
+  `migrations/index.ts`. Globs resolve differently between `src` and `dist`,
+  and the failure mode is a silent "entity metadata not found" at runtime.
+- **Column names are snake_case** through `SnakeNamingStrategy`; table names
+  stay explicit in `@Entity('...')` so they can be grepped against the schema
+  doc.
+- **The Swagger plugin does not read `.entity.ts`** (`dtoFileNameSuffix` in
+  `nest-cli.json`). Entities are the database shape, not the API shape — and
+  letting the plugin rewrite their imports turns a type-only import into a real
+  one, which is a circular import between any two related entities.
+
+Timestamps are `timestamptz` and stored in UTC without exception. A user's
+timezone only applies when displaying and when scheduling.
+
+## Ownership
+
+Every table except `users` belongs to exactly one account, and
+`ScopedRepository` is the only place that rule is written down. A feature module
+extends it and exports the subclass, keeping the raw `Repository<T>` private —
+so no caller can reach a row without naming its owner, because the API offers no
+way to skip it:
+
+```ts
+@Injectable()
+export class ItemsRepository extends ScopedRepository<Item> {
+  constructor(@InjectRepository(Item) repository: Repository<Item>) {
+    super(repository);
+  }
+}
+```
+
+Three behaviours there are deliberate:
+
+- **Somebody else's row is missing, never forbidden.** A 403 confirms the row
+  exists, which is a slow way of enumerating other people's items. Anything not
+  owned by the caller is a 404.
+- **Every branch of an OR clause is scoped separately.** One unscoped branch
+  returns the whole table, and it is a mistake that reads as correct.
+- **Writes cannot reach a soft-deleted row.** TypeORM adds
+  `deleted_at IS NULL` to reads on its own, but `update` and `softDelete` take
+  raw criteria and would happily hit a deleted row, so the criteria built here
+  add the check.
+
+`scopedQueryBuilder()` is the escape hatch for what find options cannot express
+— hybrid search, aggregates, join conditions. It starts scoped and stays scoped
+as long as callers use `andWhere`, never `where`.
+
+The guarantees are covered in `test/items-repository.e2e-spec.ts` against a real
+database. Each one was checked by breaking the rule and confirming a test goes
+red.
+
+## Ownership
+
+`users` is the only table that belongs to nobody. Everything else goes through
+`ScopedRepository` (`src/database/scoped.repository.ts`), whose every method
+takes the owner as its first argument — there is no way to read or write a row
+without saying whose it is. 02-arsitektur-teknis.md §3.5 asks for item
+ownership to live in exactly one place, and this is it.
+
+```ts
+await items.findOneOrFail(user.id, { id });       // 404 if it is somebody else's
+await items.update(user.id, { id }, { status });  // 404 if it is deleted
+await items.scopedQueryBuilder(user.id, 'item')   // escape hatch, already scoped
+  .andWhere('item.due_at < now()')
+  .getMany();
+```
+
+Three behaviours are deliberate:
+
+- **Another account's row is 404, never 403.** A 403 confirms the row exists,
+  which is a slow way of enumerating other people's items.
+- **Every branch of an OR clause is scoped separately.** One unscoped branch
+  returns the whole table, and it reads as correct code.
+- **Soft-deleted rows are invisible to writes too.** TypeORM filters
+  `deleted_at IS NULL` on reads by itself, but `update` and `delete` take raw
+  criteria, so the criteria built here add the check.
+
+`test/items-repository.e2e-spec.ts` holds these to account against a real
+database. A mocked repository would pass while the generated SQL leaked the
+table.
+
+## Authentication
+
+Google is the only way in — no passwords anywhere in the system (F10 §4). The
+API owns the whole OAuth exchange; the dashboard only redirects to it and reads
+the cookie back, because a business rule that lives in two places is a business
+rule that will disagree with itself.
+
+```
+web → GET /api/v1/auth/google?timezone=Asia/Jakarta
+    → Google consent
+    → GET /api/v1/auth/google/callback?code&state
+    → session cookie set, browser sent to WEB_APP_URL/?signed_in=1&onboarded=0
+```
+
+- **The session is a signed cookie with no server-side row.** The cost is that
+  it cannot be revoked before it expires: signing out clears the browser's
+  copy, and rotating `SESSION_SECRET` is the only way to end every session at
+  once.
+- **The `state` parameter carries the browser timezone** from F01 §4.1 through
+  the round trip, and is signed so the callback can trust it.
+- **The session and the state are signed with the same secret**, so each
+  carries a `typ` claim that is checked. Without it, a ten-minute state token
+  would be accepted as a thirty-day session.
+- **The guard is global.** A new route is private by default; opening one takes
+  an explicit `@Public()`. Health probes and the auth entry points carry it.
+- **The account is loaded from the database on every request**, not trusted
+  from the cookie. One indexed lookup buys a deleted account, an expired plan
+  or a changed timezone taking effect on the next request rather than in thirty
+  days.
+- **Signing in on a deleted account revives the row** instead of creating a new
+  one. `google_sub` is unique across soft-deleted rows too, and `trial_used_at`
+  is meant to survive deletion (F01 §4.3).
+
+Without `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` the
+API still boots and `/auth/google` answers 503. In production those three are
+required and the process refuses to start without them.
+
+## Adding a module
+
+```bash
+npx nest g module modules/reminders
+npx nest g controller modules/reminders
+npx nest g service modules/reminders
+```
+
+Then register the module in `app.module.ts` **above** `NotFoundModule`. If the
+module owns a table, add a `ScopedRepository` subclass for it and export that
+instead of `TypeOrmModule` — see `modules/items`.

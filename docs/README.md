@@ -1,0 +1,48 @@
+# Dokumentasi satsy.id
+
+Asisten AI personal lewat Telegram & WhatsApp. Bukan tempat menyimpan — tapi seseorang yang mengingatkan.
+
+Terakhir diperbarui: 2026-09-04
+
+## Dokumen inti
+
+| # | Dokumen | Isi |
+|---|---------|-----|
+| 00 | [Riset Pasar & Kompetitor](00-riset-pasar-dan-kompetitor.md) | Memoris, Dola, Martin, pemain lokal, temuan ekonomi WhatsApp, data retensi |
+| 01 | [Spesifikasi Produk](01-spesifikasi-produk.md) | Visi, positioning, persona, prinsip produk, roadmap fase, metrik |
+| 02 | [Arsitektur Teknis](02-arsitektur-teknis.md) | Komponen, alur data, stack, deployment |
+| 03 | [Model Data](03-model-data.md) | Skema database lengkap |
+| 04 | [Desain AI & Agent](04-desain-ai-agent.md) | Routing model, tool, memori, prompt, guardrail |
+| 05 | [Unit Economics](05-unit-economics.md) | Biaya per user, harga, margin, batas wajar pakai |
+| 06 | [Privasi, Keamanan & UU PDP](06-privasi-keamanan-pdp.md) | Enkripsi, retensi, hak subjek data, kepatuhan |
+
+## Spesifikasi per fitur
+
+| ID | Fitur | Fase | Spec |
+|----|-------|------|------|
+| F01 | Onboarding & Penautan Kanal | 1 | [F01](features/F01-onboarding-dan-kanal.md) |
+| F02 | Smart Capture | 1 | [F02](features/F02-smart-capture.md) |
+| F03 | Pengingat | 1 | [F03](features/F03-pengingat.md) |
+| F04 | Tugas | 1 | [F04](features/F04-tugas.md) |
+| F05 | Kalender & Acara | 2 | [F05](features/F05-kalender-acara.md) |
+| F06 | Memori & Pencarian | 1 | [F06](features/F06-memori-dan-pencarian.md) |
+| F07 | Brankas Dokumen & Data Penting | 2 | [F07](features/F07-brankas-dokumen.md) |
+| F08 | Asisten Proaktif | 1 | [F08](features/F08-asisten-proaktif.md) |
+| F09 | Persona & Preferensi | 2 | [F09](features/F09-persona-dan-preferensi.md) |
+| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) |
+| F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) |
+| F12 | Kanal WhatsApp (WAHA) & Ketahanannya | 1 | [F12](features/F12-ketahanan-kanal-whatsapp.md) |
+| F13 | Grup & Paket Bareng | 2 | [F13](features/F13-grup-dan-paket-bareng.md) |
+
+## Kode
+
+| Path | Isi |
+|------|-----|
+| [`projects/api`](../projects/api) | REST API NestJS 12 + OpenAPI. Kerangka (config, validasi, envelope error, health check) plus lapisan database TypeORM: entity dan migrasi pertama untuk `users`, `user_preferences`, `channel_links`, `channel_link_codes`, `messages`, `items`, serta `ScopedRepository` yang menegakkan kepemilikan baris dan soft delete. |
+| [`docker-compose.yml`](../docker-compose.yml) | PostgreSQL 16 + pgvector untuk pengembangan lokal. |
+
+## Status
+
+Dokumen ini adalah **rancangan**. Implementasi baru dimulai di `projects/api` —
+sejauh ini fondasi database, lapisan kepemilikan, dan autentikasi (Fase 0) —
+dan belum ada satu pun fitur F01–F13 yang selesai. Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.

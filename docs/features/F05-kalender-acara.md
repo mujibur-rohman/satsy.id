@@ -1,0 +1,125 @@
+# F05 — Kalender & Acara
+
+Fase 2 · Versi 0.1 · 2026-09-04
+
+## 1. Masalah
+
+Acara berbeda dari pengingat: ia punya durasi, sering melibatkan orang lain, dan hampir selalu sudah ada di kalender lain. Asisten yang tidak tahu isi Google Calendar penggunanya akan memberi morning brief yang salah — dan morning brief yang salah lebih buruk daripada tidak ada.
+
+Ini alasan fitur ini ada di fase 2 dan bukan fase 3: [F08](F08-asisten-proaktif.md) hanya sekuat data yang dimilikinya.
+
+## 2. User story
+
+> Sebagai **pengguna**, saya ingin **satsy tahu isi Google Calendar saya**, supaya **brief paginya lengkap dan bukan setengah cerita**.
+
+> Sebagai **pengguna**, saya ingin **membuat acara lewat chat dan muncul di kalender saya**, supaya **saya tidak perlu memasukkannya dua kali**.
+
+## 3. Cakupan
+
+**Termasuk:** pembuatan acara lewat chat, sinkronisasi dua arah dengan Google Calendar, deteksi bentrok, pengingat sebelum acara.
+
+**Tidak termasuk:** undangan ke peserta eksternal, pemesanan ruang, Outlook/Microsoft 365 (kecuali permintaan pengguna banyak), penjadwalan otomatis.
+
+Memoris mengiklankan "online meeting tanpa batas dengan undangan otomatis". Fitur itu sengaja tidak ditiru — ia mengarah ke wilayah kolaborasi tim yang sudah dinyatakan di luar cakupan ([01](../01-spesifikasi-produk.md#7-cakupan-fitur)).
+
+## 4. Sinkronisasi Google Calendar
+
+| Arah | Perilaku |
+|------|----------|
+| Google → satsy | Tarik acara 30 hari ke depan. Simpan sebagai `items` dengan `kind = 'event'` dan penanda sumber eksternal. |
+| satsy → Google | Acara yang dibuat lewat chat didorong ke kalender utama pengguna. |
+| Perubahan di Google | Webhook push notification; fallback polling tiap 15 menit. |
+| Perubahan di satsy | Didorong segera. |
+
+Konflik diselesaikan dengan aturan **Google menang** untuk acara yang berasal dari Google, dan **satsy menang** untuk acara yang dibuatnya sendiri. Aturan yang lebih pintar dari itu akan menghasilkan bug yang sulit dijelaskan ke pengguna.
+
+Kolom tambahan pada `items`:
+
+```sql
+ALTER TABLE items
+  ADD COLUMN external_source   TEXT,        -- google_calendar | NULL
+  ADD COLUMN external_id       TEXT,
+  ADD COLUMN external_synced_at TIMESTAMPTZ;
+
+CREATE UNIQUE INDEX idx_items_external
+  ON items (user_id, external_source, external_id)
+  WHERE external_source IS NOT NULL;
+```
+
+Indeks unik itu yang mencegah masalah paling umum di sinkronisasi kalender: acara yang sama tergandakan setiap kali sinkronisasi berjalan.
+
+## 5. Izin
+
+Google Calendar meminta izin OAuth yang luas, dan pengguna yang peduli privasi akan ragu. Alur perizinan harus menjelaskan dengan spesifik:
+
+```
+satsy: Buat baca kalender kamu, aku butuh izin dari Google.
+
+       Yang aku akses: judul acara, waktu, dan lokasi.
+       Yang aku simpan: cuma itu, buat brief pagi.
+       Yang nggak aku lakukan: undang orang, hapus acara, atau baca
+       kalender orang lain.
+
+       Bisa dicabut kapan aja dari akun Google kamu atau dari sini.
+
+       [ Hubungkan Google Calendar ]
+```
+
+Scope diminta seminimal mungkin. Kalau `calendar.readonly` cukup untuk sebagian besar nilai, mulai dari sana dan minta izin tulis hanya ketika pengguna pertama kali membuat acara lewat chat.
+
+## 6. Kriteria penerimaan
+
+```gherkin
+Skenario: Acara Google muncul di brief pagi
+  Diberikan pengguna sudah menghubungkan Google Calendar
+  Dan ada acara "Meeting tim" pukul 10:00 hari ini di Google
+  Ketika morning brief disusun
+  Maka acara itu muncul di brief
+
+Skenario: Acara dari chat masuk ke Google
+  Diberikan pengguna sudah memberi izin tulis
+  Ketika dia mengirim "meeting sama Budi kamis jam 2 di kantor"
+  Maka acara dibuat di satsy dan didorong ke Google Calendar
+  Dan external_id terisi
+
+Skenario: Sinkronisasi tidak menggandakan acara
+  Diberikan acara sudah tersinkron dari Google
+  Ketika sinkronisasi berjalan lagi
+  Maka tidak ada item duplikat yang dibuat
+  Dan indeks unik external_id yang mencegahnya
+
+Skenario: Bentrok dideteksi
+  Diberikan sudah ada acara pukul 14:00–15:00
+  Ketika pengguna membuat acara lain pukul 14:30
+  Maka satsy menyebutkan bentroknya dan tetap membuat acaranya
+
+Skenario: Pencabutan izin ditangani
+  Diberikan pengguna mencabut izin dari akun Google
+  Ketika sinkronisasi berikutnya gagal dengan kesalahan otorisasi
+  Maka satsy berhenti mencoba, memberi tahu pengguna satu kali
+  Dan acara yang sudah tersimpan tetap ada
+```
+
+## 7. Edge case
+
+| Kasus | Penanganan |
+|-------|------------|
+| Acara berulang di Google | Tarik kemunculan yang jatuh dalam 30 hari, bukan aturannya |
+| Acara sepanjang hari | `all_day = true`; jangan tampilkan jam di brief |
+| Acara di kalender selain utama | Fase 2 hanya kalender utama; pilihan kalender masuk backlog |
+| Token OAuth kedaluwarsa | Refresh otomatis; kalau gagal, minta hubungkan ulang sekali |
+| Zona waktu acara berbeda dari pengguna | Tampilkan dalam waktu pengguna, sebutkan zona aslinya kalau berbeda |
+| Ratusan acara per hari (kalender bersama) | Batasi tampilan di brief; jangan tarik kalender bersama secara default |
+
+## 8. Metrik
+
+| Metrik | Target |
+|--------|--------|
+| Pengguna Pro yang menghubungkan Google Calendar | ≥ 40% |
+| Kegagalan sinkronisasi | < 1% |
+| Keterlambatan sinkronisasi | p95 < 5 menit |
+| Kelengkapan brief (acara yang seharusnya muncul dan muncul) | ≥ 98% |
+
+## 9. Ketergantungan
+
+Google Calendar API, OAuth, [F08](F08-asisten-proaktif.md) sebagai konsumen utama.

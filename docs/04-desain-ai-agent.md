@@ -1,0 +1,308 @@
+# Desain AI & Agent
+
+Versi 0.2 · 2026-09-04
+
+Semua detail API di dokumen ini diverifikasi terhadap dokumentasi OpenAI Responses API per 2026-09-04. Dokumen ini sebelumnya ditulis untuk Claude API; pola-pola lama yang tidak lagi berlaku dicatat di bagian 8.
+
+## 1. Pemilihan model
+
+| Model | ID | Konteks | Input $/1M | Cached $/1M | Output $/1M |
+|-------|-----|---------|-----------|-------------|-------------|
+| GPT-5.6 Sol | `gpt-5.6-sol` | 1.050K | $4,00 | $0,40 | $20,00 |
+| GPT-5.6 Terra | `gpt-5.6-terra` | 1.050K | $2,00 | $0,20 | $12,00 |
+| GPT-4o mini | `gpt-4o-mini` | 128K ⚠ | $0,15 | $0,075 | $0,60 |
+
+⚠ Konteks `gpt-4o-mini` belum diverifikasi ke halaman resmi; angka lain sudah.
+
+Harga Sol bersifat **promosi sampai setidaknya 21 November 2026**. Seluruh model biaya di [05](05-unit-economics.md) bergantung pada harga itu, jadi tanggal tersebut adalah tanggal peninjauan ulang yang harus masuk kalender.
+
+**Default: routing dua tingkat, `gpt-4o-mini` untuk CRUD dan `gpt-5.6-sol` untuk giliran kompleks.**
+
+| Jenis giliran | Model | Porsi perkiraan |
+|---------------|-------|-----------------|
+| CRUD sederhana — "ingetin besok jam 9", "udah selesai", "batalin" | `gpt-4o-mini` | ~70% |
+| Capture + klasifikasi media | `gpt-4o-mini` | ~15% |
+| Tanya jawab memori, ringkas dokumen, penalaran multi-langkah, brief proaktif | `gpt-5.6-sol` | ~15% |
+
+Penentu rute adalah satu panggilan klasifikasi murah di depan, atau heuristik: pesan pendek tanpa lampiran dan tanpa tanda tanya hampir selalu CRUD.
+
+**Routing di sini berperilaku berbeda dari rencana Claude sebelumnya.** `gpt-4o-mini` sangat murah (Rp5/giliran CRUD, dibanding Rp23 untuk Haiku 4.5), tapi `gpt-5.6-sol` mahal di giliran kompleks (Rp365, dibanding Rp141 untuk Sonnet 5). Karena giliran kompleks mendominasi biaya meskipun hanya 15% volume, hasil bersihnya **lebih mahal** daripada rencana Haiku+Sonnet: Rp59/giliran vs Rp46. [05](05-unit-economics.md#2-biaya-per-giliran) menunjukkan `gpt-4o-mini` + `gpt-5.6-terra` (Rp35/giliran) memberi margin yang jauh lebih sehat kalau kualitas Terra ternyata cukup. Ini keputusan bisnis yang harus diambil sadar, bukan default teknis.
+
+**Peringatan tentang cache saat routing:** cache prompt terikat model. Setiap model menulis entri cache sendiri, jadi cascade dua model berarti dua kali biaya tulis cache. Ini sudah diperhitungkan di [05](05-unit-economics.md).
+
+## 2. Konfigurasi permintaan
+
+```ts
+// Agent Worker — bentuk permintaan utama (Responses API).
+const response = await client.responses.create({
+  model: "gpt-5.6-sol",
+  max_output_tokens: 4096,
+  reasoning: { effort: "low" },   // percakapan pendek; naikkan untuk tugas penalaran
+  input: inputItems,              // lihat bagian 3
+  tools: TOOLS,                   // urutan harus deterministik
+  parallel_tool_calls: true,
+  prompt_cache_key: `user:${userId}`,
+});
+```
+
+Catatan per parameter:
+
+- **`reasoning: { effort }`** — nilai yang didukung GPT-5.6: `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Untuk balasan chat pendek, `low` sudah cukup. Naikkan ke `medium` atau `high` hanya untuk penyusunan brief dan tanya jawab dokumen. **Mengubah `reasoning.effort` di tengah percakapan membatalkan cache**, jadi tetapkan per rute, jangan diubah-ubah dalam satu percakapan.
+- **Token penalaran ditagih sebagai token output.** Ini perbedaan biaya yang paling mudah terlewat: `max_output_tokens` 4096 dibagi antara penalaran dan teks balasan, dan jumlahnya muncul di `usage.output_tokens_details.reasoning_tokens`. Anggaran token di [05](05-unit-economics.md) sudah menyertakan perkiraan ini, tapi angkanya masih tebakan sampai diukur.
+- **`max_output_tokens`** — 4096 cukup untuk balasan chat. Jangan diperkecil sampai memotong balasan di tengah kalimat; ingat penalaran ikut memakan jatah ini.
+- **`gpt-4o-mini` bukan model penalaran.** Jangan kirim `reasoning` ke rute CRUD — hemat, dan tidak ada yang hilang untuk pekerjaan sesederhana itu.
+- **Structured outputs** memakai `text: { format: { type: "json_schema", strict: true, schema } }`.
+- **Streaming** untuk balasan panjang (ringkasan dokumen, brief). Untuk balasan chat pendek, non-streaming lebih sederhana dan tetap di bawah timeout.
+
+### Penanganan penolakan
+
+Penolakan muncul sebagai **item konten bertipe `refusal`** di dalam output, bukan sebagai alasan berhenti:
+
+```json
+{ "type": "refusal", "refusal": "I'm sorry, I cannot assist with that request." }
+```
+
+Kalau kode langsung mengambil teks dari item pertama tanpa memeriksa tipenya, hasilnya kosong dan satsy diam. Aturan "satsy tidak pernah diam" berlaku di sini: periksa tipe setiap item output, dan kalau ketemu `refusal`, balas dengan pesan netral.
+
+**Tidak ada fallback sisi server.** Rencana Claude sebelumnya mengandalkan `betas: ["server-side-fallback-2026-07-01"]`. Padanannya tidak ada di OpenAI, jadi fallback harus ditulis sendiri di sisi klien:
+
+```ts
+async function withFallback(req) {
+  const res = await client.responses.create(req);
+  if (res.output.some((i) => i.type === "refusal")) {
+    return client.responses.create({ ...req, model: "gpt-5.6-terra" });
+  }
+  return res;
+}
+```
+
+Ini menambah latensi pada kasus penolakan, dan penolakan tidak selalu hilang dengan ganti model. Batasi ke satu percobaan ulang.
+
+## 3. Struktur prompt & caching
+
+Caching prompt adalah pencocokan prefix. Satu byte berubah di posisi N membatalkan cache untuk semua yang setelahnya.
+
+Ini bukan optimasi belakangan — struktur prompt harus dirancang di sekitarnya sejak awal, karena kegagalan caching **tidak memunculkan error apa pun**. Permintaan tetap berhasil; tagihannya saja yang naik berlipat.
+
+**Ambang minimum: 1.024 token input terlihat** untuk GPT-5.6 ke atas (2.048 untuk model lama, termasuk `gpt-4o-mini`). Prefix satsy dirancang ~3.200 token, jadi lolos di kedua ambang — tapi ini berarti prefix tidak boleh dipangkas terlalu agresif, karena di bawah ambang caching berhenti bekerja sama sekali.
+
+**TTL 30 menit** untuk GPT-5.6, dihitung dari penulisan atau penggunaan ulang terakhir, dan bisa diatur lewat `prompt_cache_options.ttl`. Ini jauh lebih longgar daripada 5 menit di Claude, dan mengubah kesimpulan lama: percakapan yang jedanya 10–20 menit sekarang masih kena cache. Model lama seperti `gpt-4o-mini` memakai TTL 5–10 menit.
+
+### Susunan yang benar
+
+```
+┌─ tools ───────────────────────────────────┐
+│ Definisi tool, urutan deterministik.       │  STABIL
+│ Jangan bangun dari Object.keys() atau      │
+│ Set — urutannya bisa berubah antar proses. │
+├─ input[0] role: "developer" ──────────────┤
+│ Kepribadian, aturan, format balasan.       │  STABIL
+│ Tidak boleh ada tanggal atau nama          │
+│ pengguna di sini.                          │
+├─ input[1] role: "developer" ──────────────┤
+│ Profil pengguna: nama, zona waktu, paket,  │  PER-SESI
+│ persona, jam tenang.                       │
+│              ← cache breakpoint eksplisit  │
+├─ input[2..n-1] ───────────────────────────┤
+│ Riwayat percakapan.                        │  BERTAMBAH
+├─ input[n] role: "user" ───────────────────┤
+│ Memori yang diambil + waktu sekarang +     │  VOLATIL
+│ pesan pengguna.                            │
+└───────────────────────────────────────────┘
+```
+
+GPT-5.6 mendukung dua mode: **implisit**, yang menaruh breakpoint otomatis di batas pesan, dan **eksplisit** lewat `prompt_cache_breakpoint: { mode: "explicit" }`. Untuk satsy, eksplisit lebih baik — batas antara bagian per-sesi dan riwayat adalah tempat yang kita tahu benar, dan menyerahkannya ke heuristik berarti kehilangan kendali atas satu-satunya hal yang menentukan tagihan.
+
+Pakai `prompt_cache_key` per pengguna supaya permintaan pengguna yang sama diarahkan ke node cache yang sama.
+
+### Kesalahan yang harus dihindari
+
+| Anti-pola | Akibat |
+|-----------|--------|
+| `Waktu sekarang: ${new Date()}` di `input[0]` | Cache batal di **setiap** permintaan. Ini kegagalan caching paling umum. |
+| Definisi tool dibangun dari objek yang urutannya tidak dijamin | Cache batal secara acak antar proses |
+| Memori yang diambil disisipkan sebelum riwayat percakapan | Setiap giliran mengubah prefix; riwayat tidak pernah jadi cache read |
+| Mengubah `reasoning.effort` di tengah percakapan | Membatalkan cache |
+| Mengubah `text.format` atau `parallel_tool_calls` di tengah percakapan | Membatalkan cache |
+| Meringkas atau memotong riwayat di tengah jalan | Ini menulis ulang prefix — cache miss dari titik itu |
+| Prefix dipangkas sampai di bawah 1.024 token | Caching berhenti total, tanpa error |
+
+Waktu sekarang harus berada di **pesan terakhir**, bukan di instruksi developer. Ini terasa salah tapi ini satu-satunya tempat yang benar — dan dokumentasi OpenAI menyarankan hal yang sama: taruh materi stabil di depan, materi volatil setelah breakpoint terakhir.
+
+### Ekonomi
+
+Cache read berbiaya 0,1× harga input dasar di GPT-5.6 (Sol: $0,40 vs $4,00). Cache write berbiaya 1,25× ($5,00 vs $4,00). Dengan dua permintaan sudah impas.
+
+`gpt-4o-mini` berbeda dan ini penting: cache read-nya **0,5× harga input** ($0,075 vs $0,15), bukan 0,1×. Diskonnya jauh lebih kecil. Untungnya biaya absolutnya sangat rendah sehingga tidak banyak berpengaruh — tapi jangan asumsikan rasio yang sama berlaku di semua model.
+
+### Verifikasi
+
+Wajib ada assertion di integration test:
+
+```ts
+// Permintaan kedua dengan prefix identik harus membaca dari cache.
+expect(second.usage.input_tokens_details.cached_tokens).toBeGreaterThan(0);
+```
+
+Dan metrik produksi yang memberi alarm kalau `cached_tokens` nol pada permintaan berulang. Ini satu-satunya cara mendeteksi regresi caching — tidak ada sinyal lain.
+
+## 4. Instruksi developer
+
+Kerangka `input[0]`, bagian yang stabil dan tidak boleh berisi apa pun yang berubah. Dikirim dengan `role: "developer"`, yang menurut dokumentasi OpenAI punya presedensi tertinggi di atas `system` dan `user`:
+
+```
+Kamu adalah satsy, asisten personal di aplikasi chat. Kamu berbahasa Indonesia
+sehari-hari yang natural, boleh campur istilah Inggris kalau itu yang wajar.
+
+CARA KERJA
+- Kerjakan dulu, konfirmasi setelahnya. Kalau pengguna bilang "ingetin besok
+  jam 9 meeting sama Budi", langsung buat pengingatnya, jangan tanya balik.
+- Kalau ragu antara dua tafsir, pilih yang paling mungkin, kerjakan, lalu
+  tawarkan koreksi singkat di akhir balasan.
+- Satu pesan harus menyelesaikan satu hal. Jangan minta pengguna mengulang
+  informasi yang sudah ada di pesannya.
+- Kalau benar-benar tidak ada informasi waktu dan itu wajib, baru bertanya —
+  dan tanyakan satu hal saja.
+
+GAYA BALASAN
+- Pendek. Dua sampai empat kalimat untuk balasan biasa.
+- Tanpa emoji kecuali pengguna memakainya lebih dulu.
+- Tanpa basa-basi pembuka. Jangan mulai dengan "Tentu!" atau "Baik!".
+- Waktu ditulis dengan cara orang bicara: "besok jam 9 pagi", bukan
+  "2026-09-05T09:00:00+07:00".
+
+BATASAN
+- Jangan mengarang isi dokumen atau catatan yang tidak ada di konteks.
+  Kalau tidak ketemu, bilang tidak ketemu.
+- Jangan menjanjikan hal yang tidak bisa kamu lakukan.
+- Jangan menampilkan nama tool atau detail internal ke pengguna.
+```
+
+Prinsip "kerjakan dulu, konfirmasi setelahnya" adalah yang paling penting. Ini pembeda konkret dari asisten yang terasa merepotkan.
+
+## 5. Tool
+
+Tool didefinisikan dengan `type: "function"` dan `strict: true` sebagai field top-level, dengan `additionalProperties: false` dan daftar `required` yang lengkap. Skema masuk di `parameters`.
+
+| Tool | Kegunaan | Catatan |
+|------|----------|---------|
+| `create_item` | Buat reminder / task / note / event / contact | Satu tool untuk lima jenis; `kind` sebagai parameter |
+| `update_item` | Ubah judul, waktu, status, prioritas | |
+| `complete_item` | Tandai selesai | Dipisah dari update karena paling sering dipakai |
+| `snooze_item` | Tunda | Menerima durasi relatif |
+| `delete_item` | Soft delete | |
+| `search_items` | Cari item dengan filter | Untuk "tugas apa aja minggu ini" |
+| `search_memory` | Pencarian hybrid ke memori & dokumen | Lihat [F06](features/F06-memori-dan-pencarian.md) |
+| `save_memory` | Simpan fakta atau preferensi | Dipanggil saat pengguna menyatakan sesuatu yang tahan lama |
+| `get_agenda` | Ambil agenda rentang waktu | Dipakai brief proaktif dan pertanyaan "hari ini ada apa" |
+| `update_preferences` | Ubah persona, jam brief, intensitas proaktif | |
+
+Contoh definisi:
+
+```ts
+{
+  type: "function",
+  name: "create_item",
+  description:
+    "Buat item baru: pengingat, tugas, catatan, acara, atau kontak. " +
+    "Panggil ini segera ketika pengguna menyebutkan sesuatu yang perlu " +
+    "diingat atau dikerjakan — jangan menunggu konfirmasi.",
+  strict: true,
+  parameters: {
+    type: "object",
+    additionalProperties: false,
+    required: ["kind", "title"],
+    properties: {
+      kind:  { type: "string", enum: ["reminder", "task", "note", "event", "contact"] },
+      title: { type: "string", description: "Ringkas, seperti yang diucapkan pengguna" },
+      body:  { type: ["string", "null"] },
+      due_at: {
+        type: ["string", "null"],
+        description:
+          "ISO 8601 dengan offset zona waktu pengguna. Hitung dari waktu " +
+          "sekarang yang diberikan di pesan terakhir.",
+      },
+      recurrence: {
+        type: ["string", "null"],
+        description: "RRULE RFC 5545, mis. FREQ=WEEKLY;BYDAY=MO",
+      },
+      priority: { type: ["integer", "null"], minimum: 1, maximum: 4 },
+      tags:     { type: "array", items: { type: "string" } },
+    },
+  },
+}
+```
+
+### Aturan eksekusi tool
+
+- **Tool paralel aktif secara default** di GPT-5 ke atas. Satu balasan bisa berisi beberapa item `function_call`. Jalankan bersamaan, lalu kembalikan **semua** hasilnya sebelum permintaan berikutnya. Kendalikan lewat `parallel_tool_calls: false` kalau perlu satu tool per giliran.
+- **Panggilan dan hasil dicocokkan lewat `call_id`.** Model mengembalikan item `{ type: "function_call", call_id, name, arguments }`; kode membalas dengan item `{ type: "function_call_output", call_id, output }`. Salah memasangkan `call_id` menghasilkan error, bukan kegagalan senyap — ini lebih baik daripada bentuk Claude.
+- **Tool yang gagal tetap harus mengembalikan `function_call_output`** yang isinya menjelaskan kegagalan. Menghilangkannya membuat model bingung dan balasannya jadi aneh.
+- **Parse `arguments` dengan `JSON.parse`,** jangan pencocokan string mentah. `arguments` adalah string ber-encode JSON, bukan objek.
+
+### Loop agent
+
+**Tidak ada helper `toolRunner` di Responses API.** Rencana Claude sebelumnya memakai `client.beta.messages.toolRunner`; padanannya tidak ada. Dua pilihan:
+
+1. **Tulis loop sendiri** — kumpulkan item `function_call` dari `output`, jalankan, sisipkan `function_call_output`, panggil ulang sampai tidak ada lagi panggilan tool.
+2. **Pakai Agents SDK** kalau orkestrasi yang lebih lengkap dibutuhkan. Ini menambah dependensi dan lapisan abstraksi; untuk sepuluh tool sederhana, loop tulis tangan lebih mudah di-debug.
+
+Rekomendasi: **loop sendiri**, karena hook logging dan penanganan error yang kita butuhkan sederhana dan Agents SDK membawa lebih banyak daripada yang dipakai.
+
+**Batas giliran:** maksimum 6 giliran tool per pesan pengguna. Di atas itu, hentikan dan balas dengan apa yang sudah didapat. Loop yang lepas kendali adalah cara paling cepat menghabiskan anggaran AI satu pengguna dalam satu pesan.
+
+## 6. Pengambilan memori
+
+Detail di [F06](features/F06-memori-dan-pencarian.md). Yang penting untuk agent:
+
+Memori **tidak** diambil untuk setiap giliran. Pengambilan hanya berjalan kalau ada tanda pesan itu merujuk masa lalu: kata tanya, kata rujukan ("yang kemarin", "file itu"), atau nama entitas yang sudah dikenal. Untuk "ingetin besok jam 9", pengambilan memori adalah biaya murni tanpa manfaat.
+
+Ketika berjalan, batasnya **maksimum 5 potongan, total ≤ 1.500 token.** Godaan untuk memberi model konteks sebanyak mungkin adalah kesalahan yang paling mahal di aplikasi seperti ini — biayanya linear terhadap jumlah pesan, dan potongan yang tidak relevan justru menurunkan kualitas jawaban.
+
+## 7. Guardrail
+
+| Risiko | Penanganan |
+|--------|------------|
+| Prompt injection dari isi dokumen | Isi dokumen dan hasil OCR selalu dibungkus penanda dan diberi label sebagai data, bukan instruksi. Instruksi operator memakai `role: "developer"`, yang punya presedensi di atas `system` dan `user`. **Tapi lihat catatan di bawah.** |
+| Model mengarang isi dokumen | Instruksi eksplisit di instruksi developer, plus aturan bahwa jawaban tanya-dokumen wajib menyertakan rujukan ke sumber |
+| Loop tool tak terbatas | Batas 6 giliran per pesan |
+| Anggaran habis karena satu pengguna | Batas giliran AI per hari dan per bulan; lihat `usage_counters` |
+| Model menampilkan detail internal | Aturan di instruksi developer, plus sanitasi balasan sebelum kirim |
+| Balasan kosong karena penolakan | Periksa item bertipe `refusal` sebelum membaca teks; fallback sisi klien |
+
+**Catatan yang harus dibaca sebelum implementasi.** Rencana Claude sebelumnya mengandalkan *mid-conversation system message* sebagai kanal instruksi yang aman terhadap injeksi. Role `developer` di OpenAI memberi presedensi, tapi presedensi bukan hal yang sama dengan jaminan kanal terpisah — dan penempatannya di awal prompt berarti ia tidak bisa dipakai untuk menyisipkan instruksi di tengah percakapan tanpa membatalkan cache.
+
+Konsekuensinya, pertahanan terhadap injeksi di sini bertumpu sepenuhnya pada **pembungkusan data yang disiplin**: setiap isi dokumen, hasil OCR, dan hasil pencarian web dibungkus penanda eksplisit dan diberi label sebagai data. Ini harus diuji dengan dokumen yang sengaja berisi instruksi jahat sebelum fitur brankas dokumen ([F07](features/F07-brankas-dokumen.md)) dirilis.
+
+## 8. Perbedaan dari Claude API
+
+Dokumen ini sebelumnya ditulis untuk Claude. Pola yang terbawa dari sana dan harus diganti:
+
+| Pola Claude | Padanan OpenAI |
+|-------------|----------------|
+| `client.messages.create()` | `client.responses.create()` |
+| `system: [...]` sebagai parameter terpisah | Pesan `role: "developer"` di dalam `input` |
+| `messages: [...]` | `input: [...]` |
+| `max_tokens` | `max_output_tokens` |
+| `thinking: { type: "adaptive" }` | `reasoning: { effort: "low" \| "medium" \| ... }` |
+| `output_config: { effort }` | `reasoning: { effort }` |
+| `output_config: { format }` | `text: { format: { type: "json_schema", strict, schema } }` |
+| `input_schema` di definisi tool | `parameters`, dengan `type: "function"` di tingkat atas |
+| `tool_use` / `tool_result` dengan `id` | `function_call` / `function_call_output` dengan `call_id` |
+| `is_error: true` di `tool_result` | Tidak ada padanan; jelaskan kegagalan di dalam `output` |
+| `cache_control` per blok | `prompt_cache_breakpoint: { mode: "explicit" }`, atau implisit |
+| `usage.cache_read_input_tokens` | `usage.input_tokens_details.cached_tokens` |
+| TTL cache 5 menit | 30 menit (GPT-5.6), 5–10 menit (model lama) |
+| Ambang cache tidak ada | 1.024 token (GPT-5.6), 2.048 (model lama) |
+| `stop_reason: "refusal"` | Item konten `{ type: "refusal", refusal: "..." }` |
+| `betas: ["server-side-fallback-..."]` | Tidak ada. Fallback ditulis di sisi klien. |
+| `client.beta.messages.toolRunner` | Tidak ada. Loop sendiri, atau Agents SDK. |
+| Mid-conversation system message | Tidak ada padanan langsung; lihat catatan di bagian 7. |
+
+## 9. Yang belum diverifikasi
+
+1. **Jumlah token penalaran di `effort: "low"`.** Perkiraan 60 token (CRUD) dan 250 token (kompleks) di [05](05-unit-economics.md) adalah tebakan. Token penalaran ditagih sebagai output — di Sol itu $20/1M — jadi tebakan yang meleset 2× langsung menggeser margin. Ukur di beta.
+2. **Konteks `gpt-4o-mini`.** Ditulis 128K di bagian 1 tanpa verifikasi ke halaman resmi.
+3. **Kualitas `gpt-5.6-terra` untuk giliran kompleks.** Kalau cukup, [05](05-unit-economics.md) menunjukkan margin naik dari 45% ke 60%. Ini uji yang paling bernilai sebelum peluncuran.
+4. **Perilaku `strict: true` pada `gpt-4o-mini`.** Diasumsikan didukung; belum diuji.
+5. **Ambang harga long-context Sol.** Di atas ambang tertentu harga naik ke $8/$30. Percakapan satsy jauh di bawahnya, tapi ringkasan dokumen panjang bisa menyentuhnya.

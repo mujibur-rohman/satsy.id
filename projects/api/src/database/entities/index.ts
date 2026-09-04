@@ -1,0 +1,27 @@
+import { ChannelLink } from './channel-link.entity.js';
+import { ChannelLinkCode } from './channel-link-code.entity.js';
+import { Item } from './item.entity.js';
+import { Message } from './message.entity.js';
+import { UserPreference } from './user-preference.entity.js';
+import { User } from './user.entity.js';
+
+/**
+ * Listed by hand rather than by glob: a glob resolves differently between
+ * `src` under the dev runner and `dist` in production, and the failure mode is
+ * a silent "entity metadata not found" at the first query.
+ */
+export const entities = [
+  User,
+  UserPreference,
+  ChannelLink,
+  ChannelLinkCode,
+  Message,
+  Item,
+];
+
+export * from './channel-link.entity.js';
+export * from './channel-link-code.entity.js';
+export * from './item.entity.js';
+export * from './message.entity.js';
+export * from './user-preference.entity.js';
+export * from './user.entity.js';

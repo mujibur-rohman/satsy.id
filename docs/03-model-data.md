@@ -1,0 +1,371 @@
+# Model Data
+
+Versi 0.1 · 2026-09-04 · PostgreSQL 16 + pgvector
+
+## Prinsip
+
+1. **Semua timestamp `timestamptz`, disimpan UTC.** Zona waktu pengguna hanya dipakai saat menampilkan dan menjadwalkan.
+2. **Satu tabel `items` untuk pengingat, tugas, catatan, dan acara.** Keempatnya berbagi 80% kolom dan sering berubah bentuk ("catatan ini jadikan tugas"). Empat tabel terpisah akan memaksa perpindahan data untuk operasi yang seharusnya satu `UPDATE`.
+3. **Soft delete di mana-mana.** Pengguna sering salah hapus lewat chat, dan tanpa UI untuk membatalkan, `deleted_at` adalah satu-satunya jaring pengaman.
+4. **Setiap baris tahu asalnya.** Kolom `source_message_id` supaya pengguna bisa bertanya "ini dari mana?" dan satsy bisa menjawab.
+
+## Skema
+
+### users
+
+```sql
+CREATE TABLE users (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  google_sub        TEXT UNIQUE NOT NULL,                  -- subject id Google; kunci identitas
+  email             TEXT NOT NULL,                         -- dari Google, terverifikasi
+  display_name      TEXT,
+  timezone          TEXT NOT NULL DEFAULT 'Asia/Jakarta',  -- IANA, dari browser saat daftar
+  locale            TEXT NOT NULL DEFAULT 'id-ID',
+  plan              TEXT NOT NULL DEFAULT 'free',          -- free | trial | pro
+  plan_expires_at   TIMESTAMPTZ,
+  trial_used_at     TIMESTAMPTZ,                           -- null = belum pernah trial
+  primary_channel   TEXT NOT NULL DEFAULT 'telegram',      -- telegram | whatsapp
+  onboarded_at      TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at        TIMESTAMPTZ
+);
+```
+
+### channel_links
+
+Satu pengguna bisa punya Telegram dan WhatsApp sekaligus. Tabel ini yang memetakan identitas kanal ke akun.
+
+```sql
+CREATE TABLE channel_links (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  channel           TEXT NOT NULL,          -- telegram | whatsapp
+  channel_user_id   TEXT NOT NULL,          -- chat id TG, atau JID WA
+  wa_number_id      UUID REFERENCES wa_numbers(id),  -- nomor pool yang melayani
+  verified_at       TIMESTAMPTZ,
+  is_active         BOOLEAN NOT NULL DEFAULT true,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (channel, channel_user_id)
+);
+```
+
+`UNIQUE (channel, channel_user_id)` mencegah dua akun mengklaim identitas kanal yang sama — sumber bug penautan yang paling umum.
+
+### user_preferences
+
+```sql
+CREATE TABLE user_preferences (
+  user_id                 UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  persona                 TEXT NOT NULL DEFAULT 'ramah',   -- lihat F09
+  proactive_enabled       BOOLEAN NOT NULL DEFAULT true,
+  proactive_intensity     TEXT NOT NULL DEFAULT 'normal',  -- minim | normal | rajin
+  morning_brief_at        TIME NOT NULL DEFAULT '07:00',
+  evening_review_at       TIME NOT NULL DEFAULT '21:00',
+  quiet_hours_start       TIME NOT NULL DEFAULT '22:00',
+  quiet_hours_end         TIME NOT NULL DEFAULT '06:00',
+  weekend_proactive       BOOLEAN NOT NULL DEFAULT false,
+  updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+### items
+
+Tabel inti. Menyimpan pengingat, tugas, catatan, dan acara.
+
+```sql
+CREATE TYPE item_kind   AS ENUM ('reminder', 'task', 'note', 'event', 'contact');
+CREATE TYPE item_status AS ENUM ('active', 'done', 'snoozed', 'cancelled', 'archived');
+
+CREATE TABLE items (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind              item_kind NOT NULL,
+  status            item_status NOT NULL DEFAULT 'active',
+
+  title             TEXT NOT NULL,
+  body              TEXT,
+
+  due_at            TIMESTAMPTZ,           -- reminder, task, event
+  ends_at           TIMESTAMPTZ,           -- event
+  all_day           BOOLEAN NOT NULL DEFAULT false,
+  recurrence        TEXT,                  -- RRULE RFC 5545, NULL kalau sekali jalan
+  recurrence_until  TIMESTAMPTZ,
+
+  priority          SMALLINT,              -- 1 tertinggi .. 4 terendah, NULL = tidak diset
+  tags              TEXT[] NOT NULL DEFAULT '{}',
+
+  group_id          UUID REFERENCES groups(id),   -- NULL = item pribadi (F13)
+
+  -- pengingat yang melibatkan orang lain (F03 §4.5)
+  target_contact_id UUID REFERENCES items(id),  -- item kind='contact', NULL kalau belum tersimpan
+  target_label      TEXT,                       -- "Budi" apa adanya dari kalimat pengguna
+
+  -- pelacakan untuk nudge proaktif
+  last_nudged_at    TIMESTAMPTZ,
+  nudge_count       SMALLINT NOT NULL DEFAULT 0,
+  snoozed_until     TIMESTAMPTZ,
+  completed_at      TIMESTAMPTZ,
+
+  -- asal-usul
+  source_message_id UUID REFERENCES messages(id),
+  created_by        TEXT NOT NULL DEFAULT 'ai',  -- ai | user | system
+  confidence        REAL,                        -- keyakinan klasifikasi AI, 0..1
+
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at        TIMESTAMPTZ
+);
+
+-- Indeks yang menopang scheduler. Tanpa ini, penjadwalan akan jadi
+-- full scan begitu jumlah item naik.
+CREATE INDEX idx_items_due       ON items (due_at)
+  WHERE status = 'active' AND deleted_at IS NULL AND due_at IS NOT NULL;
+CREATE INDEX idx_items_user_kind ON items (user_id, kind, status)
+  WHERE deleted_at IS NULL;
+CREATE INDEX idx_items_stale     ON items (user_id, updated_at)
+  WHERE kind = 'task' AND status = 'active' AND deleted_at IS NULL;
+```
+
+Catatan tentang `recurrence`: memakai RRULE standar, bukan format sendiri. Godaan untuk membuat format sendiri ("tiap_senin") selalu berakhir dengan menulis ulang parser ketika pengguna minta "tiap Senin dan Kamis kecuali tanggal merah".
+
+### attachments
+
+```sql
+CREATE TABLE attachments (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  item_id           UUID REFERENCES items(id) ON DELETE SET NULL,
+
+  r2_key            TEXT NOT NULL,          -- path objek di R2
+  filename          TEXT NOT NULL,
+  mime_type         TEXT NOT NULL,
+  size_bytes        BIGINT NOT NULL,
+  sha256            TEXT NOT NULL,          -- deduplikasi
+
+  extracted_text    TEXT,                   -- hasil OCR/parsing
+  extraction_status TEXT NOT NULL DEFAULT 'pending',  -- pending|done|failed|skipped
+
+  source_message_id UUID REFERENCES messages(id),
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at        TIMESTAMPTZ,
+
+  UNIQUE (user_id, sha256)                  -- file yang sama tidak diproses dua kali
+);
+```
+
+### memories
+
+Potongan pengetahuan yang bisa dicari secara semantik. Berbeda dari `items`: `items` adalah hal yang harus dikerjakan, `memories` adalah hal yang harus diingat.
+
+```sql
+CREATE TABLE memories (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+
+  content           TEXT NOT NULL,
+  summary           TEXT,                   -- versi pendek untuk dimasukkan ke prompt
+  embedding         VECTOR(1024),
+
+  kind              TEXT NOT NULL,          -- fact | preference | document_chunk | event_log
+  importance        SMALLINT NOT NULL DEFAULT 3,   -- 1..5, memengaruhi peringkat & pemangkasan
+  tags              TEXT[] NOT NULL DEFAULT '{}',
+
+  source_item_id       UUID REFERENCES items(id) ON DELETE SET NULL,
+  source_attachment_id UUID REFERENCES attachments(id) ON DELETE CASCADE,
+  source_message_id    UUID REFERENCES messages(id),
+
+  -- untuk peluruhan relevansi
+  last_accessed_at  TIMESTAMPTZ,
+  access_count      INTEGER NOT NULL DEFAULT 0,
+
+  expires_at        TIMESTAMPTZ,            -- diisi untuk paket gratis (30 hari)
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at        TIMESTAMPTZ
+);
+
+CREATE INDEX idx_memories_embedding ON memories
+  USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX idx_memories_fts ON memories
+  USING gin (to_tsvector('indonesian', content));
+CREATE INDEX idx_memories_user ON memories (user_id, kind) WHERE deleted_at IS NULL;
+```
+
+Dua indeks pencarian karena [F06](features/F06-memori-dan-pencarian.md) memakai pencarian hybrid. Pencarian vektor saja gagal pada kata kunci literal seperti nomor invoice; full-text saja gagal pada parafrase.
+
+`to_tsvector('indonesian', ...)` mengasumsikan konfigurasi teks bahasa Indonesia tersedia. Kalau tidak, `simple` masih bekerja untuk pencocokan literal.
+
+### messages
+
+Riwayat percakapan. Dipertahankan untuk konteks agent dan untuk menjawab "ini dari mana?".
+
+```sql
+CREATE TABLE messages (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  channel           TEXT NOT NULL,
+  channel_message_id TEXT,
+
+  direction         TEXT NOT NULL,          -- inbound | outbound
+  role              TEXT NOT NULL,          -- user | assistant | system
+  content           TEXT,
+  media_refs        JSONB,
+
+  -- hanya untuk pesan keluar proaktif
+  proactive_kind    TEXT,                   -- morning_brief | evening_review | nudge | due
+  proactive_batch_id UUID,
+
+  tokens_in         INTEGER,
+  tokens_out        INTEGER,
+  cache_read_tokens INTEGER,
+  model             TEXT,
+  cost_micro_usd    BIGINT,                 -- biaya dalam sepersejuta USD
+
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_messages_user_time ON messages (user_id, created_at DESC);
+CREATE INDEX idx_messages_proactive ON messages (proactive_kind, created_at)
+  WHERE proactive_kind IS NOT NULL;
+```
+
+Kolom `cache_read_tokens` dan `cost_micro_usd` ada di sini, bukan di tabel telemetri terpisah, karena biaya per pengguna adalah metrik bisnis harian, bukan data analitik yang boleh telat.
+
+### proactive_log
+
+Mencatat setiap keputusan proaktif — termasuk yang diputuskan untuk **tidak** dikirim. Bagian "tidak dikirim" yang membuat ambang kegunaan bisa disetel berdasarkan data.
+
+```sql
+CREATE TABLE proactive_log (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind              TEXT NOT NULL,          -- morning_brief | evening_review | nudge
+  decided_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  was_sent          BOOLEAN NOT NULL,
+  skip_reason       TEXT,                   -- quiet_hours | below_threshold | rate_limited | opted_out
+  usefulness_score  REAL,                   -- skor yang dihitung sebelum keputusan
+
+  message_id        UUID REFERENCES messages(id),
+  user_responded    BOOLEAN NOT NULL DEFAULT false,
+  responded_at      TIMESTAMPTZ,
+  led_to_action     BOOLEAN NOT NULL DEFAULT false
+);
+```
+
+### subscriptions & payments
+
+Trial 7 hari **tidak** membuat baris di sini — tidak ada gateway dan tidak ada nominal. Trial hidup di `users.plan = 'trial'` dengan `users.plan_expires_at`; lihat [F01](features/F01-onboarding-dan-kanal.md#43-pemilihan-paket).
+
+```sql
+CREATE TABLE subscriptions (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan              TEXT NOT NULL,          -- pro_monthly | pro_yearly
+  status            TEXT NOT NULL,          -- pending | active | past_due | cancelled | expired
+  price_idr         INTEGER NOT NULL,       -- harga terkunci saat berlangganan
+  current_period_start TIMESTAMPTZ NOT NULL,
+  current_period_end   TIMESTAMPTZ NOT NULL,
+  cancel_at_period_end BOOLEAN NOT NULL DEFAULT false,
+  gateway           TEXT NOT NULL,
+  gateway_sub_id    TEXT,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE payments (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subscription_id   UUID REFERENCES subscriptions(id),
+  amount_idr        INTEGER NOT NULL,
+  status            TEXT NOT NULL,          -- pending | paid | failed | refunded
+  method            TEXT,                   -- qris | gopay | va_bca | ...
+  gateway_order_id  TEXT NOT NULL UNIQUE,
+  gateway_payload   JSONB,
+  paid_at           TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+`price_idr` disimpan di baris langganan supaya promo peluncuran seumur hidup benar-benar bertahan saat harga daftar berubah.
+
+### usage_counters
+
+Menegakkan kuota paket dan batas wajar pakai tanpa menghitung ulang dari `messages` setiap saat.
+
+```sql
+CREATE TABLE usage_counters (
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  period            DATE NOT NULL,          -- awal bulan
+  ai_turns          INTEGER NOT NULL DEFAULT 0,
+  captures          INTEGER NOT NULL DEFAULT 0,
+  storage_bytes     BIGINT NOT NULL DEFAULT 0,
+  cost_micro_usd    BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, period)
+);
+```
+
+### wa_numbers
+
+Pool nomor WhatsApp. Detail di [F12](features/F12-ketahanan-kanal-whatsapp.md).
+
+```sql
+CREATE TABLE wa_numbers (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone_number      TEXT NOT NULL UNIQUE,
+  status            TEXT NOT NULL,          -- warming | active | degraded | banned | retired
+  session_state     BYTEA,                  -- cadangan kredensial sesi, terenkripsi;
+                                            -- state operasional dipegang WAHA
+  assigned_users    INTEGER NOT NULL DEFAULT 0,
+  projected_daily   INTEGER NOT NULL DEFAULT 0,   -- proyeksi pesan keluar/hari dari
+                                                  -- pengguna yang ditugaskan; ini yang
+                                                  -- membatasi penugasan, bukan jumlah kepala
+  daily_sent        INTEGER NOT NULL DEFAULT 0,
+  daily_limit       INTEGER NOT NULL DEFAULT 500,
+  hourly_limit      INTEGER NOT NULL DEFAULT 40,
+  block_rate        REAL,                          -- pemblokiran ÷ pesan terkirim, 7 hari
+  reply_rate        REAL,                          -- dibalas ÷ terkirim, 7 hari
+  warmup_started_at TIMESTAMPTZ,
+  last_healthy_at   TIMESTAMPTZ,
+  banned_at         TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+### audit_log
+
+Diwajibkan oleh [06-privasi-keamanan-pdp.md](06-privasi-keamanan-pdp.md).
+
+```sql
+CREATE TABLE audit_log (
+  id                BIGSERIAL PRIMARY KEY,
+  user_id           UUID,
+  actor             TEXT NOT NULL,          -- user | system | admin:<id>
+  action            TEXT NOT NULL,          -- data_export | data_delete | admin_read | consent_change
+  target            TEXT,
+  metadata          JSONB,
+  ip_address        INET,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+## Diagram relasi
+
+```
+users ─┬─< channel_links >── wa_numbers
+       ├─── user_preferences (1:1)
+       ├─< items ─┬─< attachments
+       │          └─< memories
+       ├─< messages ──< (referensi asal untuk items, attachments, memories)
+       ├─< proactive_log
+       ├─< subscriptions ──< payments
+       ├─< usage_counters
+       └─< audit_log
+```
+
+## Migrasi & retensi
+
+- Migrasi dijalankan dengan alat berversi (Drizzle, Prisma Migrate, atau SQL polos berurutan). Tidak ada perubahan skema manual di produksi.
+- Paket gratis: `memories.expires_at` diisi 30 hari sejak dibuat. Pekerjaan harian menghapusnya secara halus.
+- `messages` dipangkas setelah 12 bulan kecuali yang jadi asal-usul item atau memori yang masih hidup.
+- Penghapusan akun mengeksekusi `ON DELETE CASCADE` penuh plus penghapusan objek R2, dicatat di `audit_log`.

@@ -1,0 +1,29 @@
+# Local development infrastructure.
+#   docker compose up -d
+#
+# The pgvector image rather than the official postgres one, because F06 needs
+# the `vector` extension and installing it by hand on every machine is friction
+# with no upside. Version 16 follows 02-arsitektur-teknis.md.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: satsy-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: satsy
+      POSTGRES_PASSWORD: satsy
+      POSTGRES_DB: satsy
+    ports:
+      # 5433 on the host so it cannot clash with a PostgreSQL already
+      # installed directly on the machine.
+      - '5433:5432'
+    volumes:
+      - satsy-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U satsy -d satsy']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  satsy-postgres-data:

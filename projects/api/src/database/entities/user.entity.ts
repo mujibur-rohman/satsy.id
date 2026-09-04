@@ -1,0 +1,69 @@
+import {
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  OneToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import type { Channel } from '../../common/types/channel.type.js';
+import type { UserPreference } from './user-preference.entity.js';
+
+export const USER_PLANS = ['free', 'trial', 'pro'] as const;
+export type UserPlan = (typeof USER_PLANS)[number];
+
+/**
+ * 03-model-data.md §users. Identity is `googleSub`, never `email`: a Google
+ * account can change its address, its subject id cannot.
+ */
+@Entity('users')
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'text', unique: true })
+  googleSub: string;
+
+  /** From Google, already verified. Used for the WhatsApp outage path (F01 §4.8). */
+  @Column({ type: 'text' })
+  email: string;
+
+  @Column({ type: 'text', nullable: true })
+  displayName: string | null;
+
+  /** IANA name, e.g. `Asia/Jakarta`. Never an abbreviation — WIB/WITA/WIT do not survive DST rule changes. */
+  @Column({ type: 'text', default: 'Asia/Jakarta' })
+  timezone: string;
+
+  @Column({ type: 'text', default: 'id-ID' })
+  locale: string;
+
+  @Column({ type: 'text', default: 'free' })
+  plan: UserPlan;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  planExpiresAt: Date | null;
+
+  /** Null means the 7-day trial was never used. Survives account deletion by design (F01 §4.3). */
+  @Column({ type: 'timestamptz', nullable: true })
+  trialUsedAt: Date | null;
+
+  @Column({ type: 'text', default: 'telegram' })
+  primaryChannel: Channel;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  onboardedAt: Date | null;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
+
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true })
+  deletedAt: Date | null;
+
+  @OneToOne('UserPreference', (preference: UserPreference) => preference.user)
+  preference?: UserPreference;
+}
