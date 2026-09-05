@@ -60,6 +60,10 @@ export const envSchema = z
     // From @BotFather. Without it the gateway starts and stays idle rather
     // than crash-looping.
     TELEGRAM_BOT_TOKEN: z.string().optional(),
+
+    // Holds the delayed reminder jobs. A lost job is a reminder that never
+    // fires, so this is not a cache.
+    REDIS_URL: z.string().url(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') {

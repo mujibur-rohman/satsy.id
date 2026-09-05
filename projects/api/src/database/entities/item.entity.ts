@@ -51,6 +51,11 @@ export type ItemCreator = (typeof ITEM_CREATORS)[number];
 @Index('idx_items_stale', ['userId', 'updatedAt'], {
   where: "kind = 'task' AND status = 'active' AND deleted_at IS NULL",
 })
+// Carries the sweep that collects reminders missed during an outage (F03 §5).
+@Index('idx_items_undelivered', ['userId', 'dueAt'], {
+  where:
+    "kind = 'reminder' AND status = 'active' AND deleted_at IS NULL AND notified_at IS NULL AND due_at IS NOT NULL",
+})
 export class Item {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -117,6 +122,14 @@ export class Item {
   /** Whatever the user called them, kept verbatim when no contact item exists yet. */
   @Column({ type: 'text', nullable: true })
   targetLabel: string | null;
+
+  /**
+   * When the due reminder went out. Null means it is still owed — which is
+   * what stops a restarted worker from sending it twice, and what the
+   * missed-reminder sweep looks for.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  notifiedAt: Date | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   lastNudgedAt: Date | null;

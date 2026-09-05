@@ -22,6 +22,7 @@ import type { BulkItemsDto, QueryItemsDto } from './dto/query-items.dto.js';
 import type { CreateItemDto } from './dto/create-item.dto.js';
 import type { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
 import { ItemsRepository } from './items.repository.js';
+import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
 import { isValidRecurrence, nextOccurrence } from './recurrence.js';
 
 const DEFAULT_LIMIT = 50;
@@ -42,7 +43,10 @@ const OPEN_STATUSES: ItemStatus[] = ['active', 'snoozed'];
  */
 @Injectable()
 export class ItemsService {
-  constructor(private readonly items: ItemsRepository) {}
+  constructor(
+    private readonly items: ItemsRepository,
+    private readonly reminders: ReminderSchedulerService,
+  ) {}
 
   async create(user: User, dto: CreateItemDto): Promise<Item> {
     const recurrence = this.validateRecurrence(dto.recurrence);
@@ -52,7 +56,7 @@ export class ItemsService {
       await this.assertReminderQuota(user);
     }
 
-    return this.items.create(user.id, {
+    const created = await this.items.create(user.id, {
       kind: dto.kind,
       title: dto.title,
       body: dto.body ?? null,
@@ -69,6 +73,10 @@ export class ItemsService {
       sourceMessageId: dto.sourceMessageId ?? null,
       confidence: dto.confidence ?? null,
     });
+
+    await this.reminders.sync(created);
+
+    return created;
   }
 
   findOne(userId: string, id: string): Promise<Item> {
@@ -116,7 +124,7 @@ export class ItemsService {
       },
     );
 
-    return this.findOne(userId, id);
+    return this.synced(userId, id);
   }
 
   /**
@@ -143,7 +151,7 @@ export class ItemsService {
         { status: 'done', completedAt: now },
       );
 
-      return this.findOne(userId, id);
+      return this.synced(userId, id);
     }
 
     const from = item.dueAt ?? now;
@@ -171,10 +179,17 @@ export class ItemsService {
       { id },
       exhausted
         ? { status: 'done', completedAt: now }
-        : { dueAt: next, status: 'active', snoozedUntil: null, nudgeCount: 0 },
+        : // A rolled-forward occurrence is owed its own message.
+          {
+            dueAt: next,
+            status: 'active',
+            snoozedUntil: null,
+            nudgeCount: 0,
+            notifiedAt: null,
+          },
     );
 
-    return this.findOne(userId, id);
+    return this.synced(userId, id);
   }
 
   /** F03 §4.2: the same row comes back later. No new item is created. */
@@ -190,22 +205,39 @@ export class ItemsService {
       throw new BadRequestException('Snooze until a time in the future');
     }
 
+    // F03 §4.2: the same row fires again later, so the job moves with it and
+    // `notifiedAt` is cleared — the reminder is owed a message once more.
     await this.items.update(
       userId,
       { id },
-      { status: 'snoozed', snoozedUntil: until },
+      { status: 'snoozed', snoozedUntil: until, notifiedAt: null },
     );
 
-    return this.findOne(userId, id);
+    return this.synced(userId, id);
   }
 
   /** Soft delete. 03-model-data.md makes `deleted_at` the only undo a chat user has. */
-  remove(userId: string, id: string): Promise<void> {
-    return this.items.softDelete(userId, { id });
+  async remove(userId: string, id: string): Promise<void> {
+    await this.items.softDelete(userId, { id });
+    // F03 §7: deleting an item cancels the job, or a deleted reminder still fires.
+    await this.reminders.cancel(id);
   }
 
-  restore(userId: string, id: string): Promise<void> {
-    return this.items.restore(userId, { id });
+  async restore(userId: string, id: string): Promise<void> {
+    await this.items.restore(userId, { id });
+    await this.synced(userId, id);
+  }
+
+  /**
+   * Re-reads the row and points the queue at whatever it now says. Deriving
+   * the schedule from the stored item rather than from the change that caused
+   * it means there is one rule instead of one per call site.
+   */
+  private async synced(userId: string, id: string): Promise<Item> {
+    const item = await this.findOne(userId, id);
+    await this.reminders.sync(item);
+
+    return item;
   }
 
   /**

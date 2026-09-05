@@ -1,6 +1,7 @@
 import { InitialSchema1757000000000 } from './1757000000000-InitialSchema.js';
 import { AuditLog1757100000000 } from './1757100000000-AuditLog.js';
 import { OnboardingState1757200000000 } from './1757200000000-OnboardingState.js';
+import { ReminderDelivery1757300000000 } from './1757300000000-ReminderDelivery.js';
 
 /**
  * Order matters and is the file order here, not the filename order on disk.
@@ -10,4 +11,5 @@ export const migrations = [
   InitialSchema1757000000000,
   AuditLog1757100000000,
   OnboardingState1757200000000,
+  ReminderDelivery1757300000000,
 ];

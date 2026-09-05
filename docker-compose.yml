@@ -25,5 +25,25 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: satsy-redis
+    restart: unless-stopped
+    # BullMQ holds the delayed reminder jobs here, and a lost job is a reminder
+    # that never fires — so the data is persisted rather than kept in memory.
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      # 6380 on the host: 6379 belongs to whatever Redis is already installed,
+      # and 6378 is taken by another project's container.
+      - '6380:6379'
+    volumes:
+      - satsy-redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   satsy-postgres-data:
+  satsy-redis-data:

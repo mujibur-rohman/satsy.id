@@ -7,8 +7,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { ChannelsConfig } from '../../config/configuration.js';
 import type { ChannelAdapter } from './channel-adapter.js';
+import { ChannelRegistry } from './channel-registry.js';
 import { GatewayService } from './gateway.service.js';
-import { TelegramAdapter } from './telegram/telegram.adapter.js';
 
 /**
  * Owns the lifecycle of every adapter: registers them with the gateway, starts
@@ -21,18 +21,18 @@ export class GatewayRunner
 {
   private readonly logger = new Logger(GatewayRunner.name);
   private readonly started: ChannelAdapter[] = [];
-  private readonly channels: ChannelsConfig;
+  private readonly config: ChannelsConfig;
 
   constructor(
     private readonly gateway: GatewayService,
-    private readonly telegram: TelegramAdapter,
+    private readonly channels: ChannelRegistry,
     config: ConfigService,
   ) {
-    this.channels = config.getOrThrow<ChannelsConfig>('channels');
+    this.config = config.getOrThrow<ChannelsConfig>('channels');
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    if (!this.channels.telegramBotToken) {
+    if (!this.config.telegramBotToken) {
       // Idle rather than crash-looping: a gateway with no token is a
       // misconfiguration to fix, not a reason to take the process down.
       this.logger.warn(
@@ -42,7 +42,9 @@ export class GatewayRunner
       return;
     }
 
-    await this.startAdapter(this.telegram);
+    for (const adapter of this.channels.all()) {
+      await this.startAdapter(adapter);
+    }
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -50,8 +52,6 @@ export class GatewayRunner
   }
 
   private async startAdapter(adapter: ChannelAdapter): Promise<void> {
-    this.gateway.register(adapter);
-
     try {
       await adapter.start((message) => this.gateway.handle(message));
       this.started.push(adapter);

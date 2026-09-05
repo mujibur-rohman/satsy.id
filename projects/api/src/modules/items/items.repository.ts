@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { Item } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 
@@ -17,5 +17,27 @@ import { ScopedRepository } from '../../database/scoped.repository.js';
 export class ItemsRepository extends ScopedRepository<Item> {
   constructor(@InjectRepository(Item) repository: Repository<Item>) {
     super(repository);
+  }
+
+  /**
+   * Reminders that came due and were never delivered, across every account.
+   *
+   * The one query here that cannot be scoped by owner: after an outage the
+   * question is "who is owed a message?", and the answer is the point. It
+   * returns owner ids only — nothing about one account's items reaches
+   * another's.
+   */
+  async usersOwedReminders(before: Date): Promise<string[]> {
+    const rows = await this.repository.find({
+      where: {
+        kind: 'reminder',
+        status: 'active',
+        notifiedAt: IsNull(),
+        dueAt: LessThanOrEqual(before),
+      },
+      select: { userId: true },
+    });
+
+    return [...new Set(rows.map((row) => row.userId))];
   }
 }

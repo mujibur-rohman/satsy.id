@@ -9,16 +9,20 @@ cp .env.example .env
 npm install
 npm run db:up        # PostgreSQL 16 + pgvector on :5433
 npm run db:migrate
-npm run start:dev          # the REST API on :3100
-npm run start:gateway:dev  # the channel gateway, in a second terminal
+npm run start:dev            # the REST API on :3100
+npm run start:gateway:dev    # the channel gateway
+npm run start:scheduler:dev  # the reminder scheduler
 ```
 
-Two processes out of one codebase (02-arsitektur-teknis.md §2). The API serves
-HTTP and can run many instances; the gateway holds a long-lived connection to
-Telegram and must keep running whether or not anyone is calling the API. What
-separates them is their lifecycle, not their language — which is why
-`GatewayModule` is deliberately absent from `AppModule`: starting the API must
-not start polling Telegram.
+Three processes out of one codebase (02-arsitektur-teknis.md §2). The API
+serves HTTP and can run many instances; the gateway holds a long-lived
+connection to Telegram; the scheduler consumes the reminder queue. What
+separates them is their lifecycle, not their language.
+
+Which is why `GatewayModule` is absent from `AppModule` and `GatewayRunner`
+from both: importing the gateway module gives a process the ability to *send*,
+while receiving belongs to the gateway process alone. Starting the API must not
+start polling Telegram, and neither must the scheduler.
 
 | Address | Contents |
 |---------|----------|
@@ -44,7 +48,7 @@ npm run lint        # oxlint
 npm test            # unit tests (vitest)
 npm run test:e2e    # HTTP and repository tests — needs a running database
 
-npm run db:up       # start the local PostgreSQL container
+npm run db:up       # start the local PostgreSQL and Redis containers
 npm run db:migrate  # apply pending migrations
 npm run db:revert   # undo the last migration
 npm run db:show     # which migrations have run
@@ -63,6 +67,8 @@ src/
 ├── main.ts                 # REST API process
 ├── gateway.ts              # channel gateway process
 ├── gateway.module.ts       # root module of that process
+├── scheduler.ts            # reminder scheduler process
+├── scheduler.module.ts     # root module of that process
 ├── configure-app.ts        # global pipes/filters/interceptors, also used by the e2e tests
 ├── app.module.ts
 ├── common/
@@ -351,6 +357,57 @@ Right now the answer says the message cannot be processed yet. That is where
 the ingest and agent queues attach (02 §5.1); until they exist, saying so is
 the only honest reply, because doc 02 §8 is explicit that satsy is never
 silent.
+
+## Reminders
+
+Delayed BullMQ jobs, not a table polled every minute. Minute polling is how
+this feature breaks quietly as the user count grows: it works perfectly right
+up until it does not (02 §3.4).
+
+Every change to an item re-derives its job from the row that is now in the
+database — `ItemsService` calls `ReminderSchedulerService.sync` after create,
+update, complete, snooze, delete and restore. Deriving the schedule from the
+stored item rather than from the change that caused it means one rule instead
+of one per call site.
+
+- **One job per item**, keyed `reminder-<id>`, so rescheduling replaces rather
+  than adds. A reminder edited three times must not fire three times.
+  **Hyphens, not colons**: BullMQ rejects a custom job id containing `:`, and
+  the rejection surfaces as a job that was never queued rather than as an
+  error you can see.
+- **Scheduling failures are logged and swallowed.** Redis being unreachable
+  must not stop a user creating a reminder — an unscheduled reminder is
+  recoverable, a refused one is lost.
+- **`notified_at` is written before the send, not after.** A crash between the
+  two costs one missed reminder; the other order costs a duplicate on every
+  restart, and a reminder that arrives twice reads as a broken product.
+- **A stale job does nothing.** The job carries the time it was queued for; if
+  the item has moved since, the newer job owns it.
+- **Delivery goes to the primary channel only**, and falls back to the other
+  linked channel when that one is unavailable — saying so in the message,
+  because a silent switch leaves the user wondering why WhatsApp went quiet
+  (F03 §5).
+- **A recurring reminder rolls forward when it fires**, not when it is
+  completed. The occurrence that fired stays behind as its own item for the
+  user to tick off. Without this, a recurring reminder nobody presses "Selesai"
+  on would fire once and then go quiet for ever.
+
+### Missed reminders
+
+F03 §5 calls this out as the scenario most often missed: four notifications in
+a row after an outage feel like a fault, not a recovery. A job that runs more
+than five minutes late does not send on its own — it asks for a per-user digest
+job instead, and repeat requests collapse into one. The digest then sends a
+single message listing everything that was owed.
+
+`RemindersRecovery` asks the same question of the database on boot, because
+delayed jobs alone are not enough: Redis can be flushed, and a reminder can be
+created while the scheduler is down. The database knows which reminders were
+never delivered, so that is what gets asked.
+
+Due reminders are safe to run on more than one scheduler instance — BullMQ
+hands each job to exactly one worker. The daily rituals of F08 are not, and
+will need a single instance or a leader election when they arrive.
 
 ## Adding a module
 

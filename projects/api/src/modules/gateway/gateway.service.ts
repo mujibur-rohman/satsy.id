@@ -5,7 +5,8 @@ import type { User } from '../../database/entities/index.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
 import { UsersRepository } from '../users/users.repository.js';
-import type { ChannelAdapter, InboundMessage } from './channel-adapter.js';
+import type { InboundMessage } from './channel-adapter.js';
+import { ChannelRegistry } from './channel-registry.js';
 import { GATEWAY_COPY } from './gateway.copy.js';
 
 /** F01 §7: an unknown account gets one reply an hour, and nothing else. */
@@ -24,18 +25,14 @@ const START_COMMAND = /^\/start(?:@\w+)?(?:\s+(\S+))?$/;
 @Injectable()
 export class GatewayService {
   private readonly logger = new Logger(GatewayService.name);
-  private readonly adapters = new Map<Channel, ChannelAdapter>();
   private readonly lastGateReply = new Map<string, number>();
 
   constructor(
     private readonly linking: ChannelLinkingService,
     private readonly users: UsersRepository,
     private readonly messages: MessagesRepository,
+    private readonly channels: ChannelRegistry,
   ) {}
-
-  register(adapter: ChannelAdapter): void {
-    this.adapters.set(adapter.channel, adapter);
-  }
 
   async handle(inbound: InboundMessage): Promise<void> {
     const startToken = this.startToken(inbound.text);
@@ -137,7 +134,7 @@ export class GatewayService {
     text: string,
     userId?: string,
   ): Promise<void> {
-    const adapter = this.adapters.get(inbound.channel);
+    const adapter = this.channels.get(inbound.channel);
 
     if (!adapter) {
       this.logger.error(`No adapter registered for ${inbound.channel}`);

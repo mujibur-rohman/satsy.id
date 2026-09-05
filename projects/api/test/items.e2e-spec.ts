@@ -23,6 +23,8 @@ describe('Items (e2e)', () => {
   let rina: User;
   let dimas: User;
   let auth: string;
+  /** Every user made during a test, so a failing assertion cannot leak rows. */
+  let created: string[] = [];
 
   const api = () => request(app.getHttpServer());
   const soon = (offset = HOUR) => new Date(Date.now() + offset).toISOString();
@@ -32,14 +34,19 @@ describe('Items (e2e)', () => {
     patch: Partial<User> = {},
   ): Promise<User> => {
     const users = dataSource.getRepository(User);
-
-    return users.save(
+    const user = await users.save(
       users.create({
         googleSub: `test-${randomUUID()}`,
         email: `${name}@example.test`,
         ...patch,
       }),
     );
+    // Registered for teardown here rather than at each call site: a failing
+    // assertion would skip a delete written after it, and the leaked rows then
+    // show up as phantom accounts in the scheduler's recovery sweep.
+    created.push(user.id);
+
+    return user;
   };
 
   // Not async: the supertest Test object has to come back unwrapped so
@@ -60,13 +67,14 @@ describe('Items (e2e)', () => {
   });
 
   beforeEach(async () => {
+    created = [];
     rina = await newUser('rina');
     dimas = await newUser('dimas');
     auth = `${SESSION_COOKIE}=${sessions.mintToken(rina.id)}`;
   });
 
   afterEach(async () => {
-    await dataSource.getRepository(User).delete([rina.id, dimas.id]);
+    await dataSource.getRepository(User).delete(created);
   });
 
   afterAll(async () => {

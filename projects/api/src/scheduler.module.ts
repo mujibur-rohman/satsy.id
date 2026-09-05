@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { configuration } from './config/configuration.js';
+import { validateEnv } from './config/env.validation.js';
+import { DatabaseModule } from './database/database.module.js';
+import { RemindersWorkerModule } from './modules/reminders/reminders-worker.module.js';
+
+/**
+ * Root module of the scheduler process.
+ *
+ * It loads the reminder worker and the channel adapters it needs to send, but
+ * not GatewayRunner — so it never polls Telegram. Receiving belongs to exactly
+ * one process; sending does not.
+ */
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      cache: true,
+      load: [configuration],
+      validate: validateEnv,
+      envFilePath: ['.env.local', '.env'],
+    }),
+    DatabaseModule,
+    RemindersWorkerModule,
+  ],
+})
+export class SchedulerAppModule {}

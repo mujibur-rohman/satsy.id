@@ -8,6 +8,7 @@ import { Message, User } from '../src/database/entities/index.js';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { ChannelLinkingService } from '../src/modules/channels/channel-linking.service.js';
 import { GatewayModule } from '../src/modules/gateway/gateway.module.js';
+import { ChannelRegistry } from '../src/modules/gateway/channel-registry.js';
 import { GatewayService } from '../src/modules/gateway/gateway.service.js';
 import { GATEWAY_COPY } from '../src/modules/gateway/gateway.copy.js';
 import type {
@@ -47,6 +48,7 @@ class FakeAdapter implements ChannelAdapter {
 describe('Channel gateway (e2e)', () => {
   let moduleRef: TestingModule;
   let gateway: GatewayService;
+  let registry: ChannelRegistry;
   let linking: ChannelLinkingService;
   let dataSource: DataSource;
   let adapter: FakeAdapter;
@@ -91,13 +93,14 @@ describe('Channel gateway (e2e)', () => {
     }).compile();
 
     gateway = moduleRef.get(GatewayService);
+    registry = moduleRef.get(ChannelRegistry);
     linking = moduleRef.get(ChannelLinkingService);
     dataSource = moduleRef.get(DataSource);
   });
 
   beforeEach(async () => {
     adapter = new FakeAdapter();
-    gateway.register(adapter);
+    registry.register(adapter);
     rina = await newUser('Rina');
     dimas = await newUser('Dimas');
   });
@@ -119,11 +122,18 @@ describe('Channel gateway (e2e)', () => {
 
     /** Without this, anyone who finds the bot username can spend the AI budget. */
     it('stores nothing and answers nothing to an unknown account that just talks', async () => {
-      await gateway.handle(inbound(chat(), 'ingetin besok jam 9 meeting'));
+      const message = inbound(chat(), 'ingetin besok jam 9 meeting');
+
+      await gateway.handle(message);
 
       expect(adapter.sent).toHaveLength(1);
       expect(adapter.texts[0]).toBe(GATEWAY_COPY.signUpGate);
-      expect(await dataSource.getRepository(Message).count()).toBe(0);
+      // Scoped to this message: the suites run in parallel, so a count of the
+      // whole table would be measuring the other tests.
+      const stored = await dataSource
+        .getRepository(Message)
+        .countBy({ channelMessageId: message.channelMessageId });
+      expect(stored).toBe(0);
     });
 
     /** F01 §7: at most one reply an hour per Telegram account. */
@@ -137,11 +147,12 @@ describe('Channel gateway (e2e)', () => {
       expect(adapter.sent).toHaveLength(1);
     });
 
-    it('creates no account for a stranger', async () => {
-      const before = await dataSource.getRepository(User).count();
-      await gateway.handle(inbound(chat(), '/start'));
+    it('binds a stranger chat to no account at all', async () => {
+      const stranger = chat();
 
-      expect(await dataSource.getRepository(User).count()).toBe(before);
+      await gateway.handle(inbound(stranger, '/start'));
+
+      expect(await linking.identify('telegram', stranger)).toBeNull();
     });
   });
 

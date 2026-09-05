@@ -1,0 +1,102 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import { Injectable, Logger } from '@nestjs/common';
+import { Queue } from 'bullmq';
+import type { Item } from '../../database/entities/index.js';
+import { REMINDERS_QUEUE } from '../queue/queue.module.js';
+import {
+  MISSED_DIGEST_JOB,
+  REMINDER_DUE_JOB,
+  digestJobId,
+  reminderJobId,
+  type MissedDigestJob,
+  type ReminderDueJob,
+} from './reminder-job.js';
+
+/**
+ * The producer side: puts a delayed job on the queue when a reminder is
+ * created, moves it when the reminder moves, and takes it off when the
+ * reminder is finished or deleted.
+ *
+ * Every failure here is swallowed and logged rather than thrown. Redis being
+ * unreachable must not stop a user from creating a reminder — a reminder that
+ * exists but is not scheduled can be recovered by the missed-reminder sweep,
+ * while a reminder that was refused is simply lost.
+ */
+@Injectable()
+export class ReminderSchedulerService {
+  private readonly logger = new Logger(ReminderSchedulerService.name);
+
+  constructor(@InjectQueue(REMINDERS_QUEUE) private readonly queue: Queue) {}
+
+  /** Schedules, reschedules or cancels according to the item's current state. */
+  async sync(item: Item, now = new Date()): Promise<void> {
+    const shouldFire =
+      item.kind === 'reminder' &&
+      item.status !== 'done' &&
+      item.status !== 'cancelled' &&
+      item.status !== 'archived' &&
+      !item.deletedAt &&
+      !item.notifiedAt;
+
+    const fireAt = item.status === 'snoozed' ? item.snoozedUntil : item.dueAt;
+
+    if (!shouldFire || !fireAt) {
+      await this.cancel(item.id);
+
+      return;
+    }
+
+    await this.schedule(item.id, item.userId, fireAt, now);
+  }
+
+  async cancel(itemId: string): Promise<void> {
+    try {
+      await this.queue.remove(reminderJobId(itemId));
+    } catch (error) {
+      this.logger.warn(
+        `Could not cancel job for item ${itemId}: ${String(error)}`,
+      );
+    }
+  }
+
+  /** Asks for a digest of everything this user missed. Repeat calls collapse into one job. */
+  async requestMissedDigest(userId: string, delayMs: number): Promise<void> {
+    try {
+      await this.queue.add(
+        MISSED_DIGEST_JOB,
+        { userId } satisfies MissedDigestJob,
+        { jobId: digestJobId(userId), delay: delayMs },
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Could not queue missed digest for ${userId}: ${String(error)}`,
+      );
+    }
+  }
+
+  private async schedule(
+    itemId: string,
+    userId: string,
+    fireAt: Date,
+    now: Date,
+  ): Promise<void> {
+    const jobId = reminderJobId(itemId);
+
+    try {
+      // Remove first: BullMQ ignores `add` for an id that already exists, so
+      // without this an edited reminder would keep its old time.
+      await this.queue.remove(jobId);
+      await this.queue.add(
+        REMINDER_DUE_JOB,
+        {
+          itemId,
+          userId,
+          dueAt: fireAt.toISOString(),
+        } satisfies ReminderDueJob,
+        { jobId, delay: Math.max(0, fireAt.getTime() - now.getTime()) },
+      );
+    } catch (error) {
+      this.logger.error(`Could not schedule item ${itemId}: ${String(error)}`);
+    }
+  }
+}

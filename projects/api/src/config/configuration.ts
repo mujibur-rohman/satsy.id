@@ -34,12 +34,17 @@ export interface ChannelsConfig {
   whatsappPoolNumber?: string;
 }
 
+export interface QueueConfig {
+  redisUrl: string;
+}
+
 export interface Configuration {
   app: AppConfig;
   database: DatabaseConfig;
   session: SessionConfig;
   google: GoogleConfig;
   channels: ChannelsConfig;
+  queue: QueueConfig;
 }
 
 /**
@@ -79,6 +84,9 @@ export const configuration = (): Configuration => {
       telegramBotUsername: env.TELEGRAM_BOT_USERNAME,
       telegramBotToken: env.TELEGRAM_BOT_TOKEN,
       whatsappPoolNumber: env.WHATSAPP_POOL_NUMBER,
+    },
+    queue: {
+      redisUrl: env.REDIS_URL,
     },
   };
 };

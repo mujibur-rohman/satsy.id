@@ -4,7 +4,7 @@ import type { ChannelsConfig } from '../../config/configuration.js';
 import { ChannelsModule } from '../channels/channels.module.js';
 import { MessagesModule } from '../messages/messages.module.js';
 import { UsersModule } from '../users/users.module.js';
-import { GatewayRunner } from './gateway.runner.js';
+import { ChannelRegistry } from './channel-registry.js';
 import { GatewayService } from './gateway.service.js';
 import { TelegramApi } from './telegram/telegram-api.js';
 import { TelegramAdapter } from './telegram/telegram.adapter.js';
@@ -15,12 +15,16 @@ import { TelegramAdapter } from './telegram/telegram.adapter.js';
  * has to keep running whether or not anyone is calling the REST API, so it is
  * deliberately absent from AppModule. Starting the API must not start polling
  * Telegram.
+ *
+ * Importing this module gives a process the adapters and therefore the ability
+ * to *send*. Receiving is GatewayRunner, which lives in the gateway process
+ * alone — the scheduler sends reminders without ever polling.
  */
 @Module({
   imports: [ChannelsModule, UsersModule, MessagesModule],
   providers: [
+    ChannelRegistry,
     GatewayService,
-    GatewayRunner,
     {
       provide: TelegramApi,
       inject: [ConfigService],
@@ -31,6 +35,6 @@ import { TelegramAdapter } from './telegram/telegram.adapter.js';
     },
     TelegramAdapter,
   ],
-  exports: [GatewayService],
+  exports: [GatewayService, ChannelRegistry],
 })
 export class GatewayModule {}

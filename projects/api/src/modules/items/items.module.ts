@@ -1,19 +1,21 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Item } from '../../database/entities/index.js';
+import { RemindersModule } from '../reminders/reminders.module.js';
 import { ItemsController } from './items.controller.js';
 import { ItemsRepository } from './items.repository.js';
 import { ItemsService } from './items.service.js';
 
 /**
- * Exports the service but not `TypeOrmModule`, so the raw `Repository<Item>`
- * stays inside this module and everything else — the agent tools included —
- * goes through the rules in ItemsService.
+ * Exports the service and the scoped repository, but never `TypeOrmModule`:
+ * the raw `Repository<Item>` stays inside this module, so no caller anywhere
+ * can reach an item without naming its owner. Business rules live in
+ * ItemsService, and that is what the agent tools will call.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([Item])],
+  imports: [TypeOrmModule.forFeature([Item]), RemindersModule],
   controllers: [ItemsController],
   providers: [ItemsService, ItemsRepository],
-  exports: [ItemsService],
+  exports: [ItemsService, ItemsRepository],
 })
 export class ItemsModule {}

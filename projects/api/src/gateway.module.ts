@@ -4,6 +4,7 @@ import { configuration } from './config/configuration.js';
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { GatewayModule } from './modules/gateway/gateway.module.js';
+import { GatewayRunner } from './modules/gateway/gateway.runner.js';
 
 /** Root module of the gateway process. The API's AppModule is its sibling, not its parent. */
 @Module({
@@ -18,5 +19,6 @@ import { GatewayModule } from './modules/gateway/gateway.module.js';
     DatabaseModule,
     GatewayModule,
   ],
+  providers: [GatewayRunner],
 })
 export class GatewayAppModule {}
