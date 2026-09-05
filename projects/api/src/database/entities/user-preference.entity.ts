@@ -30,9 +30,6 @@ export type UserRole = (typeof USER_ROLES)[number];
  * 03-model-data.md §user_preferences, plus the two onboarding survey columns
  * from F01 §6.
  *
- * `proactiveEnabled` defaults to true in the schema, but F01 §4.4 requires
- * consent to be an active choice — so the onboarding flow writes it explicitly
- * and the row is not created until the user has answered.
  *
  * NOTE: the docs disagree on the persona default. 03-model-data.md says
  * `ramah`, F09 §4 marks `ringkas` as the default. The schema doc wins here
@@ -53,7 +50,8 @@ export class UserPreference {
   @Column({ type: 'text', default: 'ramah' })
   persona: Persona;
 
-  @Column({ type: 'boolean', default: true })
+  /** Off until the user actively turns it on (F01 §4.4). */
+  @Column({ type: 'boolean', default: false })
   proactiveEnabled: boolean;
 
   @Column({ type: 'text', default: 'normal' })

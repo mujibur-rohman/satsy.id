@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { User } from '../../database/entities/index.js';
+import { IsNull, Repository } from 'typeorm';
+import { User, type OnboardingStep } from '../../database/entities/index.js';
 
 export interface GoogleProfile {
   googleSub: string;
@@ -53,5 +53,21 @@ export class UsersRepository {
 
   async markOnboarded(id: string): Promise<void> {
     await this.repository.update(id, { onboardedAt: new Date() });
+  }
+
+  async setOnboardingStep(id: string, step: OnboardingStep): Promise<void> {
+    await this.repository.update(id, { onboardingStep: step });
+  }
+
+  /**
+   * F11 §2: the trial writes no `subscriptions` row — there is no gateway and
+   * no amount. `trial_used_at` is the record that it was spent, and it is only
+   * ever written once.
+   */
+  async startTrial(id: string, expiresAt: Date): Promise<void> {
+    await this.repository.update(
+      { id, trialUsedAt: IsNull() },
+      { plan: 'trial', planExpiresAt: expiresAt, trialUsedAt: new Date() },
+    );
   }
 }

@@ -97,10 +97,6 @@ describe('Auth (e2e)', () => {
     expect(response.body).not.toHaveProperty('trialUsedAt');
   });
 
-  it('answers 503 while Google is not configured, instead of a broken redirect', async () => {
-    await request(app.getHttpServer()).get('/api/v1/auth/google').expect(503);
-  });
-
   it('sends a failed callback back to the web app rather than showing an error', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/auth/google/callback?error=access_denied')

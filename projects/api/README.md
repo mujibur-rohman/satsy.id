@@ -16,6 +16,8 @@ npm run start:dev
 |---------|----------|
 | `http://localhost:3100/api/v1/auth/google` | Start Google sign-in |
 | `http://localhost:3100/api/v1/auth/me` | The signed-in account |
+| `http://localhost:3100/api/v1/onboarding` | Onboarding state and its four steps |
+| `http://localhost:3100/api/v1/channels` | Linked channels, and codes to link more |
 | `http://localhost:3100/api/v1/health/live` | Liveness probe |
 | `http://localhost:3100/api/v1/health/ready` | Readiness probe (memory indicators) |
 | `http://localhost:3100/docs` | Swagger UI |
@@ -218,6 +220,39 @@ web → GET /api/v1/auth/google?timezone=Asia/Jakarta
 Without `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` the
 API still boots and `/auth/google` answers 503. In production those three are
 required and the process refuses to start without them.
+
+## Onboarding and channels
+
+Four calls, one per screen of F01 §4, so closing the tab loses at most one
+answer. `GET /onboarding` reports `completedStep` and `nextStep`, which is how
+a returning user resumes rather than starting over.
+
+- **Proactive consent defaults to off**, in the column as well as in the code.
+  Onboarding writes the preferences row one screen at a time, so a default of
+  true would have let the survey screen answer the consent question.
+- **The trial writes no `subscriptions` row.** It lives entirely in
+  `users.plan` and `users.plan_expires_at`; `trial_used_at` is what stops a
+  second one, and the guard is in the `UPDATE` predicate, not in a prior read.
+- **WhatsApp is gated in the service, not in the controller**, because the same
+  rule has to hold when the request arrives from Telegram instead of the web.
+- **A code that will not work is never issued** (F01 §7): no bot username, no
+  deep link; no pool number, no WhatsApp code.
+
+Link codes are single use and short lived — 30 minutes for the Telegram deep
+link, 15 for the WhatsApp code a person retypes. Issuing a new one retires the
+user's earlier unused code for that channel.
+
+**Redemption is one transaction, and that is the point.** Spending the code is
+an `UPDATE ... WHERE used_at IS NULL AND expires_at > now()`, so two requests
+racing on one code cannot both win; and if the link is then refused — the
+channel identity already belongs to another account — the spend rolls back with
+it, so the user is not left holding a dead code for someone else's mistake.
+`test/channel-linking.e2e-spec.ts` covers both.
+
+Redemption has no HTTP route. The channel gateway is a different process of
+this same codebase (02-arsitektur-teknis.md §2), so it calls
+`ChannelLinkingService.redeem` directly; nothing outside the server ever needs
+to spend a code.
 
 ## Adding a module
 

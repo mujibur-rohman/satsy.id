@@ -15,7 +15,9 @@ async function bootstrap(): Promise<void> {
   await app.listen(config.port);
 
   const logger = new Logger('Bootstrap');
-  logger.log(`API ready at http://localhost:${config.port}/${config.apiPrefix} (${config.nodeEnv})`);
+  logger.log(
+    `API ready at http://localhost:${config.port}/${config.apiPrefix} (${config.nodeEnv})`,
+  );
   if (docsPath) {
     logger.log(`Swagger UI at http://localhost:${config.port}/${docsPath}`);
   }

@@ -13,6 +13,15 @@ import type { UserPreference } from './user-preference.entity.js';
 export const USER_PLANS = ['free', 'trial', 'pro'] as const;
 export type UserPlan = (typeof USER_PLANS)[number];
 
+/** The onboarding screens of F01 §4, in order. */
+export const ONBOARDING_STEPS = [
+  'survey',
+  'plan',
+  'proactive',
+  'channels',
+] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
 /**
  * 03-model-data.md §users. Identity is `googleSub`, never `email`: a Google
  * account can change its address, its subject id cannot.
@@ -51,6 +60,13 @@ export class User {
 
   @Column({ type: 'text', default: 'telegram' })
   primaryChannel: Channel;
+
+  /**
+   * Last onboarding screen the user finished (F01 §7). Null before the first
+   * one; irrelevant once `onboardedAt` is set.
+   */
+  @Column({ type: 'text', nullable: true })
+  onboardingStep: OnboardingStep | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   onboardedAt: Date | null;

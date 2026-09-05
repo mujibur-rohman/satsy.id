@@ -1,3 +1,4 @@
+import { AuditLog } from './audit-log.entity.js';
 import { ChannelLink } from './channel-link.entity.js';
 import { ChannelLinkCode } from './channel-link-code.entity.js';
 import { Item } from './item.entity.js';
@@ -12,6 +13,7 @@ import { User } from './user.entity.js';
  */
 export const entities = [
   User,
+  AuditLog,
   UserPreference,
   ChannelLink,
   ChannelLinkCode,
@@ -19,6 +21,7 @@ export const entities = [
   Item,
 ];
 
+export * from './audit-log.entity.js';
 export * from './channel-link.entity.js';
 export * from './channel-link-code.entity.js';
 export * from './item.entity.js';

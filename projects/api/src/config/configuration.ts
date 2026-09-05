@@ -28,11 +28,17 @@ export interface GoogleConfig {
   callbackUrl?: string;
 }
 
+export interface ChannelsConfig {
+  telegramBotUsername?: string;
+  whatsappPoolNumber?: string;
+}
+
 export interface Configuration {
   app: AppConfig;
   database: DatabaseConfig;
   session: SessionConfig;
   google: GoogleConfig;
+  channels: ChannelsConfig;
 }
 
 /**
@@ -67,6 +73,10 @@ export const configuration = (): Configuration => {
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
       callbackUrl: env.GOOGLE_CALLBACK_URL,
+    },
+    channels: {
+      telegramBotUsername: env.TELEGRAM_BOT_USERNAME,
+      whatsappPoolNumber: env.WHATSAPP_POOL_NUMBER,
     },
   };
 };

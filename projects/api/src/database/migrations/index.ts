@@ -1,7 +1,13 @@
 import { InitialSchema1757000000000 } from './1757000000000-InitialSchema.js';
+import { AuditLog1757100000000 } from './1757100000000-AuditLog.js';
+import { OnboardingState1757200000000 } from './1757200000000-OnboardingState.js';
 
 /**
  * Order matters and is the file order here, not the filename order on disk.
  * Listed by hand for the same reason as the entities.
  */
-export const migrations = [InitialSchema1757000000000];
+export const migrations = [
+  InitialSchema1757000000000,
+  AuditLog1757100000000,
+  OnboardingState1757200000000,
+];
