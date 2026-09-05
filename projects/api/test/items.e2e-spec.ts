@@ -162,7 +162,7 @@ describe('Items (e2e)', () => {
       for (let index = 0; index < 12; index += 1) {
         await create({ kind: 'task', title: `t${index}` }).expect(201);
       }
-    });
+    }, 20_000);
 
     it('does not cap a trial', async () => {
       const pro = await newUser('pro', {

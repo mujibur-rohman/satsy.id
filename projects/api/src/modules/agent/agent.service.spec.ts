@@ -8,6 +8,7 @@ import {
   type ResponseRequest,
   type ResponseResult,
 } from './responses-client.js';
+import type { MemoriesService } from '../memories/memories.service.js';
 import type { AgentTool } from './tools/agent-tool.js';
 
 const config: AgentConfig = {
@@ -99,9 +100,16 @@ const build = (
     stubTool(name, invocations, run),
   );
 
-  const agent = new AgentService(client, tools, {
-    getOrThrow: () => config,
-  } as unknown as ConfigService);
+  const agent = new AgentService(
+    client,
+    tools,
+    // Retrieval has its own tests; here it must simply never fire on a capture.
+    {
+      isConfigured: true,
+      retrieve: async () => [],
+    } as unknown as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService,
+  );
 
   return { agent, client, invocations };
 };

@@ -39,6 +39,7 @@ export interface AgentConfig {
   simpleModel: string;
   complexModel: string;
   maxOutputTokens: number;
+  embeddingModel: string;
 }
 
 export interface QueueConfig {
@@ -101,6 +102,7 @@ export const configuration = (): Configuration => {
       simpleModel: env.OPENAI_MODEL_SIMPLE,
       complexModel: env.OPENAI_MODEL_COMPLEX,
       maxOutputTokens: env.OPENAI_MAX_OUTPUT_TOKENS,
+      embeddingModel: env.OPENAI_EMBEDDING_MODEL,
     },
   };
 };

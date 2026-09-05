@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ItemsModule } from '../items/items.module.js';
+import { MemoriesModule } from '../memories/memories.module.js';
 import { AgentService } from './agent.service.js';
 import { OpenAiResponsesClient } from './openai-responses.client.js';
 import { ResponsesClient } from './responses-client.js';
@@ -13,6 +14,7 @@ import {
   SnoozeItemTool,
   UpdateItemTool,
 } from './tools/item-tools.js';
+import { SaveMemoryTool, SearchMemoryTool } from './tools/memory-tools.js';
 
 const TOOLS = [
   CreateItemTool,
@@ -22,10 +24,12 @@ const TOOLS = [
   UpdateItemTool,
   DeleteItemTool,
   GetAgendaTool,
+  SaveMemoryTool,
+  SearchMemoryTool,
 ];
 
 @Module({
-  imports: [ItemsModule],
+  imports: [ItemsModule, MemoriesModule],
   providers: [
     AgentService,
     ...TOOLS,

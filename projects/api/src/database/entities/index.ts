@@ -2,6 +2,7 @@ import { AuditLog } from './audit-log.entity.js';
 import { ChannelLink } from './channel-link.entity.js';
 import { ChannelLinkCode } from './channel-link-code.entity.js';
 import { Item } from './item.entity.js';
+import { Memory } from './memory.entity.js';
 import { Message } from './message.entity.js';
 import { UserPreference } from './user-preference.entity.js';
 import { User } from './user.entity.js';
@@ -19,12 +20,14 @@ export const entities = [
   ChannelLinkCode,
   Message,
   Item,
+  Memory,
 ];
 
 export * from './audit-log.entity.js';
 export * from './channel-link.entity.js';
 export * from './channel-link-code.entity.js';
 export * from './item.entity.js';
+export * from './memory.entity.js';
 export * from './message.entity.js';
 export * from './user-preference.entity.js';
 export * from './user.entity.js';

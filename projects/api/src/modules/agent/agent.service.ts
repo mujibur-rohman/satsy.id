@@ -2,6 +2,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AgentConfig } from '../../config/configuration.js';
 import type { User, UserPreference } from '../../database/entities/index.js';
+import { MemoriesService } from '../memories/memories.service.js';
+import { shouldRetrieveMemory } from '../memories/retrieval-trigger.js';
 import { AGENT_TOOLS, type AgentTool } from './tools/agent-tool.js';
 import { routeFor } from './model-router.js';
 import { developerInstructions, turnMessage, userProfile } from './prompt.js';
@@ -52,6 +54,7 @@ export class AgentService {
   constructor(
     private readonly client: ResponsesClient,
     @Inject(AGENT_TOOLS) private readonly tools: AgentTool[],
+    private readonly memories: MemoriesService,
     config: ConfigService,
   ) {
     this.config = config.getOrThrow<AgentConfig>('agent');
@@ -70,7 +73,12 @@ export class AgentService {
       developerInstructions(),
       userProfile(request.user, request.preference),
       ...(request.history ?? []),
-      turnMessage({ now, timezone: request.user.timezone, text: request.text }),
+      turnMessage({
+        now,
+        timezone: request.user.timezone,
+        text: request.text,
+        memories: await this.recall(request),
+      }),
     ];
 
     const total: ResponseUsage = {
@@ -145,6 +153,34 @@ export class AgentService {
       usage: total,
       toolCalls,
     };
+  }
+
+  /**
+   * F06 §4: memory is not retrieved on every turn. For "ingetin besok jam 9" a
+   * search is pure cost with no benefit, and CRUD is most of the traffic — so
+   * this is the difference that decides the margin, not a micro-optimisation.
+   *
+   * A failure here loses context, not the turn: answering without the memory
+   * beats not answering.
+   */
+  private async recall(request: AgentRequest): Promise<string[] | undefined> {
+    if (!shouldRetrieveMemory(request.text) || !this.memories.isConfigured) {
+      return undefined;
+    }
+
+    try {
+      const hits = await this.memories.retrieve(request.user.id, request.text);
+
+      return hits.length > 0
+        ? hits.map((hit) => hit.summary ?? hit.content)
+        : undefined;
+    } catch (error) {
+      this.logger.warn(
+        `Memory retrieval failed for user ${request.user.id}: ${String(error)}`,
+      );
+
+      return undefined;
+    }
   }
 
   private async runTool(

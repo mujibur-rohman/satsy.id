@@ -96,6 +96,8 @@ describe('Agent tools (e2e)', () => {
       'update_item',
       'delete_item',
       'get_agenda',
+      'save_memory',
+      'search_memory',
     ]);
     expect(new Set(names).size).toBe(names.length);
   });

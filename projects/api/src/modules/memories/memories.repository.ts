@@ -1,0 +1,163 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Memory } from '../../database/entities/index.js';
+import { ScopedRepository } from '../../database/scoped.repository.js';
+import { toVectorLiteral } from './embedder.js';
+
+/**
+ * Reciprocal Rank Fusion. 60 is the constant the original paper uses; it is
+ * large enough that the difference between rank 1 and rank 2 does not swamp
+ * the contribution of the other list.
+ */
+const RRF_K = 60;
+
+/** Each list contributes its top 20 before fusion (F06 §4). */
+const CANDIDATES_PER_LIST = 20;
+
+export interface HybridHit {
+  id: string;
+  content: string;
+  summary: string | null;
+  kind: string;
+  importance: number;
+  createdAt: Date;
+  score: number;
+}
+
+export interface SimilarHit {
+  id: string;
+  content: string;
+  similarity: number;
+}
+
+@Injectable()
+export class MemoriesRepository extends ScopedRepository<Memory> {
+  constructor(@InjectRepository(Memory) repository: Repository<Memory>) {
+    super(repository);
+  }
+
+  protected override get resourceLabel(): string {
+    return 'Memori';
+  }
+
+  /**
+   * Vector search and full text, fused.
+   *
+   * Both halves are needed and neither is enough: vector search alone misses a
+   * literal key like an invoice number, full text alone misses a paraphrase
+   * (F06 §4). The score is then adjusted three ways — by how important the
+   * memory was marked, by how old it is, and by how often it has been opened.
+   */
+  async searchHybrid(
+    userId: string,
+    embedding: number[],
+    query: string,
+    limit: number,
+  ): Promise<HybridHit[]> {
+    return this.repository.query<HybridHit[]>(
+      `
+      WITH by_vector AS (
+        SELECT id, ROW_NUMBER() OVER (ORDER BY embedding <=> $2::vector) AS rank
+          FROM memories
+         WHERE user_id = $1
+           AND deleted_at IS NULL
+           AND embedding IS NOT NULL
+           AND (expires_at IS NULL OR expires_at > now())
+         ORDER BY embedding <=> $2::vector
+         LIMIT $4
+      ),
+      by_text AS (
+        SELECT id,
+               ROW_NUMBER() OVER (
+                 ORDER BY ts_rank(to_tsvector('indonesian', content),
+                                  plainto_tsquery('indonesian', $3)) DESC
+               ) AS rank
+          FROM memories
+         WHERE user_id = $1
+           AND deleted_at IS NULL
+           AND (expires_at IS NULL OR expires_at > now())
+           AND to_tsvector('indonesian', content) @@ plainto_tsquery('indonesian', $3)
+         LIMIT $4
+      )
+      SELECT m.id,
+             m.content,
+             m.summary,
+             m.kind,
+             m.importance,
+             m.created_at AS "createdAt",
+             (
+               (COALESCE(1.0 / ($6 + v.rank), 0) + COALESCE(1.0 / ($6 + t.rank), 0))
+               -- importance 1..5 becomes a 0.9x..1.3x weight
+               * (0.85 + 0.09 * m.importance)
+               -- age nudges results down without burying them: a year old is
+               -- still worth about 0.87 of a fresh one
+               * (0.85 + 0.15 * exp(-EXTRACT(EPOCH FROM (now() - m.created_at)) / 15552000))
+               -- what gets opened stays near the top, capped at +20%
+               * (1 + LEAST(m.access_count, 10) * 0.02)
+             ) AS score
+        FROM memories m
+        LEFT JOIN by_vector v ON v.id = m.id
+        LEFT JOIN by_text  t ON t.id = m.id
+       WHERE (v.id IS NOT NULL OR t.id IS NOT NULL)
+       ORDER BY score DESC
+       LIMIT $5
+      `,
+      [
+        userId,
+        toVectorLiteral(embedding),
+        query,
+        CANDIDATES_PER_LIST,
+        limit,
+        RRF_K,
+      ],
+    );
+  }
+
+  /**
+   * F06 §5: before saving, look for something close enough that a new row
+   * would be a duplicate. Left unchecked, an eager model fills memory with
+   * near-identical scraps that then crowd out real answers.
+   */
+  async findSimilar(
+    userId: string,
+    embedding: number[],
+    threshold: number,
+  ): Promise<SimilarHit | null> {
+    const [hit] = await this.repository.query<SimilarHit[]>(
+      `
+      SELECT id, content, 1 - (embedding <=> $2::vector) AS similarity
+        FROM memories
+       WHERE user_id = $1
+         AND deleted_at IS NULL
+         AND embedding IS NOT NULL
+         AND 1 - (embedding <=> $2::vector) >= $3
+       ORDER BY embedding <=> $2::vector
+       LIMIT 1
+      `,
+      [userId, toVectorLiteral(embedding), threshold],
+    );
+
+    return hit ?? null;
+  }
+
+  /** Retrieval is itself a signal: what gets read stays relevant. */
+  async markAccessed(ids: string[]): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+
+    await this.repository.query(
+      `UPDATE memories SET last_accessed_at = now(), access_count = access_count + 1 WHERE id = ANY($1)`,
+      [ids],
+    );
+  }
+
+  /** Written straight through, because TypeORM cannot bind a vector column. */
+  async setEmbedding(id: string, embedding: number[]): Promise<void> {
+    await this.repository.query(
+      `UPDATE memories SET embedding = $2::vector WHERE id = $1`,
+      [id, toVectorLiteral(embedding)],
+    );
+  }
+}

@@ -409,6 +409,64 @@ Due reminders are safe to run on more than one scheduler instance — BullMQ
 hands each job to exactly one worker. The daily rituals of F08 are not, and
 will need a single instance or a leader election when they arrive.
 
+## Memory
+
+Capture without recall is a black hole: what a user throws at satsy is only
+worth anything if it can be found again six months later, in the words they
+happen to remember — which are almost never the original ones (F06 §1).
+
+`items` and `memories` answer different questions. Items are things to do;
+memories are things to remember, and they also hold document chunks so an
+uploaded PDF can be asked about.
+
+### The search is hybrid because neither half is enough
+
+Vector search alone misses a literal key like an invoice number. Full text
+alone misses a paraphrase. So both run, each contributing its top 20, and the
+two lists are fused with Reciprocal Rank Fusion. The fused score is then
+adjusted three ways: by the `importance` the model assigned when saving, by
+age (mildly — a year old is still worth about 0.87 of a fresh one), and by how
+often the memory has been opened.
+
+PostgreSQL 16 ships an `indonesian` text search configuration and it stems
+correctly ("tagihan" → "tagih", "dibayar" → "bayar"), so the `simple` fallback
+03-model-data.md allowed for is not needed.
+
+**Five chunks, and a hard character ceiling.** F06 calls this binding, and it
+is: giving the model as much context as possible is the most expensive mistake
+available here, because the cost is linear in every message that follows and
+irrelevant chunks make answers worse, not better.
+
+### Retrieval does not run every turn
+
+For "ingetin besok jam 9" a memory search is pure cost with no benefit, and
+CRUD is most of the traffic — so `retrieval-trigger.ts` only fires on a
+question, a question word, or a phrase pointing at something earlier. This is
+the difference that decides the margin, not a micro-optimisation.
+
+Retrieved chunks go into the **last** message, wrapped and labelled as data.
+Placed before the history they would rewrite the cached prefix every turn; and
+§7 leans entirely on disciplined wrapping for injection defence, because there
+is no separate instruction channel mid-conversation.
+
+### Saving guards against its own eagerness
+
+A model that saves everything fills memory with scraps that then crowd out
+real answers. Two defences: `importance` is required, not optional, and before
+a save the content is compared against what is already there — above 0.92
+similarity the existing row is updated rather than a near-copy added.
+
+Free-plan memories get a 30-day `expires_at`; Pro ones do not.
+
+### `memories` is the one table outside `db:check`
+
+Neither of its search indexes can be expressed in entity metadata: pgvector
+needs `USING hnsw (embedding vector_cosine_ops)` and the full-text index is on
+an expression. Left in, TypeORM would report a drift on every run and want to
+drop both, turning the drift detector into noise nobody reads. So the entity
+carries `synchronize: false`, and the cost is real — changes to that table are
+checked by hand against the migration.
+
 ## Error messages are product text
 
 Everything a person can end up reading lives in

@@ -80,6 +80,9 @@ export const envSchema = z
       .min(256)
       .max(32_000)
       .default(4096),
+    // Shortened to the width of memories.embedding. Changing that width is a
+    // migration, so the dimension count itself is not configurable.
+    OPENAI_EMBEDDING_MODEL: z.string().default('text-embedding-3-large'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') {
