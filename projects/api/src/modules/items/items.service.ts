@@ -24,6 +24,7 @@ import type { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
 import { ItemsRepository } from './items.repository.js';
 import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
 import { isValidRecurrence, nextOccurrence } from './recurrence.js';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 
 const DEFAULT_LIMIT = 50;
 const OPEN_STATUSES: ItemStatus[] = ['active', 'snoozed'];
@@ -202,7 +203,7 @@ export class ItemsService {
     const until = new Date(dto.until);
 
     if (until <= now) {
-      throw new BadRequestException('Snooze until a time in the future');
+      throw new BadRequestException(API_ERRORS.snoozeIntoThePast);
     }
 
     // F03 §4.2: the same row fires again later, so the job moves with it and
@@ -254,9 +255,7 @@ export class ItemsService {
     now = new Date(),
   ): Promise<{ affected: number }> {
     if (dto.action === 'priority' && dto.priority === undefined) {
-      throw new BadRequestException(
-        'A priority is required for the priority action',
-      );
+      throw new BadRequestException(API_ERRORS.bulkPriorityMissing);
     }
 
     const owned = await this.items.find(userId, {
@@ -317,7 +316,7 @@ export class ItemsService {
     }
 
     if (!isValidRecurrence(recurrence)) {
-      throw new BadRequestException('Not a valid RRULE');
+      throw new BadRequestException(API_ERRORS.invalidRecurrence);
     }
 
     return recurrence;
@@ -344,13 +343,13 @@ export class ItemsService {
     }
 
     if (!recurrence) {
-      throw new BadRequestException('That time has already passed');
+      throw new BadRequestException(API_ERRORS.dueTimeAlreadyPassed);
     }
 
     const next = nextOccurrence(recurrence, dueAt, now);
 
     if (!next) {
-      throw new BadRequestException('That recurrence has no occurrence left');
+      throw new BadRequestException(API_ERRORS.recurrenceExhausted);
     }
 
     return next;
@@ -369,9 +368,7 @@ export class ItemsService {
     });
 
     if (active >= limit) {
-      throw new ForbiddenException(
-        `The free plan holds ${limit} active reminders. Finish one, or start the 7-day trial.`,
-      );
+      throw new ForbiddenException(API_ERRORS.freeReminderLimit(limit));
     }
   }
 }

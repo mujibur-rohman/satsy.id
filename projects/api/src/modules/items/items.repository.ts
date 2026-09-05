@@ -19,6 +19,10 @@ export class ItemsRepository extends ScopedRepository<Item> {
     super(repository);
   }
 
+  protected override get resourceLabel(): string {
+    return 'Item';
+  }
+
   /**
    * Reminders that came due and were never delivered, across every account.
    *

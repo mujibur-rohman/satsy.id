@@ -10,6 +10,10 @@ export class MessagesRepository extends ScopedRepository<Message> {
     super(repository);
   }
 
+  protected override get resourceLabel(): string {
+    return 'Pesan';
+  }
+
   /**
    * True when this exact channel message has already been stored. WAHA retries
    * failed webhooks and Telegram can redeliver an update after a restart, so

@@ -9,6 +9,7 @@ import type { AuthenticatedRequest } from '../authenticated-request.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import { SESSION_COOKIE, SessionService } from '../session.service.js';
 import { UsersRepository } from '../../users/users.repository.js';
+import { API_ERRORS } from '../../../common/copy/api-errors.copy.js';
 
 /**
  * Registered globally, so every route is private unless it says `@Public()`.
@@ -40,14 +41,14 @@ export class SessionGuard implements CanActivate {
     const token = request.cookies?.[SESSION_COOKIE] as string | undefined;
 
     if (!token) {
-      throw new UnauthorizedException('Sign in to continue');
+      throw new UnauthorizedException(API_ERRORS.signInRequired);
     }
 
     const user = await this.users.findById(this.sessions.readUserId(token));
 
     if (!user) {
       // Valid signature, account gone. Same answer as no cookie at all.
-      throw new UnauthorizedException('Sign in to continue');
+      throw new UnauthorizedException(API_ERRORS.signInRequired);
     }
 
     request.user = user;

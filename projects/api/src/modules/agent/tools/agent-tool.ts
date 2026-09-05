@@ -6,6 +6,15 @@ export interface ToolContext {
   now: Date;
 }
 
+/**
+ * The ordered tool list, injected as one dependency.
+ *
+ * A token rather than seven constructor arguments, because the order is the
+ * thing that matters: it is part of the cached prompt prefix, so it is
+ * declared once, in a fixed array, where it can be seen.
+ */
+export const AGENT_TOOLS = Symbol('AGENT_TOOLS');
+
 export interface AgentTool {
   readonly definition: ToolDefinition;
   /**

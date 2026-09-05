@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions, Response } from 'express';
 import type { AppConfig, SessionConfig } from '../../config/configuration.js';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 
 export const SESSION_COOKIE = 'satsy_session';
 
@@ -76,11 +77,11 @@ export class SessionService {
     try {
       claims = this.jwt.verify<SessionClaims>(token);
     } catch {
-      throw new UnauthorizedException('Session expired or invalid');
+      throw new UnauthorizedException(API_ERRORS.sessionInvalid);
     }
 
     if (claims.typ !== SESSION_TOKEN_TYPE || !claims.sub) {
-      throw new UnauthorizedException('Session expired or invalid');
+      throw new UnauthorizedException(API_ERRORS.sessionInvalid);
     }
 
     return claims.sub;
@@ -107,11 +108,11 @@ export class SessionService {
     try {
       claims = this.jwt.verify<StateClaims>(state);
     } catch {
-      throw new UnauthorizedException('Sign-in attempt expired, start again');
+      throw new UnauthorizedException(API_ERRORS.signInAttemptExpired);
     }
 
     if (claims.typ !== STATE_TOKEN_TYPE) {
-      throw new UnauthorizedException('Sign-in attempt expired, start again');
+      throw new UnauthorizedException(API_ERRORS.signInAttemptExpired);
     }
 
     return claims;

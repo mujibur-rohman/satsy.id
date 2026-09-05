@@ -1,0 +1,369 @@
+import { randomUUID } from 'node:crypto';
+import { ConfigModule } from '@nestjs/config';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+import { configuration } from '../src/config/configuration.js';
+import { validateEnv } from '../src/config/env.validation.js';
+import { Item, User } from '../src/database/entities/index.js';
+import { DatabaseModule } from '../src/database/database.module.js';
+import { AgentModule } from '../src/modules/agent/agent.module.js';
+import {
+  AGENT_TOOLS,
+  type AgentTool,
+} from '../src/modules/agent/tools/agent-tool.js';
+import { ItemsService } from '../src/modules/items/items.service.js';
+
+const HOUR = 60 * 60 * 1000;
+
+/**
+ * The tools against the real database. What the model does with the result is
+ * its business; what the tool returns has to be right regardless.
+ */
+describe('Agent tools (e2e)', () => {
+  let moduleRef: TestingModule;
+  let tools: Map<string, AgentTool>;
+  let items: ItemsService;
+  let dataSource: DataSource;
+  let user: User;
+
+  const run = (name: string, args: Record<string, unknown>) => {
+    const tool = tools.get(name);
+
+    if (!tool) {
+      throw new Error(`No tool named ${name}`);
+    }
+
+    return tool
+      .run(args, { user, now: new Date() })
+      .then(JSON.parse) as Promise<Record<string, never>>;
+  };
+
+  const soon = (offset = HOUR) => new Date(Date.now() + offset).toISOString();
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          load: [configuration],
+          validate: validateEnv,
+          envFilePath: ['.env.local', '.env'],
+        }),
+        DatabaseModule,
+        AgentModule,
+      ],
+    }).compile();
+
+    items = moduleRef.get(ItemsService);
+    dataSource = moduleRef.get(DataSource);
+    tools = new Map(
+      moduleRef
+        .get<AgentTool[]>(AGENT_TOOLS)
+        .map((tool) => [tool.definition.name, tool]),
+    );
+  });
+
+  beforeEach(async () => {
+    const users = dataSource.getRepository(User);
+    user = await users.save(
+      users.create({
+        googleSub: `test-${randomUUID()}`,
+        email: 'rina@example.test',
+        displayName: 'Rina',
+        timezone: 'Asia/Jakarta',
+      }),
+    );
+  });
+
+  afterEach(async () => {
+    await dataSource.getRepository(User).delete(user.id);
+  });
+
+  afterAll(async () => {
+    await moduleRef.close();
+  });
+
+  it('exposes every tool exactly once, in a fixed order', () => {
+    const names = moduleRef
+      .get<AgentTool[]>(AGENT_TOOLS)
+      .map((tool) => tool.definition.name);
+
+    expect(names).toEqual([
+      'create_item',
+      'search_items',
+      'complete_item',
+      'snooze_item',
+      'update_item',
+      'delete_item',
+      'get_agenda',
+    ]);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  /** Structured outputs need `strict` with a complete `required` list (04 §5). */
+  it('declares every parameter as required and forbids extras', () => {
+    for (const tool of moduleRef.get<AgentTool[]>(AGENT_TOOLS)) {
+      const parameters = tool.definition.parameters as {
+        required?: string[];
+        properties?: Record<string, unknown>;
+        additionalProperties?: boolean;
+      };
+
+      expect(tool.definition.strict).toBe(true);
+      expect(parameters.additionalProperties).toBe(false);
+      expect([...(parameters.required ?? [])].sort()).toEqual(
+        Object.keys(parameters.properties ?? {}).sort(),
+      );
+    }
+  });
+
+  describe('create_item', () => {
+    it('files a reminder and reports it back in the user own timezone', async () => {
+      const result = await run('create_item', {
+        kind: 'reminder',
+        title: 'bayar listrik',
+        due_at: soon(),
+        tags: [],
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        kind: 'reminder',
+        title: 'bayar listrik',
+      });
+      expect(result.due_at).toMatch(/\+07:00$/);
+    });
+
+    /** §5: a refused tool explains itself instead of throwing. */
+    it('explains the free-plan limit rather than failing the turn', async () => {
+      for (let index = 0; index < 10; index += 1) {
+        await run('create_item', {
+          kind: 'reminder',
+          title: `r${index}`,
+          due_at: soon(),
+          tags: [],
+        });
+      }
+
+      const result = await run('create_item', {
+        kind: 'reminder',
+        title: 'satu lagi',
+        due_at: soon(),
+        tags: [],
+      });
+
+      expect(result).toMatchObject({ ok: false });
+      expect(String(result.reason)).toContain('trial');
+    });
+
+    it('explains a time already gone', async () => {
+      const result = await run('create_item', {
+        kind: 'reminder',
+        title: 'kemarin',
+        due_at: new Date(Date.now() - HOUR).toISOString(),
+        tags: [],
+      });
+
+      expect(result).toMatchObject({ ok: false });
+      expect(String(result.reason)).toContain('sudah');
+    });
+  });
+
+  describe('search_items', () => {
+    beforeEach(async () => {
+      await items.create(user, {
+        kind: 'task',
+        title: 'revisi proposal klien A',
+      });
+      await items.create(user, {
+        kind: 'task',
+        title: 'kirim proposal klien B',
+      });
+      await items.create(user, { kind: 'note', title: 'ide kampanye' });
+    });
+
+    /**
+     * F04 §5: "proposal udah kelar" with two matching tasks must produce a
+     * question, not two completions. That is only possible if the search shows
+     * both — so this is the tool result the rule rests on.
+     */
+    it('returns both matches so an ambiguous reference can be asked about', async () => {
+      const result = await run('search_items', {
+        query: 'proposal',
+        kind: null,
+        status: null,
+      });
+
+      expect(result.total).toBe(2);
+      expect(
+        (result.items as { title: string }[]).map((item) => item.title).sort(),
+      ).toEqual(['kirim proposal klien B', 'revisi proposal klien A']);
+    });
+
+    it('reports how old a task is, because the number does the work', async () => {
+      const tasks = await run('search_items', {
+        query: 'revisi',
+        kind: null,
+        status: null,
+      });
+      expect((tasks.items as { stale_days: number }[])[0].stale_days).toBe(0);
+
+      // A note has no staleness to report, so the field is simply absent.
+      const notes = await run('search_items', {
+        query: 'ide',
+        kind: null,
+        status: null,
+      });
+      expect(
+        (notes.items as { stale_days?: number }[])[0].stale_days,
+      ).toBeUndefined();
+    });
+
+    it('caps the list at seven and says it was cut', async () => {
+      for (let index = 0; index < 10; index += 1) {
+        await items.create(user, { kind: 'task', title: `tugas ${index}` });
+      }
+
+      const result = await run('search_items', {
+        query: null,
+        kind: 'task',
+        status: null,
+      });
+
+      expect(result.items).toHaveLength(7);
+      expect(result.truncated).toBe(true);
+    });
+  });
+
+  describe('complete_item and snooze_item', () => {
+    it('completes by id', async () => {
+      const item = await items.create(user, {
+        kind: 'task',
+        title: 'kirim invoice',
+      });
+
+      const result = await run('complete_item', { id: item.id });
+
+      expect(result).toMatchObject({ ok: true, status: 'done' });
+    });
+
+    it('snoozes by a relative duration', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'nanti',
+        due_at: soon(),
+        dueAt: soon(),
+      } as never);
+
+      const result = await run('snooze_item', {
+        id: item.id,
+        minutes: 60,
+        until: null,
+      });
+
+      expect(result).toMatchObject({ ok: true, status: 'snoozed' });
+    });
+
+    it('prefers an explicit time over a duration', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'jumat',
+        dueAt: soon(),
+      } as never);
+      const until = new Date(Date.now() + 3 * 24 * HOUR).toISOString();
+
+      await run('snooze_item', { id: item.id, minutes: 60, until });
+
+      const after = await dataSource
+        .getRepository(Item)
+        .findOneByOrFail({ id: item.id });
+      expect(after.snoozedUntil?.toISOString()).toBe(until);
+    });
+
+    it('refuses a snooze with neither', async () => {
+      const item = await items.create(user, { kind: 'task', title: 'x' });
+
+      expect(
+        await run('snooze_item', { id: item.id, minutes: null, until: null }),
+      ).toMatchObject({
+        ok: false,
+      });
+    });
+
+    /** Ownership: another account's item is missing, not forbidden. */
+    it('reports another account item as not found', async () => {
+      const users = dataSource.getRepository(User);
+      const other = await users.save(
+        users.create({
+          googleSub: `test-${randomUUID()}`,
+          email: 'dimas@example.test',
+        }),
+      );
+      const theirs = await items.create(other, {
+        kind: 'task',
+        title: 'punya dimas',
+      });
+
+      const result = await run('complete_item', { id: theirs.id });
+
+      expect(result).toMatchObject({ ok: false });
+      expect(String(result.reason)).toContain('tidak ditemukan');
+
+      await users.delete(other.id);
+    });
+  });
+
+  describe('update_item and delete_item', () => {
+    it('turns a note into a task', async () => {
+      const item = await items.create(user, { kind: 'note', title: 'ide' });
+
+      const result = await run('update_item', {
+        id: item.id,
+        kind: 'task',
+        priority: 2,
+        title: null,
+        body: null,
+        due_at: null,
+      });
+
+      expect(result).toMatchObject({ ok: true, kind: 'task', priority: 2 });
+    });
+
+    it('soft deletes, leaving the row for an undo', async () => {
+      const item = await items.create(user, { kind: 'task', title: 'salah' });
+
+      expect(await run('delete_item', { id: item.id })).toMatchObject({
+        ok: true,
+      });
+
+      const [row] = await dataSource.query<{ deleted_at: Date | null }[]>(
+        'SELECT deleted_at FROM items WHERE id = $1',
+        [item.id],
+      );
+      expect(row.deleted_at).not.toBeNull();
+    });
+  });
+
+  describe('get_agenda', () => {
+    it('separates what is scheduled from what is merely open', async () => {
+      await items.create(user, {
+        kind: 'reminder',
+        title: 'meeting',
+        dueAt: soon(2 * HOUR),
+      } as never);
+      await items.create(user, { kind: 'task', title: 'revisi proposal' });
+
+      const result = await run('get_agenda', {
+        from: new Date(Date.now() - HOUR).toISOString(),
+        to: new Date(Date.now() + 24 * HOUR).toISOString(),
+      });
+
+      expect(
+        (result.scheduled as { title: string }[]).map((item) => item.title),
+      ).toEqual(['meeting']);
+      expect(
+        (result.open_tasks as { title: string }[]).map((item) => item.title),
+      ).toEqual(['revisi proposal']);
+    });
+  });
+});

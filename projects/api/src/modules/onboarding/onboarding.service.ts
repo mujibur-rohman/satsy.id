@@ -19,6 +19,7 @@ import {
 } from '../users/plan.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { UsersRepository } from '../users/users.repository.js';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import type {
   ChannelSelectionDto,
   ChooseChannelsDto,
@@ -75,9 +76,7 @@ export class OnboardingService {
       // F11 §2: one trial per Google account, and deleting the account does
       // not give it back.
       if (!canStartTrial(user)) {
-        throw new ConflictException(
-          'The 7-day trial has already been used on this account',
-        );
+        throw new ConflictException(API_ERRORS.trialAlreadyUsed);
       }
 
       await this.users.startTrial(user.id, trialExpiryFrom());
@@ -122,15 +121,11 @@ export class OnboardingService {
     // F01 §5: satsy lives inside a chat, so an account with no channel is an
     // account that cannot be used at all.
     if (wanted.size === 0) {
-      throw new BadRequestException(
-        'Pick at least one channel — satsy lives inside a chat',
-      );
+      throw new BadRequestException(API_ERRORS.pickAtLeastOneChannel);
     }
 
     if (wanted.has('whatsapp') && !canUseWhatsApp(user)) {
-      throw new ForbiddenException(
-        'WhatsApp is available on Pro and during the trial',
-      );
+      throw new ForbiddenException(API_ERRORS.whatsappNeedsPro);
     }
 
     const telegram = wanted.has('telegram')

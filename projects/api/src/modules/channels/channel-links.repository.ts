@@ -13,6 +13,10 @@ export class ChannelLinksRepository extends ScopedRepository<ChannelLink> {
     super(repository);
   }
 
+  protected override get resourceLabel(): string {
+    return 'Kanal';
+  }
+
   /**
    * The one lookup that cannot be scoped by owner: a message arriving from
    * Telegram or WhatsApp carries a channel identity and nothing else, and

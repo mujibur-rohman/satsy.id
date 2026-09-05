@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { OAuth2Client } from 'google-auth-library';
 import type { GoogleConfig } from '../../config/configuration.js';
 import type { GoogleProfile } from '../users/users.repository.js';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 
 /**
  * The only part of the system that talks to Google. Wraps the official client
@@ -64,11 +65,11 @@ export class GoogleOAuthService {
       idToken = tokens.id_token;
     } catch (error) {
       this.logger.warn(`Code exchange rejected by Google: ${String(error)}`);
-      throw new UnauthorizedException('Google sign-in failed');
+      throw new UnauthorizedException(API_ERRORS.googleSignInFailed);
     }
 
     if (!idToken) {
-      throw new UnauthorizedException('Google sign-in failed');
+      throw new UnauthorizedException(API_ERRORS.googleSignInFailed);
     }
 
     const ticket = await client.verifyIdToken({
@@ -78,15 +79,13 @@ export class GoogleOAuthService {
     const payload = ticket.getPayload();
 
     if (!payload?.sub || !payload.email) {
-      throw new UnauthorizedException('Google sign-in failed');
+      throw new UnauthorizedException(API_ERRORS.googleSignInFailed);
     }
 
     // An unverified address would make `users.email` a claim rather than a
     // fact — and it is the fallback channel when WhatsApp goes down (F01 §4.8).
     if (!payload.email_verified) {
-      throw new UnauthorizedException(
-        'Your Google email address is not verified',
-      );
+      throw new UnauthorizedException(API_ERRORS.googleEmailUnverified);
     }
 
     return {
@@ -98,9 +97,7 @@ export class GoogleOAuthService {
 
   private require(): OAuth2Client {
     if (!this.client) {
-      throw new ServiceUnavailableException(
-        'Google sign-in is not configured on this server',
-      );
+      throw new ServiceUnavailableException(API_ERRORS.googleNotConfigured);
     }
 
     return this.client;

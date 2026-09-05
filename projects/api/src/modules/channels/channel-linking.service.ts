@@ -15,6 +15,7 @@ import { ChannelLink, type User } from '../../database/entities/index.js';
 import { canUseWhatsApp } from '../users/plan.js';
 import { ChannelLinkCodesRepository } from './channel-link-codes.repository.js';
 import { ChannelLinksRepository } from './channel-links.repository.js';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import {
   TELEGRAM_CODE_TTL_MINUTES,
   WHATSAPP_CODE_TTL_MINUTES,
@@ -67,9 +68,7 @@ export class ChannelLinkingService {
     const bot = this.config.telegramBotUsername;
 
     if (!bot) {
-      throw new ServiceUnavailableException(
-        'Telegram linking is not configured on this server',
-      );
+      throw new ServiceUnavailableException(API_ERRORS.telegramNotConfigured);
     }
 
     const expiresAt = expiryFromNow(TELEGRAM_CODE_TTL_MINUTES);
@@ -90,18 +89,14 @@ export class ChannelLinkingService {
    */
   async offerWhatsApp(user: User): Promise<WhatsAppLinkOffer> {
     if (!canUseWhatsApp(user)) {
-      throw new ForbiddenException(
-        'WhatsApp is available on Pro and during the trial',
-      );
+      throw new ForbiddenException(API_ERRORS.whatsappNeedsPro);
     }
 
     const phoneNumber = this.config.whatsappPoolNumber;
 
     if (!phoneNumber) {
       // F01 §7: never hand out a code that will not work.
-      throw new ServiceUnavailableException(
-        'No WhatsApp number is available right now, try again shortly',
-      );
+      throw new ServiceUnavailableException(API_ERRORS.noWhatsappNumber);
     }
 
     const expiresAt = expiryFromNow(WHATSAPP_CODE_TTL_MINUTES);
@@ -126,18 +121,14 @@ export class ChannelLinkingService {
     const { code, channel, channelUserId } = request;
 
     if (!code || !channelUserId) {
-      throw new BadRequestException(
-        'Link code and channel identity are both required',
-      );
+      throw new BadRequestException(API_ERRORS.linkRequestIncomplete);
     }
 
     return this.dataSource.transaction(async (manager) => {
       const spent = await this.codes.spend(manager, code, channel);
 
       if (!spent) {
-        throw new NotFoundException(
-          'That link code is not valid any more — ask for a new one',
-        );
+        throw new NotFoundException(API_ERRORS.linkCodeSpent);
       }
 
       const repository = manager.getRepository(ChannelLink);
@@ -150,7 +141,7 @@ export class ChannelLinkingService {
         // the spend back, so the other account is untouched and this user's
         // code is not burned on someone else's mistake.
         throw new ConflictException(
-          `That ${channel} account is already linked to another satsy account`,
+          API_ERRORS.channelTakenByAnotherAccount(channel),
         );
       }
 

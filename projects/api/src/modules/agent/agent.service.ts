@@ -1,9 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AgentConfig } from '../../config/configuration.js';
 import type { User, UserPreference } from '../../database/entities/index.js';
-import { CreateItemTool } from './tools/create-item.tool.js';
-import type { AgentTool } from './tools/agent-tool.js';
+import { AGENT_TOOLS, type AgentTool } from './tools/agent-tool.js';
 import { routeFor } from './model-router.js';
 import { developerInstructions, turnMessage, userProfile } from './prompt.js';
 import {
@@ -48,20 +47,14 @@ export interface AgentReply {
 export class AgentService {
   private readonly logger = new Logger(AgentService.name);
   private readonly config: AgentConfig;
-  private readonly tools: AgentTool[];
   private readonly definitions: ToolDefinition[];
 
   constructor(
     private readonly client: ResponsesClient,
-    createItem: CreateItemTool,
+    @Inject(AGENT_TOOLS) private readonly tools: AgentTool[],
     config: ConfigService,
   ) {
     this.config = config.getOrThrow<AgentConfig>('agent');
-
-    // A fixed array, never Object.keys() or a Set: tool order is part of the
-    // cached prefix, and an order that varies between processes invalidates
-    // the cache at random (§3).
-    this.tools = [createItem];
     this.definitions = this.tools.map((tool) => tool.definition);
   }
 

@@ -23,7 +23,7 @@ Terakhir diperbarui: 2026-09-04
 | F01 | Onboarding & Penautan Kanal | 1 | [F01](features/F01-onboarding-dan-kanal.md) · alur Telegram jalan ujung ke ujung, WhatsApp belum |
 | F02 | Smart Capture | 1 | [F02](features/F02-smart-capture.md) · teks jalan lewat `create_item`, media belum |
 | F03 | Pengingat | 1 | [F03](features/F03-pengingat.md) · penjadwal jalan, parsing waktu belum |
-| F04 | Tugas | 1 | [F04](features/F04-tugas.md) · CRUD jalan, deteksi mandek belum |
+| F04 | Tugas | 1 | [F04](features/F04-tugas.md) · CRUD & bahasa alami jalan, deteksi mandek belum |
 | F05 | Kalender & Acara | 2 | [F05](features/F05-kalender-acara.md) |
 | F06 | Memori & Pencarian | 1 | [F06](features/F06-memori-dan-pencarian.md) |
 | F07 | Brankas Dokumen & Data Penting | 2 | [F07](features/F07-brankas-dokumen.md) |
@@ -48,4 +48,4 @@ Dokumen ini adalah **rancangan**. Implementasi baru dimulai di `projects/api` �
 sejauh ini fondasi database, lapisan kepemilikan, autentikasi, dan sisi API
 dari F01, CRUD item, dan adapter Telegram. Belum ada fitur yang selesai utuh —
 F01 menunggu pool nomor WhatsApp ([F12](features/F12-ketahanan-kanal-whatsapp.md)),
-dan agent baru punya satu tool. Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.
+dan agent belum punya tool memori maupun preferensi. Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.

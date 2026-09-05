@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 import type { AgentConfig } from '../../config/configuration.js';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import {
   ResponsesClient,
   type FunctionCallInput,
@@ -38,9 +39,7 @@ export class OpenAiResponsesClient extends ResponsesClient {
 
   async create(request: ResponseRequest): Promise<ResponseResult> {
     if (!this.client) {
-      throw new ServiceUnavailableException(
-        'The agent is not configured on this server',
-      );
+      throw new ServiceUnavailableException(API_ERRORS.agentNotConfigured);
     }
 
     const response = await this.client.responses.create({

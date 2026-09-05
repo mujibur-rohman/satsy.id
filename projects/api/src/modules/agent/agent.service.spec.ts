@@ -8,7 +8,7 @@ import {
   type ResponseRequest,
   type ResponseResult,
 } from './responses-client.js';
-import type { CreateItemTool } from './tools/create-item.tool.js';
+import type { AgentTool } from './tools/agent-tool.js';
 
 const config: AgentConfig = {
   apiKey: 'test',
@@ -65,6 +65,25 @@ const toolCall = (id: string, args: unknown) => ({
   arguments: JSON.stringify(args),
 });
 
+const stubTool = (
+  name: string,
+  calls: { name: string; args: Record<string, unknown> }[],
+  run: (args: Record<string, unknown>) => Promise<string>,
+): AgentTool => ({
+  definition: {
+    type: 'function',
+    name,
+    description: '',
+    strict: true,
+    parameters: {},
+  },
+  run: async (args) => {
+    calls.push({ name, args });
+
+    return run(args);
+  },
+});
+
 const build = (
   script: Partial<ResponseResult>[],
   run: (args: Record<string, unknown>) => Promise<string> = async () =>
@@ -72,30 +91,19 @@ const build = (
 ): {
   agent: AgentService;
   client: ScriptedClient;
-  calls: Record<string, unknown>[];
+  invocations: { name: string; args: Record<string, unknown> }[];
 } => {
   const client = new ScriptedClient(script);
-  const calls: Record<string, unknown>[] = [];
-  const tool = {
-    definition: {
-      type: 'function',
-      name: 'create_item',
-      description: '',
-      strict: true,
-      parameters: {},
-    },
-    run: async (args: Record<string, unknown>) => {
-      calls.push(args);
+  const invocations: { name: string; args: Record<string, unknown> }[] = [];
+  const tools = ['create_item', 'search_items', 'complete_item'].map((name) =>
+    stubTool(name, invocations, run),
+  );
 
-      return run(args);
-    },
-  } as unknown as CreateItemTool;
-
-  const agent = new AgentService(client, tool, {
+  const agent = new AgentService(client, tools, {
     getOrThrow: () => config,
   } as unknown as ConfigService);
 
-  return { agent, client, calls };
+  return { agent, client, invocations };
 };
 
 const ask = (
@@ -210,14 +218,17 @@ describe('AgentService', () => {
 
   describe('the tool loop', () => {
     it('runs the tool, feeds the result back, and answers', async () => {
-      const { agent, client, calls } = build([
+      const { agent, client, invocations } = build([
         { toolCalls: [toolCall('c1', { kind: 'reminder', title: 'meeting' })] },
         { text: 'Oke, besok jam 9 aku ingetin meeting.' },
       ]);
 
       const reply = await ask(agent, 'ingetin besok jam 9 meeting');
 
-      expect(calls[0]).toMatchObject({ kind: 'reminder', title: 'meeting' });
+      expect(invocations[0]).toMatchObject({
+        name: 'create_item',
+        args: { kind: 'reminder', title: 'meeting' },
+      });
       expect(reply.text).toBe('Oke, besok jam 9 aku ingetin meeting.');
       expect(reply.toolCalls).toBe(1);
 
@@ -234,7 +245,7 @@ describe('AgentService', () => {
     });
 
     it('runs parallel calls together and returns every result', async () => {
-      const { agent, client, calls } = build([
+      const { agent, client, invocations } = build([
         {
           toolCalls: [
             toolCall('c1', { kind: 'reminder', title: 'a' }),
@@ -246,7 +257,7 @@ describe('AgentService', () => {
 
       await ask(agent, 'ingetin a dan catat b');
 
-      expect(calls).toHaveLength(2);
+      expect(invocations).toHaveLength(2);
       const outputs = client.requests[1].input.filter(
         (item) => (item as { type?: string }).type === 'function_call_output',
       );

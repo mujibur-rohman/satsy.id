@@ -10,6 +10,7 @@ import {
   type SelectQueryBuilder,
 } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity.js';
+import { API_ERRORS } from '../common/copy/api-errors.copy.js';
 
 /** Every table except `users` itself belongs to exactly one account. */
 export interface UserOwned extends ObjectLiteral {
@@ -38,7 +39,11 @@ export interface UserOwned extends ObjectLiteral {
 export abstract class ScopedRepository<T extends UserOwned> {
   protected constructor(protected readonly repository: Repository<T>) {}
 
-  protected get entityName(): string {
+  /**
+   * What this resource is called when a person is told it is missing.
+   * Subclasses override it; the entity name is only a fallback.
+   */
+  protected get resourceLabel(): string {
     return this.repository.metadata.name;
   }
 
@@ -112,7 +117,7 @@ export abstract class ScopedRepository<T extends UserOwned> {
     const found = await this.findOne(userId, where, options);
 
     if (!found) {
-      throw new NotFoundException(`${this.entityName} not found`);
+      throw new NotFoundException(API_ERRORS.notFound(this.resourceLabel));
     }
 
     return found;
@@ -153,7 +158,7 @@ export abstract class ScopedRepository<T extends UserOwned> {
     );
 
     if (!result.affected) {
-      throw new NotFoundException(`${this.entityName} not found`);
+      throw new NotFoundException(API_ERRORS.notFound(this.resourceLabel));
     }
   }
 
@@ -163,7 +168,7 @@ export abstract class ScopedRepository<T extends UserOwned> {
     );
 
     if (!result.affected) {
-      throw new NotFoundException(`${this.entityName} not found`);
+      throw new NotFoundException(API_ERRORS.notFound(this.resourceLabel));
     }
   }
 
@@ -178,7 +183,7 @@ export abstract class ScopedRepository<T extends UserOwned> {
     );
 
     if (!result.affected) {
-      throw new NotFoundException(`${this.entityName} not found`);
+      throw new NotFoundException(API_ERRORS.notFound(this.resourceLabel));
     }
   }
 

@@ -409,6 +409,17 @@ Due reminders are safe to run on more than one scheduler instance — BullMQ
 hands each job to exactly one worker. The daily rituals of F08 are not, and
 will need a single instance or a leader election when they arrive.
 
+## Error messages are product text
+
+Everything a person can end up reading lives in
+`src/common/copy/api-errors.copy.ts`, in Indonesian. The dashboard shows these
+verbatim, and the agent hands them to the model, which passes them on to
+someone chatting in Indonesian — so an English message would reach a user
+either way. Code, comments and log lines stay in English.
+
+The one deliberate exception is the catch-all 404 for unknown routes: that one
+addresses an API client, not a user.
+
 ## Adding a module
 
 ```bash
