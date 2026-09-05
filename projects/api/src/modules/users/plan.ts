@@ -2,6 +2,9 @@ import type { User } from '../../database/entities/index.js';
 
 export const TRIAL_DAYS = 7;
 
+/** F11 §2. Free is 10 active reminders; Pro and trial are not capped. */
+export const FREE_ACTIVE_REMINDERS = 10;
+
 /** F11 §2. A trial carries the full Pro feature set, WhatsApp included. */
 export function isProActive(
   user: Pick<User, 'plan' | 'planExpiresAt'>,
@@ -35,4 +38,18 @@ export function canStartTrial(user: Pick<User, 'trialUsedAt'>): boolean {
 
 export function trialExpiryFrom(now = new Date()): Date {
   return new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+}
+
+/**
+ * How many active reminders the plan allows, or null for no cap.
+ *
+ * A user who drops back to free keeps the reminders they already have — F03 §7
+ * caps creation, not existing rows. Deleting somebody's reminders because
+ * their trial ended would be the product breaking a promise it already made.
+ */
+export function activeReminderLimit(
+  user: Pick<User, 'plan' | 'planExpiresAt'>,
+  now = new Date(),
+): number | null {
+  return isProActive(user, now) ? null : FREE_ACTIVE_REMINDERS;
 }

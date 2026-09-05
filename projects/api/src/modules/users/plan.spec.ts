@@ -1,4 +1,5 @@
 import {
+  activeReminderLimit,
   canStartTrial,
   canUseWhatsApp,
   isProActive,
@@ -37,6 +38,24 @@ describe('plan rules', () => {
   it('allows the trial once and never again', () => {
     expect(canStartTrial({ trialUsedAt: null })).toBe(true);
     expect(canStartTrial({ trialUsedAt: yesterday })).toBe(false);
+  });
+
+  it('caps reminders on free and uncaps them on Pro', () => {
+    expect(
+      activeReminderLimit({ plan: 'free', planExpiresAt: null }, now),
+    ).toBe(10);
+    expect(
+      activeReminderLimit({ plan: 'trial', planExpiresAt: inAWeek }, now),
+    ).toBeNull();
+    expect(
+      activeReminderLimit({ plan: 'pro', planExpiresAt: null }, now),
+    ).toBeNull();
+  });
+
+  it('caps a lapsed trial again', () => {
+    expect(
+      activeReminderLimit({ plan: 'trial', planExpiresAt: yesterday }, now),
+    ).toBe(10);
   });
 
   it('ends the trial seven days out', () => {

@@ -1,0 +1,492 @@
+import { randomUUID } from 'node:crypto';
+import { INestApplication } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import type { App } from 'supertest/types';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
+import { Item, User } from '../src/database/entities/index.js';
+import {
+  SESSION_COOKIE,
+  SessionService,
+} from '../src/modules/auth/session.service.js';
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+describe('Items (e2e)', () => {
+  let moduleFixture: TestingModule;
+  let app: INestApplication<App>;
+  let dataSource: DataSource;
+  let sessions: SessionService;
+  let rina: User;
+  let dimas: User;
+  let auth: string;
+
+  const api = () => request(app.getHttpServer());
+  const soon = (offset = HOUR) => new Date(Date.now() + offset).toISOString();
+
+  const newUser = async (
+    name: string,
+    patch: Partial<User> = {},
+  ): Promise<User> => {
+    const users = dataSource.getRepository(User);
+
+    return users.save(
+      users.create({
+        googleSub: `test-${randomUUID()}`,
+        email: `${name}@example.test`,
+        ...patch,
+      }),
+    );
+  };
+
+  // Not async: the supertest Test object has to come back unwrapped so
+  // `.expect()` still chains off it.
+  const create = (body: Record<string, unknown>, cookie = auth) =>
+    api().post('/api/v1/items').set('Cookie', cookie).send(body);
+
+  beforeAll(async () => {
+    moduleFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleFixture.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    dataSource = moduleFixture.get(DataSource);
+    sessions = moduleFixture.get(SessionService);
+  });
+
+  beforeEach(async () => {
+    rina = await newUser('rina');
+    dimas = await newUser('dimas');
+    auth = `${SESSION_COOKIE}=${sessions.mintToken(rina.id)}`;
+  });
+
+  afterEach(async () => {
+    await dataSource.getRepository(User).delete([rina.id, dimas.id]);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('creating', () => {
+    it('creates a task with no time at all', async () => {
+      const response = await create({
+        kind: 'task',
+        title: 'revisi proposal klien A',
+      }).expect(201);
+
+      expect(response.body).toMatchObject({
+        kind: 'task',
+        status: 'active',
+        title: 'revisi proposal klien A',
+        dueAt: null,
+        createdBy: 'ai',
+      });
+    });
+
+    /** F03 §7: a reminder for a moment already gone can never fire. */
+    it('refuses a reminder whose time has passed', async () => {
+      await create({
+        kind: 'reminder',
+        title: 'lewat',
+        dueAt: soon(-HOUR),
+      }).expect(400);
+    });
+
+    it('accepts a note dated in the past', async () => {
+      await create({
+        kind: 'note',
+        title: 'catatan lama',
+        dueAt: soon(-DAY),
+      }).expect(201);
+    });
+
+    /** Same rule, recurring: move to the next occurrence instead of refusing. */
+    it('shifts a recurring reminder to its next occurrence', async () => {
+      const response = await create({
+        kind: 'reminder',
+        title: 'bayar kos',
+        dueAt: soon(-2 * DAY),
+        recurrence: 'FREQ=DAILY',
+      }).expect(201);
+
+      expect(Date.parse(response.body.dueAt)).toBeGreaterThan(Date.now());
+    });
+
+    it('rejects a recurrence it cannot parse', async () => {
+      await create({
+        kind: 'reminder',
+        title: 'tiap senin',
+        dueAt: soon(),
+        recurrence: 'every monday please',
+      }).expect(400);
+    });
+
+    it('rejects a field that is not part of the contract', async () => {
+      await create({ kind: 'task', title: 'x', userId: dimas.id }).expect(400);
+    });
+  });
+
+  describe('the free plan reminder limit', () => {
+    it('stops at ten active reminders and points at the trial', async () => {
+      for (let index = 0; index < 10; index += 1) {
+        await create({
+          kind: 'reminder',
+          title: `r${index}`,
+          dueAt: soon(),
+        }).expect(201);
+      }
+
+      const response = await create({
+        kind: 'reminder',
+        title: 'r10',
+        dueAt: soon(),
+      }).expect(403);
+      expect(response.body.message).toContain('trial');
+    });
+
+    it('does not count tasks or notes against it', async () => {
+      for (let index = 0; index < 12; index += 1) {
+        await create({ kind: 'task', title: `t${index}` }).expect(201);
+      }
+    });
+
+    it('does not cap a trial', async () => {
+      const pro = await newUser('pro', {
+        plan: 'trial',
+        planExpiresAt: new Date(Date.now() + 7 * DAY),
+      });
+      const proAuth = `${SESSION_COOKIE}=${sessions.mintToken(pro.id)}`;
+
+      for (let index = 0; index < 11; index += 1) {
+        await create(
+          { kind: 'reminder', title: `r${index}`, dueAt: soon() },
+          proAuth,
+        ).expect(201);
+      }
+
+      await dataSource.getRepository(User).delete(pro.id);
+    });
+  });
+
+  describe('listing', () => {
+    beforeEach(async () => {
+      await create({ kind: 'task', title: 'undated task', tags: ['kerja'] });
+      await create({
+        kind: 'reminder',
+        title: 'bayar listrik',
+        dueAt: soon(2 * HOUR),
+      });
+      await create({
+        kind: 'reminder',
+        title: 'bayar air',
+        dueAt: soon(HOUR),
+        tags: ['rumah'],
+      });
+    });
+
+    it('puts dated items first, in the order they come due', async () => {
+      const response = await api()
+        .get('/api/v1/items')
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(
+        response.body.items.map((item: { title: string }) => item.title),
+      ).toEqual(['bayar air', 'bayar listrik', 'undated task']);
+      expect(response.body.total).toBe(3);
+    });
+
+    it('filters by kind, by tag and by text', async () => {
+      const byKind = await api()
+        .get('/api/v1/items?kind=task')
+        .set('Cookie', auth)
+        .expect(200);
+      expect(byKind.body.total).toBe(1);
+
+      const byTag = await api()
+        .get('/api/v1/items?tags=rumah')
+        .set('Cookie', auth)
+        .expect(200);
+      expect(byTag.body.items[0].title).toBe('bayar air');
+
+      const byText = await api()
+        .get('/api/v1/items?q=bayar')
+        .set('Cookie', auth)
+        .expect(200);
+      expect(byText.body.total).toBe(2);
+    });
+
+    it('reports the total beyond the page it returns', async () => {
+      const response = await api()
+        .get('/api/v1/items?limit=2')
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(response.body.items).toHaveLength(2);
+      expect(response.body.total).toBe(3);
+    });
+
+    it('hides finished items unless they are asked for', async () => {
+      const { body } = await api()
+        .get('/api/v1/items?kind=task')
+        .set('Cookie', auth);
+      await api()
+        .post(`/api/v1/items/${body.items[0].id}/complete`)
+        .set('Cookie', auth);
+
+      const open = await api().get('/api/v1/items').set('Cookie', auth);
+      expect(open.body.total).toBe(2);
+
+      const done = await api()
+        .get('/api/v1/items?status=done')
+        .set('Cookie', auth);
+      expect(done.body.total).toBe(1);
+    });
+
+    it('shows nothing belonging to another account', async () => {
+      const dimasAuth = `${SESSION_COOKIE}=${sessions.mintToken(dimas.id)}`;
+      const response = await api()
+        .get('/api/v1/items')
+        .set('Cookie', dimasAuth)
+        .expect(200);
+
+      expect(response.body.total).toBe(0);
+    });
+  });
+
+  describe('changing', () => {
+    it('turns a note into a task without moving the row', async () => {
+      const { body } = await create({ kind: 'note', title: 'ide' });
+
+      const updated = await api()
+        .patch(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .send({ kind: 'task', priority: 2 })
+        .expect(200);
+
+      expect(updated.body).toMatchObject({
+        id: body.id,
+        kind: 'task',
+        priority: 2,
+      });
+    });
+
+    it('answers 404 for another account item, not 403', async () => {
+      const { body } = await create({ kind: 'task', title: 'punya rina' });
+      const dimasAuth = `${SESSION_COOKIE}=${sessions.mintToken(dimas.id)}`;
+
+      await api()
+        .patch(`/api/v1/items/${body.id}`)
+        .set('Cookie', dimasAuth)
+        .send({ title: 'dibajak' })
+        .expect(404);
+    });
+  });
+
+  describe('completing', () => {
+    it('records when it was finished', async () => {
+      const { body } = await create({ kind: 'task', title: 'kirim invoice' });
+      const done = await api()
+        .post(`/api/v1/items/${body.id}/complete`)
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(done.body.status).toBe('done');
+      expect(done.body.completedAt).not.toBeNull();
+    });
+
+    /** F03 §7: two devices pressing done at once. The second is not an error. */
+    it('is idempotent', async () => {
+      const { body } = await create({ kind: 'task', title: 'dua kali' });
+      const first = await api()
+        .post(`/api/v1/items/${body.id}/complete`)
+        .set('Cookie', auth);
+      const second = await api()
+        .post(`/api/v1/items/${body.id}/complete`)
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(second.body.completedAt).toBe(first.body.completedAt);
+    });
+
+    /**
+     * F03 §5: the next occurrence is scheduled, and this month's completion
+     * still shows up in the history.
+     */
+    it('rolls a recurring reminder forward and keeps the finished occurrence', async () => {
+      const dueAt = soon(HOUR);
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'bayar kos',
+        dueAt,
+        recurrence: 'FREQ=MONTHLY',
+      });
+
+      const rolled = await api()
+        .post(`/api/v1/items/${body.id}/complete`)
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(rolled.body.id).toBe(body.id);
+      expect(rolled.body.status).toBe('active');
+      expect(Date.parse(rolled.body.dueAt)).toBeGreaterThan(Date.parse(dueAt));
+
+      const history = await api()
+        .get('/api/v1/items?status=done')
+        .set('Cookie', auth);
+      expect(history.body.total).toBe(1);
+      expect(history.body.items[0]).toMatchObject({
+        title: 'bayar kos',
+        dueAt,
+        createdBy: 'system',
+      });
+    });
+
+    it('closes a recurring reminder once its rule runs out', async () => {
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'tiga hari saja',
+        dueAt: soon(HOUR),
+        recurrence: 'FREQ=DAILY;COUNT=1',
+      });
+
+      const done = await api()
+        .post(`/api/v1/items/${body.id}/complete`)
+        .set('Cookie', auth);
+      expect(done.body.status).toBe('done');
+    });
+  });
+
+  describe('snoozing', () => {
+    it('moves the same row rather than making a new one', async () => {
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'nanti',
+        dueAt: soon(),
+      });
+      const until = soon(3 * HOUR);
+
+      const snoozed = await api()
+        .post(`/api/v1/items/${body.id}/snooze`)
+        .set('Cookie', auth)
+        .send({ until })
+        .expect(200);
+
+      expect(snoozed.body).toMatchObject({
+        id: body.id,
+        status: 'snoozed',
+        snoozedUntil: until,
+      });
+
+      const all = await api().get('/api/v1/items').set('Cookie', auth);
+      expect(all.body.total).toBe(1);
+    });
+
+    it('refuses a snooze into the past', async () => {
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'nanti',
+        dueAt: soon(),
+      });
+
+      await api()
+        .post(`/api/v1/items/${body.id}/snooze`)
+        .set('Cookie', auth)
+        .send({ until: soon(-HOUR) })
+        .expect(400);
+    });
+  });
+
+  describe('deleting', () => {
+    it('hides the item but keeps the row, and can put it back', async () => {
+      const { body } = await create({ kind: 'task', title: 'salah bikin' });
+
+      await api()
+        .delete(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .expect(204);
+      await api()
+        .get(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .expect(404);
+
+      const [row] = await dataSource.query<{ deleted_at: Date | null }[]>(
+        'SELECT deleted_at FROM items WHERE id = $1',
+        [body.id],
+      );
+      expect(row.deleted_at).not.toBeNull();
+
+      await api()
+        .post(`/api/v1/items/${body.id}/restore`)
+        .set('Cookie', auth)
+        .expect(204);
+      await api()
+        .get(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .expect(200);
+    });
+  });
+
+  describe('bulk actions', () => {
+    it('completes many at once and skips ids that are not the caller own', async () => {
+      const mine = await Promise.all([
+        create({ kind: 'task', title: 'a' }),
+        create({ kind: 'task', title: 'b' }),
+      ]);
+      const theirs = await dataSource
+        .getRepository(Item)
+        .save(
+          dataSource
+            .getRepository(Item)
+            .create({ userId: dimas.id, kind: 'task', title: 'c' }),
+        );
+
+      const response = await api()
+        .post('/api/v1/items/bulk')
+        .set('Cookie', auth)
+        .send({
+          ids: [...mine.map((r) => r.body.id), theirs.id],
+          action: 'complete',
+        })
+        .expect(200);
+
+      expect(response.body.affected).toBe(2);
+      expect(
+        (
+          await dataSource
+            .getRepository(Item)
+            .findOneByOrFail({ id: theirs.id })
+        ).status,
+      ).toBe('active');
+    });
+
+    it('reprioritises many at once', async () => {
+      const { body } = await create({ kind: 'task', title: 'a' });
+
+      await api()
+        .post('/api/v1/items/bulk')
+        .set('Cookie', auth)
+        .send({ ids: [body.id], action: 'priority', priority: 1 })
+        .expect(200);
+
+      const after = await api()
+        .get(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth);
+      expect(after.body.priority).toBe(1);
+    });
+
+    it('refuses a priority action with no priority', async () => {
+      await api()
+        .post('/api/v1/items/bulk')
+        .set('Cookie', auth)
+        .send({ ids: [randomUUID()], action: 'priority' })
+        .expect(400);
+    });
+  });
+});

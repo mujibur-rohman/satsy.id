@@ -18,6 +18,7 @@ npm run start:dev
 | `http://localhost:3100/api/v1/auth/me` | The signed-in account |
 | `http://localhost:3100/api/v1/onboarding` | Onboarding state and its four steps |
 | `http://localhost:3100/api/v1/channels` | Linked channels, and codes to link more |
+| `http://localhost:3100/api/v1/items` | Reminders, tasks, notes, events, contacts |
 | `http://localhost:3100/api/v1/health/live` | Liveness probe |
 | `http://localhost:3100/api/v1/health/ready` | Readiness probe (memory indicators) |
 | `http://localhost:3100/docs` | Swagger UI |
@@ -253,6 +254,41 @@ Redemption has no HTTP route. The channel gateway is a different process of
 this same codebase (02-arsitektur-teknis.md §2), so it calls
 `ChannelLinkingService.redeem` directly; nothing outside the server ever needs
 to spend a code.
+
+## Items
+
+One table and one service for reminders, tasks, notes, events and contacts —
+they share most columns and change shape often, so "turn this note into a task"
+is a `PATCH`, not a data move.
+
+**The agent's tools will call `ItemsService`, not the table.** That is the
+whole reason the service exists: the quota, the recurrence rollover and the
+ownership check each have exactly one implementation, and a second one would
+fall behind. `ItemsModule` exports the service and not `TypeOrmModule`, so
+there is no other way in.
+
+What deliberately is *not* here: parsing "besok jam 9" into a date, and
+inferring priority from the user's words. Both belong to the agent (F02,
+F04 §4.1) — by the time a request reaches this service the times are UTC and
+the priority is a number.
+
+Rules worth knowing before changing anything:
+
+- **A reminder cannot be created in the past** (F03 §7) — it could never fire.
+  A recurring one is moved to its next occurrence instead of refused. Notes and
+  tasks are free to carry any date.
+- **Completing a recurring item rolls it forward** rather than closing it, and
+  the occurrence just finished is kept as its own `done` row so the history
+  survives (F03 §5). 03-model-data.md has no occurrences table, and one
+  finished item per completion reads correctly in the lists the user already
+  has.
+- **Completing is idempotent.** Two devices pressing done at once is a normal
+  event, not an error.
+- **Recurrence is RRULE (RFC 5545)** through the `rrule` package, computed in
+  UTC. Indonesia has no daylight saving and each of its zones holds a fixed
+  offset, so a UTC walk lands on the same local clock time every occurrence.
+- **The free plan holds ten active reminders** (F11 §2). A user who drops back
+  to free keeps the ones they have; only creation is capped.
 
 ## Adding a module
 
