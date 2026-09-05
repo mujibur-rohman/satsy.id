@@ -20,7 +20,7 @@ Terakhir diperbarui: 2026-09-04
 
 | ID | Fitur | Fase | Spec |
 |----|-------|------|------|
-| F01 | Onboarding & Penautan Kanal | 1 | [F01](features/F01-onboarding-dan-kanal.md) · sisi API sebagian jalan |
+| F01 | Onboarding & Penautan Kanal | 1 | [F01](features/F01-onboarding-dan-kanal.md) · alur Telegram jalan ujung ke ujung, WhatsApp belum |
 | F02 | Smart Capture | 1 | [F02](features/F02-smart-capture.md) |
 | F03 | Pengingat | 1 | [F03](features/F03-pengingat.md) · data & aturan jalan, penjadwal belum |
 | F04 | Tugas | 1 | [F04](features/F04-tugas.md) · CRUD jalan, deteksi mandek belum |
@@ -46,6 +46,6 @@ Terakhir diperbarui: 2026-09-04
 
 Dokumen ini adalah **rancangan**. Implementasi baru dimulai di `projects/api` —
 sejauh ini fondasi database, lapisan kepemilikan, autentikasi, dan sisi API
-dari F01, plus CRUD item. Belum ada fitur yang selesai utuh — F01 menunggu
-adapter Telegram dan pool nomor WhatsApp ([F12](features/F12-ketahanan-kanal-whatsapp.md)),
-F03 menunggu penjadwal BullMQ. Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.
+dari F01, CRUD item, dan adapter Telegram. Belum ada fitur yang selesai utuh —
+F01 menunggu pool nomor WhatsApp ([F12](features/F12-ketahanan-kanal-whatsapp.md)),
+F03 menunggu penjadwal BullMQ, dan pesan yang masuk belum diolah agent. Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.

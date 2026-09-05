@@ -9,8 +9,16 @@ cp .env.example .env
 npm install
 npm run db:up        # PostgreSQL 16 + pgvector on :5433
 npm run db:migrate
-npm run start:dev
+npm run start:dev          # the REST API on :3100
+npm run start:gateway:dev  # the channel gateway, in a second terminal
 ```
+
+Two processes out of one codebase (02-arsitektur-teknis.md §2). The API serves
+HTTP and can run many instances; the gateway holds a long-lived connection to
+Telegram and must keep running whether or not anyone is calling the API. What
+separates them is their lifecycle, not their language — which is why
+`GatewayModule` is deliberately absent from `AppModule`: starting the API must
+not start polling Telegram.
 
 | Address | Contents |
 |---------|----------|
@@ -52,7 +60,9 @@ query they would have generated returns every row in the table.
 
 ```
 src/
-├── main.ts                 # bootstrap + Swagger
+├── main.ts                 # REST API process
+├── gateway.ts              # channel gateway process
+├── gateway.module.ts       # root module of that process
 ├── configure-app.ts        # global pipes/filters/interceptors, also used by the e2e tests
 ├── app.module.ts
 ├── common/
@@ -289,6 +299,58 @@ Rules worth knowing before changing anything:
   offset, so a UTC walk lands on the same local clock time every occurrence.
 - **The free plan holds ten active reminders** (F11 §2). A user who drops back
   to free keeps the ones they have; only creation is capped.
+
+## The channel gateway
+
+`ChannelAdapter` (`src/modules/gateway/channel-adapter.ts`) is the contract of
+02-arsitektur-teknis.md §3.1: adapters are the only code that knows about
+Telegram or WhatsApp, and nothing past that file sees a channel-specific type.
+The point is not tidiness — 01-spesifikasi-produk.md §6 accepts that the
+unofficial WhatsApp path may have to be swapped for the official API at short
+notice, and this boundary is what keeps that from rewriting the product.
+
+The Telegram adapter speaks the Bot API over plain `fetch`. No client library:
+the surface satsy uses is four endpoints, and a library would put its own types
+on the wrong side of the boundary. It uses **long polling**, so it needs no
+public URL and runs identically on a laptop and on the VPS; a webhook is better
+at scale and can replace `start()` without anything else moving.
+
+Details that are decisions, not accidents:
+
+- **`idempotencyKey` is required on every outbound message.** A worker can die
+  after sending and before marking the job done; without the key the retry
+  sends the same reminder twice. The adapter keeps recent keys in memory —
+  Redis replaces that once the queue exists.
+- **Replies are plain text, with no `parse_mode`.** MarkdownV2 needs a dozen
+  characters escaped, and one missed character turns the whole message into an
+  API error rather than slightly wrong formatting.
+- **A tapped button arrives as an ordinary inbound message**, carrying the
+  button's value as its text, so nothing downstream needs a second code path.
+- **The poll offset advances before the message is handled.** An update that
+  throws must not be replayed for ever, or one malformed message stops the
+  channel.
+
+### The `/start` gate
+
+`GatewayService` runs before anything else touches an inbound message, and F01
+§4.7 is the reason: an unlinked Telegram account creates no account, has no
+message stored, and gets nothing processed. Without the gate, anyone who finds
+the bot username can spend the AI budget under an identity nobody can bill.
+
+A stranger gets the sign-up invitation at most once an hour (F01 §7) — twenty
+`/start` messages earn one answer, not twenty. `/start lnk_…` redeems the code
+through `ChannelLinkingService`, and a chat that already belongs to another
+account is refused rather than moved quietly.
+
+A message from a linked account is stored and answered. Redelivery is expected
+rather than exceptional — Telegram replays updates after a restart, WAHA
+retries failed webhooks — so an already-seen `channelMessageId` is dropped
+instead of stored twice.
+
+Right now the answer says the message cannot be processed yet. That is where
+the ingest and agent queues attach (02 §5.1); until they exist, saying so is
+the only honest reply, because doc 02 §8 is explicit that satsy is never
+silent.
 
 ## Adding a module
 

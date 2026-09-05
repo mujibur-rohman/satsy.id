@@ -1,0 +1,97 @@
+import type { Channel } from '../../common/types/channel.type.js';
+
+/**
+ * The contract of 02-arsitektur-teknis.md §3.1. Adapters are the only part of
+ * the system that knows about Telegram or WhatsApp; everything past this file
+ * sees neutral types.
+ *
+ * The point is not tidiness. 01-spesifikasi-produk.md §6 accepts that the
+ * unofficial WhatsApp path may have to be swapped for the official API at
+ * short notice, and this boundary is what keeps that from rewriting the rest
+ * of the product.
+ */
+export interface MediaRef {
+  /** Opaque to everything but the adapter that produced it. */
+  id: string;
+  kind: 'image' | 'audio' | 'video' | 'document';
+  mimeType?: string;
+  sizeBytes?: number;
+  fileName?: string;
+}
+
+export interface InboundMessage {
+  channel: Channel;
+  /** Telegram chat id, or WhatsApp JID. */
+  channelUserId: string;
+  channelMessageId: string;
+  receivedAt: Date;
+  text?: string;
+  media?: MediaRef[];
+  replyToMessageId?: string;
+  /** Kept for debugging. Nothing outside the adapter may read it. */
+  raw: unknown;
+}
+
+export interface QuickAction {
+  /** What the user sees. */
+  label: string;
+  /** What comes back when they pick it. */
+  value: string;
+}
+
+export interface OutboundMedia {
+  kind: 'image' | 'audio' | 'document';
+  data: Buffer;
+  fileName: string;
+  caption?: string;
+}
+
+export interface OutboundMessage {
+  text: string;
+  /** Each adapter renders these with whatever the channel actually supports. */
+  buttons?: QuickAction[];
+  media?: OutboundMedia;
+  /**
+   * Required, not optional. A worker can die after sending and before marking
+   * the job done; without this key the retry sends the same reminder twice.
+   */
+  idempotencyKey: string;
+}
+
+export interface SendResult {
+  channelMessageId: string;
+  /** True when the key had already been sent and nothing new left the process. */
+  deduplicated: boolean;
+}
+
+export interface ChannelHealth {
+  channel: Channel;
+  connected: boolean;
+  detail?: string;
+}
+
+export class ChannelUnavailableError extends Error {
+  constructor(
+    readonly channel: Channel,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ChannelUnavailableError';
+  }
+}
+
+export interface ChannelAdapter {
+  readonly channel: Channel;
+
+  /** Begins receiving. Calls `onMessage` once per inbound message. */
+  start(onMessage: (message: InboundMessage) => Promise<void>): Promise<void>;
+
+  stop(): Promise<void>;
+
+  /** Throws ChannelUnavailableError when the channel is down. */
+  send(to: string, message: OutboundMessage): Promise<SendResult>;
+
+  fetchMedia(ref: MediaRef): Promise<Buffer>;
+
+  health(): Promise<ChannelHealth>;
+}

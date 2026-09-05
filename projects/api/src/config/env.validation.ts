@@ -56,6 +56,10 @@ export const envSchema = z
     // The pool number a user sends their code to (F01 §4.8). One number for
     // now; F12 replaces this with assignment out of a health-aware pool.
     WHATSAPP_POOL_NUMBER: z.string().optional(),
+
+    // From @BotFather. Without it the gateway starts and stays idle rather
+    // than crash-looping.
+    TELEGRAM_BOT_TOKEN: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') {
@@ -67,6 +71,7 @@ export const envSchema = z
       GOOGLE_CLIENT_SECRET: 'Google is the only way into the product',
       GOOGLE_CALLBACK_URL: 'Google is the only way into the product',
       TELEGRAM_BOT_USERNAME: 'without it the Telegram deep link points nowhere',
+      TELEGRAM_BOT_TOKEN: 'without it the gateway receives nothing',
     };
 
     for (const [key, why] of Object.entries(required)) {

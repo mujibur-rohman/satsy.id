@@ -30,6 +30,7 @@ export interface GoogleConfig {
 
 export interface ChannelsConfig {
   telegramBotUsername?: string;
+  telegramBotToken?: string;
   whatsappPoolNumber?: string;
 }
 
@@ -76,6 +77,7 @@ export const configuration = (): Configuration => {
     },
     channels: {
       telegramBotUsername: env.TELEGRAM_BOT_USERNAME,
+      telegramBotToken: env.TELEGRAM_BOT_TOKEN,
       whatsappPoolNumber: env.WHATSAPP_POOL_NUMBER,
     },
   };

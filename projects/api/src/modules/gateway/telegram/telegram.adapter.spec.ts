@@ -1,0 +1,176 @@
+import type { TelegramApi, TelegramUpdate } from './telegram-api.js';
+import { TelegramAdapter } from './telegram.adapter.js';
+
+const sent: { chatId: string; payload: Record<string, unknown> }[] = [];
+
+const api = {
+  sendMessage: async (payload: { chat_id: string }) => {
+    sent.push({ chatId: payload.chat_id, payload });
+
+    return { message_id: 42, chat: { id: 1, type: 'private' }, date: 0 };
+  },
+  answerCallbackQuery: async () => true,
+} as unknown as TelegramApi;
+
+const adapter = new TelegramAdapter(api);
+
+const textUpdate = (text: string): TelegramUpdate => ({
+  update_id: 1,
+  message: {
+    message_id: 7,
+    from: { id: 99, is_bot: false, first_name: 'Rina' },
+    chat: { id: 12345, type: 'private' },
+    date: 1_788_000_000,
+    text,
+  },
+});
+
+describe('TelegramAdapter', () => {
+  beforeEach(() => {
+    sent.length = 0;
+  });
+
+  describe('normalising updates', () => {
+    it('turns a text message into a neutral inbound message', () => {
+      const inbound = adapter.normalise(
+        textUpdate('ingetin besok jam 9 meeting'),
+      );
+
+      expect(inbound).toMatchObject({
+        channel: 'telegram',
+        channelUserId: '12345',
+        channelMessageId: '7',
+        text: 'ingetin besok jam 9 meeting',
+      });
+      expect(inbound?.receivedAt.toISOString()).toBe(
+        new Date(1_788_000_000_000).toISOString(),
+      );
+    });
+
+    it('ignores messages from other bots', () => {
+      const update = textUpdate('halo');
+      update.message!.from!.is_bot = true;
+
+      expect(adapter.normalise(update)).toBeNull();
+    });
+
+    it('ignores an update carrying neither text nor media', () => {
+      expect(adapter.normalise({ update_id: 2 })).toBeNull();
+    });
+
+    it('takes the largest size of a photo and keeps the caption as text', () => {
+      const inbound = adapter.normalise({
+        update_id: 3,
+        message: {
+          message_id: 8,
+          chat: { id: 12345, type: 'private' },
+          date: 1,
+          caption: 'struk listrik',
+          photo: [
+            { file_id: 'small', file_unique_id: 's', file_size: 100 },
+            { file_id: 'large', file_unique_id: 'l', file_size: 9000 },
+          ],
+        },
+      });
+
+      expect(inbound?.text).toBe('struk listrik');
+      expect(inbound?.media).toEqual([
+        { id: 'large', kind: 'image', sizeBytes: 9000 },
+      ]);
+    });
+
+    it('treats a voice note as audio', () => {
+      const inbound = adapter.normalise({
+        update_id: 4,
+        message: {
+          message_id: 9,
+          chat: { id: 12345, type: 'private' },
+          date: 1,
+          voice: {
+            file_id: 'v1',
+            file_unique_id: 'v',
+            mime_type: 'audio/ogg',
+            file_size: 500,
+          },
+        },
+      });
+
+      expect(inbound?.media?.[0]).toMatchObject({
+        id: 'v1',
+        kind: 'audio',
+        mimeType: 'audio/ogg',
+      });
+    });
+
+    /** A tapped button has to arrive as an ordinary message, or every caller downstream needs a second path. */
+    it('turns a button tap into a message carrying the button value', () => {
+      const inbound = adapter.normalise({
+        update_id: 5,
+        callback_query: {
+          id: 'cb-1',
+          from: { id: 99, is_bot: false, first_name: 'Rina' },
+          message: {
+            message_id: 10,
+            chat: { id: 12345, type: 'private' },
+            date: 1,
+          },
+          data: 'done:item-1',
+        },
+      });
+
+      expect(inbound).toMatchObject({
+        channelUserId: '12345',
+        text: 'done:item-1',
+        replyToMessageId: '10',
+      });
+    });
+  });
+
+  describe('sending', () => {
+    it('renders quick actions as an inline keyboard', async () => {
+      await adapter.send('12345', {
+        text: '⏰ Bayar listrik',
+        buttons: [
+          { label: 'Selesai', value: 'done:1' },
+          { label: 'Tunda 1 jam', value: 'snooze:1' },
+        ],
+        idempotencyKey: 'k1',
+      });
+
+      expect(sent[0].payload.reply_markup).toEqual({
+        inline_keyboard: [
+          [
+            { text: 'Selesai', callback_data: 'done:1' },
+            { text: 'Tunda 1 jam', callback_data: 'snooze:1' },
+          ],
+        ],
+      });
+    });
+
+    /** The reason the key is required rather than optional: a retry after a crash must not resend. */
+    it('sends a repeated idempotency key exactly once', async () => {
+      const first = await adapter.send('12345', {
+        text: 'sekali',
+        idempotencyKey: 'k2',
+      });
+      const second = await adapter.send('12345', {
+        text: 'sekali',
+        idempotencyKey: 'k2',
+      });
+
+      expect(first.deduplicated).toBe(false);
+      expect(second.deduplicated).toBe(true);
+      expect(sent).toHaveLength(1);
+    });
+
+    it('sends plain text, so no escaping can turn a message into an API error', async () => {
+      await adapter.send('12345', {
+        text: 'harga *5.000* (diskon!)',
+        idempotencyKey: 'k3',
+      });
+
+      expect(sent[0].payload.parse_mode).toBeUndefined();
+      expect(sent[0].payload.text).toBe('harga *5.000* (diskon!)');
+    });
+  });
+});
