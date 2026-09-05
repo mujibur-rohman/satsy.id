@@ -20,7 +20,7 @@ Terakhir diperbarui: 2026-09-04
 
 | ID | Fitur | Fase | Spec |
 |----|-------|------|------|
-| F01 | Onboarding & Penautan Kanal | 1 | [F01](features/F01-onboarding-dan-kanal.md) |
+| F01 | Onboarding & Penautan Kanal | 1 | [F01](features/F01-onboarding-dan-kanal.md) · sisi API sebagian jalan |
 | F02 | Smart Capture | 1 | [F02](features/F02-smart-capture.md) |
 | F03 | Pengingat | 1 | [F03](features/F03-pengingat.md) |
 | F04 | Tugas | 1 | [F04](features/F04-tugas.md) |
@@ -39,10 +39,12 @@ Terakhir diperbarui: 2026-09-04
 | Path | Isi |
 |------|-----|
 | [`projects/api`](../projects/api) | REST API NestJS 12 + OpenAPI. Kerangka (config, validasi, envelope error, health check) plus lapisan database TypeORM: entity dan migrasi pertama untuk `users`, `user_preferences`, `channel_links`, `channel_link_codes`, `messages`, `items`, serta `ScopedRepository` yang menegakkan kepemilikan baris dan soft delete. |
+| [`projects/waha`](../projects/waha) | Kanal WhatsApp: WAHA (engine NOWEB) di Docker. Masih edisi Core — satu sesi, tanpa kirim media; Plus dibutuhkan sebelum beta. |
 | [`docker-compose.yml`](../docker-compose.yml) | PostgreSQL 16 + pgvector untuk pengembangan lokal. |
 
 ## Status
 
 Dokumen ini adalah **rancangan**. Implementasi baru dimulai di `projects/api` —
-sejauh ini fondasi database, lapisan kepemilikan, dan autentikasi (Fase 0) —
-dan belum ada satu pun fitur F01–F13 yang selesai. Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.
+sejauh ini fondasi database, lapisan kepemilikan, autentikasi, dan sisi API
+dari F01. Belum ada fitur yang selesai utuh — F01 masih menunggu adapter
+Telegram dan pool nomor WhatsApp ([F12](features/F12-ketahanan-kanal-whatsapp.md)). Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.

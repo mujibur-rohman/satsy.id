@@ -1,0 +1,73 @@
+# WAHA — the WhatsApp channel (F12).
+#
+#   cp .env.example .env && docker compose up -d
+#
+# Runs on its own, with sessions on a local volume. Switching to WAHA Plus and
+# PostgreSQL session storage is two env vars — see README.md.
+name: satsy-waha
+
+services:
+  waha:
+    # `noweb-arm` on Apple Silicon, `noweb` on x86. The NOWEB engine runs no
+    # browser, which is what makes a pool of numbers affordable on one host
+    # (F12 §3.2). WAHA Plus replaces this image; the tag stays the same shape.
+    image: ${WAHA_IMAGE:-devlikeapro/waha:noweb-arm}
+    container_name: satsy-waha
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # ---- engine -----------------------------------------------------------
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+
+      # ---- access -----------------------------------------------------------
+      # Every request needs `X-Api-Key`. WAHA holds live WhatsApp sessions, so
+      # an unauthenticated instance is an open relay for someone's number.
+      WAHA_API_KEY: ${WAHA_API_KEY:?set WAHA_API_KEY in .env}
+      WAHA_DASHBOARD_ENABLED: 'true'
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-satsy}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:?set WAHA_DASHBOARD_PASSWORD in .env}
+      WHATSAPP_SWAGGER_ENABLED: 'true'
+      # Swagger has its own basic-auth pair, separate from the dashboard's.
+      # Left unset it stays locked with credentials nobody knows.
+      WHATSAPP_SWAGGER_USERNAME: ${WAHA_DASHBOARD_USERNAME:-satsy}
+      WHATSAPP_SWAGGER_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:?set WAHA_DASHBOARD_PASSWORD in .env}
+
+      # ---- webhooks ---------------------------------------------------------
+      # Empty until the channel gateway exists. WAHA retries failed webhooks,
+      # so pointing this at a route that answers 404 only produces noise.
+      WHATSAPP_HOOK_URL: ${WAHA_HOOK_URL:-}
+      WHATSAPP_HOOK_EVENTS: ${WAHA_HOOK_EVENTS:-message,message.any,session.status}
+      # F12 §7: the webhook carries the entire contents of a user's messages,
+      # so the receiver verifies this signature before reading the body.
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HOOK_HMAC_KEY:-}
+
+      # ---- sessions ---------------------------------------------------------
+      WAHA_PRINT_QR: 'false'
+      WHATSAPP_RESTART_ALL_SESSIONS: 'true'
+      # Set WAHA_SESSIONS_POSTGRESQL_URL (Plus only) to move session state off
+      # the volume and into PostgreSQL — see README.md.
+      WHATSAPP_SESSIONS_POSTGRESQL_URL: ${WAHA_SESSIONS_POSTGRESQL_URL:-}
+
+      # ---- logging ----------------------------------------------------------
+      WAHA_LOG_FORMAT: ${WAHA_LOG_FORMAT:-PRETTY}
+      WAHA_LOG_LEVEL: ${WAHA_LOG_LEVEL:-info}
+      TZ: Asia/Jakarta
+    ports:
+      # 3200 on the host: 3000 is the Next.js dev server and 3100 is the API.
+      - '${WAHA_PORT:-3200}:3000'
+    volumes:
+      - satsy-waha-sessions:/app/.sessions
+      - satsy-waha-media:/app/.media
+    healthcheck:
+      # `/health` is behind the API key like everything else, and the image
+      # ships curl but no wget. `$$` passes the dollar through to the
+      # container's shell instead of letting compose expand it here.
+      test: ['CMD-SHELL', 'curl -sf -H "X-Api-Key: $$WAHA_API_KEY" http://localhost:3000/health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  satsy-waha-sessions:
+  satsy-waha-media:
