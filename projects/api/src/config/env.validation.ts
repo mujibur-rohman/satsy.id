@@ -64,6 +64,22 @@ export const envSchema = z
     // Holds the delayed reminder jobs. A lost job is a reminder that never
     // fires, so this is not a cache.
     REDIS_URL: z.string().url(),
+
+    // Optional in development so everything else runs without a key; the
+    // agent answers that it is unavailable rather than the process refusing
+    // to start.
+    OPENAI_API_KEY: z.string().optional(),
+    // Model ids live in config, not in code: 04-desain-ai-agent.md §1 leaves
+    // the routing choice open pending a quality test of Terra, and that is a
+    // business decision that should not need a deploy.
+    OPENAI_MODEL_SIMPLE: z.string().default('gpt-4o-mini'),
+    OPENAI_MODEL_COMPLEX: z.string().default('gpt-5.6-sol'),
+    OPENAI_MAX_OUTPUT_TOKENS: z.coerce
+      .number()
+      .int()
+      .min(256)
+      .max(32_000)
+      .default(4096),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') {
@@ -76,6 +92,7 @@ export const envSchema = z
       GOOGLE_CALLBACK_URL: 'Google is the only way into the product',
       TELEGRAM_BOT_USERNAME: 'without it the Telegram deep link points nowhere',
       TELEGRAM_BOT_TOKEN: 'without it the gateway receives nothing',
+      OPENAI_API_KEY: 'without it nothing a user sends can be understood',
     };
 
     for (const [key, why] of Object.entries(required)) {

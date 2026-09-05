@@ -38,10 +38,11 @@ export const GATEWAY_COPY = {
   linkTakenByAnotherAccount:
     'Akun Telegram ini udah nyambung ke akun satsy yang lain. Lepas dulu dari sana kalau mau pindah.',
 
-  /**
-   * Temporary. Doc 02 §8 is explicit that satsy never goes quiet, and until
-   * the agent worker exists there is nothing else honest to say.
-   */
-  notProcessingYet:
-    'Kecatat. Tapi aku belum bisa ngolah isinya — bagian itu masih dibangun.',
+  /** Doc 02 §8: satsy is never silent, so a failure gets an answer too. */
+  agentUnavailable: 'Lagi ada gangguan, coba lagi sebentar ya.',
+
+  /** Answers to the buttons on a reminder. Handled without the model. */
+  itemDone: 'Sip, dicoret.',
+  itemSnoozed: (until: string): string => `Oke, aku ingetin lagi ${until}.`,
+  itemGone: 'Item itu udah nggak ada.',
 } as const;

@@ -34,6 +34,13 @@ export interface ChannelsConfig {
   whatsappPoolNumber?: string;
 }
 
+export interface AgentConfig {
+  apiKey?: string;
+  simpleModel: string;
+  complexModel: string;
+  maxOutputTokens: number;
+}
+
 export interface QueueConfig {
   redisUrl: string;
 }
@@ -45,6 +52,7 @@ export interface Configuration {
   google: GoogleConfig;
   channels: ChannelsConfig;
   queue: QueueConfig;
+  agent: AgentConfig;
 }
 
 /**
@@ -87,6 +95,12 @@ export const configuration = (): Configuration => {
     },
     queue: {
       redisUrl: env.REDIS_URL,
+    },
+    agent: {
+      apiKey: env.OPENAI_API_KEY,
+      simpleModel: env.OPENAI_MODEL_SIMPLE,
+      complexModel: env.OPENAI_MODEL_COMPLEX,
+      maxOutputTokens: env.OPENAI_MAX_OUTPUT_TOKENS,
     },
   };
 };

@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ChannelsConfig } from '../../config/configuration.js';
+import { AgentModule } from '../agent/agent.module.js';
 import { ChannelsModule } from '../channels/channels.module.js';
+import { ItemsModule } from '../items/items.module.js';
 import { MessagesModule } from '../messages/messages.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { ChannelRegistry } from './channel-registry.js';
@@ -21,7 +23,13 @@ import { TelegramAdapter } from './telegram/telegram.adapter.js';
  * alone — the scheduler sends reminders without ever polling.
  */
 @Module({
-  imports: [ChannelsModule, UsersModule, MessagesModule],
+  imports: [
+    ChannelsModule,
+    UsersModule,
+    MessagesModule,
+    ItemsModule,
+    AgentModule,
+  ],
   providers: [
     ChannelRegistry,
     GatewayService,

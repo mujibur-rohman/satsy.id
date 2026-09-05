@@ -2,7 +2,10 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Channel } from '../../common/types/channel.type.js';
 import type { User } from '../../database/entities/index.js';
+import { AgentService } from '../agent/agent.service.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
+import { ItemsService } from '../items/items.service.js';
+import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
 import { UsersRepository } from '../users/users.repository.js';
 import type { InboundMessage } from './channel-adapter.js';
@@ -32,6 +35,9 @@ export class GatewayService {
     private readonly users: UsersRepository,
     private readonly messages: MessagesRepository,
     private readonly channels: ChannelRegistry,
+    private readonly agent: AgentService,
+    private readonly items: ItemsService,
+    private readonly preferences: UserPreferencesRepository,
   ) {}
 
   async handle(inbound: InboundMessage): Promise<void> {
@@ -123,16 +129,94 @@ export class GatewayService {
       mediaRefs: inbound.media ?? null,
     });
 
-    // This is where the message will be queued for the ingest and agent
-    // workers (02-arsitektur-teknis.md §5.1). Until they exist, saying so is
-    // the only honest answer — doc 02 §8: satsy is never silent.
-    await this.reply(inbound, GATEWAY_COPY.notProcessingYet, userId);
+    // A tapped button is deterministic. Spending a model call on "done:<id>"
+    // would cost money to reach an answer we already know.
+    const action = this.buttonAction(inbound.text);
+
+    if (action) {
+      await this.reply(inbound, await this.runAction(userId, action), userId);
+
+      return;
+    }
+
+    await this.think(inbound, userId);
+  }
+
+  private async think(inbound: InboundMessage, userId: string): Promise<void> {
+    const user = await this.users.findById(userId);
+
+    if (!user || !inbound.text) {
+      return;
+    }
+
+    try {
+      const reply = await this.agent.respond({
+        user,
+        preference: await this.preferences.find(userId),
+        text: inbound.text,
+      });
+
+      await this.reply(inbound, reply.text, userId, {
+        model: reply.model,
+        tokensIn: reply.usage.inputTokens,
+        tokensOut: reply.usage.outputTokens,
+        cacheReadTokens: reply.usage.cachedTokens,
+      });
+    } catch (error) {
+      // Doc 02 §8: an unanswered message damages trust more than a reply that
+      // admits the failure.
+      this.logger.error(`Agent failed for user ${userId}`, error);
+      await this.reply(inbound, GATEWAY_COPY.agentUnavailable, userId);
+    }
+  }
+
+  /** `done:<id>`, `snooze1h:<id>`, `snooze1d:<id>` — the buttons on a reminder. */
+  private buttonAction(
+    text: string | undefined,
+  ): { verb: string; itemId: string } | null {
+    const match = /^(done|snooze1h|snooze1d):([0-9a-f-]{36})$/.exec(
+      text?.trim() ?? '',
+    );
+
+    return match ? { verb: match[1], itemId: match[2] } : null;
+  }
+
+  private async runAction(
+    userId: string,
+    action: { verb: string; itemId: string },
+  ): Promise<string> {
+    try {
+      if (action.verb === 'done') {
+        await this.items.complete(userId, action.itemId);
+
+        return GATEWAY_COPY.itemDone;
+      }
+
+      const hours = action.verb === 'snooze1h' ? 1 : 24;
+      const until = new Date(Date.now() + hours * 60 * 60 * 1000);
+      await this.items.snooze(userId, action.itemId, {
+        until: until.toISOString(),
+      });
+
+      return GATEWAY_COPY.itemSnoozed(
+        hours === 1 ? 'satu jam lagi' : 'besok jam segini',
+      );
+    } catch {
+      // Deleted between the message going out and the button being pressed.
+      return GATEWAY_COPY.itemGone;
+    }
   }
 
   private async reply(
     inbound: InboundMessage,
     text: string,
     userId?: string,
+    usage?: {
+      model: string;
+      tokensIn: number;
+      tokensOut: number;
+      cacheReadTokens: number;
+    },
   ): Promise<void> {
     const adapter = this.channels.get(inbound.channel);
 
@@ -150,12 +234,20 @@ export class GatewayService {
     // Only a known account has somewhere to file the outbound message. A reply
     // to a stranger is deliberately not stored (F01 §4.7).
     if (userId) {
+      // Cost per user is a daily business metric, so it is written with the
+      // message rather than into a telemetry table that may lag (03 §messages).
       await this.messages.create(userId, {
         channel: inbound.channel,
         channelMessageId: result.channelMessageId || null,
         direction: 'outbound',
         role: 'assistant',
         content: text,
+        ...(usage && {
+          model: usage.model,
+          tokensIn: usage.tokensIn,
+          tokensOut: usage.tokensOut,
+          cacheReadTokens: usage.cacheReadTokens,
+        }),
       });
     }
   }

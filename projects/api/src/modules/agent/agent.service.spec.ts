@@ -1,0 +1,367 @@
+import type { ConfigService } from '@nestjs/config';
+import type { AgentConfig } from '../../config/configuration.js';
+import type { User, UserPreference } from '../../database/entities/index.js';
+import { AgentService, MAX_TOOL_TURNS } from './agent.service.js';
+import {
+  ResponsesClient,
+  type ResponseInput,
+  type ResponseRequest,
+  type ResponseResult,
+} from './responses-client.js';
+import type { CreateItemTool } from './tools/create-item.tool.js';
+
+const config: AgentConfig = {
+  apiKey: 'test',
+  simpleModel: 'gpt-4o-mini',
+  complexModel: 'gpt-5.6-sol',
+  maxOutputTokens: 4096,
+};
+
+const user = {
+  id: 'user-1',
+  displayName: 'Rina',
+  timezone: 'Asia/Jakarta',
+  plan: 'free',
+} as User;
+
+const noUsage = {
+  inputTokens: 10,
+  outputTokens: 5,
+  cachedTokens: 0,
+  reasoningTokens: 0,
+};
+
+/** Replays a script, and records exactly what the loop sent. */
+class ScriptedClient extends ResponsesClient {
+  readonly requests: ResponseRequest[] = [];
+
+  constructor(private readonly script: Partial<ResponseResult>[]) {
+    super();
+  }
+
+  get isConfigured(): boolean {
+    return true;
+  }
+
+  async create(request: ResponseRequest): Promise<ResponseResult> {
+    this.requests.push(structuredClone(request));
+    const next =
+      this.script[Math.min(this.requests.length - 1, this.script.length - 1)];
+
+    return {
+      text: null,
+      refusal: null,
+      toolCalls: [],
+      usage: noUsage,
+      ...next,
+    };
+  }
+}
+
+const toolCall = (id: string, args: unknown) => ({
+  type: 'function_call' as const,
+  call_id: id,
+  name: 'create_item',
+  arguments: JSON.stringify(args),
+});
+
+const build = (
+  script: Partial<ResponseResult>[],
+  run: (args: Record<string, unknown>) => Promise<string> = async () =>
+    '{"ok":true}',
+): {
+  agent: AgentService;
+  client: ScriptedClient;
+  calls: Record<string, unknown>[];
+} => {
+  const client = new ScriptedClient(script);
+  const calls: Record<string, unknown>[] = [];
+  const tool = {
+    definition: {
+      type: 'function',
+      name: 'create_item',
+      description: '',
+      strict: true,
+      parameters: {},
+    },
+    run: async (args: Record<string, unknown>) => {
+      calls.push(args);
+
+      return run(args);
+    },
+  } as unknown as CreateItemTool;
+
+  const agent = new AgentService(client, tool, {
+    getOrThrow: () => config,
+  } as unknown as ConfigService);
+
+  return { agent, client, calls };
+};
+
+const ask = (
+  agent: AgentService,
+  text: string,
+  preference: UserPreference | null = null,
+) =>
+  agent.respond({
+    user,
+    preference,
+    text,
+    now: new Date('2026-09-05T02:00:00Z'),
+  });
+
+describe('AgentService', () => {
+  describe('prompt layout', () => {
+    it('puts the stable prefix first and the clock last', async () => {
+      const { agent, client } = build([{ text: 'oke' }]);
+
+      await ask(agent, 'ingetin besok jam 9 meeting');
+
+      const input = client.requests[0].input;
+      expect(input[0]).toMatchObject({ role: 'developer' });
+      expect(input[1]).toMatchObject({
+        role: 'developer',
+        cacheBreakpoint: true,
+      });
+      expect(contentOf(input.at(-1)!)).toContain('2026-09-05T09:00:00+07:00');
+    });
+
+    /**
+     * The assertion that actually protects the cache: the prefix must not move
+     * when the clock does. Checking it for a date literal would only find the
+     * example inside the instructions, which is constant and harmless.
+     */
+    it('leaves the prefix untouched when only the time changes', async () => {
+      const { agent, client } = build([{ text: 'oke' }, { text: 'oke' }]);
+
+      await agent.respond({
+        user,
+        preference: null,
+        text: 'halo',
+        now: new Date('2026-09-05T02:00:00Z'),
+      });
+      await agent.respond({
+        user,
+        preference: null,
+        text: 'halo',
+        now: new Date('2026-11-30T15:45:00Z'),
+      });
+
+      const [first, second] = client.requests;
+      expect(contentOf(second.input[0])).toBe(contentOf(first.input[0]));
+      expect(contentOf(second.input[1])).toBe(contentOf(first.input[1]));
+      expect(contentOf(second.input.at(-1)!)).not.toBe(
+        contentOf(first.input.at(-1)!),
+      );
+    });
+
+    it('keeps the history between the cached prefix and the volatile tail', async () => {
+      const { agent, client } = build([{ text: 'oke' }]);
+
+      await agent.respond({
+        user,
+        preference: null,
+        text: 'yang tadi gimana',
+        history: [
+          { role: 'user', content: 'halo' },
+          { role: 'assistant', content: 'hai' },
+        ],
+        now: new Date('2026-09-05T02:00:00Z'),
+      });
+
+      const input = client.requests[0].input;
+      expect(input.map((item) => (item as { role?: string }).role)).toEqual([
+        'developer',
+        'developer',
+        'user',
+        'assistant',
+        'user',
+      ]);
+    });
+
+    it('routes a user to a stable cache key', async () => {
+      const { agent, client } = build([{ text: 'oke' }]);
+
+      await ask(agent, 'halo');
+
+      expect(client.requests[0].promptCacheKey).toBe('user:user-1');
+    });
+  });
+
+  describe('model routing', () => {
+    it('sends a short statement to the cheap model, with no reasoning', async () => {
+      const { agent, client } = build([{ text: 'oke' }]);
+
+      await ask(agent, 'ingetin besok jam 9 meeting');
+
+      expect(client.requests[0].model).toBe('gpt-4o-mini');
+      expect(client.requests[0].reasoningEffort).toBeUndefined();
+    });
+
+    it('sends a question to the reasoning model', async () => {
+      const { agent, client } = build([{ text: 'oke' }]);
+
+      await ask(agent, 'minggu lalu aku nyimpen invoice yang mana ya?');
+
+      expect(client.requests[0].model).toBe('gpt-5.6-sol');
+      expect(client.requests[0].reasoningEffort).toBe('low');
+    });
+  });
+
+  describe('the tool loop', () => {
+    it('runs the tool, feeds the result back, and answers', async () => {
+      const { agent, client, calls } = build([
+        { toolCalls: [toolCall('c1', { kind: 'reminder', title: 'meeting' })] },
+        { text: 'Oke, besok jam 9 aku ingetin meeting.' },
+      ]);
+
+      const reply = await ask(agent, 'ingetin besok jam 9 meeting');
+
+      expect(calls[0]).toMatchObject({ kind: 'reminder', title: 'meeting' });
+      expect(reply.text).toBe('Oke, besok jam 9 aku ingetin meeting.');
+      expect(reply.toolCalls).toBe(1);
+
+      // The second request carries the call and its result, matched by call_id.
+      const second = client.requests[1].input;
+      expect(second.at(-2)).toMatchObject({
+        type: 'function_call',
+        call_id: 'c1',
+      });
+      expect(second.at(-1)).toMatchObject({
+        type: 'function_call_output',
+        call_id: 'c1',
+      });
+    });
+
+    it('runs parallel calls together and returns every result', async () => {
+      const { agent, client, calls } = build([
+        {
+          toolCalls: [
+            toolCall('c1', { kind: 'reminder', title: 'a' }),
+            toolCall('c2', { kind: 'task', title: 'b' }),
+          ],
+        },
+        { text: 'dua-duanya udah.' },
+      ]);
+
+      await ask(agent, 'ingetin a dan catat b');
+
+      expect(calls).toHaveLength(2);
+      const outputs = client.requests[1].input.filter(
+        (item) => (item as { type?: string }).type === 'function_call_output',
+      );
+      expect(
+        outputs.map((item) => (item as { call_id: string }).call_id),
+      ).toEqual(['c1', 'c2']);
+    });
+
+    /** §5: a failed tool still returns an output, or the model replies strangely. */
+    it('passes a tool failure back to the model rather than throwing', async () => {
+      const { agent, client } = build(
+        [
+          { toolCalls: [toolCall('c1', { kind: 'reminder', title: 'x' })] },
+          { text: 'Kuota penuh.' },
+        ],
+        async () => JSON.stringify({ ok: false, reason: 'Paket gratis penuh' }),
+      );
+
+      const reply = await ask(agent, 'ingetin sesuatu');
+
+      expect(reply.text).toBe('Kuota penuh.');
+      expect(client.requests[1].input.at(-1)).toMatchObject({
+        type: 'function_call_output',
+        output: expect.stringContaining('Paket gratis penuh'),
+      });
+    });
+
+    it('reports unreadable arguments instead of crashing', async () => {
+      const { agent, client } = build([
+        {
+          toolCalls: [
+            {
+              type: 'function_call',
+              call_id: 'c1',
+              name: 'create_item',
+              arguments: 'not json',
+            },
+          ],
+        },
+        { text: 'ada yang salah.' },
+      ]);
+
+      await ask(agent, 'apa pun');
+
+      expect(client.requests[1].input.at(-1)).toMatchObject({
+        output: expect.stringContaining('tidak bisa dibaca'),
+      });
+    });
+
+    it('names an unknown tool rather than failing silently', async () => {
+      const { agent, client } = build([
+        {
+          toolCalls: [
+            {
+              type: 'function_call',
+              call_id: 'c1',
+              name: 'delete_everything',
+              arguments: '{}',
+            },
+          ],
+        },
+        { text: 'nggak bisa.' },
+      ]);
+
+      await ask(agent, 'hapus semua');
+
+      expect(client.requests[1].input.at(-1)).toMatchObject({
+        output: expect.stringContaining('delete_everything'),
+      });
+    });
+
+    /** A runaway loop is the fastest way to spend one user's whole budget (§5). */
+    it('stops at the turn limit and still answers', async () => {
+      const { agent, client } = build([
+        { toolCalls: [toolCall('c1', { kind: 'note', title: 'lagi' })] },
+      ]);
+
+      const reply = await ask(agent, 'terus aja');
+
+      expect(client.requests).toHaveLength(MAX_TOOL_TURNS);
+      expect(reply.text).toContain('belum kelar');
+    });
+  });
+
+  describe('when the model will not answer', () => {
+    /** §2: a refusal is an output item; reading text blindly leaves satsy silent. */
+    it('answers neutrally on a refusal', async () => {
+      const { agent } = build([{ refusal: 'I cannot help with that.' }]);
+
+      const reply = await ask(agent, 'sesuatu yang ditolak');
+
+      expect(reply.text).toBe('Maaf, yang itu nggak bisa aku bantu.');
+      expect(reply.text).not.toContain('cannot help');
+    });
+
+    it('never goes quiet on an empty answer', async () => {
+      const { agent } = build([{ text: '   ' }]);
+
+      expect((await ask(agent, 'halo')).text.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('adds up the usage across every turn of the loop', async () => {
+    const { agent } = build([
+      { toolCalls: [toolCall('c1', { kind: 'note', title: 'a' })] },
+      { text: 'oke' },
+    ]);
+
+    const reply = await ask(agent, 'catat a');
+
+    expect(reply.usage.inputTokens).toBe(20);
+    expect(reply.usage.outputTokens).toBe(10);
+  });
+});
+
+function contentOf(input: ResponseInput): string {
+  return (input as { content?: string }).content ?? '';
+}

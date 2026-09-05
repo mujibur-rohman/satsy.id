@@ -4,9 +4,11 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { configuration } from '../src/config/configuration.js';
 import { validateEnv } from '../src/config/env.validation.js';
-import { Message, User } from '../src/database/entities/index.js';
+import { Item, Message, User } from '../src/database/entities/index.js';
 import { DatabaseModule } from '../src/database/database.module.js';
+import { AgentService } from '../src/modules/agent/agent.service.js';
 import { ChannelLinkingService } from '../src/modules/channels/channel-linking.service.js';
+import { ItemsService } from '../src/modules/items/items.service.js';
 import { GatewayModule } from '../src/modules/gateway/gateway.module.js';
 import { ChannelRegistry } from '../src/modules/gateway/channel-registry.js';
 import { GatewayService } from '../src/modules/gateway/gateway.service.js';
@@ -54,6 +56,8 @@ describe('Channel gateway (e2e)', () => {
   let adapter: FakeAdapter;
   let rina: User;
   let dimas: User;
+  let items: ItemsService;
+  const agentReplies: string[] = [];
 
   const chat = (): string => `tg-${randomUUID()}`;
 
@@ -90,12 +94,31 @@ describe('Channel gateway (e2e)', () => {
         DatabaseModule,
         GatewayModule,
       ],
-    }).compile();
+    })
+      // Stubbed so the suite asserts the same thing whether or not a developer
+      // has an OpenAI key in their .env.
+      .overrideProvider(AgentService)
+      .useValue({
+        isConfigured: true,
+        respond: async () => ({
+          text: agentReplies.shift() ?? 'oke',
+          model: 'gpt-4o-mini',
+          usage: {
+            inputTokens: 120,
+            outputTokens: 30,
+            cachedTokens: 96,
+            reasoningTokens: 0,
+          },
+          toolCalls: 1,
+        }),
+      })
+      .compile();
 
     gateway = moduleRef.get(GatewayService);
     registry = moduleRef.get(ChannelRegistry);
     linking = moduleRef.get(ChannelLinkingService);
     dataSource = moduleRef.get(DataSource);
+    items = moduleRef.get(ItemsService);
   });
 
   beforeEach(async () => {
@@ -210,8 +233,12 @@ describe('Channel gateway (e2e)', () => {
       adapter.sent.length = 0;
     });
 
-    it('stores the message against the account and answers', async () => {
-      await gateway.handle(inbound(telegramChat, 'bayar listrik besok'));
+    it('stores the message, answers, and records what the turn cost', async () => {
+      agentReplies.push('Oke, besok jam 9 aku ingetin bayar listrik.');
+
+      await gateway.handle(
+        inbound(telegramChat, 'ingetin besok jam 9 bayar listrik'),
+      );
 
       const stored = await dataSource
         .getRepository(Message)
@@ -220,9 +247,79 @@ describe('Channel gateway (e2e)', () => {
       expect(
         stored.map((message) => [message.direction, message.content]),
       ).toEqual([
-        ['inbound', 'bayar listrik besok'],
-        ['outbound', GATEWAY_COPY.notProcessingYet],
+        ['inbound', 'ingetin besok jam 9 bayar listrik'],
+        ['outbound', 'Oke, besok jam 9 aku ingetin bayar listrik.'],
       ]);
+
+      // Cost per user is a daily business metric, so it rides with the message.
+      expect(stored[1]).toMatchObject({
+        model: 'gpt-4o-mini',
+        tokensIn: 120,
+        tokensOut: 30,
+        cacheReadTokens: 96,
+      });
+    });
+
+    /** A tapped button is deterministic — spending a model call on it is waste. */
+    describe('the buttons on a reminder', () => {
+      let itemId: string;
+
+      beforeEach(async () => {
+        const owner = await dataSource
+          .getRepository(User)
+          .findOneByOrFail({ id: rina.id });
+        const item = await items.create(owner, {
+          kind: 'reminder',
+          title: 'bayar listrik',
+          dueAt: new Date(Date.now() + 3_600_000).toISOString(),
+        });
+        itemId = item.id;
+        adapter.sent.length = 0;
+      });
+
+      it('completes the item without asking the model', async () => {
+        await gateway.handle(inbound(telegramChat, `done:${itemId}`));
+
+        expect(adapter.texts).toEqual([GATEWAY_COPY.itemDone]);
+        expect(
+          (await dataSource.getRepository(Item).findOneByOrFail({ id: itemId }))
+            .status,
+        ).toBe('done');
+      });
+
+      it('snoozes the item without asking the model', async () => {
+        await gateway.handle(inbound(telegramChat, `snooze1h:${itemId}`));
+
+        expect(adapter.texts[0]).toContain('satu jam lagi');
+        expect(
+          (await dataSource.getRepository(Item).findOneByOrFail({ id: itemId }))
+            .status,
+        ).toBe('snoozed');
+      });
+
+      it('says so when the item is already gone', async () => {
+        await items.remove(rina.id, itemId);
+
+        await gateway.handle(inbound(telegramChat, `done:${itemId}`));
+
+        expect(adapter.texts).toEqual([GATEWAY_COPY.itemGone]);
+      });
+
+      /** Ownership again: another account's item is missing, not forbidden. */
+      it('does not act on a button belonging to someone else', async () => {
+        const dimasChat = chat();
+        const { code } = await linking.offerTelegram(dimas.id);
+        await gateway.handle(inbound(dimasChat, `/start ${code}`));
+        adapter.sent.length = 0;
+
+        await gateway.handle(inbound(dimasChat, `done:${itemId}`));
+
+        expect(adapter.texts).toEqual([GATEWAY_COPY.itemGone]);
+        expect(
+          (await dataSource.getRepository(Item).findOneByOrFail({ id: itemId }))
+            .status,
+        ).toBe('active');
+      });
     });
 
     /**
