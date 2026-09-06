@@ -72,6 +72,10 @@ export class CreateItemDto {
   priority?: number;
 
   @IsOptional()
+  @IsInt()
+  sortOrder?: number;
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   @ArrayMaxSize(20)

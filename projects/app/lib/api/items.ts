@@ -5,6 +5,7 @@ import type {
   Item,
   ItemPage,
   ItemsQuery,
+  TaskBoardMove,
   UpdateItemInput,
 } from "./types"
 
@@ -30,4 +31,7 @@ export const itemsApi = {
 
   bulk: (input: BulkItemsInput) =>
     api.post<{ affected: number }>("/items/bulk", input),
+
+  reorderTasks: (tasks: TaskBoardMove[]) =>
+    api.patch<{ affected: number }>("/items/tasks/board", { tasks }),
 }

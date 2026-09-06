@@ -58,9 +58,9 @@ describe('recurrence', () => {
   it('starts a weekly rule on the day the rule names, not the day it was written', () => {
     const tuesday = at(2026, 9, 8);
 
-    expect(firstOccurrence('FREQ=WEEKLY;BYDAY=MO', tuesday)?.toISOString()).toBe(
-      at(2026, 9, 14).toISOString(),
-    );
+    expect(
+      firstOccurrence('FREQ=WEEKLY;BYDAY=MO', tuesday)?.toISOString(),
+    ).toBe(at(2026, 9, 14).toISOString());
   });
 
   it('starts a monthly rule on its own day of the month', () => {

@@ -25,7 +25,11 @@ import type { User } from '../../database/entities/index.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { CreateItemDto } from './dto/create-item.dto.js';
 import { ItemDto, ItemPageDto, toItemDto } from './dto/item.dto.js';
-import { BulkItemsDto, QueryItemsDto } from './dto/query-items.dto.js';
+import {
+  BulkItemsDto,
+  QueryItemsDto,
+  ReorderTasksDto,
+} from './dto/query-items.dto.js';
 import { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
 import { ItemsService } from './items.service.js';
 
@@ -78,6 +82,16 @@ export class ItemsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ItemDto> {
     return toItemDto(await this.items.findOne(user.id, id));
+  }
+
+  @Patch('tasks/board')
+  @ApiOperation({ summary: 'Persist task Kanban columns and ordering' })
+  @ApiOkResponse({ description: 'How many task positions were persisted' })
+  reorderTasks(
+    @CurrentUser() user: User,
+    @Body() body: ReorderTasksDto,
+  ): Promise<{ affected: number }> {
+    return this.items.reorderTasks(user.id, body);
   }
 
   @Patch(':id')

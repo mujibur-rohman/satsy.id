@@ -30,6 +30,14 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
       : null,
     lead_minutes: item.leadMinutes,
     priority: item.priority,
+    board_column:
+      item.kind === 'task'
+        ? ({
+            active: 'belum_dimulai',
+            in_progress: 'dikerjakan',
+            done: 'selesai',
+          } as Record<string, string>)[item.status]
+        : undefined,
     /** How long a task has sat untouched — F04 §4.2 wants the number, not a phrase. */
     stale_days: item.kind === 'task' ? daysSince(item.updatedAt) : undefined,
   };
@@ -269,7 +277,8 @@ export class UpdateItemTool implements AgentTool {
     name: 'update_item',
     description:
       'Ubah item yang sudah ada: judul, isi, waktu, pengulangan, prioritas, ' +
-      'atau jenisnya (misal catatan jadi tugas). Hanya isi field yang berubah.',
+      'jenis, atau kolom tugas di Kanban. Hanya isi field yang berubah. Untuk ' +
+      'menyelesaikan tugas, gunakan complete_item.',
     strict: true,
     parameters: {
       type: 'object',
@@ -284,6 +293,7 @@ export class UpdateItemTool implements AgentTool {
         'lead_minutes',
         'priority',
         'kind',
+        'status',
       ],
       properties: {
         id: ID_PARAM,
@@ -316,6 +326,13 @@ export class UpdateItemTool implements AgentTool {
         },
         priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
         kind: { type: ['string', 'null'], enum: [...ITEM_KINDS, null] },
+        status: {
+          type: ['string', 'null'],
+          enum: ['active', 'in_progress', null],
+          description:
+            'Kolom Kanban baru untuk tugas: active = Belum dimulai, ' +
+            'in_progress = Dikerjakan. Untuk Selesai gunakan complete_item.',
+        },
       },
     },
   };
@@ -345,6 +362,9 @@ export class UpdateItemTool implements AgentTool {
         }),
         ...(typeof args.priority === 'number' && { priority: args.priority }),
         ...(typeof args.kind === 'string' && { kind: args.kind as never }),
+        ...(typeof args.status === 'string' && {
+          status: args.status as 'active' | 'in_progress',
+        }),
       });
 
       return JSON.stringify({

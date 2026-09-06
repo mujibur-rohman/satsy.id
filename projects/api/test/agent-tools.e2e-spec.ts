@@ -415,6 +415,37 @@ describe('Agent tools (e2e)', () => {
   });
 
   describe('update_item and delete_item', () => {
+    it('reopens a completed task in the Kanban in-progress column', async () => {
+      const item = await items.create(user, {
+        kind: 'task',
+        title: 'revisi proposal',
+      });
+      await items.complete(user.id, item.id);
+
+      const result = await run('update_item', {
+        id: item.id,
+        status: 'in_progress',
+        kind: null,
+        priority: null,
+        title: null,
+        body: null,
+        due_at: null,
+        recurrence: null,
+        recurrence_until: null,
+        lead_minutes: null,
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        status: 'in_progress',
+        board_column: 'dikerjakan',
+      });
+      await expect(items.findOne(user.id, item.id)).resolves.toMatchObject({
+        status: 'in_progress',
+        completedAt: null,
+      });
+    });
+
     it('turns a note into a task', async () => {
       const item = await items.create(user, { kind: 'note', title: 'ide' });
 

@@ -24,6 +24,7 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
 
 export const ITEM_STATUSES = [
   'active',
+  'in_progress',
   'done',
   'snoozed',
   'cancelled',
@@ -50,7 +51,8 @@ export type ItemCreator = (typeof ITEM_CREATORS)[number];
   where: 'deleted_at IS NULL',
 })
 @Index('idx_items_stale', ['userId', 'updatedAt'], {
-  where: "kind = 'task' AND status = 'active' AND deleted_at IS NULL",
+  where:
+    "kind = 'task' AND status NOT IN ('done', 'snoozed', 'cancelled', 'archived') AND deleted_at IS NULL",
 })
 // Carries the sweep that collects reminders missed during an outage (F03 §5).
 @Index('idx_items_undelivered', ['userId', 'dueAt'], {
@@ -78,6 +80,10 @@ export class Item {
     default: 'active',
   })
   status: ItemStatus;
+
+  /** Stable ordering inside task-board columns. */
+  @Column({ type: 'integer', default: 0 })
+  sortOrder: number;
 
   @Column({ type: 'text' })
   title: string;

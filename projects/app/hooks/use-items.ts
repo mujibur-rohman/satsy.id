@@ -157,6 +157,17 @@ export function useBulkItems() {
   })
 }
 
+export function useReorderTasks() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: itemsApi.reorderTasks,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.items.all }),
+    onError: (error) => toast.error(messageForUser(error)),
+  })
+}
+
 function useInvalidateLists() {
   const queryClient = useQueryClient()
 

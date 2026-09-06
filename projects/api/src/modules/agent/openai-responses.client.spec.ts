@@ -23,7 +23,12 @@ describe('What actually goes to OpenAI', () => {
       { role: 'developer', content: 'instruksi' },
       { role: 'developer', content: 'profil', cacheBreakpoint: true },
       { role: 'user', content: 'ingetin besok jam 9' },
-      { type: 'function_call', call_id: 'c1', name: 'create_item', arguments: '{}' },
+      {
+        type: 'function_call',
+        call_id: 'c1',
+        name: 'create_item',
+        arguments: '{}',
+      },
       { type: 'function_call_output', call_id: 'c1', output: '{"ok":true}' },
     ];
     const allowed = new Set([

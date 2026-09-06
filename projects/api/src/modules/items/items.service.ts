@@ -19,7 +19,11 @@ import {
   type User,
 } from '../../database/entities/index.js';
 import { activeReminderLimit } from '../users/plan.js';
-import type { BulkItemsDto, QueryItemsDto } from './dto/query-items.dto.js';
+import type {
+  BulkItemsDto,
+  QueryItemsDto,
+  ReorderTasksDto,
+} from './dto/query-items.dto.js';
 import type { CreateItemDto } from './dto/create-item.dto.js';
 import type { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
 import { AttachmentsRepository } from '../attachments/attachments.repository.js';
@@ -33,7 +37,7 @@ import {
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 
 const DEFAULT_LIMIT = 50;
-const OPEN_STATUSES: ItemStatus[] = ['active', 'snoozed'];
+const OPEN_STATUSES: ItemStatus[] = ['active', 'in_progress', 'snoozed'];
 
 /**
  * Every rule about items lives here, and nowhere else.
@@ -90,6 +94,7 @@ export class ItemsService {
 
     const created = await this.items.create(user.id, {
       kind: dto.kind,
+      sortOrder: dto.sortOrder ?? 0,
       title: dto.title,
       body: dto.body ?? null,
       dueAt,
@@ -153,7 +158,10 @@ export class ItemsService {
       dto.kind !== undefined ||
       dto.recurrence !== undefined ||
       dto.recurrenceUntil !== undefined;
-    const current = touchesSchedule ? await this.findOne(userId, id) : null;
+    const current =
+      touchesSchedule || dto.status !== undefined
+        ? await this.findOne(userId, id)
+        : null;
     const recurrence =
       dto.recurrence !== undefined
         ? this.validateRecurrence(dto.recurrence)
@@ -195,6 +203,7 @@ export class ItemsService {
       { id },
       {
         ...(dto.kind !== undefined && { kind: dto.kind }),
+        ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.body !== undefined && { body: dto.body }),
         ...(dueAt !== undefined && { dueAt }),
@@ -221,6 +230,13 @@ export class ItemsService {
           notifiedAt: null,
         }),
         ...(dto.status !== undefined && { status: dto.status }),
+        ...(dto.status === 'done' && {
+          completedAt:
+            current?.status === 'done' ? current.completedAt : new Date(),
+        }),
+        ...(dto.status !== undefined && dto.status !== 'done' && {
+          completedAt: null,
+        }),
       },
     );
 
@@ -289,6 +305,21 @@ export class ItemsService {
     );
 
     return this.synced(userId, id);
+  }
+
+  async reorderTasks(
+    userId: string,
+    dto: ReorderTasksDto,
+  ): Promise<{ affected: number }> {
+    try {
+      await this.items.reorderTasks(userId, dto.tasks);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'INVALID_TASK_BOARD') {
+        throw new BadRequestException(API_ERRORS.invalidTaskBoard);
+      }
+      throw error;
+    }
+    return { affected: dto.tasks.length };
   }
 
   /** F03 §4.2: the same row comes back later. No new item is created. */

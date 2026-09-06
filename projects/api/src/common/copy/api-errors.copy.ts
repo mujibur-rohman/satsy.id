@@ -21,6 +21,7 @@ export const API_ERRORS = {
   eventStartRequired: 'Acara perlu waktu mulai.',
   eventEndRequired: 'Acara perlu waktu selesai.',
   eventEndBeforeStart: 'Waktu selesai harus setelah waktu mulai.',
+  invalidTaskBoard: 'Susunan papan tugasnya tidak valid.',
   invalidLeadMinutes:
     'Ancang-ancangnya harus antara 1 menit dan 7 hari sebelum waktunya.',
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',

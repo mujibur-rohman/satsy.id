@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { Item } from '../../database/entities/index.js';
+import type { TaskBoardMoveDto } from './dto/query-items.dto.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 
 /**
@@ -20,6 +21,41 @@ export class ItemsRepository extends ScopedRepository<Item> {
 
   protected override get resourceLabel(): string {
     return 'Item';
+  }
+
+  async reorderTasks(userId: string, moves: TaskBoardMoveDto[]): Promise<void> {
+    if (!moves.length) return;
+    await this.repository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(Item);
+      const ids = moves.map((move) => move.id);
+      if (new Set(ids).size !== ids.length) {
+        throw new Error('INVALID_TASK_BOARD');
+      }
+      const owned = await repository.find({
+        where: { id: In(ids), userId, kind: 'task' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (owned.length !== ids.length) {
+        throw new Error('INVALID_TASK_BOARD');
+      }
+      const current = new Map(owned.map((item) => [item.id, item]));
+      const now = new Date();
+      await Promise.all(
+        moves.map((move) =>
+          repository.update(
+            { id: move.id, userId, kind: 'task' },
+            {
+              status: move.status,
+              sortOrder: move.sortOrder,
+              completedAt:
+                move.status === 'done'
+                  ? (current.get(move.id)?.completedAt ?? now)
+                  : null,
+            },
+          ),
+        ),
+      );
+    });
   }
 
   async withLockedItems<T>(

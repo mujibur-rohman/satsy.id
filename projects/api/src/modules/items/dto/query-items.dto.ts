@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsDateString,
   IsIn,
@@ -9,7 +10,9 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { IsUUID } from 'class-validator';
 import {
   ITEM_KINDS,
   ITEM_STATUSES,
@@ -85,4 +88,28 @@ export class BulkItemsDto {
   @Min(1)
   @Max(4)
   priority?: number;
+}
+
+export const TASK_BOARD_STATUSES = ['active', 'in_progress', 'done'] as const;
+export type TaskBoardStatus = (typeof TASK_BOARD_STATUSES)[number];
+
+export class TaskBoardMoveDto {
+  @IsUUID()
+  id: string;
+
+  @IsIn(TASK_BOARD_STATUSES)
+  status: TaskBoardStatus;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  sortOrder: number;
+}
+
+export class ReorderTasksDto {
+  @IsArray()
+  @ArrayMaxSize(600)
+  @ValidateNested({ each: true })
+  @Type(() => TaskBoardMoveDto)
+  tasks: TaskBoardMoveDto[];
 }

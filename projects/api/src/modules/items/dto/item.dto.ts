@@ -9,6 +9,7 @@ export class ItemDto {
   id: string;
   kind: ItemKind;
   status: ItemStatus;
+  sortOrder: number;
   title: string;
   body: string | null;
   dueAt: string | null;
@@ -41,6 +42,7 @@ export function toItemDto(item: Item): ItemDto {
     id: item.id,
     kind: item.kind,
     status: item.status,
+    sortOrder: item.sortOrder,
     title: item.title,
     body: item.body,
     dueAt: item.dueAt?.toISOString() ?? null,

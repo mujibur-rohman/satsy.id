@@ -22,6 +22,7 @@ export class UpdateItemDto extends PartialType(
     'recurrenceUntil',
     'leadMinutes',
     'priority',
+    'sortOrder',
     'tags',
     'targetContactId',
     'targetLabel',

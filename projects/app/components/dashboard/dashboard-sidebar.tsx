@@ -41,7 +41,7 @@ interface NavItem {
 const WORK: NavItem[] = [
   { label: "Hari Ini", icon: CalendarCheckIcon, href: ROUTES.dashboard },
   { label: "Pengingat", icon: BellIcon, href: ROUTES.reminders },
-  { label: "Manajemen Tugas", icon: ListTodoIcon },
+  { label: "Manajemen Tugas", icon: ListTodoIcon, href: ROUTES.tasks },
   { label: "Catatan", icon: NotebookPenIcon },
   { label: "Acara", icon: CalendarDaysIcon, href: ROUTES.events },
   { label: "Manajemen File", icon: PaperclipIcon, href: ROUTES.files },

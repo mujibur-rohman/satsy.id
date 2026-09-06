@@ -14,6 +14,7 @@ export type ItemKind = (typeof ITEM_KINDS)[number]
 
 export const ITEM_STATUSES = [
   "active",
+  "in_progress",
   "done",
   "snoozed",
   "cancelled",
@@ -30,6 +31,7 @@ export interface Item {
   id: string
   kind: ItemKind
   status: ItemStatus
+  sortOrder: number
   title: string
   body: string | null
   dueAt: string | null
@@ -81,6 +83,7 @@ export interface CreateItemInput {
   recurrenceUntil?: string | null
   leadMinutes?: number | null
   priority?: number | null
+  sortOrder?: number
   tags?: string[]
 }
 
@@ -92,6 +95,13 @@ export interface BulkItemsInput {
   ids: string[]
   action: "complete" | "delete" | "priority"
   priority?: number
+}
+
+export type TaskBoardStatus = "active" | "in_progress" | "done"
+export interface TaskBoardMove {
+  id: string
+  status: TaskBoardStatus
+  sortOrder: number
 }
 
 /** Sama persis dengan `USER_PLANS` di API — "plus" tidak pernah ada di sana. */

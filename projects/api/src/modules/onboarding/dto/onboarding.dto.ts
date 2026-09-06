@@ -1,9 +1,4 @@
-import {
-  ArrayUnique,
-  IsArray,
-  IsIn,
-  IsOptional,
-} from 'class-validator';
+import { ArrayUnique, IsArray, IsIn, IsOptional } from 'class-validator';
 import { CHANNELS, type Channel } from '../../../common/types/channel.type.js';
 import type { OnboardingStep } from '../../../database/entities/index.js';
 import {

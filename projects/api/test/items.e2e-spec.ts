@@ -736,4 +736,87 @@ describe('Items (e2e)', () => {
         .expect(400);
     });
   });
+
+  describe('task board', () => {
+    it('moves and orders task cards atomically', async () => {
+      const first = await create({ kind: 'task', title: 'pertama' });
+      const second = await create({ kind: 'task', title: 'kedua' });
+
+      const response = await api()
+        .patch('/api/v1/items/tasks/board')
+        .set('Cookie', auth)
+        .send({
+          tasks: [
+            { id: second.body.id, status: 'in_progress', sortOrder: 0 },
+            { id: first.body.id, status: 'active', sortOrder: 0 },
+          ],
+        })
+        .expect(200);
+
+      expect(response.body.affected).toBe(2);
+      const board = await api()
+        .get('/api/v1/items?kind=task&status=active,in_progress,done')
+        .set('Cookie', auth)
+        .expect(200);
+      expect(board.body.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: first.body.id,
+            status: 'active',
+            sortOrder: 0,
+          }),
+          expect.objectContaining({
+            id: second.body.id,
+            status: 'in_progress',
+            sortOrder: 0,
+          }),
+        ]),
+      );
+
+      await api()
+        .patch('/api/v1/items/tasks/board')
+        .set('Cookie', auth)
+        .send({
+          tasks: [{ id: second.body.id, status: 'done', sortOrder: 0 }],
+        })
+        .expect(200);
+      const done = await api()
+        .get(`/api/v1/items/${second.body.id}`)
+        .set('Cookie', auth)
+        .expect(200);
+      expect(done.body.completedAt).not.toBeNull();
+    });
+
+    it('rejects the whole board when one id is not an owned task', async () => {
+      const mine = await create({ kind: 'task', title: 'tetap' });
+      const theirs = await dataSource
+        .getRepository(Item)
+        .save(
+          dataSource
+            .getRepository(Item)
+            .create({
+              userId: dimas.id,
+              kind: 'task',
+              title: 'bukan milik rina',
+            }),
+        );
+
+      await api()
+        .patch('/api/v1/items/tasks/board')
+        .set('Cookie', auth)
+        .send({
+          tasks: [
+            { id: mine.body.id, status: 'in_progress', sortOrder: 0 },
+            { id: theirs.id, status: 'done', sortOrder: 0 },
+          ],
+        })
+        .expect(400);
+
+      const unchanged = await api()
+        .get(`/api/v1/items/${mine.body.id}`)
+        .set('Cookie', auth)
+        .expect(200);
+      expect(unchanged.body.status).toBe('active');
+    });
+  });
 });
