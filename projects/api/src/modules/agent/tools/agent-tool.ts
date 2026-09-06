@@ -4,6 +4,12 @@ import type { ToolDefinition } from '../responses-client.js';
 export interface ToolContext {
   user: User;
   now: Date;
+  /**
+   * The inbound message this turn is answering, when there is one — a
+   * scheduled turn has none. It is what gives an item its provenance, and
+   * what lets a photo end up attached to the reminder it produced (F02 §9).
+   */
+  messageId?: string;
 }
 
 /**

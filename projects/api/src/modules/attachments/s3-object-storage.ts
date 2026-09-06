@@ -1,0 +1,98 @@
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { StorageConfig } from '../../config/configuration.js';
+import { ObjectStorage } from './object-storage.js';
+
+/**
+ * AWS S3, or anything that speaks it — `S3_ENDPOINT` is there so a laptop can
+ * run MinIO and production does not need a second code path.
+ *
+ * Server-side encryption is set on every object rather than left to a bucket
+ * policy: 06-privasi-keamanan-pdp.md promises files are encrypted at rest, and
+ * a promise that depends on a setting nobody can see from here is not one.
+ */
+@Injectable()
+export class S3ObjectStorage extends ObjectStorage {
+  private readonly logger = new Logger(S3ObjectStorage.name);
+  private readonly client: S3Client | null;
+  private readonly bucket: string | undefined;
+
+  constructor(config: ConfigService) {
+    super();
+
+    const storage = config.getOrThrow<StorageConfig>('storage');
+    this.bucket = storage.bucket;
+    this.client = storage.bucket
+      ? new S3Client({
+          region: storage.region,
+          ...(storage.endpoint && { endpoint: storage.endpoint }),
+          ...(storage.forcePathStyle && { forcePathStyle: true }),
+          // Absent on EC2/ECS, where the instance role supplies them.
+          ...(storage.accessKeyId &&
+            storage.secretAccessKey && {
+              credentials: {
+                accessKeyId: storage.accessKeyId,
+                secretAccessKey: storage.secretAccessKey,
+              },
+            }),
+        })
+      : null;
+
+    if (!this.client) {
+      this.logger.warn('S3_BUCKET is not set — media cannot be stored');
+    }
+  }
+
+  get isConfigured(): boolean {
+    return this.client !== null;
+  }
+
+  async put(key: string, body: Buffer, contentType: string): Promise<void> {
+    const client = this.require();
+
+    await client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ServerSideEncryption: 'AES256',
+      }),
+    );
+  }
+
+  async get(key: string): Promise<Buffer> {
+    const client = this.require();
+    const response = await client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+    );
+
+    return Buffer.from(await response.Body!.transformToByteArray());
+  }
+
+  async remove(key: string): Promise<void> {
+    const client = this.require();
+
+    await client.send(
+      new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
+    );
+  }
+
+  private require(): S3Client {
+    if (!this.client) {
+      throw new ServiceUnavailableException('Object storage is not configured');
+    }
+
+    return this.client;
+  }
+}

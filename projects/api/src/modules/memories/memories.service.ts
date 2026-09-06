@@ -25,6 +25,8 @@ export interface SaveMemoryRequest {
   tags?: string[];
   sourceItemId?: string;
   sourceMessageId?: string;
+  /** Set when the memory is what a file said — a receipt, a scanned page. */
+  sourceAttachmentId?: string;
 }
 
 export interface SaveMemoryResult {
@@ -82,6 +84,7 @@ export class MemoriesService {
       tags: request.tags ?? [],
       sourceItemId: request.sourceItemId ?? null,
       sourceMessageId: request.sourceMessageId ?? null,
+      sourceAttachmentId: request.sourceAttachmentId ?? null,
       expiresAt: this.expiryFor(user),
     });
 

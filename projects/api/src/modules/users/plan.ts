@@ -1,6 +1,7 @@
 import type { User } from '../../database/entities/index.js';
 
 export const TRIAL_DAYS = 7;
+export const GRACE_PERIOD_DAYS = 3;
 
 /** F11 §2. Free is 10 active reminders; Pro and trial are not capped. */
 export const FREE_ACTIVE_REMINDERS = 10;
@@ -10,13 +11,15 @@ export function isProActive(
   user: Pick<User, 'plan' | 'planExpiresAt'>,
   now = new Date(),
 ): boolean {
+  const graceEndsAt = user.planExpiresAt
+    ? new Date(user.planExpiresAt.getTime() + GRACE_PERIOD_DAYS * 86_400_000)
+    : null;
+
   if (user.plan === 'pro') {
-    return !user.planExpiresAt || user.planExpiresAt > now;
+    return !graceEndsAt || graceEndsAt > now;
   }
 
-  return (
-    user.plan === 'trial' && !!user.planExpiresAt && user.planExpiresAt > now
-  );
+  return user.plan === 'trial' && !!graceEndsAt && graceEndsAt > now;
 }
 
 /**

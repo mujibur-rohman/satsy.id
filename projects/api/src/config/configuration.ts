@@ -40,10 +40,29 @@ export interface AgentConfig {
   complexModel: string;
   maxOutputTokens: number;
   embeddingModel: string;
+  transcribeModel: string;
+  visionModel: string;
+}
+
+export interface StorageConfig {
+  bucket?: string;
+  region: string;
+  endpoint?: string;
+  forcePathStyle: boolean;
+  accessKeyId?: string;
+  secretAccessKey?: string;
 }
 
 export interface QueueConfig {
   redisUrl: string;
+}
+
+export interface BillingConfig {
+  tripayApiKey?: string;
+  tripayPrivateKey?: string;
+  tripayMerchantCode?: string;
+  tripayChannel: string;
+  tripayBaseUrl: string;
 }
 
 export interface Configuration {
@@ -54,6 +73,8 @@ export interface Configuration {
   channels: ChannelsConfig;
   queue: QueueConfig;
   agent: AgentConfig;
+  storage: StorageConfig;
+  billing: BillingConfig;
 }
 
 /**
@@ -103,6 +124,25 @@ export const configuration = (): Configuration => {
       complexModel: env.OPENAI_MODEL_COMPLEX,
       maxOutputTokens: env.OPENAI_MAX_OUTPUT_TOKENS,
       embeddingModel: env.OPENAI_EMBEDDING_MODEL,
+      transcribeModel: env.OPENAI_TRANSCRIBE_MODEL,
+      visionModel: env.OPENAI_VISION_MODEL,
+    },
+    storage: {
+      bucket: env.S3_BUCKET,
+      region: env.S3_REGION,
+      endpoint: env.S3_ENDPOINT,
+      forcePathStyle: env.S3_FORCE_PATH_STYLE,
+      accessKeyId: env.S3_ACCESS_KEY_ID,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    },
+    billing: {
+      tripayApiKey: env.TRIPAY_API_KEY,
+      tripayPrivateKey: env.TRIPAY_PRIVATE_KEY,
+      tripayMerchantCode: env.TRIPAY_MERCHANT_CODE,
+      tripayChannel: env.TRIPAY_CHANNEL,
+      tripayBaseUrl: env.TRIPAY_IS_PRODUCTION
+        ? 'https://tripay.co.id/api'
+        : 'https://tripay.co.id/api-sandbox',
     },
   };
 };

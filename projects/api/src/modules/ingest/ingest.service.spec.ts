@@ -1,0 +1,187 @@
+import type { Attachment, Message } from '../../database/entities/index.js';
+import type { AttachmentsRepository } from '../attachments/attachments.repository.js';
+import { GATEWAY_COPY } from '../gateway/gateway.copy.js';
+import type { IngestQueue } from './ingest-queue.service.js';
+import { INGEST_COPY } from './ingest.copy.js';
+import { INGEST_DEADLINE_MS, IngestService } from './ingest.service.js';
+
+const voice = { id: 'file-1', kind: 'audio', mimeType: 'audio/ogg' };
+
+const message = (over: Partial<Message> = {}): Message =>
+  ({
+    id: 'message-1',
+    userId: 'user-1',
+    content: null,
+    mediaRefs: [voice],
+    ...over,
+  }) as Message;
+
+const row = (over: Partial<Attachment> = {}): Attachment =>
+  ({
+    id: 'attachment-1',
+    userId: 'user-1',
+    sourceMessageId: 'message-1',
+    channelMediaId: 'file-1',
+    mimeType: 'audio/ogg',
+    extractionStatus: 'done',
+    extractionError: null,
+    ...over,
+  }) as Attachment;
+
+const setup = (rows: Attachment[]) => {
+  const enqueue = vi.fn().mockResolvedValue(undefined);
+  const attachments = {
+    forMessage: vi.fn().mockResolvedValue(rows),
+  } as unknown as AttachmentsRepository;
+  const service = new IngestService(attachments, {
+    enqueue,
+  } as unknown as IngestQueue);
+
+  return { service, enqueue };
+};
+
+describe('Ingest readiness', () => {
+  const accepted = new Date('2026-09-06T10:00:00Z');
+
+  it('has nothing to wait for when the message is only text', async () => {
+    const { service, enqueue } = setup([]);
+
+    expect(
+      await service.prepare(
+        message({ mediaRefs: null, content: 'halo' }),
+        accepted,
+      ),
+    ).toEqual({ state: 'ready' });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('queues the work and waits when nothing has been read yet', async () => {
+    const { service, enqueue } = setup([]);
+
+    expect(await service.prepare(message(), accepted, accepted)).toEqual({
+      state: 'waiting',
+    });
+    expect(enqueue).toHaveBeenCalledWith('user-1', 'message-1');
+  });
+
+  it('keeps waiting while the attachment is still pending', async () => {
+    const { service } = setup([row({ extractionStatus: 'pending' })]);
+
+    expect(await service.prepare(message(), accepted, accepted)).toEqual({
+      state: 'waiting',
+    });
+  });
+
+  it('answers rather than waiting forever when the transcript never arrives', async () => {
+    const { service, enqueue } = setup([row({ extractionStatus: 'pending' })]);
+    const late = new Date(accepted.getTime() + INGEST_DEADLINE_MS + 1);
+
+    expect(await service.prepare(message(), accepted, late)).toEqual({
+      state: 'failed',
+      reply: INGEST_COPY.timedOut,
+    });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('is ready once the transcript is on the message', async () => {
+    const { service } = setup([row()]);
+
+    expect(
+      await service.prepare(
+        message({ content: 'telpon dokter besok' }),
+        accepted,
+      ),
+    ).toEqual({ state: 'ready' });
+  });
+
+  it('asks for words when the recording held none', async () => {
+    const { service } = setup([row()]);
+
+    expect(await service.prepare(message(), accepted)).toEqual({
+      state: 'failed',
+      reply: INGEST_COPY.transcriptionFailed,
+    });
+  });
+
+  it('explains each refusal in the words that fit it', async () => {
+    const cases: [Partial<Attachment>, string][] = [
+      [
+        { extractionStatus: 'skipped', extractionError: 'too_long' },
+        INGEST_COPY.tooLong,
+      ],
+      [
+        { extractionStatus: 'skipped', extractionError: 'too_large' },
+        INGEST_COPY.tooLarge,
+      ],
+      [
+        { extractionStatus: 'skipped', extractionError: 'quota' },
+        INGEST_COPY.quota,
+      ],
+      [
+        { extractionStatus: 'skipped', extractionError: 'unavailable' },
+        INGEST_COPY.unavailable,
+      ],
+      [
+        { extractionStatus: 'failed', extractionError: 'empty' },
+        INGEST_COPY.transcriptionFailed,
+      ],
+    ];
+
+    for (const [state, reply] of cases) {
+      const { service } = setup([row(state)]);
+
+      expect(await service.prepare(message(), accepted)).toEqual({
+        state: 'failed',
+        reply,
+      });
+    }
+  });
+
+  it('queues a photo the same way it queues a voice note', async () => {
+    const { service, enqueue } = setup([]);
+    const photo = message({ mediaRefs: [{ id: 'file-2', kind: 'image' }] });
+
+    expect(await service.prepare(photo, accepted, accepted)).toEqual({
+      state: 'waiting',
+    });
+    expect(enqueue).toHaveBeenCalledWith('user-1', 'message-1');
+  });
+
+  it('says which words are missing when a photo could not be read', async () => {
+    const { service } = setup([
+      row({
+        mimeType: 'image/jpeg',
+        extractionStatus: 'skipped',
+        extractionError: 'quota',
+        channelMediaId: 'file-2',
+      }),
+    ]);
+    const photo = message({ mediaRefs: [{ id: 'file-2', kind: 'image' }] });
+
+    expect(await service.prepare(photo, accepted)).toEqual({
+      state: 'failed',
+      reply: INGEST_COPY.imageQuota,
+    });
+  });
+
+  it('still asks for text when the attachment is a kind nothing can read yet', async () => {
+    const { service, enqueue } = setup([]);
+    const video = message({ mediaRefs: [{ id: 'file-2', kind: 'video' }] });
+
+    expect(await service.prepare(video, accepted)).toEqual({
+      state: 'failed',
+      reply: GATEWAY_COPY.textOnly,
+    });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('lets a caption stand on its own when the file cannot be read', async () => {
+    const { service } = setup([]);
+    const video = message({
+      mediaRefs: [{ id: 'file-2', kind: 'video' }],
+      content: 'ini video dari lapangan',
+    });
+
+    expect(await service.prepare(video, accepted)).toEqual({ state: 'ready' });
+  });
+});

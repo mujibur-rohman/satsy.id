@@ -83,11 +83,15 @@ export class CreateItemTool implements AgentTool {
         recurrence: optionalString(args.recurrence),
         priority: optionalNumber(args.priority),
         tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
+        sourceMessageId: context.messageId,
       });
 
       return JSON.stringify({
         ok: true,
-        ...(item.kind !== kind && { warning: 'Kuota capture habis; disimpan sebagai catatan tanpa pengingat. Tawarkan upgrade ke Pro.' }),
+        ...(item.kind !== kind && {
+          warning:
+            'Kuota capture habis; disimpan sebagai catatan tanpa pengingat. Tawarkan upgrade ke Pro.',
+        }),
         id: item.id,
         kind: item.kind,
         title: item.title,

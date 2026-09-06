@@ -22,6 +22,7 @@ import { activeReminderLimit } from '../users/plan.js';
 import type { BulkItemsDto, QueryItemsDto } from './dto/query-items.dto.js';
 import type { CreateItemDto } from './dto/create-item.dto.js';
 import type { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
+import { AttachmentsRepository } from '../attachments/attachments.repository.js';
 import { ItemsRepository } from './items.repository.js';
 import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
 import { isValidRecurrence, nextOccurrence } from './recurrence.js';
@@ -49,6 +50,7 @@ export class ItemsService {
     private readonly items: ItemsRepository,
     private readonly usage: UsageService,
     private readonly reminders: ReminderSchedulerService,
+    private readonly attachments: AttachmentsRepository,
   ) {}
 
   async create(user: User, dto: CreateItemDto): Promise<Item> {
@@ -61,8 +63,11 @@ export class ItemsService {
     const accepted = await this.usage.consumeCapture(user);
     if (!accepted) {
       return this.items.create(user.id, {
-        kind: 'note', title: dto.title, body: dto.body ?? null,
-        tags: dto.tags ?? [], sourceMessageId: dto.sourceMessageId ?? null,
+        kind: 'note',
+        title: dto.title,
+        body: dto.body ?? null,
+        tags: dto.tags ?? [],
+        sourceMessageId: dto.sourceMessageId ?? null,
       });
     }
     const recurrence = this.validateRecurrence(dto.recurrence);
@@ -91,8 +96,19 @@ export class ItemsService {
     });
 
     await this.reminders.sync(created);
+    await this.adoptAttachments(created);
 
     return created;
+  }
+
+  /**
+   * F02 §9: the photo of a bill stays with the reminder it produced, so
+   * opening the item later still shows what it was made from.
+   */
+  private async adoptAttachments(item: Item): Promise<void> {
+    if (!item.sourceMessageId) return;
+
+    await this.attachments.adopt(item.userId, item.sourceMessageId, item.id);
   }
 
   findOne(userId: string, id: string): Promise<Item> {

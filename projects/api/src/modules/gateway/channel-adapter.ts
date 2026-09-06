@@ -17,6 +17,8 @@ export interface MediaRef {
   mimeType?: string;
   sizeBytes?: number;
   fileName?: string;
+  /** Audio only, and only when the channel says. What the STT quota is charged in. */
+  durationSeconds?: number;
 }
 
 export interface InboundMessage {
@@ -92,6 +94,15 @@ export interface ChannelAdapter {
   send(to: string, message: OutboundMessage): Promise<SendResult>;
 
   fetchMedia(ref: MediaRef): Promise<Buffer>;
+
+  /**
+   * Shows the user that something is happening, without saying anything.
+   *
+   * 02-arsitektur-teknis.md §5 asks for this when ingestion runs past three
+   * seconds: reading a voice note takes longer than answering a typed message,
+   * and silence in a chat reads as broken rather than busy.
+   */
+  typing(to: string): Promise<void>;
 
   health(): Promise<ChannelHealth>;
 }

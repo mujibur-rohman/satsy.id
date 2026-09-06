@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, LessThan, MoreThan, Repository } from 'typeorm';
+import {
+  IsNull,
+  LessThan,
+  MoreThan,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { AgentTurn, Message } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 import type { InboundMessage } from '../gateway/channel-adapter.js';
@@ -60,6 +66,26 @@ export class ConversationsRepository extends ScopedRepository<AgentTurn> {
     return turn ?? null;
   }
 
+  /**
+   * The turn and everything unanswered behind it, with the messages attached.
+   *
+   * What the caller does with them is F02 §11's batching rule: messages that
+   * arrive within seconds of each other are one thought, and answering each
+   * separately turns "besok" / "jam 10" / "meeting sama Budi" into three
+   * useless items.
+   */
+  pendingFrom(turn: AgentTurn, limit: number): Promise<AgentTurn[]> {
+    return this.find(turn.userId, {
+      where: {
+        completedAt: IsNull(),
+        sequence: MoreThanOrEqual(turn.sequence),
+      },
+      order: { sequence: 'ASC' },
+      take: limit,
+      relations: { inboundMessage: true },
+    });
+  }
+
   /** Cross-account IDs only, for repairing the database-to-Redis handoff. */
   pendingPage(afterSequence = '0'): Promise<AgentTurn[]> {
     return this.repository.find({
@@ -77,15 +103,21 @@ export class ConversationsRepository extends ScopedRepository<AgentTurn> {
       take: HISTORY_TURNS,
       relations: { inboundMessage: true },
     });
+    // A turn with no reply of its own is one that was merged into the next
+    // one's answer (F02 §11). Its words still belong in the history — dropping
+    // them is how "jam 10" disappears and the follow-up stops making sense.
     const groups: HistoryMessage[][] = previous
-      .filter((entry) => entry.completedAt && entry.reply)
+      .filter((entry) => entry.completedAt)
       .reverse()
       .map((entry) => [
         ...(entry.inboundMessage?.content
           ? [{ role: 'user' as const, content: entry.inboundMessage.content }]
           : []),
-        { role: 'assistant' as const, content: entry.reply!.text },
-      ]);
+        ...(entry.reply
+          ? [{ role: 'assistant' as const, content: entry.reply.text }]
+          : []),
+      ])
+      .filter((group) => group.length > 0);
 
     // Retain pre-migration conversations without letting queued future input
     // enter the context. New conversations are paired by accepted sequence,

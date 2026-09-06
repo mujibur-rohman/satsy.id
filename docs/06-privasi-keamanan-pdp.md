@@ -52,7 +52,7 @@ UU PDP memberi hak yang harus bisa dilaksanakan, bukan sekadar disebut di kebija
 | Mendapat informasi | Kebijakan privasi + ringkasan bahasa manusia saat onboarding | Segera |
 | Akses & salinan | Perintah `/dataku` di chat, atau tombol di dashboard → berkas JSON + ZIP lampiran | ≤ 3 hari kerja, otomatis |
 | Perbaikan | Diedit lewat chat atau dashboard | Segera |
-| Penghapusan | Perintah `/hapusakun` dengan konfirmasi dua langkah | ≤ 7 hari, termasuk objek R2 |
+| Penghapusan | Perintah `/hapusakun` dengan konfirmasi dua langkah | ≤ 7 hari, termasuk objek S3 |
 | Penarikan persetujuan | `/proaktif off` menghentikan pesan tak diminta tanpa menghapus akun | Segera |
 | Keberatan atas keputusan otomatis | satsy tidak membuat keputusan berdampak hukum; klasifikasi capture selalu bisa dikoreksi | Segera |
 | Portabilitas | Ekspor berformat mesin, sama dengan hak akses | ≤ 3 hari kerja |
@@ -67,8 +67,9 @@ Setiap pelaksanaan hak dicatat di `audit_log`.
 |---------|-----------|
 | Transit | TLS 1.3 di semua koneksi |
 | Database saat diam | Enkripsi tingkat volume dari penyedia |
-| Lampiran di R2 | Enkripsi sisi server; kunci objek tidak bisa ditebak (UUID, bukan nama berkas) |
+| Lampiran di S3 | Enkripsi sisi server (SSE-S3, disetel per objek); kunci objek tidak bisa ditebak dan berada di bawah prefiks per pengguna |
 | Kredensial sesi WhatsApp | Terenkripsi di aplikasi sebelum disimpan (`wa_numbers.session_state`), kunci dari secret manager |
+| Tautan yang dibuka satsy | Alamat hasil resolusi DNS diperiksa sebelum tiap permintaan dan tiap redirect; rentang privat, loopback, dan metadata cloud (169.254.169.254) ditolak. Tanpa ini, tautan dari ruang obrolan bisa dipakai membaca jaringan internal satsy sendiri |
 | Kolom bertanda sensitif | Enkripsi tingkat kolom untuk catatan yang ditandai pengguna sebagai brankas — lihat [F07](features/F07-brankas-dokumen.md) |
 | Rahasia aplikasi | Secret manager, tidak pernah di repo atau berkas `.env` di produksi |
 
@@ -82,7 +83,7 @@ Harus diumumkan di kebijakan privasi, dengan lokasi pemrosesan.
 |-------------|--------|--------------------|
 | OpenAI (Responses API) | Pemrosesan bahasa | Isi pesan, potongan dokumen, memori terambil |
 | Penyedia STT | Transkripsi voice note | Audio |
-| Cloudflare R2 | Penyimpanan objek | Lampiran |
+| AWS S3 | Penyimpanan objek | Lampiran |
 | Penyedia VPS & database | Hosting | Seluruh data aplikasi |
 | Payment gateway | Pembayaran | Identitas dan transaksi, tanpa detail kartu |
 | Telegram, WhatsApp | Transportasi pesan | Isi pesan |
@@ -144,7 +145,7 @@ Poin terakhir terasa berlawanan dengan naluri pemasaran, tapi justru itu yang me
 - [ ] Mekanisme transfer data lintas batas ditentukan dan didokumentasikan
 - [ ] Kebutuhan Pejabat Pelindung Data Pribadi dinilai
 - [ ] Ekspor data otomatis berfungsi ujung ke ujung
-- [ ] Penghapusan akun otomatis berfungsi, termasuk objek R2
+- [ ] Penghapusan akun otomatis berfungsi, termasuk objek S3
 - [ ] Alur persetujuan proaktif terpisah dan tercatat
 - [ ] `audit_log` terisi untuk semua peristiwa yang diwajibkan
 - [ ] Log diverifikasi tidak memuat isi pesan

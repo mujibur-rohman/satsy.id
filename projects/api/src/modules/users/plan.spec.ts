@@ -9,6 +9,7 @@ import {
 const now = new Date('2026-09-05T00:00:00Z');
 const inAWeek = new Date('2026-09-12T00:00:00Z');
 const yesterday = new Date('2026-09-04T00:00:00Z');
+const fourDaysAgo = new Date('2026-09-01T00:00:00Z');
 
 describe('plan rules', () => {
   it('treats a live trial as Pro, WhatsApp included', () => {
@@ -18,8 +19,15 @@ describe('plan rules', () => {
     expect(canUseWhatsApp(user, now)).toBe(true);
   });
 
-  it('drops a trial that has run out', () => {
+  it('keeps a lapsed trial active during its three-day grace period', () => {
     const user = { plan: 'trial' as const, planExpiresAt: yesterday };
+
+    expect(isProActive(user, now)).toBe(true);
+    expect(canUseWhatsApp(user, now)).toBe(true);
+  });
+
+  it('drops a trial after its grace period', () => {
+    const user = { plan: 'trial' as const, planExpiresAt: fourDaysAgo };
 
     expect(isProActive(user, now)).toBe(false);
     expect(canUseWhatsApp(user, now)).toBe(false);
@@ -52,9 +60,9 @@ describe('plan rules', () => {
     ).toBeNull();
   });
 
-  it('caps a lapsed trial again', () => {
+  it('caps a trial after its grace period again', () => {
     expect(
-      activeReminderLimit({ plan: 'trial', planExpiresAt: yesterday }, now),
+      activeReminderLimit({ plan: 'trial', planExpiresAt: fourDaysAgo }, now),
     ).toBe(10);
   });
 

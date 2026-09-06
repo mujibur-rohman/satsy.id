@@ -73,7 +73,7 @@ Pernyataan ini masuk ke halaman keamanan ([06](../06-privasi-keamanan-pdp.md#10-
 | Ukuran per file | 20 MB (batas praktis kanal) |
 | Format didukung | Gambar, PDF, dokumen Office, teks, audio |
 | Deduplikasi | Berdasarkan `sha256` per pengguna |
-| Kunci objek R2 | UUID, tidak bisa ditebak, tidak memuat nama file |
+| Kunci objek S3 | Hash isi di bawah prefiks per pengguna, tidak memuat nama file |
 | Akses | URL bertanda tangan berumur pendek, tidak pernah URL publik |
 
 ## 6. Kriteria penerimaan
@@ -109,12 +109,12 @@ Skenario: Kuota penyimpanan ditegakkan
 Skenario: File duplikat tidak menghabiskan kuota dua kali
   Diberikan file dengan sha256 yang sama sudah tersimpan
   Ketika pengguna mengirimnya lagi
-  Maka tidak ada objek baru di R2
+  Maka tidak ada objek baru di S3
   Dan kuota tidak bertambah
 
-Skenario: Penghapusan akun menghapus objek R2
+Skenario: Penghapusan akun menghapus objek S3
   Ketika akun dihapus
-  Maka seluruh objek R2 milik pengguna dihapus dalam 7 hari
+  Maka seluruh objek S3 milik pengguna dihapus dalam 7 hari
   Dan penghapusan tercatat di audit_log
 ```
 

@@ -2,6 +2,7 @@ import { Subscription } from './subscription.entity.js';
 import { Payment } from './payment.entity.js';
 import { UsageCounter } from './usage-counter.entity.js';
 import { AgentTurn } from './agent-turn.entity.js';
+import { Attachment } from './attachment.entity.js';
 import { AuditLog } from './audit-log.entity.js';
 import { ChannelLink } from './channel-link.entity.js';
 import { ChannelLinkCode } from './channel-link-code.entity.js';
@@ -28,6 +29,7 @@ export const entities = [
   ChannelLinkCode,
   Message,
   Item,
+  Attachment,
   Memory,
 ];
 
@@ -41,6 +43,8 @@ export * from './user-preference.entity.js';
 export * from './user.entity.js';
 
 export * from './agent-turn.entity.js';
+
+export * from './attachment.entity.js';
 
 export * from './usage-counter.entity.js';
 

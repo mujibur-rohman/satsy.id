@@ -214,10 +214,7 @@ describe('Onboarding (e2e)', () => {
    * again for a decision they already made.
    */
   it('does not move onboarding backwards when the trial starts from the last screen', async () => {
-    await api()
-      .post('/api/v1/onboarding/survey')
-      .set('Cookie', auth)
-      .send({});
+    await api().post('/api/v1/onboarding/survey').set('Cookie', auth).send({});
     await api()
       .post('/api/v1/onboarding/plan')
       .set('Cookie', auth)
@@ -255,10 +252,7 @@ describe('Onboarding (e2e)', () => {
   });
 
   it('records the step it actually reached, not the last screen posted', async () => {
-    await api()
-      .post('/api/v1/onboarding/survey')
-      .set('Cookie', auth)
-      .send({});
+    await api().post('/api/v1/onboarding/survey').set('Cookie', auth).send({});
     await api()
       .post('/api/v1/onboarding/plan')
       .set('Cookie', auth)

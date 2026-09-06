@@ -16,6 +16,8 @@ export interface TelegramFile {
   file_path?: string;
   mime_type?: string;
   file_name?: string;
+  /** Seconds, on voice and audio. */
+  duration?: number;
 }
 
 export interface TelegramMessage {
@@ -99,6 +101,10 @@ export class TelegramApi {
     return this.call<boolean>('answerCallbackQuery', {
       callback_query_id: callbackQueryId,
     });
+  }
+
+  sendChatAction(chatId: string, action: 'typing'): Promise<unknown> {
+    return this.call('sendChatAction', { chat_id: chatId, action });
   }
 
   getFile(fileId: string): Promise<TelegramFile> {

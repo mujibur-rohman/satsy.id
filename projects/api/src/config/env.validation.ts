@@ -83,6 +83,38 @@ export const envSchema = z
     // Shortened to the width of memories.embedding. Changing that width is a
     // migration, so the dimension count itself is not configurable.
     OPENAI_EMBEDDING_MODEL: z.string().default('text-embedding-3-large'),
+    // Speech-to-text for voice notes (F02 §4). Indonesian with English code
+    // switching is the case that decides this choice, so it stays in config
+    // until a real recording says which model wins.
+    OPENAI_TRANSCRIBE_MODEL: z.string().default('gpt-4o-mini-transcribe'),
+    // Reading photos: receipts, whiteboards, business cards (F02 §4). Small
+    // and multimodal, because the model that reads the picture is not the one
+    // that decides what to do about it — the agent does that, on the text.
+    OPENAI_VISION_MODEL: z.string().default('gpt-4o-mini'),
+
+    // AWS S3 holds the media a user sends. Optional in development: without a
+    // bucket satsy tells the user it cannot listen yet rather than the process
+    // refusing to start.
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().default('ap-southeast-1'),
+    // Set for MinIO in development, or any other S3-compatible store.
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    // Left empty on EC2/ECS, where the instance role supplies them.
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+
+    TRIPAY_API_KEY: z.string().optional(),
+    TRIPAY_PRIVATE_KEY: z.string().optional(),
+    TRIPAY_MERCHANT_CODE: z.string().optional(),
+    TRIPAY_CHANNEL: z.string().default('QRIS2'),
+    TRIPAY_IS_PRODUCTION: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') {
@@ -96,6 +128,7 @@ export const envSchema = z
       TELEGRAM_BOT_USERNAME: 'without it the Telegram deep link points nowhere',
       TELEGRAM_BOT_TOKEN: 'without it the gateway receives nothing',
       OPENAI_API_KEY: 'without it nothing a user sends can be understood',
+      S3_BUCKET: 'without it a voice note has nowhere to be stored',
     };
 
     for (const [key, why] of Object.entries(required)) {

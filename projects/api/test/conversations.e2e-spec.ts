@@ -24,7 +24,10 @@ import {
   ConversationsRepository,
   HISTORY_CHARACTERS,
 } from '../src/modules/conversations/conversations.repository.js';
-import { ConversationWorker } from '../src/modules/conversations/conversation-worker.service.js';
+import {
+  BATCHING,
+  ConversationWorker,
+} from '../src/modules/conversations/conversation-worker.service.js';
 import { ConversationProcessor } from '../src/modules/conversations/conversation.processor.js';
 import { ConversationRecovery } from '../src/modules/conversations/conversation.recovery.js';
 import {
@@ -68,6 +71,10 @@ class FakeAdapter implements ChannelAdapter {
   offline = false;
   async start() {}
   async stop() {}
+  readonly typed: string[] = [];
+  async typing(to: string) {
+    this.typed.push(to);
+  }
   async fetchMedia() {
     return Buffer.alloc(0);
   }
@@ -114,8 +121,26 @@ describe('Durable conversations (e2e)', () => {
       channelMessageId: message.channelMessageId,
     });
   };
-  const run = (turn: AgentTurn) =>
-    worker.run({ userId: turn.userId, turnId: turn.id });
+  /**
+   * A message is answered once the user has stopped typing, so every run here
+   * starts by letting that pause pass. Batching itself is tested on its own,
+   * further down.
+   */
+  const run = (turn: AgentTurn) => {
+    vi.setSystemTime(new Date(Date.now() + BATCHING.maxMs + 1000));
+
+    return worker.run({ userId: turn.userId, turnId: turn.id });
+  };
+
+  /**
+   * Ages everything accepted so far out of the batching window, so the next
+   * message is a new thought rather than a continuation of the last one.
+   */
+  const apart = () =>
+    source.query(
+      `UPDATE agent_turns SET created_at = created_at - interval '1 minute' WHERE user_id = $1`,
+      [user.id],
+    );
   const newUser = async () =>
     source.getRepository(User).save(
       source.getRepository(User).create({
@@ -156,6 +181,7 @@ describe('Durable conversations (e2e)', () => {
     respond
       .mockReset()
       .mockImplementation(async (request) => reply(`Balasan ${request.text}`));
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] });
     adapter = new FakeAdapter();
     moduleRef.get(ChannelRegistry).register(adapter);
     user = await newUser();
@@ -164,6 +190,7 @@ describe('Durable conversations (e2e)', () => {
     await link(user, chat);
   });
   afterEach(async () => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     for (const owner of [user, other]) {
       for (const turn of await turns.find(owner.id))
@@ -213,7 +240,9 @@ describe('Durable conversations (e2e)', () => {
 
   it('enforces FIFO and supplies earlier replies even when later messages arrived first', async () => {
     const first = await accept('ingatkan besok jam 9');
+    await apart();
     const second = await accept('ubah jadi jam 10');
+    await apart();
     await accept('pesan masa depan');
     await turns.accept(
       other.id,
@@ -227,7 +256,9 @@ describe('Durable conversations (e2e)', () => {
       { role: 'user', content: 'ingatkan besok jam 9' },
       { role: 'assistant', content: 'Balasan ingatkan besok jam 9' },
     ]);
-    expect(respond.mock.calls[1][0].now).toEqual(second.createdAt);
+    expect(respond.mock.calls[1][0].now).toEqual(
+      (await turns.findOneOrFail(user.id, { id: second.id })).createdAt,
+    );
   });
 
   it('retries delivery from the saved reply without executing tools again', async () => {
@@ -286,6 +317,7 @@ describe('Durable conversations (e2e)', () => {
   it('bounds model retries, sends a fallback, then lets the next turn proceed', async () => {
     respond.mockRejectedValue(new Error('model unavailable'));
     const first = await accept('pertama');
+    await apart();
     const second = await accept('kedua');
     await expect(run(first)).rejects.toThrow('model unavailable');
     await expect(run(first)).rejects.toThrow('model unavailable');
@@ -315,6 +347,7 @@ describe('Durable conversations (e2e)', () => {
       return reply('oke');
     });
     const first = await accept('pelan');
+    await apart();
     const second = await accept('setelahnya');
     const otherChat = randomUUID();
     await link(other, otherChat);
@@ -391,10 +424,12 @@ describe('Durable conversations (e2e)', () => {
   });
 
   it('answers unsupported media without spending a model call', async () => {
+    // A video: voice notes, photos, PDFs and links are all read by the ingest
+    // worker now, and a video still is not (F02 §4).
     const message = {
       ...inbound(''),
       text: undefined,
-      media: [{ id: 'photo', kind: 'image' as const }],
+      media: [{ id: 'clip', kind: 'video' as const }],
     };
     await gateway.handle(message);
     const turn = await turns.findOneOrFail(user.id, {
@@ -495,5 +530,93 @@ describe('Durable conversations (e2e)', () => {
     expect(JSON.stringify(history)).not.toContain('RAHASIA');
     expect(JSON.stringify(history)).not.toContain('sekarang');
     expect(history.at(-1)?.content).toBe('jawaban-23');
+  });
+
+  describe('messages that arrive in a burst', () => {
+    /** Straight to the worker: no clock advance, so the pause has not passed yet. */
+    const now = (turn: AgentTurn) =>
+      worker.run({ userId: turn.userId, turnId: turn.id });
+
+    it('answers three fragments once, as one thought', async () => {
+      const first = await accept('besok');
+      await accept('jam 10');
+      await accept('meeting sama Pak Budi');
+
+      await run(first);
+
+      expect(respond).toHaveBeenCalledTimes(1);
+      expect(respond.mock.calls[0][0].text).toBe(
+        'besok\njam 10\nmeeting sama Pak Budi',
+      );
+      expect(adapter.sent).toHaveLength(1);
+
+      // All three are finished, and only the one that was answered carries the
+      // reply — which is what stops the other two being delivered again.
+      const all = await turns.find(user.id);
+      expect(all).toHaveLength(3);
+      expect(all.every((turn) => turn.completedAt)).toBe(true);
+      expect(all.filter((turn) => turn.reply)).toHaveLength(1);
+    });
+
+    it('waits while the user is still typing', async () => {
+      const turn = await accept('besok');
+
+      expect(await now(turn)).toBe('waiting');
+      expect(respond).not.toHaveBeenCalled();
+      expect(adapter.sent).toHaveLength(0);
+    });
+
+    it('does not make a finished sentence wait for a pause', async () => {
+      const turn = await accept(
+        'ingetin besok pagi telpon dokter gigi sebelum jam sembilan',
+      );
+
+      expect(await now(turn)).toBe('done');
+      expect(adapter.sent).toHaveLength(1);
+    });
+
+    it('answers a button press immediately, and never merges it', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'bayar listrik',
+        dueAt: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      const turn = await accept(`done:${item.id}`);
+
+      expect(await now(turn)).toBe('done');
+      expect(respond).not.toHaveBeenCalled();
+      expect(adapter.sent[0].text).toBe(GATEWAY_COPY.itemDone);
+    });
+
+    it('apologises once for the whole burst when the model will not answer', async () => {
+      respond.mockRejectedValue(new Error('model unavailable'));
+      const first = await accept('besok');
+      await accept('jam 10');
+
+      await expect(run(first)).rejects.toThrow('model unavailable');
+      await expect(run(first)).rejects.toThrow('model unavailable');
+      await run(first);
+
+      expect(adapter.sent).toHaveLength(1);
+      expect(adapter.sent[0].text).toBe(GATEWAY_COPY.agentUnavailable);
+      const all = await turns.find(user.id);
+      expect(all.every((turn) => turn.completedAt)).toBe(true);
+    });
+
+    it('keeps the fragments in the history of the turns that follow', async () => {
+      const first = await accept('besok');
+      await accept('jam 10 ya');
+      await run(first);
+      await apart();
+      const later = await accept('ubah jadi jam 11');
+
+      await run(later);
+
+      expect(respond.mock.calls[1][0].history).toEqual([
+        { role: 'user', content: 'besok' },
+        { role: 'user', content: 'jam 10 ya' },
+        { role: 'assistant', content: 'Balasan besok\njam 10 ya' },
+      ]);
+    });
   });
 });

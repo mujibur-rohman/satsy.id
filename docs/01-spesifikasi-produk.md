@@ -124,7 +124,7 @@ Ringkasannya di sini; perhitungan lengkap ada di [05-unit-economics.md](05-unit-
 
 Alasan Rp29.000, bukan Rp19.000: Memoris memakai Rp19.000 sebagai promo peluncuran, bukan harga permanen. Bertarung di harga terhadap pesaing yang belum menemukan harganya sendiri adalah pertarungan yang tidak perlu. Rp29.000 masih di bawah ambang pertimbangan untuk persona sasaran, dan memberi ruang margin yang [05](05-unit-economics.md) tunjukkan memang dibutuhkan.
 
-Batas wajar pakai Pro: 400 giliran AI per bulan (~13/hari). Di atas itu satsy tetap melayani tapi memakai model yang lebih murah, dan pengguna diberi tahu. Angka 400 bukan angka bulat yang enak didengar — titik impasnya ada di ~485 giliran ([05](05-unit-economics.md#titik-impas)), dan 400 memberi jarak aman tanpa menghukum pemakaian normal.
+Batas wajar pakai Pro: 400 giliran AI per bulan (~13/hari). Di atas itu satsy tetap melayani tapi memakai model yang lebih murah, dan pengguna diberi tahu. Routing hemat setelah ambang menjaga biaya ketika pemakaian melewati titik impas konservatif ~394 giliran ([05](05-unit-economics.md#titik-impas)).
 
 ## 10. Metrik keberhasilan
 
@@ -184,6 +184,6 @@ Hal-hal yang belum diputuskan dan perlu jawaban sebelum atau selama implementasi
 1. **Kapasitas tim dan target rilis.** Roadmap di atas dinyatakan dalam urutan; tanggal belum bisa ditetapkan.
 2. **Nomor WhatsApp: satu bersama atau satu per pengguna?** Spec F12 mengasumsikan pool nomor bersama. Nomor khusus per pengguna jauh lebih tahan blokir tapi biayanya tidak masuk akal di harga Rp29.000.
 3. **Model AI default.** [05](05-unit-economics.md) menyajikan angka untuk GPT-5.6 Sol, GPT-5.6 Terra, dan GPT-4o mini. Default saat ini adalah routing `gpt-4o-mini` + `gpt-5.6-sol` (margin campuran 45%); mengganti giliran kompleks ke `gpt-5.6-terra` menaikkannya ke 60%. Pilihan akhir bergantung pada uji kualitas Terra.
-4. **Payment gateway.** Midtrans vs Xendit vs Mayar. Ketiganya layak; perlu dibandingkan biaya QRIS dan kemudahan langganan berulang.
+4. **Payment gateway.** Tripay dipilih untuk closed payment QRIS. Perpanjangan tetap dilakukan manual karena QRIS tidak menyimpan instrumen pembayaran.
 5. **Hosting.** Kontainer WAHA butuh proses stateful berumur panjang, jadi tidak bisa serverless. Perlu memutuskan antara VPS Indonesia (latensi lebih baik, opsi lebih sedikit) atau Singapura. Ukuran instance ditentukan setelah konsumsi memori per sesi diukur di beta.
 6. ~~**Apakah paket gratis termasuk WhatsApp?**~~ **Diputuskan:** tidak. Paket gratis hanya Telegram; WhatsApp tersedia di Pro dan selama trial 7 hari. Trial itulah yang menjawab keberatan lama — pengguna tetap bisa mencicipi WhatsApp tanpa membayar, tanpa membuka risiko blokir ke seluruh basis pengguna gratis.

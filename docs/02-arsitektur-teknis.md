@@ -52,7 +52,7 @@ Empat batasan menentukan hampir semua keputusan di dokumen ini.
         └───────────┬───────────────┴───────────────────────────┘
                     │
        ┌────────────▼────────────┐        ┌──────────────────┐
-       │  PostgreSQL + pgvector  │        │  Cloudflare R2   │
+       │  PostgreSQL + pgvector  │        │     AWS S3       │
        │  • pengguna, item       │        │  • media & file  │
        │  • memori + embedding   │        │  • terenkripsi   │
        │  • jadwal, langganan    │        └──────────────────┘
@@ -204,12 +204,12 @@ serverless: tidak ada state berumur panjang di sini. Detail di [F10](features/F1
 | Web | Next.js 15 App Router | Landing dan dashboard; klien REST API, tanpa akses database |
 | Database | PostgreSQL 16 + pgvector | Relasional dan pencarian vektor tanpa layanan kedua |
 | Antrean & penjadwalan | BullMQ di atas Redis | Delayed job, retry, dead-letter queue — sudah matang |
-| Penyimpanan objek | Cloudflare R2 | Tanpa biaya egress, S3-compatible. Kompetitor memakai yang sama |
+| Penyimpanan objek | AWS S3 | **Diputuskan** — akun AWS sudah ada, jadi tidak menambah vendor baru. Biaya egress-nya nyata, tidak seperti R2; lihat catatan penyimpanan di [05](05-unit-economics.md#3-biaya-per-pengguna-per-bulan). Kode berbicara S3, jadi pindah ke R2 atau MinIO cuma ganti endpoint |
 | LLM | OpenAI (`gpt-4o-mini` / `gpt-5.6-sol`) | Lihat [04](04-desain-ai-agent.md) dan [05](05-unit-economics.md) |
 | STT | Whisper (self-host atau Groq) | Kualitas bahasa Indonesia |
 | Embedding | Model multilingual dengan dukungan bahasa Indonesia kuat | Wajib diuji dengan kalimat campur kode |
 | Kanal WhatsApp | WAHA Plus, engine `NOWEB` | Multi-sesi, kirim media, dan penyimpanan sesi ke Postgres hanya ada di Plus. Engine tanpa browser supaya banyak sesi muat per host. Lihat [F12](features/F12-ketahanan-kanal-whatsapp.md#32-pemilihan-engine) |
-| Pembayaran | Midtrans atau Xendit | QRIS, e-wallet, VA — belum diputuskan |
+| Pembayaran | Tripay | Closed payment QRIS, callback bertanda tangan, dan pemeriksaan status transaksi |
 | Hosting worker | VPS (Singapura atau Indonesia) | WAHA dan scheduler butuh proses stateful |
 | Hosting web | Vercel | Cocok untuk Next.js |
 | Observability | Log terstruktur + Sentry + dashboard metrik | Lihat bagian 7 |

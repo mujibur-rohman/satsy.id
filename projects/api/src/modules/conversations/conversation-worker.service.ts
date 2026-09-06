@@ -1,11 +1,12 @@
 import { UsageService, USAGE_COPY } from '../usage/usage.service.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import type { AgentTurn } from '../../database/entities/index.js';
+import type { AgentTurn, Message } from '../../database/entities/index.js';
 import { inTransaction } from '../../database/transaction-context.js';
 import { AgentService, type AgentReply } from '../agent/agent.service.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import { ChannelRegistry } from '../gateway/channel-registry.js';
+import { IngestService } from '../ingest/ingest.service.js';
 import { GATEWAY_COPY } from '../gateway/gateway.copy.js';
 import { ItemsService } from '../items/items.service.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
@@ -16,9 +17,63 @@ import type { ConversationJob } from './conversation-queue.service.js';
 
 const MAX_AGENT_FAILURES = 3;
 
+/**
+ * 02-arsitektur-teknis.md §5: past three seconds, say something without
+ * saying anything. Telegram clears the indicator after five, so it is repeated
+ * a little sooner than that for as long as the wait lasts.
+ */
+const TYPING_AFTER_MS = 3000;
+const TYPING_EVERY_MS = 4000;
+
+/** Bounded, because a turn that never completes would otherwise keep its entry. */
+const TYPING_TRACKED = 500;
+
+/**
+ * F02 §11: messages that arrive one after another are one thought.
+ *
+ * Two numbers, and the trade-off between them is the whole design. satsy waits
+ * for `BATCH_QUIET_MS` of silence before answering, which is what lets
+ * "besok" / "jam 10" / "meeting sama Budi" become one meeting instead of three
+ * pieces of rubbish — and it is also a delay paid by every single message,
+ * against the p50 of three seconds F02 §12 asks for. It is set low on purpose;
+ * people who send fragments send them fast.
+ *
+ * `BATCH_MAX_MS` is the ceiling: someone typing without pause still gets an
+ * answer, and it is the ten seconds the spec names.
+ */
+const BATCH_QUIET_MS = 1200;
+const BATCH_MAX_MS = 10_000;
+
+/**
+ * Above this many characters a message is treated as a finished thought and
+ * answered straight away — no waiting, though anything that already arrived is
+ * still merged into it.
+ *
+ * The number comes from what a burst actually looks like. It opens with
+ * something tiny — "besok", "jam 10" — and grows; "ingetin besok jam 9 bayar
+ * listrik" is thirty-three characters and needs no continuation. Only the
+ * first message is measured, because only the first one has to decide whether
+ * to wait, and making the common complete instruction wait would spend the
+ * three-second budget of F02 §12 on the case that never needed it.
+ */
+const BATCH_FRAGMENT_CHARACTERS = 24;
+
+/** Nobody sends more than this in one breath, and the merged prompt has to stay readable. */
+const BATCH_LIMIT = 8;
+
+export const BATCHING = {
+  quietMs: BATCH_QUIET_MS,
+  maxMs: BATCH_MAX_MS,
+  fragmentCharacters: BATCH_FRAGMENT_CHARACTERS,
+} as const;
+
+/** A button press. Never merged with anything: it is an instruction, not a sentence. */
+const ACTION_PATTERN = /^(done|snooze1h|snooze1d):([0-9a-f-]{36})$/;
+
 @Injectable()
 export class ConversationWorker {
   private readonly logger = new Logger(ConversationWorker.name);
+  private readonly lastTyping = new Map<string, number>();
   constructor(
     private readonly source: DataSource,
     private readonly usage: UsageService,
@@ -28,6 +83,7 @@ export class ConversationWorker {
     private readonly users: UsersRepository,
     private readonly preferences: UserPreferencesRepository,
     private readonly linking: ChannelLinkingService,
+    private readonly ingest: IngestService,
     private readonly channels: ChannelRegistry,
     private readonly items: ItemsService,
   ) {}
@@ -67,62 +123,132 @@ export class ConversationWorker {
       }
 
       if (!turn.reply) {
+        // Before anything else: a voice note is not a question until it is
+        // text. Reading it belongs to the ingest worker, so this only asks
+        // whether that has happened, and waits without burning a retry if it
+        // has not (F02 §4).
+        const inbound = await this.messages.findOneOrFail(turn.userId, {
+          id: turn.inboundMessageId,
+        });
+        const media = await this.ingest.prepare(inbound, turn.createdAt);
+
+        if (media.state === 'waiting') {
+          await this.hint(turn);
+
+          return 'waiting';
+        }
+
+        const mediaFailure = media.state === 'failed' ? media.reply : null;
+
+        // Then: is the user still talking? A burst of short messages is one
+        // thought, and answering the first of them alone is how three items
+        // get created out of one (F02 §11).
+        const batch = await this.batchFrom(turn, inbound);
+
+        if (batch === 'waiting') {
+          await this.hint(turn);
+
+          return 'waiting';
+        }
+
+        // The reply belongs to the last thing the user said, and the messages
+        // before it are closed without one. That order is what keeps the
+        // history readable afterwards: three fragments, then one answer.
+        const leader = turn;
+        const answered = batch.at(-1) ?? leader;
+        const silent = [leader, ...batch].filter(
+          (entry) => entry.id !== answered.id,
+        );
+        const text = [
+          inbound.content,
+          ...batch.map((entry) => entry.inboundMessage!.content),
+        ]
+          .filter(Boolean)
+          .join('\n');
+
         try {
           await inTransaction(this.source, async () => {
             const current = await this.turns.findOneOrFail(
-              turn!.userId,
-              { id: turn!.id },
+              leader.userId,
+              { id: answered.id },
               {
                 lock: { mode: 'pessimistic_write' },
               },
             );
             if (current.reply || current.completedAt) return;
-            const message = await this.messages.findOneOrFail(current.userId, {
-              id: current.inboundMessageId,
-            });
-            const action = /^(done|snooze1h|snooze1d):([0-9a-f-]{36})$/.exec(
-              message.content?.trim() ?? '',
-            );
-            const quota = !action && message.content
-              ? await this.usage.consumeTurn(user) : null;
+            const action = ACTION_PATTERN.exec(inbound.content?.trim() ?? '');
+            // A file that could not be read costs no AI turn: the model is
+            // never asked anything. Nor does a burst cost three of them.
+            const quota =
+              !action && !mediaFailure && text
+                ? await this.usage.consumeTurn(user)
+                : null;
             const reply = action
               ? plainReply(await this.runAction(current, action[1], action[2]))
-              : !message.content
-                ? plainReply(GATEWAY_COPY.textOnly)
-                : quota && !quota.allowed
-                  ? plainReply(USAGE_COPY.trialLimit)
-                  : await this.agent.respond({
-                    cheapModel: quota?.cheap,
-                    user,
-                    preference: await this.preferences.find(current.userId),
-                    text: message.content,
-                    history: await this.turns.history(current),
-                    // Relative dates stay anchored to acceptance, even on retry.
-                    now: current.createdAt,
-                  });
+              : mediaFailure
+                ? plainReply(mediaFailure)
+                : !text
+                  ? plainReply(GATEWAY_COPY.textOnly)
+                  : quota && !quota.allowed
+                    ? plainReply(USAGE_COPY.trialLimit)
+                    : await this.agent.respond({
+                        cheapModel: quota?.cheap,
+                        user,
+                        preference: await this.preferences.find(leader.userId),
+                        text,
+                        messageId: inbound.id,
+                        // The history of where the burst started, so its own
+                        // messages are not in it twice.
+                        history: await this.turns.history(leader),
+                        // Relative dates stay anchored to acceptance, even on retry.
+                        now: leader.createdAt,
+                      });
             if (quota?.notify) reply.text += `\n\n${USAGE_COPY.fairUse}`;
             await this.turns.update(
               current.userId,
               { id: current.id },
               { reply },
             );
+
+            for (const entry of silent) {
+              await this.turns.update(
+                current.userId,
+                { id: entry.id },
+                { completedAt: new Date() },
+              );
+            }
           });
         } catch (error) {
-          this.logger.error(`Agent turn ${turn.id} failed`, error);
-          const failures = turn.failures + 1;
+          this.logger.error(`Agent turn ${leader.id} failed`, error);
+          const failures = leader.failures + 1;
           await this.turns.update(
-            turn.userId,
-            { id: turn.id },
-            {
-              failures,
-              ...(failures >= MAX_AGENT_FAILURES && {
-                reply: plainReply(GATEWAY_COPY.agentUnavailable),
-              }),
-            },
+            leader.userId,
+            { id: leader.id },
+            { failures },
           );
+
           if (failures < MAX_AGENT_FAILURES) throw error;
+
+          // Out of attempts. The apology goes on the turn delivery is about to
+          // look at, and the rest of the burst is closed with it — otherwise
+          // the recovery sweep would pick a leftover fragment up and ask the
+          // model to answer half a sentence.
+          await this.turns.update(
+            leader.userId,
+            { id: answered.id },
+            { reply: plainReply(GATEWAY_COPY.agentUnavailable) },
+          );
+
+          for (const entry of silent) {
+            await this.turns.update(
+              entry.userId,
+              { id: entry.id },
+              { completedAt: new Date() },
+            );
+          }
         }
-        turn = await this.turns.findOneOrFail(data.userId, { id: data.turnId });
+        // Delivery continues on whichever turn ended up holding the reply.
+        turn = await this.turns.findOneOrFail(data.userId, { id: answered.id });
       }
       if (turn.completedAt || !turn.reply) return 'done';
 
@@ -179,6 +305,7 @@ export class ConversationWorker {
           { completedAt: new Date() },
         );
       });
+      this.lastTyping.delete(turn.id);
       return 'done';
     } finally {
       try {
@@ -190,6 +317,78 @@ export class ConversationWorker {
       } finally {
         await runner.release();
       }
+    }
+  }
+
+  /**
+   * The turns that belong with this one, or `'waiting'` while the user might
+   * still be adding to them.
+   *
+   * Three things are never merged, and each for its own reason: a button press
+   * is an instruction rather than a sentence; a message carrying a file has
+   * already been through ingestion and its timing says nothing about typing;
+   * and a gap longer than the window is a new thought, not a continuation.
+   */
+  private async batchFrom(
+    turn: AgentTurn,
+    inbound: Message,
+  ): Promise<AgentTurn[] | 'waiting'> {
+    if (
+      ACTION_PATTERN.test(inbound.content?.trim() ?? '') ||
+      IngestService.needsIngest(inbound)
+    ) {
+      return [];
+    }
+
+    const pending = await this.turns.pendingFrom(turn, BATCH_LIMIT);
+    const batch: AgentTurn[] = [];
+
+    for (const entry of pending.slice(1)) {
+      const previous = batch.at(-1) ?? turn;
+      const message = entry.inboundMessage;
+
+      if (
+        !message?.content ||
+        ACTION_PATTERN.test(message.content.trim()) ||
+        IngestService.needsIngest(message) ||
+        entry.createdAt.getTime() - previous.createdAt.getTime() > BATCH_MAX_MS
+      ) {
+        break;
+      }
+
+      batch.push(entry);
+    }
+
+    const newest = batch.at(-1) ?? turn;
+    const now = Date.now();
+    const quiet = now - newest.createdAt.getTime() >= BATCH_QUIET_MS;
+    const patience = now - turn.createdAt.getTime() >= BATCH_MAX_MS;
+    const fragment =
+      (inbound.content?.trim().length ?? 0) <= BATCH_FRAGMENT_CHARACTERS;
+
+    return quiet || patience || !fragment ? batch : 'waiting';
+  }
+
+  /**
+   * The "typing" indicator, while a file is being read.
+   *
+   * Best effort in every sense: it is not sent for a wait short enough that
+   * nobody noticed, it is not repeated more often than the channel needs, and
+   * a channel that refuses it is not an error — the reply is still coming.
+   */
+  private async hint(turn: AgentTurn): Promise<void> {
+    const now = Date.now();
+
+    if (now - turn.createdAt.getTime() < TYPING_AFTER_MS) return;
+    if (now - (this.lastTyping.get(turn.id) ?? 0) < TYPING_EVERY_MS) return;
+    if (this.lastTyping.size > TYPING_TRACKED) this.lastTyping.clear();
+
+    this.lastTyping.set(turn.id, now);
+
+    try {
+      await this.channels.get(turn.channel)?.typing(turn.channelUserId);
+    } catch (error) {
+      this.logger.debug(`Could not show typing: ${String(error)}`);
     }
   }
 

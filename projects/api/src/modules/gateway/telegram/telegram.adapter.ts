@@ -92,6 +92,11 @@ export class TelegramAdapter implements ChannelAdapter {
     return { channelMessageId: String(sent.message_id), deduplicated: false };
   }
 
+  /** Telegram clears this by itself after five seconds, or when a message arrives. */
+  async typing(to: string): Promise<void> {
+    await this.api.sendChatAction(to, 'typing');
+  }
+
   async fetchMedia(ref: MediaRef): Promise<Buffer> {
     const file = await this.api.getFile(ref.id);
 
@@ -214,6 +219,9 @@ export class TelegramAdapter implements ChannelAdapter {
         kind: 'audio',
         mimeType: voice.mime_type,
         sizeBytes: voice.file_size,
+        ...(voice.duration !== undefined && {
+          durationSeconds: voice.duration,
+        }),
       });
     }
 

@@ -16,6 +16,9 @@ const config: AgentConfig = {
   simpleModel: 'gpt-4o-mini',
   complexModel: 'gpt-5.6-sol',
   maxOutputTokens: 4096,
+  embeddingModel: 'text-embedding-3-large',
+  transcribeModel: 'gpt-4o-mini-transcribe',
+  visionModel: 'gpt-4o-mini',
 };
 
 const user = {

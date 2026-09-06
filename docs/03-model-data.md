@@ -39,7 +39,7 @@ Satu pengguna bisa punya Telegram dan WhatsApp sekaligus. Tabel ini yang memetak
 ```sql
 CREATE TABLE channel_links (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id           UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   channel           TEXT NOT NULL,          -- telegram | whatsapp
   channel_user_id   TEXT NOT NULL,          -- chat id TG, atau JID WA
   wa_number_id      UUID REFERENCES wa_numbers(id),  -- nomor pool yang melayani
@@ -136,22 +136,44 @@ CREATE TABLE attachments (
   user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   item_id           UUID REFERENCES items(id) ON DELETE SET NULL,
 
-  r2_key            TEXT NOT NULL,          -- path objek di R2
+  storage_key       TEXT,                   -- path objek di S3; NULL kalau file ditolak sebelum diunduh
   filename          TEXT NOT NULL,
   mime_type         TEXT NOT NULL,
-  size_bytes        BIGINT NOT NULL,
-  sha256            TEXT NOT NULL,          -- deduplikasi
+  size_bytes        BIGINT NOT NULL DEFAULT 0,
+  sha256            TEXT,                   -- deduplikasi; NULL selama belum ada yang diunduh
+  duration_seconds  INTEGER,                -- audio saja; satuan tagihan STT
 
-  extracted_text    TEXT,                   -- hasil OCR/parsing
+  extracted_text    TEXT,                   -- transkrip voice note, atau hasil OCR/parsing
   extraction_status TEXT NOT NULL DEFAULT 'pending',  -- pending|done|failed|skipped
+  extraction_error  TEXT,                   -- alasan ditolak: too_long|too_large|quota|unsupported|unavailable
 
+  channel_media_id  TEXT,                   -- id file dari kanal asal; penanda idempotensi saat job diulang
   source_message_id UUID REFERENCES messages(id),
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at        TIMESTAMPTZ,
-
-  UNIQUE (user_id, sha256)                  -- file yang sama tidak diproses dua kali
+  deleted_at        TIMESTAMPTZ
 );
+
+CREATE UNIQUE INDEX uq_attachments_user_sha ON attachments (user_id, sha256, source_message_id)
+  WHERE sha256 IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX idx_attachments_message ON attachments (source_message_id)
+  WHERE deleted_at IS NULL;
 ```
+
+Tautan yang dikirim pengguna juga disimpan di tabel ini: `mime_type` =
+`text/uri-list`, `channel_media_id` = URL-nya, `storage_key` kosong karena tidak
+ada berkas yang diunggah, dan `extracted_text` berisi judul serta deskripsi
+halaman. Memberi tautan tabelnya sendiri berarti menulis ulang tiga hal yang
+sudah ada di sini — penandaan selesai, penolakan, dan deduplikasi.
+
+Satu baris per kedatangan, satu objek per hash. Mengirim file yang sama dua kali
+tetap hanya sekali diunggah dan sekali dibaca — kedatangan kedua menyalin
+`storage_key` dan `extracted_text` milik yang pertama — tapi ia punya barisnya
+sendiri, bukan menimpa catatan kedatangan pertama.
+
+File yang ditolak pun tetap dapat baris: terlalu panjang, kuota habis, atau
+jenis yang belum bisa dibaca. Baris itulah satu-satunya jejak capture yang tidak
+jadi apa-apa, dan [F02 §12](features/F02-smart-capture.md) menargetkan angkanya
+nol — yang cuma bisa dihitung kalau tercatat.
 
 ### memories
 
@@ -259,15 +281,13 @@ Trial 7 hari **tidak** membuat baris di sini — tidak ada gateway dan tidak ada
 ```sql
 CREATE TABLE subscriptions (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id           UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   plan              TEXT NOT NULL,          -- pro_monthly | pro_yearly
-  status            TEXT NOT NULL,          -- pending | active | past_due | cancelled | expired
+  status            TEXT NOT NULL,          -- active | past_due | expired
   price_idr         INTEGER NOT NULL,       -- harga terkunci saat berlangganan
   current_period_start TIMESTAMPTZ NOT NULL,
   current_period_end   TIMESTAMPTZ NOT NULL,
-  cancel_at_period_end BOOLEAN NOT NULL DEFAULT false,
-  gateway           TEXT NOT NULL,
-  gateway_sub_id    TEXT,
+  gateway           TEXT NOT NULL DEFAULT 'tripay',
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -276,13 +296,18 @@ CREATE TABLE payments (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   subscription_id   UUID REFERENCES subscriptions(id),
+  request_key       UUID NOT NULL,
+  plan              TEXT NOT NULL,
   amount_idr        INTEGER NOT NULL,
-  status            TEXT NOT NULL,          -- pending | paid | failed | refunded
-  method            TEXT,                   -- qris | gopay | va_bca | ...
+  status            TEXT NOT NULL,          -- pending | paid | failed | expired | refunded
+  method            TEXT NOT NULL DEFAULT 'qris',
   gateway_order_id  TEXT NOT NULL UNIQUE,
-  gateway_payload   JSONB,
+  gateway_reference TEXT UNIQUE,
+  qr_url            TEXT,
+  expires_at        TIMESTAMPTZ NOT NULL,
   paid_at           TIMESTAMPTZ,
-  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, request_key)
 );
 ```
 
@@ -297,9 +322,9 @@ CREATE TABLE usage_counters (
   user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   period            DATE NOT NULL,          -- awal bulan
   ai_turns          INTEGER NOT NULL DEFAULT 0,
+  trial_ai_turns    INTEGER NOT NULL DEFAULT 0,
   captures          INTEGER NOT NULL DEFAULT 0,
-  storage_bytes     BIGINT NOT NULL DEFAULT 0,
-  cost_micro_usd    BIGINT NOT NULL DEFAULT 0,
+  stt_seconds       INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, period)
 );
 ```
@@ -367,4 +392,4 @@ users ─┬─< channel_links >── wa_numbers
 - Migrasi dijalankan dengan alat berversi (Drizzle, Prisma Migrate, atau SQL polos berurutan). Tidak ada perubahan skema manual di produksi.
 - Paket gratis: `memories.expires_at` diisi 30 hari sejak dibuat. Pekerjaan harian menghapusnya secara halus.
 - `messages` dipangkas setelah 12 bulan kecuali yang jadi asal-usul item atau memori yang masih hidup.
-- Penghapusan akun mengeksekusi `ON DELETE CASCADE` penuh plus penghapusan objek R2, dicatat di `audit_log`.
+- Penghapusan akun mengeksekusi `ON DELETE CASCADE` penuh plus penghapusan objek S3, dicatat di `audit_log`.

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { ChannelsConfig } from '../../config/configuration.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { ChannelsModule } from '../channels/channels.module.js';
+import { IngestModule } from '../ingest/ingest.module.js';
 import { ItemsModule } from '../items/items.module.js';
 import { MessagesModule } from '../messages/messages.module.js';
 import { UsersModule } from '../users/users.module.js';
@@ -29,6 +30,7 @@ import { TelegramAdapter } from './telegram/telegram.adapter.js';
     MessagesModule,
     ItemsModule,
     ConversationsModule,
+    IngestModule,
   ],
   providers: [
     ChannelRegistry,

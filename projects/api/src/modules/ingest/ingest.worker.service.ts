@@ -1,0 +1,478 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity.js';
+import type {
+  Attachment,
+  Message,
+  SkipReason,
+  User,
+} from '../../database/entities/index.js';
+import { AttachmentsRepository } from '../attachments/attachments.repository.js';
+import { ObjectStorage, attachmentKey } from '../attachments/object-storage.js';
+import type { MediaRef } from '../gateway/channel-adapter.js';
+import { ChannelRegistry } from '../gateway/channel-registry.js';
+import { MemoriesService } from '../memories/memories.service.js';
+import { MessagesRepository } from '../messages/messages.repository.js';
+import { UsageService } from '../usage/usage.service.js';
+import { UsersRepository } from '../users/users.repository.js';
+import type { IngestJob } from './ingest-job.js';
+import {
+  ASSUMED_AUDIO_SECONDS,
+  DOCUMENT_PREVIEW_CHARACTERS,
+  MAX_AUDIO_SECONDS,
+  asFileBlock,
+  asLinkBlock,
+  describeMedia,
+  isIngestible,
+  isSupportedDocument,
+  isSupportedImage,
+  mediaRefsOf,
+  withoutIngestedBlocks,
+} from './media.js';
+import { chunk } from './chunks.js';
+import { FileReader } from './file-reader.js';
+import { LinkReader } from './link-reader.js';
+import { findLinks } from './links.js';
+import { Transcriber } from './transcriber.js';
+
+/** Told to the provider rather than detected — see `Transcriber`. */
+const SPOKEN_LANGUAGE = 'id';
+
+/**
+ * Below this a photo said nothing worth remembering — a sign, a face, a
+ * screenshot of two words. Embedding those would fill the memory with noise
+ * that outranks nothing and costs on every save (F06 §5).
+ */
+const MEMORABLE_CHARACTERS = 40;
+
+/**
+ * The Ingest Worker of 02-arsitektur-teknis.md §3.2.
+ *
+ * Download, hash, store, read — where reading is speech-to-text for a voice
+ * note and a vision call for a photo. The result is written onto the message
+ * itself, which is what makes the rest of the system able to ignore that the
+ * turn ever had media in it: the agent, the history it reads and the search
+ * over it all work on `messages.content`.
+ *
+ * Every refusal is recorded as an attachment row rather than thrown away.
+ * F02 §12 counts captures that became nothing at zero, and a row is how that
+ * number can be counted at all.
+ */
+@Injectable()
+export class IngestWorker {
+  private readonly logger = new Logger(IngestWorker.name);
+
+  constructor(
+    private readonly messages: MessagesRepository,
+    private readonly attachments: AttachmentsRepository,
+    private readonly users: UsersRepository,
+    private readonly usage: UsageService,
+    private readonly channels: ChannelRegistry,
+    private readonly storage: ObjectStorage,
+    private readonly transcriber: Transcriber,
+    private readonly files: FileReader,
+    private readonly links: LinkReader,
+    private readonly memories: MemoriesService,
+  ) {}
+
+  async run(job: IngestJob): Promise<void> {
+    const message = await this.messages.findOne(job.userId, {
+      id: job.messageId,
+    });
+
+    if (!message) return;
+
+    const media = mediaRefsOf(message).filter(isIngestible);
+    const links = findLinks(withoutIngestedBlocks(message.content));
+
+    if (media.length === 0 && links.length === 0) return;
+
+    const user = await this.users.findById(job.userId);
+
+    if (!user) return;
+
+    const before = await this.attachments.forMessage(job.userId, message.id);
+    const outstandingMedia = media.filter((ref) => !isSettled(before, ref.id));
+    const outstandingLinks = links.filter((url) => !isSettled(before, url));
+
+    // Nothing left to do means the text was already written onto the message,
+    // and writing it again would append it twice.
+    if (outstandingMedia.length === 0 && outstandingLinks.length === 0) return;
+
+    for (const ref of outstandingMedia) {
+      await this.ingest(
+        user,
+        message,
+        ref,
+        before.find((row) => row.channelMediaId === ref.id),
+      );
+    }
+
+    for (const url of outstandingLinks) {
+      await this.follow(
+        message,
+        url,
+        before.find((row) => row.channelMediaId === url),
+      );
+    }
+
+    const after = await this.attachments.forMessage(job.userId, message.id);
+    const rowFor = (id: string) =>
+      after.find(
+        (row) =>
+          row.channelMediaId === id &&
+          row.extractionStatus === 'done' &&
+          !!row.extractedText?.trim(),
+      );
+    const read = media
+      .map((ref) => rowFor(ref.id))
+      .filter((row): row is Attachment => !!row);
+    const followed = links
+      .map((url) => rowFor(url))
+      .filter((row): row is Attachment => !!row);
+
+    if (read.length === 0 && followed.length === 0) return;
+
+    // A caption keeps its place in front of what was heard, seen or opened.
+    await this.messages.update(
+      job.userId,
+      { id: message.id },
+      {
+        content: [
+          message.content,
+          ...read.map(inContext),
+          ...followed.map((row) =>
+            asLinkBlock(row.channelMediaId!, row.extractedText!.trim()),
+          ),
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      },
+    );
+
+    for (const row of read) await this.remember(user, message, row);
+  }
+
+  /**
+   * Opens a link the user pasted and keeps what the page says about itself.
+   *
+   * Never a failure the user hears about: F02 §11 wants a site that blocks
+   * bots to cost nothing, and the URL is in their message either way. The row
+   * is still written, so the next look knows not to try again.
+   */
+  private async follow(
+    message: Message,
+    url: string,
+    existing: Attachment | undefined,
+  ): Promise<void> {
+    const preview = await this.links.read(url).catch(() => null);
+    const text = preview
+      ? [preview.title, preview.description].filter(Boolean).join(' — ')
+      : '';
+
+    await this.save(message.userId, existing, {
+      channelMediaId: url,
+      sourceMessageId: message.id,
+      filename: hostOf(url),
+      // A link is not a file, but it settles, refuses and deduplicates like
+      // one, and giving it a second table would be a second set of all three.
+      mimeType: 'text/uri-list',
+      sizeBytes: '0',
+      ...(text
+        ? { extractedText: text, extractionStatus: 'done' as const }
+        : {
+            extractionStatus: 'skipped' as const,
+            extractionError: 'unavailable' as const,
+          }),
+    });
+  }
+
+  private async ingest(
+    user: User,
+    message: Message,
+    ref: MediaRef,
+    existing: Attachment | undefined,
+  ): Promise<void> {
+    const { mimeType, extension, maxBytes } = describeMedia(ref);
+    const record = (patch: QueryDeepPartialEntity<Attachment>) =>
+      this.save(user.id, existing, {
+        channelMediaId: ref.id,
+        sourceMessageId: message.id,
+        filename: ref.fileName ?? `${ref.kind}${extension}`,
+        mimeType,
+        sizeBytes: String(ref.sizeBytes ?? 0),
+        durationSeconds: ref.durationSeconds ?? null,
+        ...patch,
+      });
+    const refuse = (extractionError: SkipReason) =>
+      record({ extractionStatus: 'skipped', extractionError });
+
+    const reader = ref.kind === 'audio' ? this.transcriber : this.files;
+
+    if (!this.storage.isConfigured || !reader.isConfigured) {
+      await refuse('unavailable');
+
+      return;
+    }
+
+    // Every cap that can be checked before the download is checked before the
+    // download: refusing a file costs nothing if the bytes never move.
+    if (ref.kind === 'image' && !isSupportedImage(mimeType)) {
+      await refuse('unsupported');
+
+      return;
+    }
+
+    if (ref.kind === 'document' && !isSupportedDocument(mimeType)) {
+      await refuse('unsupported');
+
+      return;
+    }
+
+    if (
+      ref.kind === 'audio' &&
+      (ref.durationSeconds ?? 0) > MAX_AUDIO_SECONDS
+    ) {
+      await refuse('too_long');
+
+      return;
+    }
+
+    if ((ref.sizeBytes ?? 0) > maxBytes) {
+      await refuse('too_large');
+
+      return;
+    }
+
+    const adapter = this.channels.get(message.channel);
+
+    if (!adapter) {
+      // A deployment that cannot reach the channel it was handed work for.
+      // Throwing retries the job, which is right: the fix is a restart, not a
+      // message telling the user their voice note was bad.
+      throw new Error(`No adapter registered for ${message.channel}`);
+    }
+
+    const bytes = await adapter.fetchMedia(ref);
+
+    if (bytes.byteLength > maxBytes) {
+      await refuse('too_large');
+
+      return;
+    }
+
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const duplicate = await this.attachments.findDuplicate(
+      user.id,
+      sha256,
+      message.id,
+    );
+
+    // F02 §9: the same file is neither uploaded nor read a second time, and
+    // the quota is not charged for seeing what was already seen.
+    if (duplicate?.extractedText) {
+      await record({
+        sha256,
+        storageKey: duplicate.storageKey,
+        sizeBytes: String(bytes.byteLength),
+        extractedText: duplicate.extractedText,
+        extractionStatus: 'done',
+      });
+
+      return;
+    }
+
+    if (!(await this.charge(user, ref))) {
+      await refuse('quota');
+
+      return;
+    }
+
+    const key = attachmentKey(user.id, sha256, extension);
+
+    await this.storage.put(key, bytes, mimeType);
+
+    const row = await record({
+      sha256,
+      storageKey: key,
+      sizeBytes: String(bytes.byteLength),
+      extractionStatus: 'pending',
+    });
+
+    try {
+      const fileName = ref.fileName ?? `${ref.kind}${extension}`;
+      const text =
+        ref.kind === 'audio'
+          ? await this.transcriber.transcribe({
+              audio: bytes,
+              fileName: `${sha256}${extension}`,
+              mimeType,
+              language: SPOKEN_LANGUAGE,
+            })
+          : await this.files.read({ bytes, mimeType, fileName });
+
+      await this.attachments.update(
+        user.id,
+        { id: row.id },
+        text
+          ? { extractedText: text, extractionStatus: 'done' }
+          : // Silence, or a photo of nothing. F02 §11 is explicit that this
+            // asks to be typed rather than guessed at.
+            { extractionStatus: 'failed', extractionError: 'empty' },
+      );
+    } catch (error) {
+      if (!isPermanent(error)) throw error;
+
+      this.logger.warn(`Could not read attachment ${row.id}: ${String(error)}`);
+      await this.attachments.update(
+        user.id,
+        { id: row.id },
+        {
+          extractionStatus: 'failed',
+          extractionError: String(error).slice(0, 500),
+        },
+      );
+    }
+  }
+
+  /** Speech is charged by the second, everything a model reads by the file. */
+  private charge(user: User, ref: MediaRef): Promise<boolean> {
+    return ref.kind === 'audio'
+      ? this.usage.consumeSpeech(
+          user,
+          ref.durationSeconds ?? ASSUMED_AUDIO_SECONDS,
+        )
+      : this.usage.consumeFileRead(user);
+  }
+
+  /**
+   * F02 §4 and F06 §6: what a file said stays searchable after the
+   * conversation has moved on — the receipt whose amount nobody wrote down,
+   * the contract clause nobody will find again.
+   *
+   * A transcript is not saved here. The user's own words are already the
+   * message, and the agent decides what of them is worth remembering through
+   * `save_memory`; doing both would store every sentence twice.
+   *
+   * Failing to remember must not fail the capture, so this swallows.
+   */
+  private async remember(
+    user: User,
+    message: Message,
+    attachment: Attachment,
+  ): Promise<void> {
+    const text = attachment.extractedText?.trim() ?? '';
+
+    if (
+      attachment.mimeType.startsWith('audio/') ||
+      !this.memories.isConfigured
+    ) {
+      return;
+    }
+
+    // One memory for a photo, a chunk per idea for a document (F06 §6). The
+    // source is written into the chunk itself, because an answer about a
+    // document has to be able to say which file it came from.
+    const fileName = attachment.filename;
+    const pieces = chunk(text);
+    const parts = pieces.map((piece, index) =>
+      pieces.length > 1
+        ? `[${fileName} · bagian ${index + 1}/${pieces.length}]\n${piece}`
+        : piece,
+    );
+
+    for (const content of parts) {
+      if (content.length < MEMORABLE_CHARACTERS) continue;
+
+      try {
+        await this.memories.save(user, {
+          content,
+          kind: 'document_chunk',
+          importance: 3,
+          tags: [fileName],
+          sourceMessageId: message.id,
+          sourceAttachmentId: attachment.id,
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Could not remember attachment ${attachment.id}: ${String(error)}`,
+        );
+
+        return;
+      }
+    }
+  }
+
+  private async save(
+    userId: string,
+    existing: Attachment | undefined,
+    data: QueryDeepPartialEntity<Attachment>,
+  ): Promise<Attachment> {
+    if (existing) {
+      await this.attachments.update(userId, { id: existing.id }, data);
+
+      return { ...existing, ...data } as Attachment;
+    }
+
+    return this.attachments.create(
+      userId,
+      data as Parameters<AttachmentsRepository['create']>[1],
+    );
+  }
+}
+
+/**
+ * What goes into the message the agent reads.
+ *
+ * A transcript is the user talking, so it stands as their own words. A file is
+ * something they handed over, so it is wrapped and labelled as data — and a
+ * long document is previewed rather than pasted, because the whole of it is in
+ * the memories now and pasting it would push everything else out of the
+ * context window on every turn afterwards.
+ */
+function inContext(attachment: Attachment): string {
+  const text = attachment.extractedText!.trim();
+
+  if (attachment.mimeType.startsWith('audio/')) return text;
+
+  if (text.length <= DOCUMENT_PREVIEW_CHARACTERS) {
+    return asFileBlock(attachment.filename, text);
+  }
+
+  return asFileBlock(
+    attachment.filename,
+    `${text.slice(0, DOCUMENT_PREVIEW_CHARACTERS).trimEnd()}\n\n(dipotong — sisanya sudah aku simpan dan bisa dicari)`,
+  );
+}
+
+function isSettled(rows: Attachment[], mediaId: string): boolean {
+  const row = rows.find((candidate) => candidate.channelMediaId === mediaId);
+
+  return !!row && row.extractionStatus !== 'pending';
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Whether asking again could possibly help.
+ *
+ * A rejected file is rejected forever, so the user is told now. A 5xx, a rate
+ * limit or a dropped connection is the queue's problem, and it has three
+ * attempts to solve it before anybody is bothered.
+ */
+function isPermanent(error: unknown): boolean {
+  const status = (error as { status?: number }).status;
+
+  return (
+    typeof status === 'number' &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 429
+  );
+}

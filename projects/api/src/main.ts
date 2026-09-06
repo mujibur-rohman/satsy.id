@@ -5,7 +5,10 @@ import { configureApp } from './configure-app.js';
 import { setupSwagger } from './config/swagger.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
   const config = configureApp(app);
 
   app.enableShutdownHooks();

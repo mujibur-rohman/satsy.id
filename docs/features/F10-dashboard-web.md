@@ -100,7 +100,7 @@ Skenario: Hapus akun memerlukan konfirmasi dua langkah
   Ketika pengguna meminta hapus akun
   Maka konfirmasi diminta di dashboard dan sekali lagi di chat
   Dan setelah keduanya, penghapusan dijadwalkan
-  Dan seluruh data termasuk objek R2 hilang dalam 7 hari
+  Dan seluruh data termasuk objek S3 hilang dalam 7 hari
 
 Skenario: Isi brankas tidak tampil tanpa konfirmasi
   Diberikan pengguna membuka halaman Brankas

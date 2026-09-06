@@ -21,7 +21,7 @@ Pada saat yang sama, pembayaran adalah tempat friksi paling mahal: setiap langka
 
 Batas wajar pakai Pro: **400 giliran AI/bulan** (~13/hari). Di atas itu satsy tetap melayani dengan model yang lebih murah, dan pengguna diberi tahu.
 
-Angka ini diturunkan dari titik impas, bukan dipilih karena bulat: biaya tetap per pengguna Rp6.667, menyisakan Rp22.333 untuk AI percakapan, yang habis di ~485 giliran ([05](../05-unit-economics.md#titik-impas)). Batas 400 memberi jarak aman dan masih jauh di atas pemakaian pengguna sedang (240 giliran).
+Angka ini berada dekat titik impas konservatif ~394 giliran ([05](../05-unit-economics.md#titik-impas)). Setelah giliran ke-400, satsy berpindah ke model yang lebih hemat dan tetap melayani pengguna.
 
 ### Trial 7 hari
 
@@ -75,7 +75,7 @@ satsy: Beres. Pro kamu aktif sampai 4 Oktober.
 ```
 
 Poin desain:
-- **QRIS sebagai default.** MDR 0,7% (Rp203 dari Rp29.000) versus Virtual Account yang biaya tetapnya Rp4.000 — 14% dari harga langganan. VA hanya masuk akal untuk paket tahunan.
+- **QRIS sebagai default.** Kanal QRIS Tripay mengenakan Rp750 + 0,7% (sekitar Rp953 dari Rp29.000), tetap lebih masuk akal untuk paket bulanan daripada Virtual Account dengan biaya tetap sekitar Rp4.250.
 - **Manfaat dinyatakan dengan kerugian konkret pengguna saat ini** ("sekarang kamu kehilangan catatan setelah 30 hari"), bukan daftar fitur generik.
 - **Aktivasi langsung mengalir ke langkah berikutnya** — penautan WhatsApp adalah momen nilai berikutnya, bukan ucapan terima kasih.
 
@@ -201,4 +201,4 @@ Penambah counter dijalankan dalam transaksi yang sama dengan pencatatan pesan, s
 
 ## 10. Ketergantungan
 
-Payment gateway (Midtrans, Xendit, atau Mayar — belum diputuskan, lihat pertanyaan terbuka #4 di [01](../01-spesifikasi-produk.md#12-pertanyaan-yang-masih-terbuka)), REST API NestJS untuk endpoint webhook ([02 §3.5](../02-arsitektur-teknis.md#35-rest-api)).
+Tripay closed payment QRIS dan REST API NestJS untuk endpoint callback ([02 §3.5](../02-arsitektur-teknis.md#35-rest-api)). Callback diverifikasi dengan `X-Callback-Signature`, lalu status transaksi dibaca kembali dari API Tripay sebelum paket diaktifkan.

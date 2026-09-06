@@ -1,5 +1,7 @@
 import { ConversationsRepository } from '../conversations/conversations.repository.js';
 import { ConversationQueue } from '../conversations/conversation-queue.service.js';
+import { IngestQueue } from '../ingest/ingest-queue.service.js';
+import { IngestService } from '../ingest/ingest.service.js';
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Channel } from '../../common/types/channel.type.js';
@@ -33,6 +35,7 @@ export class GatewayService {
     private readonly users: UsersRepository,
     private readonly conversations: ConversationsRepository,
     private readonly queue: ConversationQueue,
+    private readonly ingest: IngestQueue,
     private readonly channels: ChannelRegistry,
   ) {}
 
@@ -105,6 +108,20 @@ export class GatewayService {
 
   private async accept(inbound: InboundMessage, userId: string): Promise<void> {
     const turn = await this.conversations.accept(userId, inbound);
+
+    // Media and links are handed to the ingest worker here rather than by the
+    // agent worker alone, so downloading and reading start while the turn is
+    // still on its way to a worker. The agent asks again anyway, which is what
+    // covers a Redis outage in between.
+    if (
+      IngestService.needsIngest({
+        mediaRefs: inbound.media ?? null,
+        content: inbound.text ?? null,
+      })
+    ) {
+      await this.ingest.enqueue(userId, turn.inboundMessageId);
+    }
+
     await this.queue.enqueue(turn);
   }
 

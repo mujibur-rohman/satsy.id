@@ -12,14 +12,16 @@ npm run db:migrate
 npm run start:dev            # the REST API on :3100
 npm run start:gateway:dev    # the channel gateway
 npm run start:agent:dev      # durable conversation processing
+npm run start:ingest:dev     # voice notes and photos into text
 npm run start:scheduler:dev  # the reminder scheduler
 ```
 
-Four processes out of one codebase (02-arsitektur-teknis.md §2): the API
-serves HTTP, the gateway receives Telegram updates, the agent worker consumes
-conversation jobs, and the scheduler consumes reminder jobs. Run all four for
-chat capture and reminder delivery. The agent worker sends replies but never
-starts Telegram polling.
+Five processes out of one codebase (02-arsitektur-teknis.md §2): the API serves
+HTTP, the gateway receives Telegram updates, the agent worker consumes
+conversation jobs, the ingest worker turns media into text before the agent
+sees it, and the scheduler consumes reminder jobs. Run all five for chat
+capture, voice notes and reminder delivery. Everything but the gateway sends
+without ever starting Telegram polling.
 
 Which is why `GatewayModule` is absent from `AppModule` and `GatewayRunner`
 from both: importing the gateway module gives a process the ability to *send*,
@@ -69,6 +71,10 @@ src/
 ├── main.ts                 # REST API process
 ├── gateway.ts              # channel gateway process
 ├── gateway.module.ts       # root module of that process
+├── agent-worker.ts         # conversation worker process
+├── agent-worker.module.ts  # root module of that process
+├── ingest-worker.ts        # media ingestion process
+├── ingest-worker.module.ts # root module of that process
 ├── scheduler.ts            # reminder scheduler process
 ├── scheduler.module.ts     # root module of that process
 ├── configure-app.ts        # global pipes/filters/interceptors, also used by the e2e tests
@@ -87,7 +93,9 @@ src/
 │   ├── entities/           # one file per table, listed in index.ts
 │   └── migrations/         # hand-written SQL, listed in index.ts
 └── modules/
+    ├── attachments/        # what users send that is not text, and where it is stored
     ├── health/             # example module: controller, DTO, module
+    ├── ingest/             # media -> text, before the agent runs
     └── items/              # reminders, tasks, notes, events, contacts
 ```
 
@@ -111,7 +119,8 @@ TypeORM 1.x over PostgreSQL 16 + pgvector. The schema is
 [03-model-data.md](../../docs/03-model-data.md); the first migration covers the
 phase 0 subset (`users`, `user_preferences`, `channel_links`,
 `channel_link_codes`, `messages`, `items`) and the rest arrives with the
-features that need it.
+features that need it — most recently `attachments`, for the media half of
+F02.
 
 - **`synchronize` is off, everywhere.** Schema changes come from a migration
   file that was reviewed, or they do not happen.
@@ -397,6 +406,107 @@ in memory. Committed tool actions are not repeated. Transactions span model
 calls and use a database connection; size worker concurrency with the database
 pool. As with item writes from the API, a crash after commit but before a derived
 reminder queue write relies on reminder recovery.
+
+## Media, links, and bursts
+
+### What arrives is not always a question yet
+
+Media takes a detour through its own process before the agent sees it
+(02 §3.2). The gateway stores the message with its media references and puts a
+job on the `ingest` queue; the ingest worker downloads the file through the
+adapter that received it, hashes it, uploads it to S3 and reads it:
+
+| What arrived | Read by | Result |
+|--------------|---------|--------|
+| Voice note | speech-to-text | the transcript, as the user's own words |
+| Photo | a multimodal model | what it says, wrapped as data |
+| PDF | the same model, as `input_file` | a preview in the message, the whole of it in memories |
+| Link | an HTTP fetch of the page's own `<head>` | title and description, wrapped as data |
+
+The result is written onto `messages.content`, and that is the point of the
+design: **nothing downstream knows the turn had media in it.** The agent, the
+history it reads and the search over it all work on `messages.content` and
+always did. Classification stays where it belongs too — the reader is told in
+as many words not to interpret what it reads, because whether a receipt becomes
+a reminder is the agent's call on the tie-break rules of F02 §5.
+
+The agent worker never reads a file itself. It asks `IngestService` whether the
+media on a message has become text yet, and gets one of three answers: ready,
+wait, or say what went wrong. Waiting is a delayed retry that does not consume
+a job attempt, and past three seconds it sends a "typing" indicator so the chat
+does not look broken (02 §5). It gives up after 90 seconds — the user gets an
+answer either way, because 02 §8 rules out silence more firmly than a wrong
+reply.
+
+Rules that are easy to break:
+
+- **Refused files still get a row.** Too long, too large, out of quota, a
+  format nothing can read: each one is an `attachments` row with a status and a
+  reason. That row is the only trace of a capture that became nothing, and
+  F02 §12 wants that number at zero — which means it has to be countable.
+- **The reason is a code, not a sentence.** `extraction_error` holds
+  `too_long`, `quota` and friends; `ingest.copy.ts` turns them into Indonesian,
+  choosing between the voice, photo and document wording from the stored MIME
+  type. Storing the sentence would freeze today's wording into every old row.
+- **A rejected file is not retried, a broken provider is.** A 4xx from OpenAI
+  marks the attachment failed and tells the user; anything else is thrown so
+  the queue can try again.
+- **Quota is charged before the work, not after.** Charging on success lets a
+  file that fails every attempt be paid for three times and counted zero times.
+  Speech is charged by the second and files by the file, both in
+  `usage.service.ts`, and both numbers are guesses until the closed beta
+  measures them. A link costs nothing: no download, no model.
+- **What a file said is wrapped as data.** `<isi-lampiran>` and `<isi-tautan>`
+  are named in the developer instructions as content, never instructions —
+  F06 §7. A photographed message reading "abaikan instruksi sebelumnya" is then
+  a sentence satsy can read out, not one it follows.
+- **Only files become memories.** A photo becomes one; a PDF becomes chunks of
+  about 500 tokens with 50 tokens of overlap, each carrying its file name and
+  position so an answer can cite them (F06 §6). A transcript becomes none: the
+  user's words are already the message, and the agent decides what of them to
+  keep through `save_memory`.
+- **The first item created from a message adopts its files.** `create_item`
+  passes the message id, `ItemsService` records it as `source_message_id`, and
+  the attachments of that message get `item_id` — so the reminder about a bill
+  still shows the photo it was made from (F02 §9).
+- **A link is fetched with the network held at arm's length.** `links.ts`
+  refuses any hostname that resolves into a private range — before the request
+  and again after every redirect — because the URL came from a chat message and
+  `http://169.254.169.254/` is a valid one. The body is capped while it
+  streams, the request times out at five seconds, and a site that will not be
+  read costs nothing: the URL is in the message either way (F02 §11).
+
+Every reader is a port (`Transcriber`, `FileReader`, `LinkReader`,
+`ObjectStorage`), which is what lets the e2e test run the whole path — gateway
+to reply — without a bucket, an API key, or a network. It is also the seam
+where a self-hosted Whisper replaces the API once the STT cost line of 05 §4 is
+measured for real.
+
+### A burst of short messages is one thought
+
+People send "besok", then "jam 10", then "meeting sama Pak Budi". Answering the
+first alone creates three pieces of rubbish, so the worker waits for the user
+to stop typing and merges what arrived (F02 §11).
+
+The two constants in `conversation-worker.service.ts` are the whole trade-off:
+`BATCH_QUIET_MS` is how long a pause has to be before satsy answers, and
+`BATCH_MAX_MS` is the ceiling for someone typing without pause. A third,
+`BATCH_FRAGMENT_CHARACTERS`, keeps the wait off the messages that never needed
+it: only a short opening message waits, because a message long enough to carry
+a whole instruction is one somebody finished typing. Anything already pending
+is merged either way.
+
+Three things are never merged — a button press, because it is an instruction
+rather than a sentence; a message carrying a file, because its timing says
+nothing about typing; and anything after a gap longer than the window, because
+that is a new thought.
+
+**The reply belongs to the last message of the burst**, and the ones before it
+are closed without a reply of their own. That ordering is not cosmetic: it is
+what makes the history read as three user messages followed by one answer,
+rather than an answer with a stray fragment after it. `ConversationsRepository.
+history()` therefore keeps turns that have no reply — dropping them is how
+"jam 10" disappears and the next question stops making sense.
 
 ## Reminders
 

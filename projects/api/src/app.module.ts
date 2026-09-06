@@ -15,7 +15,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
-  imports: [BillingModule, UsageModule,
+  imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
@@ -24,6 +24,8 @@ import { UsersModule } from './modules/users/users.module.js';
       envFilePath: ['.env.local', '.env'],
     }),
     DatabaseModule,
+    BillingModule,
+    UsageModule,
     AuthModule,
     UsersModule,
     AuditModule,

@@ -2,6 +2,7 @@ import { UsageModule } from '../usage/usage.module.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Item } from '../../database/entities/index.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { RemindersModule } from '../reminders/reminders.module.js';
 import { ItemsController } from './items.controller.js';
 import { ItemsRepository } from './items.repository.js';
@@ -14,7 +15,12 @@ import { ItemsService } from './items.service.js';
  * ItemsService, and that is what the agent tools will call.
  */
 @Module({
-  imports: [UsageModule,TypeOrmModule.forFeature([Item]), RemindersModule],
+  imports: [
+    UsageModule,
+    TypeOrmModule.forFeature([Item]),
+    RemindersModule,
+    AttachmentsModule,
+  ],
   controllers: [ItemsController],
   providers: [ItemsService, ItemsRepository],
   exports: [ItemsService, ItemsRepository],

@@ -42,6 +42,10 @@ class FakeAdapter implements ChannelAdapter {
 
   async start(): Promise<void> {}
   async stop(): Promise<void> {}
+  readonly typed: string[] = [];
+  async typing(to: string) {
+    this.typed.push(to);
+  }
 
   async send(to: string, message: OutboundMessage): Promise<SendResult> {
     this.attempts.push(message);

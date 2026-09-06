@@ -164,7 +164,7 @@ Skenario: Waktu di masa lalu digeser ke depan
 Skenario: File duplikat tidak diproses dua kali
   Diberikan pengguna mengirim PDF yang sama untuk kedua kalinya
   Ketika satsy menerimanya
-  Maka sha256 dikenali dan file tidak diunggah ulang ke R2
+  Maka sha256 dikenali dan file tidak diunggah ulang ke S3
   Dan satsy menyebutkan bahwa file ini sudah pernah disimpan
 ```
 

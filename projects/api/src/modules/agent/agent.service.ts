@@ -32,6 +32,8 @@ export interface AgentRequest {
   history?: { role: 'user' | 'assistant'; content: string }[];
   now?: Date;
   cheapModel?: boolean;
+  /** The message being answered. Tools use it to record where an item came from. */
+  messageId?: string;
 }
 
 export interface AgentReply {
@@ -68,7 +70,9 @@ export class AgentService {
 
   async respond(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
-    const route = request.cheapModel ? { model: this.config.simpleModel } : routeFor(request.text, this.config);
+    const route = request.cheapModel
+      ? { model: this.config.simpleModel }
+      : routeFor(request.text, this.config);
 
     const input: ResponseInput[] = [
       developerInstructions(),
@@ -134,6 +138,7 @@ export class AgentService {
             call.arguments,
             request.user,
             now,
+            request.messageId,
           ),
         })),
       );
@@ -189,6 +194,7 @@ export class AgentService {
     rawArguments: string,
     user: User,
     now: Date,
+    messageId?: string,
   ): Promise<string> {
     const tool = this.tools.find(
       (candidate) => candidate.definition.name === name,
@@ -213,7 +219,7 @@ export class AgentService {
       });
     }
 
-    return tool.run(args, { user, now });
+    return tool.run(args, { user, now, messageId });
   }
 }
 

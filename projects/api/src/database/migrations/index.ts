@@ -1,3 +1,6 @@
+import { FileReads1758000000000 } from './1758000000000-FileReads.js';
+import { Attachments1757800000000 } from './1757800000000-Attachments.js';
+import { TripayBilling1757900000000 } from './1757900000000-TripayBilling.js';
 import { UsageBilling1757700000000 } from './1757700000000-UsageBilling.js';
 import { RemoveMorningBrief1757600000000 } from './1757600000000-RemoveMorningBrief.js';
 import { AgentTurns1757500000000 } from './1757500000000-AgentTurns.js';
@@ -20,4 +23,7 @@ export const migrations = [
   AgentTurns1757500000000,
   RemoveMorningBrief1757600000000,
   UsageBilling1757700000000,
+  Attachments1757800000000,
+  TripayBilling1757900000000,
+  FileReads1758000000000,
 ];
