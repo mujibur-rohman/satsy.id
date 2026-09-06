@@ -14,6 +14,7 @@ import {
 import { ItemsService } from '../src/modules/items/items.service.js';
 
 const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
 /**
  * The tools against the real database. What the model does with the result is
@@ -168,6 +169,35 @@ describe('Agent tools (e2e)', () => {
 
       expect(result).toMatchObject({ ok: false });
       expect(String(result.reason)).toContain('lewat');
+    });
+
+    /**
+     * The confirmation has to name the pattern and the real first occurrence,
+     * and the prompt forbids taking either from what the model remembers
+     * sending — so the result has to carry both.
+     */
+    it('hands back the schedule that was stored, not the one that was asked for', async () => {
+      // A Tuesday, against a rule that only produces Mondays.
+      const tuesday = new Date(Date.now() + 8 * DAY);
+      tuesday.setUTCDate(
+        tuesday.getUTCDate() + ((2 - tuesday.getUTCDay() + 7) % 7),
+      );
+      tuesday.setUTCHours(2, 0, 0, 0);
+
+      const result = await run('create_item', {
+        kind: 'reminder',
+        title: 'standup',
+        due_at: tuesday.toISOString(),
+        recurrence: 'FREQ=WEEKLY;BYDAY=MO',
+        tags: [],
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        kind: 'reminder',
+        recurrence: 'FREQ=WEEKLY;BYDAY=MO',
+      });
+      expect(new Date(String(result.due_at)).getUTCDay()).toBe(1);
     });
 
     /**

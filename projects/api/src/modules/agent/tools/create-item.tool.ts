@@ -112,8 +112,14 @@ export class CreateItemTool implements AgentTool {
         id: item.id,
         kind: item.kind,
         title: item.title,
+        // What was stored, not what was asked for. The two differ whenever a
+        // rule moves the first occurrence, and the confirmation has to say so.
         due_at: item.dueAt
           ? toOffsetIso(item.dueAt, context.user.timezone)
+          : null,
+        recurrence: item.recurrence,
+        recurrence_until: item.recurrenceUntil
+          ? toOffsetIso(item.recurrenceUntil, context.user.timezone)
           : null,
       });
     } catch (error) {

@@ -25,6 +25,9 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     title: item.title,
     due_at: item.dueAt ? toOffsetIso(item.dueAt, timezone) : null,
     recurrence: item.recurrence,
+    recurrence_until: item.recurrenceUntil
+      ? toOffsetIso(item.recurrenceUntil, timezone)
+      : null,
     priority: item.priority,
     /** How long a task has sat untouched — F04 §4.2 wants the number, not a phrase. */
     stale_days: item.kind === 'task' ? daysSince(item.updatedAt) : undefined,
