@@ -28,6 +28,7 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     recurrence_until: item.recurrenceUntil
       ? toOffsetIso(item.recurrenceUntil, timezone)
       : null,
+    lead_minutes: item.leadMinutes,
     priority: item.priority,
     /** How long a task has sat untouched — F04 §4.2 wants the number, not a phrase. */
     stale_days: item.kind === 'task' ? daysSince(item.updatedAt) : undefined,
@@ -280,6 +281,7 @@ export class UpdateItemTool implements AgentTool {
         'due_at',
         'recurrence',
         'recurrence_until',
+        'lead_minutes',
         'priority',
         'kind',
       ],
@@ -303,6 +305,14 @@ export class UpdateItemTool implements AgentTool {
           description:
             'Batas akhir pengulangan, ISO 8601. Isi "none" untuk mencabut ' +
             'batasnya.',
+        },
+        lead_minutes: {
+          type: ['integer', 'null'],
+          minimum: 0,
+          maximum: 10080,
+          description:
+            'Ancang-ancang baru dalam menit. Isi 0 kalau pengguna tidak mau ' +
+            'diingatkan lebih awal lagi.',
         },
         priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
         kind: { type: ['string', 'null'], enum: [...ITEM_KINDS, null] },
@@ -329,6 +339,9 @@ export class UpdateItemTool implements AgentTool {
         ...(typeof args.recurrence_until === 'string' && {
           recurrenceUntil:
             args.recurrence_until === 'none' ? null : args.recurrence_until,
+        }),
+        ...(typeof args.lead_minutes === 'number' && {
+          leadMinutes: args.lead_minutes > 0 ? args.lead_minutes : null,
         }),
         ...(typeof args.priority === 'number' && { priority: args.priority }),
         ...(typeof args.kind === 'string' && { kind: args.kind as never }),

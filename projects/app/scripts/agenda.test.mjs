@@ -7,7 +7,7 @@ const source = await readFile(new URL("../lib/agenda.ts", import.meta.url), "utf
 // ESNext, or the default ES5 target quietly rewrites spreads over iterators
 // into something that yields nothing, and the tests grade code Next never runs.
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext } })
-const { inputToUtc, localInput, agendaGroup, buildRecurrence, parseRecurrence, describeRecurrence, repeatDefaults } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`)
+const { inputToUtc, localInput, agendaGroup, buildRecurrence, parseRecurrence, describeRecurrence, repeatDefaults, describeLead } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`)
 
 test("form interprets the account timezone independently of the device", () => {
   assert.equal(inputToUtc("2026-09-07T09:00", "Asia/Jakarta"), "2026-09-07T02:00:00.000Z")
@@ -62,4 +62,14 @@ test("weekly and monthly defaults follow the date in the form", () => {
   // 2026-09-07 is a Monday.
   assert.deepEqual(repeatDefaults("2026-09-07T09:00"), { weekday: "MO", monthday: 7 })
   assert.deepEqual(repeatDefaults("2026-09-13T21:30"), { weekday: "SU", monthday: 13 })
+})
+
+test("ancang-ancang dibaca seperti orang menyebutnya", () => {
+  assert.equal(describeLead(null), null)
+  assert.equal(describeLead(0), null)
+  assert.equal(describeLead(15), "15 menit sebelumnya")
+  assert.equal(describeLead(60), "1 jam sebelumnya")
+  assert.equal(describeLead(1440), "1 hari sebelumnya")
+  assert.equal(describeLead(2880), "2 hari sebelumnya")
+  assert.equal(describeLead(45), "45 menit sebelumnya")
 })

@@ -82,6 +82,40 @@ describe('Items (e2e)', () => {
   });
 
   describe('creating', () => {
+    it('creates an event with its complete interval', async () => {
+      const dueAt = soon(2 * HOUR);
+      const endsAt = soon(3 * HOUR);
+      const response = await create({
+        kind: 'event',
+        title: 'presentasi proyek',
+        dueAt,
+        endsAt,
+        allDay: false,
+      }).expect(201);
+
+      expect(response.body).toMatchObject({
+        kind: 'event',
+        title: 'presentasi proyek',
+        dueAt,
+        endsAt,
+        allDay: false,
+      });
+    });
+
+    it('rejects an event without a complete, forward-moving interval', async () => {
+      await create({ kind: 'event', title: 'tanpa waktu' }).expect(400);
+      await create({
+        kind: 'event',
+        title: 'tanpa selesai',
+        dueAt: soon(2 * HOUR),
+      }).expect(400);
+      await create({
+        kind: 'event',
+        title: 'waktu terbalik',
+        dueAt: soon(3 * HOUR),
+        endsAt: soon(2 * HOUR),
+      }).expect(400);
+    });
     it('creates a task with no time at all', async () => {
       const response = await create({
         kind: 'task',
@@ -383,6 +417,46 @@ describe('Items (e2e)', () => {
   });
 
   describe('changing', () => {
+    it('updates an event interval and all-day state together', async () => {
+      const { body } = await create({
+        kind: 'event',
+        title: 'lokakarya',
+        dueAt: soon(2 * HOUR),
+        endsAt: soon(3 * HOUR),
+      }).expect(201);
+      const dueAt = soon(4 * HOUR);
+      const endsAt = soon(6 * HOUR);
+
+      const response = await api()
+        .patch(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .send({ dueAt, endsAt, allDay: true })
+        .expect(200);
+
+      expect(response.body).toMatchObject({ dueAt, endsAt, allDay: true });
+    });
+
+    it('keeps an event unchanged when its new end is before its start', async () => {
+      const dueAt = soon(2 * HOUR);
+      const endsAt = soon(3 * HOUR);
+      const { body } = await create({
+        kind: 'event',
+        title: 'rapat',
+        dueAt,
+        endsAt,
+      }).expect(201);
+
+      await api()
+        .patch(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .send({ endsAt: soon(HOUR) })
+        .expect(400);
+      const after = await api()
+        .get(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .expect(200);
+      expect(after.body).toMatchObject({ dueAt, endsAt });
+    });
     it('advances a snoozed reminder and clears its previous delivery state', async () => {
       const { body } = await create({
         kind: 'reminder',

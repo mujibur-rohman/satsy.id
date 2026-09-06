@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -36,6 +37,10 @@ export class CreateItemDto {
   @IsDateString()
   endsAt?: string | null;
 
+  @IsOptional()
+  @IsBoolean()
+  allDay?: boolean;
+
   /**
    * RRULE (RFC 5545), e.g. `FREQ=DAILY`, `FREQ=WEEKLY;BYDAY=MO,TH`,
    * `FREQ=MONTHLY;BYMONTHDAY=25`. `null` on an update drops the repetition and
@@ -51,6 +56,13 @@ export class CreateItemDto {
   @IsOptional()
   @IsDateString()
   recurrenceUntil?: string | null;
+
+  /** Minutes before `dueAt` for the heads-up. Null or absent means none. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10_080)
+  leadMinutes?: number | null;
 
   /** 1 highest .. 4 lowest. F04 §4.1: inferred from the user's words, never asked. */
   @IsOptional()

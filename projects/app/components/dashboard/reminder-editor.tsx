@@ -9,6 +9,7 @@ import {
   describeRecurrence,
   displayTime,
   inputToUtc,
+  LEAD_OPTIONS,
   localInput,
   parseRecurrence,
   repeatDefaults,
@@ -72,6 +73,7 @@ export function ReminderEditor({
   const [repeat, setRepeat] = useState<Repeat>(() =>
     parseRecurrence(item?.recurrence ?? null)
   )
+  const [lead, setLead] = useState(item?.leadMinutes ?? 0)
   const [until, setUntil] = useState(() =>
     item?.recurrenceUntil
       ? localInput(new Date(item.recurrenceUntil), zone).slice(0, 10)
@@ -123,6 +125,7 @@ export function ReminderEditor({
       toast.error("Tanggal berakhirnya lebih awal dari jadwal pertama.")
       return
     }
+    const leadMinutes = lead > 0 ? lead : null
     const recurrence = buildRecurrence(repeat)
     const changedRepeat = recurrence !== (item?.recurrence ?? null)
     const changedUntil =
@@ -137,6 +140,9 @@ export function ReminderEditor({
             ...(changedTime ? { dueAt } : {}),
             ...(changedRepeat ? { recurrence } : {}),
             ...(changedRepeat || changedUntil ? { recurrenceUntil } : {}),
+            ...(leadMinutes !== (item.leadMinutes ?? null)
+              ? { leadMinutes }
+              : {}),
           })
         : await create.mutateAsync({
             kind: "reminder",
@@ -145,6 +151,7 @@ export function ReminderEditor({
             dueAt,
             recurrence,
             recurrenceUntil,
+            leadMinutes,
           })
       if (saved.kind !== "reminder")
         toast.warning(
@@ -208,6 +215,35 @@ export function ReminderEditor({
                 {item?.status === "snoozed"
                   ? " Mengubah jam akan menggantikan waktu tunda sebelumnya."
                   : ""}
+              </FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="reminder-lead">
+                Ingatkan lebih awal
+              </FieldLabel>
+              <ToggleGroup
+                id="reminder-lead"
+                variant="outline"
+                className="flex-wrap"
+                value={[String(lead)]}
+                onValueChange={(value) =>
+                  value[0] !== undefined && setLead(Number(value[0]))
+                }
+              >
+                {LEAD_OPTIONS.map((option) => (
+                  <ToggleGroupItem
+                    key={option.value}
+                    value={String(option.value)}
+                    className="min-h-10"
+                  >
+                    {option.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <FieldDescription>
+                {lead > 0
+                  ? "Kamu dapat dua pesan: satu ancang-ancang, satu tepat di jamnya."
+                  : "Satu pesan, tepat di jam yang kamu pilih."}
               </FieldDescription>
             </Field>
             <Field>

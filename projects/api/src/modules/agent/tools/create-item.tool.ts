@@ -38,6 +38,7 @@ export class CreateItemTool implements AgentTool {
         'due_at',
         'recurrence',
         'recurrence_until',
+        'lead_minutes',
         'priority',
         'tags',
       ],
@@ -73,6 +74,19 @@ export class CreateItemTool implements AgentTool {
             'offset zona waktu pengguna. Isi hanya kalau pengguna menyebut ' +
             'batas waktunya, mis. "sampai akhir bulan".',
         },
+        lead_minutes: {
+          type: ['integer', 'null'],
+          minimum: 1,
+          maximum: 10080,
+          description:
+            'Berapa menit sebelum waktunya satsy memberi ancang-ancang, di ' +
+            'luar pesan tepat waktunya. Isi kalau pengguna menyebutnya ' +
+            '("ingetin 15 menit sebelumnya" = 15, "sejam sebelumnya" = 60), ' +
+            'atau kalau kegiatannya jelas butuh berangkat/bersiap dulu — ' +
+            'gym, jemput orang, meeting, berangkat ke suatu tempat. Untuk ' +
+            'yang bisa dikerjakan di tempat, seperti minum obat atau bayar ' +
+            'tagihan, biarkan null.',
+        },
         priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
         tags: { type: 'array', items: { type: 'string' } },
       },
@@ -98,6 +112,7 @@ export class CreateItemTool implements AgentTool {
         dueAt: optionalString(args.due_at),
         recurrence: optionalString(args.recurrence),
         recurrenceUntil: optionalString(args.recurrence_until),
+        leadMinutes: optionalNumber(args.lead_minutes),
         priority: optionalNumber(args.priority),
         tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
         sourceMessageId: context.messageId,
@@ -121,6 +136,7 @@ export class CreateItemTool implements AgentTool {
         recurrence_until: item.recurrenceUntil
           ? toOffsetIso(item.recurrenceUntil, context.user.timezone)
           : null,
+        lead_minutes: item.leadMinutes,
       });
     } catch (error) {
       // The quota refusal and the past-due refusal both arrive here. The model

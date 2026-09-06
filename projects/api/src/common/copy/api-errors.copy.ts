@@ -18,6 +18,11 @@ export const API_ERRORS = {
   invalidRecurrence: 'Aturan pengulangannya nggak kebaca.',
   reminderTimeAlreadyPassed: 'Pilih waktu pengingat yang belum lewat.',
   invalidDate: 'Format waktunya nggak kebaca.',
+  eventStartRequired: 'Acara perlu waktu mulai.',
+  eventEndRequired: 'Acara perlu waktu selesai.',
+  eventEndBeforeStart: 'Waktu selesai harus setelah waktu mulai.',
+  invalidLeadMinutes:
+    'Ancang-ancangnya harus antara 1 menit dan 7 hari sebelum waktunya.',
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',
   freeReminderLimit: (limit: number): string =>
     `Paket gratis cuma bisa ${limit} pengingat aktif. Selesaikan satu dulu, atau mulai trial 7 hari.`,

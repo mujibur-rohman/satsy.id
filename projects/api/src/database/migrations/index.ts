@@ -1,5 +1,6 @@
 import { FileReads1758000000000 } from './1758000000000-FileReads.js';
 import { RemoveProactive1758100000000 } from './1758100000000-RemoveProactive.js';
+import { ReminderLeadTime1758200000000 } from './1758200000000-ReminderLeadTime.js';
 import { Attachments1757800000000 } from './1757800000000-Attachments.js';
 import { TripayBilling1757900000000 } from './1757900000000-TripayBilling.js';
 import { UsageBilling1757700000000 } from './1757700000000-UsageBilling.js';
@@ -28,4 +29,5 @@ export const migrations = [
   TripayBilling1757900000000,
   FileReads1758000000000,
   RemoveProactive1758100000000,
+  ReminderLeadTime1758200000000,
 ];

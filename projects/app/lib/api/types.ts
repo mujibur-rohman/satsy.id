@@ -37,6 +37,8 @@ export interface Item {
   allDay: boolean
   recurrence: string | null
   recurrenceUntil: string | null
+  /** Menit sebelum `dueAt` untuk pesan ancang-ancang; null berarti tidak ada. */
+  leadMinutes: number | null
   priority: number | null
   tags: string[]
   targetContactId: string | null
@@ -77,6 +79,7 @@ export interface CreateItemInput {
   allDay?: boolean
   recurrence?: string | null
   recurrenceUntil?: string | null
+  leadMinutes?: number | null
   priority?: number | null
   tags?: string[]
 }

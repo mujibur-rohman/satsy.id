@@ -2,6 +2,15 @@
 export const REMINDER_COPY = {
   due: (title: string): string => `⏰ ${title}`,
 
+  /** The heads-up. Says how long is left, because that is the whole point. */
+  soon: (title: string, minutes: number): string =>
+    `⏰ ${countdown(minutes)} lagi: ${title}`,
+
+  /** One button only. "Tunda 1 jam" on a message that is early reads as nonsense. */
+  leadButtons: (itemId: string) => [
+    { label: 'Selesai', value: `done:${itemId}` },
+  ],
+
   buttons: (itemId: string) => [
     { label: 'Selesai', value: `done:${itemId}` },
     { label: 'Tunda 1 jam', value: `snooze1h:${itemId}` },
@@ -21,3 +30,11 @@ export const REMINDER_COPY = {
       ...titles.map((title) => `• ${title}`),
     ].join('\n'),
 } as const;
+
+/** Minutes as somebody would say them out loud. */
+function countdown(minutes: number): string {
+  if (minutes % (24 * 60) === 0) return `${minutes / (24 * 60)} hari`;
+  if (minutes % 60 === 0) return `${minutes / 60} jam`;
+
+  return `${minutes} menit`;
+}

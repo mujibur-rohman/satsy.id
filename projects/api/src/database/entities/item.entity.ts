@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -130,6 +131,21 @@ export class Item {
    */
   @Column({ type: 'timestamptz', nullable: true })
   notifiedAt: Date | null;
+
+  /**
+   * How many minutes before `due_at` the heads-up goes out. Null is the
+   * default and means one message, at the hour.
+   *
+   * Bounded in the database as well as in the service: a negative lead would
+   * schedule the heads-up after the reminder, and SMALLINT would wrap rather
+   * than complain.
+   */
+  @Check(
+    'items_lead_minutes_range',
+    'lead_minutes IS NULL OR (lead_minutes > 0 AND lead_minutes <= 10080)',
+  )
+  @Column({ type: 'smallint', nullable: true })
+  leadMinutes: number | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   snoozedUntil: Date | null;

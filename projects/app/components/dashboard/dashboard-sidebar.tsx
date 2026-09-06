@@ -43,7 +43,7 @@ const WORK: NavItem[] = [
   { label: "Pengingat", icon: BellIcon, href: ROUTES.reminders },
   { label: "Manajemen Tugas", icon: ListTodoIcon },
   { label: "Catatan", icon: NotebookPenIcon },
-  { label: "Acara", icon: CalendarDaysIcon },
+  { label: "Acara", icon: CalendarDaysIcon, href: ROUTES.events },
   { label: "Manajemen File", icon: PaperclipIcon, href: ROUTES.files },
   { label: "Kontak", icon: ContactRoundIcon },
 ]

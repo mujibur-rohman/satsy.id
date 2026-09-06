@@ -94,6 +94,7 @@ CREATE TABLE items (
   target_contact_id UUID REFERENCES items(id),  -- item kind='contact', NULL kalau belum tersimpan
   target_label      TEXT,                       -- "Budi" apa adanya dari kalimat pengguna
 
+  lead_minutes      SMALLINT,                -- ancang-ancang sebelum due_at (F03 §4.4)
   snoozed_until     TIMESTAMPTZ,
   completed_at      TIMESTAMPTZ,
 

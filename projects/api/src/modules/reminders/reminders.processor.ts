@@ -12,8 +12,10 @@ import { REMINDER_COPY } from './reminders.copy.js';
 import {
   MISSED_DIGEST_JOB,
   REMINDER_DUE_JOB,
+  REMINDER_LEAD_JOB,
   type MissedDigestJob,
   type ReminderDueJob,
+  type ReminderLeadJob,
 } from './reminder-job.js';
 import { ReminderSchedulerService } from './reminder-scheduler.service.js';
 
@@ -42,7 +44,7 @@ export class RemindersProcessor extends WorkerHost {
   }
 
   async process(
-    job: Job<ReminderDueJob | MissedDigestJob>,
+    job: Job<ReminderDueJob | ReminderLeadJob | MissedDigestJob>,
     token?: string,
   ): Promise<void> {
     if (job.name === REMINDER_DUE_JOB) {
@@ -84,9 +86,44 @@ export class RemindersProcessor extends WorkerHost {
       return;
     }
 
+    if (job.name === REMINDER_LEAD_JOB) {
+      await this.headsUp(job.data as ReminderLeadJob);
+
+      return;
+    }
+
     if (job.name === MISSED_DIGEST_JOB) {
       await this.digest((job.data as MissedDigestJob).userId);
     }
+  }
+
+  /**
+   * The message before the hour. It touches nothing: no `notified_at`, no
+   * rolling the recurrence forward, no digest when it runs late. The due job
+   * still owns all of that, and this one is only allowed to say something.
+   *
+   * Running late here means saying "15 menit lagi" after the thing has
+   * started, so a late heads-up is dropped rather than sent.
+   */
+  private async headsUp(
+    data: ReminderLeadJob,
+    now = new Date(),
+  ): Promise<void> {
+    const user = await this.users.findById(data.userId);
+    if (!user) return;
+
+    const item = await this.items.findOne(data.userId, { id: data.itemId });
+    const fireAt = item && pendingFireAt(item);
+
+    if (!item || !fireAt || fireAt.toISOString() !== data.dueAt) return;
+    if (now >= fireAt) return;
+
+    await this.delivery.deliver(user, {
+      text: REMINDER_COPY.soon(item.title, data.leadMinutes),
+      buttons: REMINDER_COPY.leadButtons(item.id),
+      proactiveKind: 'due',
+      idempotencyKey: `lead:${item.id}:${fireAt.toISOString()}`,
+    });
   }
 
   private async fire(data: ReminderDueJob, now = new Date()): Promise<void> {

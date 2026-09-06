@@ -218,6 +218,31 @@ describe('Agent tools (e2e)', () => {
       expect(result).toMatchObject({ ok: true });
     });
 
+    it('refuses a lead time out of range instead of hitting the constraint', async () => {
+      const result = await run('create_item', {
+        kind: 'reminder',
+        title: 'kejauhan',
+        due_at: soon(),
+        lead_minutes: 99999,
+        tags: [],
+      });
+
+      expect(result).toMatchObject({ ok: false });
+      expect(String(result.reason)).toContain('Ancang-ancang');
+    });
+
+    it('carries the lead time back so the confirmation can name it', async () => {
+      const result = await run('create_item', {
+        kind: 'reminder',
+        title: 'nge-gym',
+        due_at: soon(2 * HOUR),
+        lead_minutes: 15,
+        tags: [],
+      });
+
+      expect(result).toMatchObject({ ok: true, lead_minutes: 15 });
+    });
+
     it('refuses a date it cannot read instead of handing it to the database', async () => {
       const result = await run('create_item', {
         kind: 'reminder',

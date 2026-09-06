@@ -81,6 +81,8 @@ export class ItemsService {
       dto.kind === 'reminder',
       dto.recurrenceUntil ?? null,
     );
+    const endsAt = this.parseDate(dto.endsAt);
+    this.validateEventSchedule(dto.kind, dueAt, endsAt);
 
     if (dto.kind === 'reminder') {
       await this.assertReminderQuota(user);
@@ -91,9 +93,11 @@ export class ItemsService {
       title: dto.title,
       body: dto.body ?? null,
       dueAt,
-      endsAt: this.parseDate(dto.endsAt),
+      endsAt,
+      allDay: dto.allDay ?? false,
       recurrence,
       recurrenceUntil: this.parseDate(dto.recurrenceUntil),
+      leadMinutes: this.parseLeadMinutes(dto.leadMinutes) ?? null,
       priority: dto.priority ?? null,
       tags: dto.tags ?? [],
       targetContactId: dto.targetContactId ?? null,
@@ -144,6 +148,9 @@ export class ItemsService {
     // would leave the reminder on whatever day it was written.
     const touchesSchedule =
       dto.dueAt !== undefined ||
+      dto.endsAt !== undefined ||
+      dto.allDay !== undefined ||
+      dto.kind !== undefined ||
       dto.recurrence !== undefined ||
       dto.recurrenceUntil !== undefined;
     const current = touchesSchedule ? await this.findOne(userId, id) : null;
@@ -175,6 +182,12 @@ export class ItemsService {
         open &&
         (dto.dueAt !== undefined ||
           (dueAt?.getTime() ?? null) !== (current.dueAt?.getTime() ?? null));
+
+      this.validateEventSchedule(
+        dto.kind ?? current.kind,
+        dueAt ?? current.dueAt,
+        dto.endsAt !== undefined ? this.parseDate(dto.endsAt) : current.endsAt,
+      );
     }
 
     await this.items.update(
@@ -188,9 +201,13 @@ export class ItemsService {
         ...(dto.endsAt !== undefined && {
           endsAt: this.parseDate(dto.endsAt),
         }),
+        ...(dto.allDay !== undefined && { allDay: dto.allDay }),
         ...(dto.recurrence !== undefined && { recurrence }),
         ...(dto.recurrenceUntil !== undefined && {
           recurrenceUntil: this.parseDate(dto.recurrenceUntil),
+        }),
+        ...(dto.leadMinutes !== undefined && {
+          leadMinutes: this.parseLeadMinutes(dto.leadMinutes) ?? null,
         }),
         ...(dto.priority !== undefined && { priority: dto.priority }),
         ...(dto.tags !== undefined && { tags: dto.tags }),
@@ -412,6 +429,43 @@ export class ItemsService {
     }
 
     return date;
+  }
+
+  /**
+   * Same reason as `parseDate`: the agent's tools reach this service without
+   * passing the DTO's validators, and an out-of-range value would surface as a
+   * constraint violation rather than as something the model can act on.
+   */
+  private parseLeadMinutes(
+    value: number | null | undefined,
+  ): number | null | undefined {
+    if (value === undefined || value === null) {
+      return value;
+    }
+
+    if (!Number.isInteger(value) || value < 0 || value > 10_080) {
+      throw new BadRequestException(API_ERRORS.invalidLeadMinutes);
+    }
+
+    return value > 0 ? value : null;
+  }
+
+  /** Events always describe a real interval; incomplete intervals are notes. */
+  private validateEventSchedule(
+    kind: Item['kind'],
+    startsAt: Date | null,
+    endsAt: Date | null,
+  ): void {
+    if (kind !== 'event') return;
+    if (!startsAt) {
+      throw new BadRequestException(API_ERRORS.eventStartRequired);
+    }
+    if (!endsAt) {
+      throw new BadRequestException(API_ERRORS.eventEndRequired);
+    }
+    if (endsAt <= startsAt) {
+      throw new BadRequestException(API_ERRORS.eventEndBeforeStart);
+    }
   }
 
   private validateRecurrence(

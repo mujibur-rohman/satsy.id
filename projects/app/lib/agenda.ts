@@ -177,3 +177,22 @@ export function repeatDefaults(input: string): {
     monthday: date.getUTCDate(),
   }
 }
+
+/** Ancang-ancang, dibaca seperti orang menyebutnya. */
+export const LEAD_OPTIONS = [
+  { value: 0, label: "Tepat waktu" },
+  { value: 10, label: "10 menit" },
+  { value: 15, label: "15 menit" },
+  { value: 30, label: "30 menit" },
+  { value: 60, label: "1 jam" },
+  { value: 1440, label: "1 hari" },
+] as const
+
+export function describeLead(minutes: number | null): string | null {
+  if (!minutes) return null
+  const option = LEAD_OPTIONS.find((entry) => entry.value === minutes)
+  if (option) return `${option.label} sebelumnya`
+  if (minutes % 1440 === 0) return `${minutes / 1440} hari sebelumnya`
+  if (minutes % 60 === 0) return `${minutes / 60} jam sebelumnya`
+  return `${minutes} menit sebelumnya`
+}

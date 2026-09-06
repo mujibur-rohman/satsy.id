@@ -24,6 +24,7 @@ import { ReminderSchedulerService } from '../src/modules/reminders/reminder-sche
 import {
   REMINDER_DUE_JOB,
   digestJobId,
+  leadJobId,
   reminderJobId,
 } from '../src/modules/reminders/reminder-job.js';
 import { REMINDERS_QUEUE } from '../src/modules/queue/queue.module.js';
@@ -95,6 +96,17 @@ describe('Reminder scheduling (e2e)', () => {
 
     if (!job) {
       throw new Error(`No reminder job queued for ${itemId}`);
+    }
+
+    await processor.process(job);
+  };
+
+  /** The same, for the heads-up job. */
+  const runLeadJob = async (itemId: string): Promise<void> => {
+    const job = await queue.getJob(leadJobId(itemId));
+
+    if (!job) {
+      throw new Error(`No heads-up job queued for ${itemId}`);
     }
 
     await processor.process(job);
@@ -205,6 +217,70 @@ describe('Reminder scheduling (e2e)', () => {
       const job = await queue.getJob(reminderJobId(item.id));
       expect(job!.opts.delay).toBeGreaterThan(2 * HOUR);
       expect(await queue.getDelayedCount()).toBeGreaterThan(0);
+    });
+
+    describe('the heads-up before the hour', () => {
+      it('rides alongside the due job rather than replacing it', async () => {
+        const item = await items.create(user, {
+          kind: 'reminder',
+          title: 'nge-gym',
+          dueAt: soon(HOUR).toISOString(),
+          leadMinutes: 15,
+        });
+
+        const due = await queue.getJob(reminderJobId(item.id));
+        const lead = await queue.getJob(leadJobId(item.id));
+
+        expect(due!.opts.delay).toBeGreaterThan(HOUR - 60_000);
+        expect(lead!.opts.delay).toBeLessThan(46 * 60_000);
+        expect(lead!.opts.delay).toBeGreaterThan(44 * 60_000);
+      });
+
+      /** Two messages at once is worse than one, so the early one is dropped. */
+      it('is skipped when its moment has already gone', async () => {
+        const item = await items.create(user, {
+          kind: 'reminder',
+          title: 'sebentar lagi',
+          dueAt: soon(5 * 60_000).toISOString(),
+          leadMinutes: 60,
+        });
+
+        expect(await queue.getJob(reminderJobId(item.id))).toBeDefined();
+        expect(await queue.getJob(leadJobId(item.id))).toBeUndefined();
+      });
+
+      /**
+       * A snooze is the user naming the moment they want to hear from us.
+       * Answering it early is the pestering they just asked us to stop.
+       */
+      it('is dropped when the reminder is snoozed', async () => {
+        const item = await items.create(user, {
+          kind: 'reminder',
+          title: 'nanti aja',
+          dueAt: soon(HOUR).toISOString(),
+          leadMinutes: 15,
+        });
+        expect(await queue.getJob(leadJobId(item.id))).toBeDefined();
+
+        await items.snooze(user.id, item.id, {
+          until: soon(3 * HOUR).toISOString(),
+        });
+
+        expect(await queue.getJob(reminderJobId(item.id))).toBeDefined();
+        expect(await queue.getJob(leadJobId(item.id))).toBeUndefined();
+      });
+
+      it('goes away with the reminder it belongs to', async () => {
+        const item = await items.create(user, {
+          kind: 'reminder',
+          title: 'batal juga',
+          dueAt: soon(HOUR).toISOString(),
+          leadMinutes: 15,
+        });
+        await items.remove(user.id, item.id);
+
+        expect(await queue.getJob(leadJobId(item.id))).toBeUndefined();
+      });
     });
 
     it('cancels the job when the reminder is deleted', async () => {
@@ -369,6 +445,67 @@ describe('Reminder scheduling (e2e)', () => {
       expect(whatsapp.sent).toHaveLength(0);
       expect(telegram.texts[0]).toContain('⏰ cadangan');
       expect(telegram.texts[0]).toContain('WhatsApp kamu lagi bermasalah');
+    });
+  });
+
+  describe('delivering the heads-up', () => {
+    it('says how long is left, and leaves the due message untouched', async () => {
+      await linkChannel('telegram');
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'nge-gym',
+        dueAt: soon(HOUR).toISOString(),
+        leadMinutes: 15,
+      });
+
+      await runLeadJob(item.id);
+
+      expect(telegram.sent).toHaveLength(1);
+      expect(telegram.sent[0].message.text).toBe('⏰ 15 menit lagi: nge-gym');
+      expect(
+        telegram.sent[0].message.buttons?.map((button) => button.label),
+      ).toEqual(['Selesai']);
+
+      // The heads-up owns nothing: the due job must still fire on its own.
+      const row = await items.findOne(user.id, item.id);
+      expect(row.notifiedAt).toBeNull();
+      expect(row.status).toBe('active');
+
+      await runDueJob(item.id);
+      expect(telegram.sent).toHaveLength(2);
+      expect(telegram.sent[1].message.text).toBe('⏰ nge-gym');
+    });
+
+    it('says nothing once the moment it was warning about has arrived', async () => {
+      await linkChannel('telegram');
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'kelewat',
+        dueAt: soon(HOUR).toISOString(),
+        leadMinutes: 15,
+      });
+      await dataSource.query(
+        `UPDATE items SET due_at = now() - interval '1 minute' WHERE id = $1`,
+        [item.id],
+      );
+
+      await runLeadJob(item.id);
+
+      expect(telegram.sent).toHaveLength(0);
+    });
+
+    it('says nothing when the reminder was finished in the meantime', async () => {
+      await linkChannel('telegram');
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'udah duluan',
+        dueAt: soon(HOUR).toISOString(),
+        leadMinutes: 15,
+      });
+      await items.complete(user.id, item.id);
+
+      const job = await queue.getJob(leadJobId(item.id));
+      expect(job).toBeUndefined();
     });
   });
 

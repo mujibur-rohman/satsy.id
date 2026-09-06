@@ -57,9 +57,21 @@ satsy: Oke, tiap tanggal 1 jam 9 pagi aku ingetin bayar kos.
        [ Ganti waktu ]  [ Berhenti setelah beberapa kali ]
 ```
 
-### 4.4 Pra-notifikasi
+### 4.4 Ancang-ancang
 
-Untuk pengingat yang jatuh temponya di masa depan dan bersifat pembayaran atau tenggat, satsy mengirim satu pra-notifikasi. Aturannya: pra-notifikasi hanya untuk item yang dibuat lebih dari 3 hari sebelum jatuh tempo, dikirim H-2.
+Pengingat berbunyi tepat di `due_at`, dan untuk apa pun yang menuntut persiapan itu sudah terlambat: "nge-gym jam 7" berarti berangkat jam setengah 7.
+
+`items.lead_minutes` adalah berapa menit sebelum `due_at` satsy memberi ancang-ancang. Isinya menghasilkan **dua pesan**: satu di `due_at - lead_minutes` berbunyi "15 menit lagi: nge-gym", satu lagi tepat waktu seperti biasa. NULL berarti satu pesan saja, di jamnya.
+
+Jam yang disimpan tetap jam kejadian. Menggeser `due_at` untuk meniru efek yang sama akan membuat daftar pengingat menampilkan 06:45 untuk gym yang mulai jam 7.
+
+Tiga aturan yang membuatnya tidak berisik:
+
+- **Ancang-ancang tidak memiliki apa pun.** Ia tidak menandai `notified_at`, tidak menggeser pengulangan ke kejadian berikutnya, dan tidak ikut ke rangkuman kalau terlambat. Pesan tepat waktunya yang memegang semua itu.
+- **Ancang-ancang yang sudah lewat dibatalkan, bukan dikirim.** Pengingat yang dibuat sepuluh menit sebelum waktunya dengan ancang-ancang satu jam mendapat satu pesan, bukan dua sekaligus.
+- **Item yang ditunda tidak dapat ancang-ancang.** Menunda adalah pengguna menyebut sendiri kapan mau dihubungi; menyahutinya lebih awal justru gangguan yang tadi dia minta berhenti.
+
+Rentangnya 1 menit sampai 7 hari, dijaga di service maupun di constraint tabel. Batas atas itu sengaja mencakup H-2, sehingga pra-notifikasi tagihan yang dulu dirancang terpisah cukup jadi `lead_minutes = 2880`.
 
 ### 4.5 Pengingat yang melibatkan orang lain
 

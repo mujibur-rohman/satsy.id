@@ -1,8 +1,13 @@
 "use client"
 
-import { Repeat2Icon } from "lucide-react"
+import { BellRingIcon, Repeat2Icon } from "lucide-react"
 import type { Item } from "@/lib/api/types"
-import { describeRecurrence, displayTime, scheduledAt } from "@/lib/agenda"
+import {
+  describeLead,
+  describeRecurrence,
+  displayTime,
+  scheduledAt,
+} from "@/lib/agenda"
 import { Badge } from "@/components/ui/badge"
 import { AgendaActions } from "./agenda-actions"
 
@@ -58,6 +63,12 @@ export function AgendaRow({
             <span className="inline-flex items-center gap-1">
               <Repeat2Icon className="size-3" />
               {describeRecurrence(item.recurrence)}
+            </span>
+          )}
+          {item.leadMinutes && !done && (
+            <span className="inline-flex items-center gap-1">
+              <BellRingIcon className="size-3" />
+              {describeLead(item.leadMinutes)}
             </span>
           )}
         </div>

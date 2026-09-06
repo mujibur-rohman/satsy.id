@@ -7,10 +7,13 @@ import { REMINDERS_QUEUE } from '../queue/queue.module.js';
 import {
   MISSED_DIGEST_JOB,
   REMINDER_DUE_JOB,
+  REMINDER_LEAD_JOB,
   digestJobId,
+  leadJobId,
   reminderJobId,
   type MissedDigestJob,
   type ReminderDueJob,
+  type ReminderLeadJob,
 } from './reminder-job.js';
 
 /**
@@ -49,6 +52,51 @@ export class ReminderSchedulerService {
     }
 
     await this.schedule(item.id, item.userId, fireAt, now);
+    await this.scheduleLead(item, fireAt, now);
+  }
+
+  /**
+   * The heads-up, when the item asks for one.
+   *
+   * Skipped for a snoozed item: "tunda 1 jam" is the user naming the moment
+   * they want to hear from us, and answering it fifteen minutes early is
+   * exactly the pestering the snooze was asking us to stop. Skipped too when
+   * the lead time has already gone by — a reminder made ten minutes before it
+   * is due gets one message, not two at once.
+   */
+  private async scheduleLead(
+    item: Item,
+    fireAt: Date,
+    now: Date,
+  ): Promise<void> {
+    const lead = item.leadMinutes ?? 0;
+    const leadAt = new Date(fireAt.getTime() - lead * 60_000);
+
+    if (lead <= 0 || item.status === 'snoozed' || leadAt <= now) {
+      await this.cancelLead(item.id);
+
+      return;
+    }
+
+    const jobId = leadJobId(item.id);
+
+    try {
+      await this.queue.remove(jobId);
+      await this.queue.add(
+        REMINDER_LEAD_JOB,
+        {
+          itemId: item.id,
+          userId: item.userId,
+          dueAt: fireAt.toISOString(),
+          leadMinutes: lead,
+        } satisfies ReminderLeadJob,
+        { jobId, delay: leadAt.getTime() - now.getTime() },
+      );
+    } catch (error) {
+      this.logger.error(
+        `Could not schedule the heads-up for item ${item.id}: ${String(error)}`,
+      );
+    }
   }
 
   async cancel(itemId: string): Promise<void> {
@@ -59,6 +107,17 @@ export class ReminderSchedulerService {
     } catch (error) {
       this.logger.warn(
         `Could not cancel job for item ${itemId}: ${String(error)}`,
+      );
+    }
+    await this.cancelLead(itemId);
+  }
+
+  private async cancelLead(itemId: string): Promise<void> {
+    try {
+      await this.queue.remove(leadJobId(itemId));
+    } catch (error) {
+      this.logger.warn(
+        `Could not cancel the heads-up for item ${itemId}: ${String(error)}`,
       );
     }
   }
