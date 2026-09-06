@@ -1,0 +1,226 @@
+# @satsy/app — dashboard web
+
+Next.js App Router sebagai klien REST API ([02 §3.6](../../docs/02-arsitektur-teknis.md#36-dashboard-web),
+[F10](../../docs/features/F10-dashboard-web.md)). Tidak ada koneksi database
+dari sisi web — semua data lewat `projects/api`.
+
+Keputusan visual ada di [CLAUDE.md](./CLAUDE.md). Dokumen itu yang menang kalau
+ada konflik.
+
+## Menjalankan
+
+```bash
+cp .env.example .env.local   # sekali saja
+npm run dev                  # http://localhost:3000
+```
+
+API harus jalan lebih dulu di port 3100:
+
+```bash
+cd ../api && npm run db:up && npm run start:dev
+```
+
+| Perintah            | Kegunaan                          |
+| ------------------- | --------------------------------- |
+| `npm run dev`       | Server pengembangan               |
+| `npm run build`     | Build produksi                    |
+| `npm run typecheck` | `tsc --noEmit`                    |
+| `npm run lint`      | ESLint                            |
+| `npm run format`    | Prettier                          |
+
+## Susunan berkas
+
+```
+app/                 rute App Router
+components/ui/       komponen shadcn (Base UI, style nova)
+components/          komponen milik produk
+hooks/               hook React, termasuk hook data
+lib/api/             klien REST + tipe DTO
+lib/query/           setup TanStack Query
+```
+
+## Strategi pengambilan data
+
+Satu definisi query dipakai bersama server dan klien, jadi key dan fetcher tidak
+mungkin melenceng di antara keduanya.
+
+**1. Definisikan query sekali** di `lib/query/options.ts`:
+
+```ts
+export const itemsQuery = (query: ItemsQuery = {}) =>
+  queryOptions({
+    queryKey: queryKeys.items.list(query),
+    queryFn: () => itemsApi.list(query),
+  })
+```
+
+**2. Ambil lebih dulu di server**, lalu serahkan cache-nya ke klien:
+
+```tsx
+// app/item/page.tsx — Server Component
+export default function Page() {
+  return (
+    <Hydrate queries={[itemsQuery({ kind: ["task"] })]}>
+      <ItemList />
+    </Hydrate>
+  )
+}
+```
+
+**3. Baca di klien** dengan definisi yang sama — datanya sudah ada, tidak ada
+loading kedua:
+
+```tsx
+"use client"
+
+export function ItemList() {
+  const { data } = useItems({ kind: ["task"] })
+  // ...
+}
+```
+
+Kalau sebuah halaman tidak butuh data di HTML pertamanya, lewati langkah 2 dan
+langsung pakai hook-nya.
+
+### Aturan yang sudah dipasang
+
+- **Sesi ikut sendiri.** `credentials: "include"` di browser; di server cookie
+  diteruskan lewat `next/headers`. Tidak ada token yang disimpan di klien.
+- **Query key lewat `queryKeys`** di `lib/query/keys.ts`, tidak pernah ditulis
+  sebagai array mentah. `invalidateQueries({ queryKey: queryKeys.items.all })`
+  membatalkan seluruh daftar item sekaligus.
+- **4xx tidak diulang.** Permintaannya yang salah, mengulang tidak menolong.
+  5xx diulang dua kali.
+- **Mutasi tidak pernah diulang otomatis.** Mengirim dua kali lebih berbahaya
+  daripada gagal sekali.
+- **Error jadi kalimat** lewat `messageForUser()` — apa yang terjadi lalu apa
+  yang harus dilakukan, tanpa kata "Error:".
+- **Menandai selesai bersifat optimistis** (`useCompleteItem`): daftar berubah
+  lebih dulu, dikembalikan kalau server menolak.
+
+## Pengalihan setelah masuk
+
+API tidak tahu tabel rute dashboard. Setelah callback Google ia selalu kembali
+ke `WEB_APP_URL` dengan `?signed_in=1&onboarded=0|1`, dan **web yang memutuskan
+tujuannya** — logikanya di `lib/auth/guard.ts`.
+
+Param itu cuma petunjuk, bukan sumber kebenaran: pengguna bisa membuka `/` dari
+bookmark tanpa param apa pun. Yang dibaca adalah `onboardedAt` di sesi.
+
+| Keadaan                        | Hasil                                  |
+| ------------------------------ | -------------------------------------- |
+| Masuk, `onboardedAt` kosong    | `/` → `/onboarding`                    |
+| Masuk, sudah onboarded         | `/onboarding` → `/`                    |
+| Belum masuk                    | `/onboarding` → `/` (tombol masuk di sana) |
+| `?signed_in=1` sudah diproses  | Param dibuang dari URL                 |
+| `?auth_error=…`                | Pesan gagal di halaman depan           |
+
+Setiap halaman dashboard baru butuh penjagaan yang sama — pakai `loadSession()`
+dan `redirectIfOnboardingPending()`, jangan mengulang logikanya.
+
+## Onboarding
+
+`/onboarding` menjalankan empat layar [F01 §4](../../docs/features/F01-onboarding-dan-kanal.md#4-alur):
+survei, paket, persetujuan proaktif, kanal. Layar yang ditampilkan ditentukan
+`nextStep` dari `GET /onboarding`, bukan state di klien — jadi tab yang ditutup
+di tengah jalan melanjutkan dari tempat yang benar. Setelah layar kanal,
+`ChannelHandoff` menyerahkan deep link Telegram dan/atau kode WhatsApp.
+
+Langkahnya hanya bisa maju. Tombol "Coba gratis 7 hari" di layar kanal
+(F01 §4.5) memanggil `POST /onboarding/plan`, dan `setOnboardingStep` di API
+menolak menulis langkah yang lebih mundur dari yang sudah dicapai — jadi
+pengguna tidak dilempar balik ke layar persetujuan proaktif. Klien tidak perlu
+menjaga apa pun soal ini.
+
+## Maskot dan ikon
+
+Aset mentahnya ada di [`/assets`](../../assets) dan **tidak dipakai langsung**.
+Jalankan ulang setiap kali ada pose baru:
+
+```bash
+npm run assets:mascot
+```
+
+Skrip itu menghapus latar krim aslinya, memangkas ruang kosong, mengecilkan ke
+512px (dari ~1 MB jadi ~90 KB), lalu menulis ke `public/mascot/` plus
+`app/icon.png` dan `app/apple-icon.png`. Alasan tiap langkahnya ada di
+[`scripts/build-mascots.mjs`](./scripts/build-mascots.mjs).
+
+Pakai lewat komponen `<Mascot>`, jangan `<Image>` langsung — komponen itu yang
+menegakkan aturan CLAUDE.md: minimal 64px, wajib `alt` deskriptif atau
+`decorative`, dan tidak pernah diputar atau diubah warnanya.
+
+```tsx
+<Mascot pose="waving" size={168} priority className="mascot-enter" />
+<Mascot pose="morning" size={148} decorative />
+```
+
+| Pose          | Berkas          | Dipakai di                       |
+| ------------- | --------------- | -------------------------------- |
+| `waving`      | product.png     | Hero halaman depan               |
+| `morning`     | clock.png       | Layar persetujuan proaktif       |
+| `celebrating` | happy.png       | Layar sukses setelah pilih kanal |
+| `confused`    | not-found.png   | Halaman 404                      |
+| `sleeping`    | empty.png       | _belum dipakai_ — empty state    |
+| `chatting`    | chat.png        | _belum dipakai_ — halaman kanal  |
+| `documents`   | document.png    | _belum dipakai_ — File / Brankas |
+| `running`     | run.png         | _belum dipakai_                  |
+
+**Maksimal satu maskot per layar**, dan jangan dipakai di layar padat data,
+tabel, atau pengaturan. Layar survei, paket, dan pemilihan kanal sengaja tidak
+memakainya. `mascot-enter` adalah satu-satunya animasi dekoratif yang
+diizinkan — sekali jalan saat halaman dimuat, hanya di hero.
+
+## Token desain
+
+Semua warna, radius, bayangan, dan skala tipografi ada di
+[`app/globals.css`](./app/globals.css). Jangan menulis hex langsung di komponen.
+
+Yang perlu diketahui saat memakainya:
+
+| Kebutuhan             | Pakai                                          |
+| --------------------- | ---------------------------------------------- |
+| Teks oranye           | `text-primary-text` — **bukan** `text-primary`  |
+| Isi tombol utama      | `bg-primary` dengan `text-primary-foreground`   |
+| Teks sekunder         | `text-muted-foreground`                         |
+| Placeholder, metadata | `text-faint-foreground`                         |
+| Skala tipografi       | `text-display` `text-h1`…`text-caption`         |
+| Angka data            | tambahkan atribut `data-numeric`                |
+
+Radius sudah dipetakan ke peran: `rounded-lg` 12px untuk tombol dan input,
+`rounded-xl` 20px untuk kartu, `rounded-2xl` 24px untuk modal, `rounded-4xl`
+untuk pill.
+
+### Penyimpangan dari CLAUDE.md yang disengaja
+
+Dokumen desain meminta teks putih di atas tombol oranye, tapi putih di atas
+`#F97A3D` hanya **2.67:1** dan gagal WCAG AA — sementara dokumen yang sama
+mewajibkan semua teks lolos AA. Isi tombol tetap `#F97A3D` persis seperti
+diminta; labelnya memakai cokelat kacang `#3D2B1F` (**5.04:1**). Di dark mode
+`#1B1310` di atas `#FF9557` (**8.45:1**).
+
+## Menambah komponen
+
+```bash
+npx shadcn@latest add <nama>
+```
+
+### Tombol yang sebenarnya link
+
+Base UI menganggap `Button` menghasilkan `<button>` asli. Kalau di-render jadi
+elemen lain, `nativeButton` harus dimatikan — kalau tidak, elemennya keluar
+dengan `type="button"` (atribut yang tidak berlaku di `<a>`) dan **tanpa**
+`role="button"`:
+
+```tsx
+<Button nativeButton={false} render={<a href={url} />}>Lanjutkan</Button>
+```
+
+### Penyesuaian pada komponen
+
+Komponen bawaan shadcn dipakai apa adanya kecuali yang bertabrakan dengan
+CLAUDE.md. Yang sudah disesuaikan: `text-primary` → `text-primary-text`,
+`text-destructive` → `text-destructive-text`, `ring-foreground/10` →
+`ring-border`, radius modal ke 24px, ring fokus jadi 2px, dan hover tombol utama
+memakai `--primary-hover`. **Periksa hal yang sama setiap kali menambah
+komponen baru.**

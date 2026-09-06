@@ -1,0 +1,311 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ---------------------------------------------------------------------------
+   Token Satsy. Sumber kebenaran: CLAUDE.md di akar projects/app.
+   Jangan menulis hex langsung di komponen — pakai token di bawah ini.
+   Nama token memakai peran, bukan warna.
+--------------------------------------------------------------------------- */
+
+@theme inline {
+    /* Font */
+    --font-sans: var(--font-plus-jakarta-sans);
+    --font-heading: var(--font-baloo-2);
+
+    /* Skala tipografi Satsy */
+    --text-display: 44px;
+    --text-display--line-height: 1.15;
+    --text-display--font-weight: 700;
+    --text-h1: 32px;
+    --text-h1--line-height: 1.2;
+    --text-h1--font-weight: 700;
+    --text-h2: 24px;
+    --text-h2--line-height: 1.3;
+    --text-h2--font-weight: 600;
+    --text-h3: 19px;
+    --text-h3--line-height: 1.4;
+    --text-h3--font-weight: 600;
+    --text-body-lg: 17px;
+    --text-body-lg--line-height: 1.6;
+    --text-body-lg--font-weight: 400;
+    --text-body: 15px;
+    --text-body--line-height: 1.6;
+    --text-body--font-weight: 400;
+    --text-label: 14px;
+    --text-label--line-height: 1.4;
+    --text-label--font-weight: 500;
+    --text-caption: 13px;
+    --text-caption--line-height: 1.5;
+    --text-caption--font-weight: 400;
+
+    /* Warna semantik */
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-text: var(--primary-text);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-faint-foreground: var(--faint-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-mint: var(--mint);
+    --color-mint-foreground: var(--mint-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-destructive-text: var(--destructive-text);
+    --color-destructive-tint: var(--destructive-tint);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-success-text: var(--success-text);
+    --color-success-tint: var(--success-tint);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-warning-text: var(--warning-text);
+    --color-warning-tint: var(--warning-tint);
+    --color-border: var(--border);
+    --color-border-strong: var(--border-strong);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+
+    /* Radius — brand ini bulat, sudut tajam terasa dingin dan salah di sini.
+       rounded-lg = tombol & input, rounded-xl = kartu & panel,
+       rounded-2xl = modal & sheet, rounded-4xl = badge & pill. */
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --radius-xl: 20px;
+    --radius-2xl: 24px;
+    --radius-3xl: 28px;
+    --radius-4xl: 999px;
+
+    /* Bayangan — hangat dan berwarna cokelat, bukan abu-abu.
+       rgba(0,0,0,x) dilarang: terlihat generik dan dingin. */
+    --shadow-2xs: 0 1px 2px rgba(61, 43, 31, 0.04);
+    --shadow-xs: 0 1px 3px rgba(61, 43, 31, 0.05);
+    --shadow-sm: 0 2px 6px rgba(61, 43, 31, 0.06);
+    --shadow-md: 0 2px 8px rgba(61, 43, 31, 0.06);
+    --shadow-lg: 0 8px 24px rgba(61, 43, 31, 0.12);
+    --shadow-xl: 0 12px 32px rgba(61, 43, 31, 0.14);
+    --shadow-card: 0 2px 8px rgba(61, 43, 31, 0.06);
+    --shadow-modal: 0 8px 24px rgba(61, 43, 31, 0.12);
+
+    /* Motion — 150–250ms, hanya sebagai respons aksi pengguna. */
+    --ease-satsy: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root {
+    /* Radius dasar untuk komponen yang membacanya langsung (mis. sonner). */
+    --radius: 12px;
+
+    --background: #fff6ec;
+    --foreground: #3d2b1f;
+    --card: #ffffff;
+    --card-foreground: #3d2b1f;
+    --popover: #ffffff;
+    --popover-foreground: #3d2b1f;
+
+    /* Oranye tupai. Isi tombol utama, badge aktif, maskot, aksen.
+       Labelnya cokelat: putih di atas oranye ini hanya 2.67:1 dan gagal AA. */
+    --primary: #f97a3d;
+    --primary-foreground: #3d2b1f;
+    --primary-hover: #e8661f;
+    /* Satu-satunya oranye yang boleh jadi teks. #F97A3D tidak pernah boleh. */
+    --primary-text: #b24a16;
+
+    --secondary: #ffe0c7;
+    --secondary-foreground: #3d2b1f;
+    --muted: #ffe0c7;
+    --muted-foreground: #6b5344;
+    --faint-foreground: #9c8574;
+    --accent: #ffe0c7;
+    --accent-foreground: #b24a16;
+
+    --mint: #2fbfa0;
+    --mint-foreground: #0f5c4c;
+
+    --destructive: #db4b4b;
+    --destructive-foreground: #ffffff;
+    --destructive-text: #8e2626;
+    --destructive-tint: #fce9e9;
+    --success: #2e9e6b;
+    --success-foreground: #ffffff;
+    --success-text: #1b5f41;
+    --success-tint: #e3f5ec;
+    --warning: #f0a81e;
+    --warning-foreground: #523503;
+    --warning-text: #7a5407;
+    --warning-tint: #fef3dc;
+
+    --border: #eadccb;
+    --border-strong: #d9c3ab;
+    --input: #eadccb;
+    --ring: #f97a3d;
+
+    --chart-1: #f97a3d;
+    --chart-2: #2fbfa0;
+    --chart-3: #b24a16;
+    --chart-4: #f0a81e;
+    --chart-5: #6b5344;
+
+    --sidebar: #ffffff;
+    --sidebar-foreground: #3d2b1f;
+    --sidebar-primary: #f97a3d;
+    --sidebar-primary-foreground: #3d2b1f;
+    --sidebar-accent: #ffe0c7;
+    --sidebar-accent-foreground: #b24a16;
+    --sidebar-border: #eadccb;
+    --sidebar-ring: #f97a3d;
+}
+
+/* Semua netral di dark mode punya undertone cokelat.
+   Abu-abu netral membunuh kehangatan brand. */
+.dark {
+    --background: #1b1310;
+    --foreground: #f5e9de;
+    --card: #291d18;
+    --card-foreground: #f5e9de;
+    --popover: #291d18;
+    --popover-foreground: #f5e9de;
+
+    --primary: #ff9557;
+    --primary-foreground: #1b1310;
+    --primary-hover: #ffab7a;
+    --primary-text: #ffb183;
+
+    --secondary: #33241d;
+    --secondary-foreground: #f5e9de;
+    --muted: #33241d;
+    --muted-foreground: #bfa893;
+    --faint-foreground: #8c7563;
+    --accent: #33241d;
+    --accent-foreground: #ffb183;
+
+    --mint: #4fd6b8;
+    --mint-foreground: #1b1310;
+
+    --destructive: #e26a6a;
+    --destructive-foreground: #1b1310;
+    --destructive-text: #ffa5a5;
+    --destructive-tint: #3b2320;
+    --success: #4ec18c;
+    --success-foreground: #1b1310;
+    --success-text: #7fd9ac;
+    --success-tint: #1f3329;
+    --warning: #f5bb4a;
+    --warning-foreground: #1b1310;
+    --warning-text: #f7cf7f;
+    --warning-tint: #3a2c15;
+
+    --border: #3f2e25;
+    --border-strong: #55402f;
+    --input: #3f2e25;
+    --ring: #ff9557;
+
+    --chart-1: #ff9557;
+    --chart-2: #4fd6b8;
+    --chart-3: #ffb183;
+    --chart-4: #f5bb4a;
+    --chart-5: #bfa893;
+
+    --sidebar: #291d18;
+    --sidebar-foreground: #f5e9de;
+    --sidebar-primary: #ff9557;
+    --sidebar-primary-foreground: #1b1310;
+    --sidebar-accent: #33241d;
+    --sidebar-accent-foreground: #ffb183;
+    --sidebar-border: #3f2e25;
+    --sidebar-ring: #ff9557;
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+
+    html {
+        @apply font-sans;
+    }
+
+    body {
+        @apply bg-background text-body text-foreground;
+    }
+
+    /* Heading pakai Baloo 2. Sentence case di mana-mana —
+       tidak ada Title Case, tidak ada ALL CAPS. */
+    h1,
+    h2,
+    h3,
+    h4 {
+        @apply font-heading;
+    }
+
+    /* Fokus keyboard selalu terlihat: ring 2px primary dengan offset 2px.
+       Komponen shadcn memasang ring sendiri lewat focus-visible:ring-*. */
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    /* Angka data selalu tabular supaya kolom tidak bergeser. */
+    [data-numeric] {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+/* Satu-satunya animasi dekoratif yang diizinkan: maskot di hero, sekali jalan
+   saat halaman dimuat, tidak berulang. Naik-turun kecil saja — maskot tidak
+   boleh diputar atau dimiringkan. */
+@keyframes mascot-enter {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    60% {
+        opacity: 1;
+        transform: translateY(-3px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@utility mascot-enter {
+    animation: mascot-enter 380ms var(--ease-satsy) 1 both;
+}
+
+/* Hormati prefers-reduced-motion: matikan semua animasi non-esensial. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

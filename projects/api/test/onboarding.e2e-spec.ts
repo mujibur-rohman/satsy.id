@@ -207,6 +207,83 @@ describe('Onboarding (e2e)', () => {
     expect((await state()).onboardedAt).not.toBeNull();
   });
 
+  /**
+   * The trap this guards: F01 §4.5 puts a "start the trial" button on the
+   * channels screen, and it posts to `/onboarding/plan`. Writing the step
+   * unconditionally would send the user back to the consent screen and ask
+   * again for a decision they already made.
+   */
+  it('does not move onboarding backwards when the trial starts from the last screen', async () => {
+    await api()
+      .post('/api/v1/onboarding/survey')
+      .set('Cookie', auth)
+      .send({});
+    await api()
+      .post('/api/v1/onboarding/plan')
+      .set('Cookie', auth)
+      .send({ plan: 'free' });
+    await api()
+      .post('/api/v1/onboarding/proactive')
+      .set('Cookie', auth)
+      .send({ enabled: true })
+      .expect(204);
+
+    expect(await state()).toMatchObject({ nextStep: 'channels' });
+
+    // The upsell on the channels screen.
+    await api()
+      .post('/api/v1/onboarding/plan')
+      .set('Cookie', auth)
+      .send({ plan: 'trial' })
+      .expect(204);
+
+    const after = await state();
+    expect(after).toMatchObject({
+      completedStep: 'proactive',
+      nextStep: 'channels',
+      plan: 'trial',
+      whatsappAvailable: true,
+    });
+
+    // The consent already given stays given, and is not asked for twice.
+    expect(after.proactiveEnabled).toBe(true);
+    const entries = await dataSource.query<{ action: string }[]>(
+      'SELECT action FROM audit_log WHERE user_id = $1',
+      [user.id],
+    );
+    expect(entries).toHaveLength(1);
+  });
+
+  it('records the step it actually reached, not the last screen posted', async () => {
+    await api()
+      .post('/api/v1/onboarding/survey')
+      .set('Cookie', auth)
+      .send({});
+    await api()
+      .post('/api/v1/onboarding/plan')
+      .set('Cookie', auth)
+      .send({ plan: 'free' })
+      .expect(204);
+
+    // Going back to change an earlier answer still saves the answer, but the
+    // progress marker stays where the user actually got to.
+    await api()
+      .post('/api/v1/onboarding/survey')
+      .set('Cookie', auth)
+      .send({ useCase: 'pribadi' })
+      .expect(204);
+
+    expect(await state()).toMatchObject({
+      completedStep: 'plan',
+      nextStep: 'proactive',
+    });
+
+    const preference = await dataSource
+      .getRepository(UserPreference)
+      .findOneByOrFail({ userId: user.id });
+    expect(preference.useCase).toBe('pribadi');
+  });
+
   /** F01 §4.5: Telegram is instant, so it goes first and WhatsApp waits. */
   it('holds the WhatsApp offer back when both channels are chosen', async () => {
     await api()

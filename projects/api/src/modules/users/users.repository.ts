@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
-import { User, type OnboardingStep } from '../../database/entities/index.js';
+import {
+  ONBOARDING_STEPS,
+  User,
+  type OnboardingStep,
+} from '../../database/entities/index.js';
 
 export interface GoogleProfile {
   googleSub: string;
@@ -55,8 +59,36 @@ export class UsersRepository {
     await this.repository.update(id, { onboardedAt: new Date() });
   }
 
+  /**
+   * Onboarding only ever moves forward.
+   *
+   * F01 §4.5 puts a "start the trial" button on the **channels** screen, the
+   * last one, and it posts to `/onboarding/plan`. An unguarded write would set
+   * the step back to `plan`, so `nextStep` would return `proactive` and the
+   * user would be asked again for a consent they already gave — recording a
+   * second `consent_change` in the audit log for a decision they never made.
+   *
+   * Guarded in one statement rather than read-then-write: two screens finishing
+   * at once must not be able to interleave into a step going backwards.
+   */
   async setOnboardingStep(id: string, step: OnboardingStep): Promise<void> {
-    await this.repository.update(id, { onboardingStep: step });
+    const overwritable = ONBOARDING_STEPS.slice(
+      0,
+      ONBOARDING_STEPS.indexOf(step),
+    );
+
+    await this.repository
+      .createQueryBuilder()
+      .update(User)
+      .set({ onboardingStep: step })
+      .where('id = :id', { id })
+      .andWhere(
+        overwritable.length > 0
+          ? '(onboarding_step IS NULL OR onboarding_step IN (:...overwritable))'
+          : 'onboarding_step IS NULL',
+        { overwritable },
+      )
+      .execute();
   }
 
   /**
