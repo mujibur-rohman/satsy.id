@@ -1,7 +1,6 @@
 import {
   ArrayUnique,
   IsArray,
-  IsBoolean,
   IsIn,
   IsOptional,
 } from 'class-validator';
@@ -35,11 +34,6 @@ export class ChoosePlanDto {
   plan: 'free' | 'trial';
 }
 
-export class ProactiveConsentDto {
-  @IsBoolean()
-  enabled: boolean;
-}
-
 export class ChooseChannelsDto {
   @IsArray()
   @ArrayUnique()
@@ -56,7 +50,6 @@ export class OnboardingStateDto {
   planExpiresAt: string | null;
   trialAvailable: boolean;
   whatsappAvailable: boolean;
-  proactiveEnabled: boolean;
   linkedChannels: Channel[];
 }
 

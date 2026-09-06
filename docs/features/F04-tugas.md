@@ -6,7 +6,7 @@ Fase 1 · Versi 0.1 · 2026-09-04
 
 Tugas berbeda dari pengingat: tugas tidak punya satu momen. Ia menggantung sampai dikerjakan. Aplikasi to-do gagal justru karena hal ini — daftar bertambah panjang, tidak ada yang menagih, dan lama-lama daftarnya jadi sumber rasa bersalah, bukan alat kerja.
 
-Di satsy, tugas punya peran ganda: ia bukan hanya daftar, tapi **bahan bakar untuk nudge proaktif**. Tugas yang mandek adalah sinyal paling berguna yang dimiliki satsy tentang apa yang sedang mengganjal penggunanya.
+Di satsy, tugas yang mandek tetap punya nilai sebagai sinyal: umurnya disebut setiap kali daftarnya ditampilkan, karena angka itu melakukan pekerjaan yang tidak bisa dilakukan kalimat.
 
 ## 2. User story
 
@@ -71,18 +71,7 @@ Tugas dianggap mandek kalau `status = 'active'` dan `updated_at` lebih lama dari
 | 3 | 7 hari |
 | 4 | 30 hari |
 
-Tugas mandek masuk kandidat nudge di [F08](F08-asisten-proaktif.md), tunduk pada ambang kegunaan dan batas frekuensi di sana.
-
-Setelah `nudge_count` mencapai 3 tanpa perubahan status, satsy berhenti menagih dan menawarkan menutupnya:
-
-```
-satsy: "Revisi proposal klien A" udah 3 minggu nggak gerak dan aku udah
-       nanya 3 kali. Masih relevan, atau kita tutup aja?
-
-       [ Masih relevan ]  [ Tutup aja ]
-```
-
-Ini penting untuk kepercayaan. Asisten yang menagih tanpa henti berubah jadi sumber stres, dan pengguna akan mematikan proaktif — merusak justru pembeda utama produk.
+Tugas mandek ditampilkan dengan umurnya saat pengguna menanyakan daftarnya. satsy tidak menagihnya sendiri: sejak asisten proaktif dibatalkan, tidak ada pesan keluar yang tidak dijadwalkan pengguna.
 
 ## 5. Kriteria penerimaan
 
@@ -108,16 +97,10 @@ Skenario: Referensi ambigu diklarifikasi sekali
   Maka satsy menampilkan kedua tugas dan meminta pengguna memilih
   Dan tidak menandai keduanya selesai
 
-Skenario: Tugas mandek terdeteksi
+Skenario: Tugas mandek disebut umurnya
   Diberikan tugas priority 3 dengan updated_at 8 hari lalu dan status active
-  Ketika evaluasi nudge berjalan
-  Maka tugas itu masuk daftar kandidat nudge
-
-Skenario: Nudge berhenti setelah tiga kali
-  Diberikan tugas dengan nudge_count = 3 dan status masih active
-  Ketika evaluasi nudge berjalan
-  Maka satsy menawarkan menutup tugas alih-alih menagih lagi
-  Dan setelah pengguna memilih "Masih relevan", nudge_count direset ke 0
+  Ketika pengguna bertanya "tugas apa aja"
+  Maka tugas itu ditampilkan lengkap dengan umurnya
 
 Skenario: Daftar dibatasi supaya bisa dibaca
   Diberikan pengguna punya 20 tugas aktif
@@ -128,7 +111,7 @@ Skenario: Daftar dibatasi supaya bisa dibaca
 
 ## 6. Data
 
-`items` dengan `kind = 'task'`. Kolom yang relevan: `priority`, `due_at` (opsional), `tags`, `last_nudged_at`, `nudge_count`, `completed_at`.
+`items` dengan `kind = 'task'`. Kolom yang relevan: `priority`, `due_at` (opsional), `tags`, `completed_at`.
 
 Indeks `idx_items_stale` menopang deteksi tugas mandek.
 
@@ -140,7 +123,7 @@ Indeks `idx_items_stale` menopang deteksi tugas mandek.
 | Pengguna punya 200 tugas aktif | Tawarkan sesi pembersihan; jangan diam-diam menyembunyikan |
 | Tugas selesai lalu dibatalkan | `status` kembali ke `active`, `completed_at` dikosongkan |
 | Tugas berubah jadi pengingat ("ini kerjain besok jam 9") | `UPDATE` pada baris yang sama: `kind` menjadi `reminder`, `due_at` terisi. Ini alasan `items` satu tabel. |
-| Semua tugas mandek sekaligus (pengguna cuti seminggu) | Nudge dibatasi maksimum 1 per hari; jangan kirim 12 nudge sekaligus |
+| Semua tugas mandek sekaligus (pengguna cuti seminggu) | Daftar tetap dibatasi 7 item; jangan tumpahkan semuanya sekaligus |
 
 ## 8. Metrik
 
@@ -148,9 +131,8 @@ Indeks `idx_items_stale` menopang deteksi tugas mandek.
 |--------|--------|
 | Tingkat penyelesaian tugas | ≥ 45% dalam 14 hari |
 | Rasio tugas mandek | ≤ 30% dari tugas aktif |
-| Nudge yang menghasilkan tindakan | ≥ 15% |
-| Tugas ditutup lewat tawaran "masih relevan?" | Dipantau — ini sinyal kesehatan daftar |
+| Tugas mandek yang akhirnya ditutup pengguna | Dipantau — ini sinyal kesehatan daftar |
 
 ## 9. Ketergantungan
 
-[F02](F02-smart-capture.md) untuk pembuatan, [F08](F08-asisten-proaktif.md) untuk nudge.
+[F02](F02-smart-capture.md) untuk pembuatan.

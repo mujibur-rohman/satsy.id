@@ -11,9 +11,6 @@ import { User } from './user.entity.js';
 export const PERSONAS = ['ringkas', 'ramah', 'tegas'] as const;
 export type Persona = (typeof PERSONAS)[number];
 
-export const PROACTIVE_INTENSITIES = ['minim', 'normal', 'rajin'] as const;
-export type ProactiveIntensity = (typeof PROACTIVE_INTENSITIES)[number];
-
 export const USE_CASES = ['kerja', 'pribadi', 'keduanya'] as const;
 export type UseCase = (typeof USE_CASES)[number];
 
@@ -49,26 +46,6 @@ export class UserPreference {
 
   @Column({ type: 'text', default: 'ramah' })
   persona: Persona;
-
-  /** Off until the user actively turns it on (F01 §4.4). */
-  @Column({ type: 'boolean', default: false })
-  proactiveEnabled: boolean;
-
-  @Column({ type: 'text', default: 'normal' })
-  proactiveIntensity: ProactiveIntensity;
-
-  /** Local time in the user's timezone, not UTC. The scheduler resolves it per user. */
-  @Column({ type: 'time', default: '21:00:00' })
-  eveningReviewAt: string;
-
-  @Column({ type: 'time', default: '22:00:00' })
-  quietHoursStart: string;
-
-  @Column({ type: 'time', default: '06:00:00' })
-  quietHoursEnd: string;
-
-  @Column({ type: 'boolean', default: false })
-  weekendProactive: boolean;
 
   /** Onboarding survey; nullable because both questions are skippable. */
   @Column({ type: 'text', nullable: true })

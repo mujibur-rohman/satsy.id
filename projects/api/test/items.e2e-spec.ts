@@ -140,6 +140,119 @@ describe('Items (e2e)', () => {
     });
   });
 
+  /**
+   * F03 §7: the date someone writes and the date their rule produces are not
+   * the same date. Storing the written one fires the reminder once on the
+   * wrong day before the rule takes over.
+   */
+  describe('repeating', () => {
+    /** The next Tuesday at 09:00 UTC, always comfortably in the future. */
+    const nextTuesday = (): Date => {
+      const date = new Date(Date.now() + 8 * DAY);
+      date.setUTCDate(date.getUTCDate() + ((2 - date.getUTCDay() + 7) % 7));
+      date.setUTCHours(9, 0, 0, 0);
+
+      return date;
+    };
+
+    it('starts a weekly reminder on the day its rule names', async () => {
+      const tuesday = nextTuesday();
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'standup',
+        dueAt: tuesday.toISOString(),
+        recurrence: 'FREQ=WEEKLY;BYDAY=MO',
+      }).expect(201);
+
+      const dueAt = new Date(body.dueAt);
+      expect(dueAt.getUTCDay()).toBe(1);
+      expect(dueAt.getUTCHours()).toBe(9);
+      expect(dueAt.getTime()).toBeGreaterThan(tuesday.getTime());
+    });
+
+    it('starts a monthly reminder on the date its rule names', async () => {
+      const start = new Date(Date.now() + HOUR);
+      const monthday = new Date(start.getTime() + 5 * DAY).getUTCDate();
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'bayar cicilan',
+        dueAt: start.toISOString(),
+        recurrence: `FREQ=MONTHLY;BYMONTHDAY=${monthday}`,
+      }).expect(201);
+
+      const dueAt = new Date(body.dueAt);
+      expect(dueAt.getUTCDate()).toBe(monthday);
+      expect(dueAt.getUTCHours()).toBe(start.getUTCHours());
+    });
+
+    it('leaves a date the rule already agrees with alone', async () => {
+      const dueAt = soon(2 * HOUR);
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'vitamin',
+        dueAt,
+        recurrence: 'FREQ=DAILY',
+      }).expect(201);
+
+      expect(body.dueAt).toBe(dueAt);
+    });
+
+    it('refuses a rule that ends before it can fire once', async () => {
+      await create({
+        kind: 'reminder',
+        title: 'kesempitan',
+        dueAt: soon(2 * DAY),
+        recurrence: 'FREQ=DAILY',
+        recurrenceUntil: soon(DAY),
+      }).expect(400);
+    });
+
+    it('moves the date when an existing reminder turns weekly', async () => {
+      const tuesday = nextTuesday();
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'standup',
+        dueAt: tuesday.toISOString(),
+      }).expect(201);
+
+      const response = await api()
+        .patch(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .send({ recurrence: 'FREQ=WEEKLY;BYDAY=MO' })
+        .expect(200);
+
+      expect(new Date(response.body.dueAt).getUTCDay()).toBe(1);
+      expect(response.body.recurrence).toBe('FREQ=WEEKLY;BYDAY=MO');
+    });
+
+    /** "jangan diulang lagi, sekali aja" — a null rule leaves the one-off. */
+    it('drops the repetition when the rule is cleared', async () => {
+      const dueAt = soon(2 * HOUR);
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'vitamin',
+        dueAt,
+        recurrence: 'FREQ=DAILY',
+      }).expect(201);
+
+      const cleared = await api()
+        .patch(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .send({ recurrence: null })
+        .expect(200);
+
+      expect(cleared.body.recurrence).toBeNull();
+      expect(cleared.body.dueAt).toBe(dueAt);
+
+      const done = await api()
+        .post(`/api/v1/items/${body.id}/complete`)
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(done.body.status).toBe('done');
+    });
+  });
+
   describe('the free plan reminder limit', () => {
     it('stops at ten active reminders and points at the trial', async () => {
       for (let index = 0; index < 10; index += 1) {
@@ -270,6 +383,57 @@ describe('Items (e2e)', () => {
   });
 
   describe('changing', () => {
+    it('advances a snoozed reminder and clears its previous delivery state', async () => {
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'lebih awal',
+        dueAt: soon(2 * HOUR),
+        recurrence: 'FREQ=DAILY',
+      });
+      await api()
+        .post(`/api/v1/items/${body.id}/snooze`)
+        .set('Cookie', auth)
+        .send({ until: soon(4 * HOUR) })
+        .expect(200);
+      await dataSource
+        .getRepository(Item)
+        .update(body.id, { notifiedAt: new Date() });
+      const dueAt = soon(HOUR);
+      const response = await api()
+        .patch(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .send({ dueAt })
+        .expect(200);
+      expect(response.body).toMatchObject({
+        status: 'active',
+        dueAt,
+        snoozedUntil: null,
+        recurrence: 'FREQ=DAILY',
+      });
+      const row = await dataSource
+        .getRepository(Item)
+        .findOneByOrFail({ id: body.id });
+      expect(row.notifiedAt).toBeNull();
+    });
+
+    it('rejects advancing into the past without changing the reminder', async () => {
+      const dueAt = soon(HOUR);
+      const { body } = await create({
+        kind: 'reminder',
+        title: 'tetap nanti',
+        dueAt,
+      });
+      await api()
+        .patch(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .send({ dueAt: soon(-HOUR) })
+        .expect(400);
+      const after = await api()
+        .get(`/api/v1/items/${body.id}`)
+        .set('Cookie', auth)
+        .expect(200);
+      expect(after.body.dueAt).toBe(dueAt);
+    });
     it('turns a note into a task without moving the row', async () => {
       const { body } = await create({ kind: 'note', title: 'ide' });
 

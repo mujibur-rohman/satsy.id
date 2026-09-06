@@ -31,8 +31,7 @@ const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
 /**
  * F01 §4.2. Dua pertanyaan, satu layar, keduanya bisa dilewati.
  *
- * Jawabannya bukan hiasan: keduanya dipakai F09 untuk persona awal dan F08
- * untuk nada pesan proaktif.
+ * Jawabannya bukan hiasan: keduanya dipakai F09 untuk persona awal.
  */
 export function StepSurvey() {
   const [useCase, setUseCase] = React.useState<UseCase>()

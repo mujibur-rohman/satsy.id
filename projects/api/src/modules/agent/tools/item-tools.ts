@@ -24,6 +24,7 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     status: item.status,
     title: item.title,
     due_at: item.dueAt ? toOffsetIso(item.dueAt, timezone) : null,
+    recurrence: item.recurrence,
     priority: item.priority,
     /** How long a task has sat untouched — F04 §4.2 wants the number, not a phrase. */
     stale_days: item.kind === 'task' ? daysSince(item.updatedAt) : undefined,
@@ -57,6 +58,26 @@ const ID_PARAM = {
   type: 'string',
   description: 'Id item, didapat dari search_items atau get_agenda.',
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Models invent ids — "1" for the first item they listed, most often. Postgres
+ * answers an id of the wrong shape with a syntax error, and inside the turn's
+ * transaction that error takes every later statement down with it, including
+ * the one that saves the reply. Refusing here keeps the failure inside the
+ * tool, where the model can read it and go look the id up.
+ */
+function itemId(args: Record<string, unknown>): string | null {
+  const id = typeof args.id === 'string' ? args.id : '';
+
+  return UUID.test(id) ? id : null;
+}
+
+const UNKNOWN_ID = JSON.stringify({
+  ok: false,
+  reason: 'Itu bukan id item. Cari dulu itemnya pakai search_items.',
+});
 
 /**
  * Finding an item is its own step, and it is what makes "proposal klien A udah
@@ -148,8 +169,12 @@ export class CompleteItemTool implements AgentTool {
     args: Record<string, unknown>,
     context: ToolContext,
   ): Promise<string> {
+    const id = itemId(args);
+
+    if (!id) return UNKNOWN_ID;
+
     try {
-      const item = await this.items.complete(context.user.id, String(args.id));
+      const item = await this.items.complete(context.user.id, id);
 
       return JSON.stringify({
         ok: true,
@@ -194,6 +219,10 @@ export class SnoozeItemTool implements AgentTool {
     args: Record<string, unknown>,
     context: ToolContext,
   ): Promise<string> {
+    const id = itemId(args);
+
+    if (!id) return UNKNOWN_ID;
+
     // `until` wins when both arrive: an explicit time is what the user said,
     // while a duration is the model's reading of it.
     const until =
@@ -211,7 +240,7 @@ export class SnoozeItemTool implements AgentTool {
     }
 
     try {
-      const item = await this.items.snooze(context.user.id, String(args.id), {
+      const item = await this.items.snooze(context.user.id, id, {
         until: until.toISOString(),
       });
 
@@ -235,13 +264,22 @@ export class UpdateItemTool implements AgentTool {
     type: 'function',
     name: 'update_item',
     description:
-      'Ubah item yang sudah ada: judul, isi, waktu, prioritas, atau jenisnya ' +
-      '(misal catatan jadi tugas). Hanya isi field yang berubah.',
+      'Ubah item yang sudah ada: judul, isi, waktu, pengulangan, prioritas, ' +
+      'atau jenisnya (misal catatan jadi tugas). Hanya isi field yang berubah.',
     strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['id', 'title', 'body', 'due_at', 'priority', 'kind'],
+      required: [
+        'id',
+        'title',
+        'body',
+        'due_at',
+        'recurrence',
+        'recurrence_until',
+        'priority',
+        'kind',
+      ],
       properties: {
         id: ID_PARAM,
         title: { type: ['string', 'null'] },
@@ -249,6 +287,19 @@ export class UpdateItemTool implements AgentTool {
         due_at: {
           type: ['string', 'null'],
           description: 'ISO 8601 dengan offset zona waktu pengguna',
+        },
+        recurrence: {
+          type: ['string', 'null'],
+          description:
+            'RRULE RFC 5545 baru, mis. FREQ=DAILY, FREQ=WEEKLY;BYDAY=MO, ' +
+            'FREQ=MONTHLY;BYMONTHDAY=25. Isi "none" kalau pengguna mau ' +
+            'berhenti mengulang dan cukup sekali saja.',
+        },
+        recurrence_until: {
+          type: ['string', 'null'],
+          description:
+            'Batas akhir pengulangan, ISO 8601. Isi "none" untuk mencabut ' +
+            'batasnya.',
         },
         priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
         kind: { type: ['string', 'null'], enum: [...ITEM_KINDS, null] },
@@ -260,11 +311,22 @@ export class UpdateItemTool implements AgentTool {
     args: Record<string, unknown>,
     context: ToolContext,
   ): Promise<string> {
+    const id = itemId(args);
+
+    if (!id) return UNKNOWN_ID;
+
     try {
-      const item = await this.items.update(context.user.id, String(args.id), {
+      const item = await this.items.update(context.user.id, id, {
         ...(typeof args.title === 'string' && { title: args.title }),
         ...(typeof args.body === 'string' && { body: args.body }),
         ...(typeof args.due_at === 'string' && { dueAt: args.due_at }),
+        ...(typeof args.recurrence === 'string' && {
+          recurrence: args.recurrence === 'none' ? null : args.recurrence,
+        }),
+        ...(typeof args.recurrence_until === 'string' && {
+          recurrenceUntil:
+            args.recurrence_until === 'none' ? null : args.recurrence_until,
+        }),
         ...(typeof args.priority === 'number' && { priority: args.priority }),
         ...(typeof args.kind === 'string' && { kind: args.kind as never }),
       });
@@ -305,8 +367,12 @@ export class DeleteItemTool implements AgentTool {
     args: Record<string, unknown>,
     context: ToolContext,
   ): Promise<string> {
+    const id = itemId(args);
+
+    if (!id) return UNKNOWN_ID;
+
     try {
-      await this.items.remove(context.user.id, String(args.id));
+      await this.items.remove(context.user.id, id);
 
       return JSON.stringify({ ok: true, id: args.id });
     } catch (error) {

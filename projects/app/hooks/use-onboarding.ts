@@ -44,10 +44,6 @@ export function useChoosePlan() {
   return useStepMutation((plan: "free" | "trial") => onboardingApi.plan(plan))
 }
 
-export function useProactiveConsent() {
-  return useStepMutation((enabled: boolean) => onboardingApi.proactive(enabled))
-}
-
 /**
  * Layar terakhir. Selesai di sini berarti "onboarded"; penautannya sendiri
  * terjadi setelah ini, di Telegram dan di WhatsApp.

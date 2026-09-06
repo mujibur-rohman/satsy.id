@@ -32,7 +32,7 @@ export const PRO_PLAN: PlanCopy = {
     "Telegram dan WhatsApp",
     "Catatan tanpa batas",
     "Pengingat tanpa batas",
-    "Proaktif penuh",
+    "Voice note 1 jam per bulan",
     "Memori permanen",
     "Lampiran 2 GB",
   ],

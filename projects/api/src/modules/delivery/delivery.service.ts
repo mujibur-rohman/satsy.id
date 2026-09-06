@@ -36,8 +36,8 @@ export class NoChannelAvailableError extends Error {
 }
 
 /**
- * Sends satsy's own messages — reminders now, the evening review and nudges of
- * F08 later.
+ * Sends satsy's own messages, which since the proactive assistant was dropped
+ * means reminders.
  *
  * F03 §5 asks for three things at once: the message goes to the primary
  * channel and not to both, a dead primary channel falls back to the other one,

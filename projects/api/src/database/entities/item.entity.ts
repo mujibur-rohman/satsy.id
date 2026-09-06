@@ -132,12 +132,6 @@ export class Item {
   notifiedAt: Date | null;
 
   @Column({ type: 'timestamptz', nullable: true })
-  lastNudgedAt: Date | null;
-
-  @Column({ type: 'smallint', default: 0 })
-  nudgeCount: number;
-
-  @Column({ type: 'timestamptz', nullable: true })
   snoozedUntil: Date | null;
 
   @Column({ type: 'timestamptz', nullable: true })

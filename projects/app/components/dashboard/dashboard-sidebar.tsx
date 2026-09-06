@@ -6,9 +6,11 @@ import {
   CalendarCheckIcon,
   CreditCardIcon,
   ListTodoIcon,
-  LockKeyholeIcon,
+  BellIcon,
+  CalendarDaysIcon,
+  NotebookPenIcon,
+  ContactRoundIcon,
   PaperclipIcon,
-  SearchIcon,
   SettingsIcon,
   ShieldCheckIcon,
   type LucideIcon,
@@ -37,17 +39,19 @@ interface NavItem {
 }
 
 const WORK: NavItem[] = [
-  { label: "Hari ini", icon: CalendarCheckIcon, href: ROUTES.dashboard },
-  { label: "Item", icon: ListTodoIcon },
-  { label: "Pencarian", icon: SearchIcon, href: ROUTES.search },
-  { label: "File", icon: PaperclipIcon, href: ROUTES.files },
-  { label: "Brankas", icon: LockKeyholeIcon },
+  { label: "Hari Ini", icon: CalendarCheckIcon, href: ROUTES.dashboard },
+  { label: "Pengingat", icon: BellIcon, href: ROUTES.reminders },
+  { label: "Manajemen Tugas", icon: ListTodoIcon },
+  { label: "Catatan", icon: NotebookPenIcon },
+  { label: "Acara", icon: CalendarDaysIcon },
+  { label: "Manajemen File", icon: PaperclipIcon, href: ROUTES.files },
+  { label: "Kontak", icon: ContactRoundIcon },
 ]
 
 const ACCOUNT: NavItem[] = [
   { label: "Pengaturan", icon: SettingsIcon },
   { label: "Langganan", icon: CreditCardIcon, href: ROUTES.subscription },
-  { label: "Data & privasi", icon: ShieldCheckIcon },
+  { label: "Data & Privasi", icon: ShieldCheckIcon },
 ]
 
 export function DashboardSidebar() {

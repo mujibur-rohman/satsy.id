@@ -37,6 +37,7 @@ export class CreateItemTool implements AgentTool {
         'body',
         'due_at',
         'recurrence',
+        'recurrence_until',
         'priority',
         'tags',
       ],
@@ -51,11 +52,26 @@ export class CreateItemTool implements AgentTool {
           type: ['string', 'null'],
           description:
             'ISO 8601 dengan offset zona waktu pengguna. Hitung dari waktu ' +
-            'sekarang yang diberikan di pesan terakhir.',
+            'sekarang yang diberikan di pesan terakhir. Untuk item berulang ' +
+            'ini jam kejadiannya; tanggalnya akan disesuaikan ke kejadian ' +
+            'pertama yang cocok dengan aturannya.',
         },
         recurrence: {
           type: ['string', 'null'],
-          description: 'RRULE RFC 5545, mis. FREQ=WEEKLY;BYDAY=MO',
+          description:
+            'RRULE RFC 5545 kalau pengguna menyebut pengulangan, kalau tidak ' +
+            'biarkan null. "tiap hari" = FREQ=DAILY. "tiap Senin" = ' +
+            'FREQ=WEEKLY;BYDAY=MO. "tiap Senin sama Kamis" = ' +
+            'FREQ=WEEKLY;BYDAY=MO,TH. "tiap hari kerja" = ' +
+            'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR. "tiap tanggal 25" = ' +
+            'FREQ=MONTHLY;BYMONTHDAY=25. "tiap tahun" = FREQ=YEARLY.',
+        },
+        recurrence_until: {
+          type: ['string', 'null'],
+          description:
+            'Kejadian terakhir yang masih boleh jalan, ISO 8601 dengan ' +
+            'offset zona waktu pengguna. Isi hanya kalau pengguna menyebut ' +
+            'batas waktunya, mis. "sampai akhir bulan".',
         },
         priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
         tags: { type: 'array', items: { type: 'string' } },
@@ -81,6 +97,7 @@ export class CreateItemTool implements AgentTool {
         body: optionalString(args.body),
         dueAt: optionalString(args.due_at),
         recurrence: optionalString(args.recurrence),
+        recurrenceUntil: optionalString(args.recurrence_until),
         priority: optionalNumber(args.priority),
         tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
         sourceMessageId: context.messageId,
@@ -120,8 +137,15 @@ export class CreateItemTool implements AgentTool {
   }
 }
 
+/**
+ * `"none"` is how `update_item` spells "drop this", and models carry the
+ * convention across to `create_item`, where it means nothing. Treating it as
+ * absent is cheaper than letting it travel as a date.
+ */
 function optionalString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
+  return typeof value === 'string' && value.length > 0 && value !== 'none'
+    ? value
+    : undefined;
 }
 
 function optionalNumber(value: unknown): number | undefined {

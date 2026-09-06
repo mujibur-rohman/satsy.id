@@ -44,8 +44,6 @@ Isi pengingat pendek. Tidak ada basa-basi, tidak ada pengulangan konteks yang su
 | Tunda besok | Besok, jam yang sama |
 | Bebas ("tunda sampai jumat") | Diparsing seperti input waktu biasa |
 
-Item yang di-snooze tiga kali berturut-turut menjadi kandidat nudge di [F08](F08-asisten-proaktif.md) — pola itu berarti sesuatu, dan satsy sebaiknya menanyakannya alih-alih terus mengingatkan.
-
 ### 4.3 Pengingat berulang
 
 Disimpan sebagai RRULE di `items.recurrence`. Kemunculan berikutnya dijadwalkan **setelah** kemunculan sekarang diselesaikan atau lewat, bukan semuanya sekaligus di depan. Menjadwalkan seluruh deret di muka membuat perubahan aturan berulang jadi mimpi buruk.
@@ -62,8 +60,6 @@ satsy: Oke, tiap tanggal 1 jam 9 pagi aku ingetin bayar kos.
 ### 4.4 Pra-notifikasi
 
 Untuk pengingat yang jatuh temponya di masa depan dan bersifat pembayaran atau tenggat, satsy mengirim satu pra-notifikasi. Aturannya: pra-notifikasi hanya untuk item yang dibuat lebih dari 3 hari sebelum jatuh tempo, dikirim H-2.
-
-Ini bukan fitur terpisah dari [F08](F08-asisten-proaktif.md), tapi tunduk pada ambang dan batas frekuensi yang sama.
 
 ### 4.5 Pengingat yang melibatkan orang lain
 

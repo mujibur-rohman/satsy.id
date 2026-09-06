@@ -76,6 +76,7 @@ export interface CreateItemInput {
   endsAt?: string | null
   allDay?: boolean
   recurrence?: string | null
+  recurrenceUntil?: string | null
   priority?: number | null
   tags?: string[]
 }
@@ -108,15 +109,10 @@ export interface CurrentUser {
 }
 
 /* ---------------------------------------------------------------------------
-   Onboarding (F01 §4) — empat layar berurutan: survei, paket, proaktif, kanal.
+   Onboarding (F01 §4) — tiga layar berurutan: survei, paket, kanal.
 --------------------------------------------------------------------------- */
 
-export const ONBOARDING_STEPS = [
-  "survey",
-  "plan",
-  "proactive",
-  "channels",
-] as const
+export const ONBOARDING_STEPS = ["survey", "plan", "channels"] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
 export const USE_CASES = ["kerja", "pribadi", "keduanya"] as const
@@ -141,7 +137,6 @@ export interface OnboardingState {
   planExpiresAt: string | null
   trialAvailable: boolean
   whatsappAvailable: boolean
-  proactiveEnabled: boolean
   linkedChannels: Channel[]
 }
 

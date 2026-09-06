@@ -167,8 +167,8 @@ logikanya.
 
 ## Onboarding
 
-`/onboarding` menjalankan empat layar [F01 §4](../../docs/features/F01-onboarding-dan-kanal.md#4-alur):
-survei, paket, persetujuan proaktif, kanal. Layar yang ditampilkan ditentukan
+`/onboarding` menjalankan tiga layar [F01 §4](../../docs/features/F01-onboarding-dan-kanal.md#4-alur):
+survei, paket, kanal. Layar yang ditampilkan ditentukan
 `nextStep` dari `GET /onboarding`, bukan state di klien — jadi tab yang ditutup
 di tengah jalan melanjutkan dari tempat yang benar. Setelah layar kanal,
 `ChannelHandoff` menyerahkan deep link Telegram dan/atau kode WhatsApp.
@@ -176,8 +176,8 @@ di tengah jalan melanjutkan dari tempat yang benar. Setelah layar kanal,
 Langkahnya hanya bisa maju. Tombol "Coba gratis 7 hari" di layar kanal
 (F01 §4.5) memanggil `POST /onboarding/plan`, dan `setOnboardingStep` di API
 menolak menulis langkah yang lebih mundur dari yang sudah dicapai — jadi
-pengguna tidak dilempar balik ke layar persetujuan proaktif. Klien tidak perlu
-menjaga apa pun soal ini.
+pengguna tidak dilempar balik ke layar sebelumnya. Klien tidak perlu menjaga
+apa pun soal ini.
 
 ## Maskot dan ikon
 

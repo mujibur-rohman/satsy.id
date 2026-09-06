@@ -74,22 +74,7 @@ Angka-angka ini mengasumsikan caching prompt bekerja. Kalau caching rusak — da
 | Sedang (8/hari) | 240 | Rp35.864 | Rp19.587 | **Rp14.251** | Rp8.386 |
 | Berat (20/hari) | 600 | Rp89.661 | Rp48.969 | **Rp35.628** | Rp20.965 |
 
-## 4. Biaya pesan proaktif
-
-Skenario anggaran maksimum: satu evening review dan satu nudge relevan per hari, hingga 60 pesan/bulan. Pemakaian aktual lebih rendah karena review opsional dan nudge harus lolos ambang kegunaan.
-
-Prompt penyusun pesan proaktif identik untuk semua pengguna, jadi bagian itu ter-cache lintas pengguna. Hanya data agenda yang tidak ter-cache. Menyusun review singkat adalah pekerjaan memformat, bukan penalaran — `gpt-4o-mini` cukup.
-
-| Model penyusun | Per pesan | Per bulan (60) |
-|----------------|-----------|----------------|
-| 4o mini | Rp8 | **Rp502** |
-| Sol | Rp194 | Rp11.629 |
-
-Ini perbaikan besar dari rencana Claude, yang menganggarkan Rp2.150/bulan untuk Haiku. Biaya proaktif praktis berhenti jadi pos yang berarti.
-
-Untuk pesan yang isinya sederhana (nol sampai dua item), lewati LLM sepenuhnya dan pakai template. Penghematannya sekarang kecil, tapi ini tetap menghilangkan risiko pesan yang bertele-tele.
-
-## 5. Biaya lain per pengguna Pro per bulan
+## 4. Biaya lain per pengguna Pro per bulan
 
 | Komponen | Estimasi | Dasar |
 |----------|----------|-------|
@@ -98,13 +83,13 @@ Untuk pesan yang isinya sederhana (nol sampai dua item), lewati LLM sepenuhnya d
 | Penyimpanan S3 | Rp150 | ~500 MB rata-rata. **Perlu dihitung ulang** — angka ini mengasumsikan egress gratis ala R2, sementara S3 menagihnya. Selama lampiran hanya dibaca oleh worker di region yang sama, egress-nya mendekati nol; yang mengubahnya adalah unduhan lewat dashboard ([F10](features/F10-dashboard-web.md)) |
 | Infrastruktur (VPS, Redis, Postgres) | Rp1.500 | ~$90/bulan dibagi 1.000 pengguna |
 | Lisensi WAHA Plus | Rp314 | $19/bulan untuk seluruh sistem, dibagi 1.000 pengguna. Turun terus seiring pertumbuhan karena harganya tetap, bukan per sesi. |
-| HP & SIM pool WhatsApp | Rp750 | ~50 pengguna per nomor, 2 nomor per HP. Hampir linear terhadap jumlah pengguna, jadi tidak membaik dengan skala. Turun ke ~Rp400 kalau pesan proaktif dipindah ke Telegram. Rincian di [F12](features/F12-ketahanan-kanal-whatsapp.md#13-fondasi-fisik-perangkat--sim) |
+| HP & SIM pool WhatsApp | Rp750 | ~50 pengguna per nomor, 2 nomor per HP. Hampir linear terhadap jumlah pengguna, jadi tidak membaik dengan skala. **Konservatif:** tanpa pesan proaktif, modelnya memberi ruang sampai ~69 pengguna per nomor, tapi rasio 50 sengaja dipertahankan sampai ada data pemblokiran nyata. Rincian di [F12](features/F12-ketahanan-kanal-whatsapp.md#13-fondasi-fisik-perangkat--sim) |
 | Payment gateway — QRIS Tripay | Rp953 | Rp750 + MDR 0,7% dari Rp29.000 |
 | Payment gateway — Virtual Account Tripay | Rp4.250 | Biaya tetap per transaksi |
 
 **Virtual Account menghabiskan hampir 15% dari harga langganan bulanan.** Untuk paket Rp29.000, arahkan pembayaran ke QRIS. VA baru lebih masuk akal untuk paket tahunan Rp249.000.
 
-## 6. Laba rugi per pengguna Pro
+## 5. Laba rugi per pengguna Pro
 
 Skenario: **Rp29.000/bulan, routing 4o mini + Sol, pembayaran QRIS.**
 
@@ -112,45 +97,44 @@ Skenario: **Rp29.000/bulan, routing 4o mini + Sol, pembayaran QRIS.**
 |---|---|---|---|
 | Pendapatan | Rp29.000 | Rp29.000 | Rp29.000 |
 | AI percakapan | (5.344) | (14.251) | (35.628) |
-| AI proaktif | (502) | (502) | (502) |
 | STT | (1.500) | (1.500) | (1.500) |
 | Embedding + penyimpanan | (250) | (250) | (250) |
 | Infrastruktur | (1.500) | (1.500) | (1.500) |
 | Lisensi WAHA Plus | (314) | (314) | (314) |
 | HP & SIM pool | (750) | (750) | (750) |
 | Payment gateway | (953) | (953) | (953) |
-| **Total biaya** | **(11.113)** | **(20.020)** | **(41.397)** |
-| **Laba kotor** | **Rp17.887** | **Rp8.980** | **(Rp12.397)** |
-| **Margin** | **62%** | **31%** | **-43%** |
+| **Total biaya** | **(10.611)** | **(19.518)** | **(40.895)** |
+| **Laba kotor** | **Rp18.389** | **Rp9.482** | **(Rp11.895)** |
+| **Margin** | **63%** | **33%** | **-41%** |
 
 ### Titik impas
 
-Biaya yang tidak bergantung pemakaian berjumlah **Rp5.769**. Sisanya, **Rp23.231**, adalah anggaran untuk AI percakapan.
+Biaya yang tidak bergantung pemakaian berjumlah **Rp5.267**. Sisanya, **Rp23.733**, adalah anggaran untuk AI percakapan.
 
 Pada Rp59/giliran, itu berarti:
 
 | Ambang | Giliran/bulan |
 |--------|---------------|
-| Margin 50% | 148 |
-| Margin 25% | 271 |
-| **Titik impas (margin 0%)** | **~394** |
+| Margin 50% | 156 |
+| Margin 25% | 279 |
+| **Titik impas (margin 0%)** | **~402** |
 
-**Setiap pengguna di atas ~394 giliran/bulan merugi dengan routing dasar.** Setelah batas wajar, routing harus berpindah ke model yang lebih hemat agar layanan tetap berjalan tanpa menambah kerugian.
+**Setiap pengguna di atas ~402 giliran/bulan merugi dengan routing dasar.** Setelah batas wajar, routing harus berpindah ke model yang lebih hemat agar layanan tetap berjalan tanpa menambah kerugian.
 
 ### Portofolio campuran
 
 Dengan komposisi 60% ringan / 30% sedang / 10% berat:
 
-- Biaya rata-rata tertimbang: **Rp16.814**
-- Laba kotor: **Rp12.186**
-- **Margin kotor: 42%**
+- Biaya rata-rata tertimbang: **Rp16.312**
+- Laba kotor: **Rp12.688**
+- **Margin kotor: 44%**
 
 Ini di bawah target 55% di [01](01-spesifikasi-produk.md#10-metrik-keberhasilan). Empat cara menutup selisihnya:
 
-1. **Pakai `gpt-5.6-terra` untuk giliran kompleks.** Rp35/giliran, margin campuran sekitar **57%** — melampaui target tanpa mengubah harga maupun batas pakai. Ini satu-satunya opsi yang memperbaiki margin tanpa menyentuh produk, dan karena itu yang harus diuji lebih dulu.
-2. **Tegakkan batas wajar pakai 350 giliran/bulan.** Margin campuran naik ke sekitar **46%**. Batas ini lebih ketat daripada 400 di spesifikasi produk karena titik impasnya memang lebih rendah.
-3. **Pindahkan pesan proaktif ke Telegram** untuk pengguna yang menautkan kedua kanal. Kapasitas per nomor naik dari ~50 ke ~95, biaya HP & SIM turun dari Rp750 ke ~Rp400, dan margin campuran naik ~1,2 poin. Ini juga menghilangkan pola pengiriman paling berisiko ([F12](features/F12-ketahanan-kanal-whatsapp.md#penjadwalan-pesan-proaktif-per-nomor)).
-4. **Harga Rp39.000/bulan.** Margin campuran jadi sekitar 57%. Masih jauh di bawah Dola ($9,99 ≈ Rp165.000).
+1. **Pakai `gpt-5.6-terra` untuk giliran kompleks.** Rp35/giliran, margin campuran sekitar **59%** — melampaui target tanpa mengubah harga maupun batas pakai. Ini satu-satunya opsi yang memperbaiki margin tanpa menyentuh produk, dan karena itu yang harus diuji lebih dulu.
+2. **Tegakkan batas wajar pakai 350 giliran/bulan.** Margin campuran naik ke sekitar **48%**. Batas ini lebih ketat daripada 400 di spesifikasi produk karena titik impasnya memang lebih rendah.
+3. **Longgarkan rasio pengguna per nomor WhatsApp.** Modelnya sudah memberi ruang dari 50 ke ~69 sejak pesan proaktif hilang, yang akan menurunkan biaya HP & SIM dari Rp750 ke sekitar Rp550. Belum diambil: melonggarkan batas keamanan tanpa data pemblokiran nyata adalah cara termahal untuk salah ([F12](features/F12-ketahanan-kanal-whatsapp.md#yang-sebenarnya-membatasi-pesan-bukan-kepala)).
+4. **Harga Rp39.000/bulan.** Margin campuran jadi sekitar 58%. Masih jauh di bawah Dola ($9,99 ≈ Rp165.000).
 
 Rekomendasi: **uji kualitas Terra dulu.** Kalau lolos, margin selesai tanpa mengorbankan apa pun. Kalau tidak, kombinasikan batas 350 giliran dengan kesiapan menaikkan harga ke Rp39.000.
 
@@ -158,14 +142,14 @@ Rekomendasi: **uji kualitas Terra dulu.** Kalau lolos, margin selesai tanpa meng
 
 | | Ringan | Sedang | Berat |
 |---|---|---|---|
-| Total biaya | Rp19.179 | Rp41.529 | Rp95.169 |
-| Margin di Rp29.000 | 34% | -43% | -228% |
+| Total biaya | Rp18.677 | Rp41.027 | Rp94.667 |
+| Margin di Rp29.000 | 36% | -41% | -226% |
 
-Portofolio campuran: biaya Rp33.483, **margin -15%**. Harga impas di margin 50% adalah **~Rp67.000/bulan**.
+Portofolio campuran: biaya Rp32.981, **margin -14%**. Harga impas di margin 50% adalah **~Rp66.000/bulan**.
 
 Sedikit lebih baik daripada Opus 5 di rencana lama (-19%), tapi kesimpulannya sama: model kelas atas di semua giliran menuntut posisi produk yang berbeda.
 
-## 7. Biaya pengguna gratis
+## 6. Biaya pengguna gratis
 
 Paket gratis: Telegram saja, 20 capture/bulan (~40 giliran).
 
@@ -181,7 +165,7 @@ Angka ini penting. Paket gratis bukan gratis, dan kalau konversi turun ke 4%, bi
 
 Kalau giliran kompleks dipindah ke Terra, biaya pengguna gratis turun ke ~Rp2.000/bulan dan beban akuisisi tidak langsung turun ke ~Rp25.000 — perbaikan yang sama besarnya dengan efeknya pada margin.
 
-## 8. LTV dan CAC
+## 7. LTV dan CAC
 
 | Metrik | Nilai |
 |--------|-------|
@@ -206,7 +190,7 @@ Dikurangi biaya paket gratis Rp37.100, sisa anggaran untuk pemasaran berbayar ha
 
 Selisih antara churn 5% dan 15% adalah selisih antara bisnis yang bisa membeli pertumbuhan dan bisnis yang tidak bisa. Inilah alasan proaktivitas ditempatkan sebagai fitur inti fase 1, bukan penyempurnaan fase 2.
 
-## 9. Pembanding: kalau memakai WhatsApp API resmi
+## 8. Pembanding: kalau memakai WhatsApp API resmi
 
 Untuk menegaskan mengapa keputusan kanal begitu menentukan. Setelah 1 Oktober 2026, setiap balasan bot berbiaya ~Rp396 (utility Rp356,65 + PPN 11%).
 
@@ -216,13 +200,11 @@ Untuk menegaskan mengapa keputusan kanal begitu menentukan. Setelah 1 Oktober 20
 | Sedang | 240 | Rp95.040 | Rp14.251 | Rp109.291 | **-277%** |
 | Berat | 600 | Rp237.600 | Rp35.628 | Rp273.228 | **-842%** |
 
-Ditambah 60 pesan proaktif per bulan: **+Rp23.760/bulan per pengguna**, yang sendirian sudah melampaui harga langganan.
-
-Dengan API resmi, pengguna intensitas sedang berbiaya total sekitar **Rp137.000/bulan**, sehingga harga impas ada di angka itu dan harga pada margin 50% sekitar **Rp274.000/bulan**. Ini menjelaskan dua hal sekaligus: mengapa model Rp19.000 milik Memoris akan tertekan berat, dan mengapa asisten proaktif praktis mustahil dibangun di atas WhatsApp resmi untuk pasar konsumen Indonesia.
+Dengan API resmi, pengguna intensitas sedang berbiaya total sekitar **Rp113.000/bulan**, sehingga harga impas ada di angka itu dan harga pada margin 50% sekitar **Rp226.000/bulan**. Ini menjelaskan mengapa model Rp19.000 milik Memoris akan tertekan berat — dan mengapa keputusan kanal di [01](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci) tidak bisa dibalik hanya dengan menghapus fitur.
 
 Perhatikan bahwa mengganti provider AI tidak menggeser kesimpulan ini sedikit pun. Biaya pesan mendominasi dua digit lipat; pilihan model adalah pembulatan.
 
-## 10. Yang harus diverifikasi sebelum angka ini dipakai untuk keputusan
+## 9. Yang harus diverifikasi sebelum angka ini dipakai untuk keputusan
 
 1. **Jumlah token penalaran.** 60 (CRUD) dan 250 (kompleks) adalah tebakan, dan ditagih sebagai token output — di Sol itu $20/1M. Tebakan yang meleset 2× menggeser margin portofolio beberapa poin. Ini asumsi baru yang tidak ada di model Claude, dan yang paling rapuh.
 2. **Kualitas `gpt-5.6-terra` untuk giliran kompleks.** Menentukan apakah margin 45% atau 60%. Uji dengan paling bernilai.
@@ -235,9 +217,9 @@ Perhatikan bahwa mengganti provider AI tidak menggeser kesimpulan ini sedikit pu
 8. **Harga Sol setelah 21 November 2026.** Promosi. Kalau naik, hitung ulang seluruh dokumen.
 9. **Churn.** Semua angka LTV bergantung pada ini, dan tidak ada yang tahu sebelum ada 3 bulan data.
 10. **Anggaran pesan per nomor WhatsApp.** Batas 500/hari dan 40/jam adalah angka konservatif dari laporan praktisi, bukan angka resmi.
-11. **Rata-rata pesan keluar per pengguna per hari.** 8,2 diturunkan dari komposisi 60/30/10 yang juga masih tebakan.
+11. **Rata-rata pesan keluar per pengguna per hari.** 7,2 diturunkan dari komposisi 60/30/10 yang juga masih tebakan, ditambah asumsi **1 pengingat terkirim per pengguna per hari** — asumsi baru sejak pesan proaktif dihapus, dan belum diukur sama sekali.
 
-## 11. Paket bareng
+## 10. Paket bareng
 
 Paket **Bareng**: Rp79.000/bulan untuk 3 pengguna, plus satsy di maksimum 3 grup Telegram ([F13](features/F13-grup-dan-paket-bareng.md)).
 
@@ -246,16 +228,16 @@ Paket **Bareng**: Rp79.000/bulan untuk 3 pengguna, plus satsy di maksimum 3 grup
 | Komponen | 3 pengguna |
 |----------|------------|
 | AI percakapan (portofolio 60/30/10) | Rp33.132 |
-| AI proaktif, STT, embedding, penyimpanan, infrastruktur, WAHA, HP & SIM | Rp15.001 |
+| STT, embedding, penyimpanan, infrastruktur, WAHA, HP & SIM | Rp13.495 |
 | Payment gateway (sekali, bukan tiga kali) | Rp1.303 |
-| **Total tanpa pemakaian grup** | **Rp49.436** |
+| **Total tanpa pemakaian grup** | **Rp47.930** |
 
 | Harga | Per orang | Hemat vs satuan | Margin |
 |-------|-----------|-----------------|--------|
-| Rp59.000 | Rp19.667 | 32% | 16% |
-| Rp69.000 | Rp23.000 | 21% | 28% |
-| **Rp79.000** | **Rp26.333** | **9%** | **37%** |
-| Rp89.000 | Rp29.667 | −2% | 44% |
+| Rp59.000 | Rp19.667 | 32% | 19% |
+| Rp69.000 | Rp23.000 | 21% | 31% |
+| **Rp79.000** | **Rp26.333** | **9%** | **39%** |
+| Rp89.000 | Rp29.667 | −2% | 46% |
 
 **Rp79.000 dipilih** karena mempertahankan margin mendekati paket individu (45%) sambil tetap memberi diskon yang bisa dinyatakan jujur. Diskon 9% itu tipis, dan cara menjualnya harus mengikuti: **satu tagihan dan ruang bersama**, bukan paket hemat. Memasarkannya sebagai "hemat bertiga" akan mengecewakan orang yang menghitung sendiri.
 
@@ -265,18 +247,19 @@ Anggota grup non-pelanggan ikut dilayani, dan kuotanya dibebankan ke paket. Ini 
 
 | Kuota grup/bulan | Biaya total | Margin di Rp79.000 |
 |------------------|-------------|--------------------|
-| 0 | Rp48.686 | 38% |
-| 100 | Rp54.624 | 31% |
-| **150** | **Rp57.593** | **27%** |
-| 200 | Rp60.562 | 23% |
-| 400 | Rp72.438 | 8% |
+| 0 | Rp47.180 | 40% |
+| 100 | Rp53.118 | 33% |
+| **150** | **Rp56.087** | **29%** |
+| 200 | Rp59.056 | 25% |
+| 400 | Rp70.932 | 10% |
 
 **150 giliran grup/bulan** adalah batas yang dipakai. Di atas itu paket ini mulai menarik turun margin portofolio alih-alih menopangnya. Ditambah batas 5 giliran/hari per anggota non-pelanggan, supaya satu orang tidak menghabiskan kuota bersama.
 
 Saat kuota habis, layanan turun ke ketiga pelanggan saja — bukan mati. Rinciannya di [F13](features/F13-grup-dan-paket-bareng.md#45-kuota-dan-degradasi).
 
-## 12. Yang harus diverifikasi untuk paket bareng
+## 11. Yang harus diverifikasi untuk paket bareng
 
+0. **Angka di bagian 10 sudah tidak konsisten sendiri, dan bukan karena pembatalan asisten proaktif.** Tabel harga dan tabel kuota grup berangkat dari total yang berbeda (Rp47.930 vs Rp47.180), dan daftar di bawah ini mengutip margin yang tidak sama dengan tabel mana pun. Selisih itu sudah ada sebelum biaya proaktif dikeluarkan — yang dilakukan di sini hanya mengurangi Rp502/pengguna/bulan dari setiap total. Rekonsiliasi dasarnya dulu sebelum angka-angka ini dipakai untuk keputusan harga.
 1. **Harga tahunan.** Rp679.000 mengikuti pola diskon 28% milik Pro, tapi belum diuji terhadap margin. Diskon tahunan di atas paket yang marginnya sudah 39% bisa menekannya di bawah ambang sehat — hitung sebelum ditawarkan.
 2. **Pemakaian grup yang sebenarnya.** 150 giliran/bulan adalah plafon anggaran, bukan perkiraan pemakaian. Kalau grup nyata memakai jauh lebih sedikit, kuotanya bisa dilonggarkan sebagai alat pemasaran; kalau mentok tiap bulan, harganya yang salah.
 3. **Berapa banyak giliran grup yang melayani lebih dari satu orang sekaligus.** Kalau sebagian giliran menjawab pertanyaan yang relevan untuk bertiga, ada penghematan nyata yang belum dihitung di sini — pada penghematan 20%, margin di Rp79.000 naik dari 39% ke 47%.

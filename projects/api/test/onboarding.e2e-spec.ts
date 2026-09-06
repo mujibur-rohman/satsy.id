@@ -85,25 +85,18 @@ describe('Onboarding (e2e)', () => {
     });
   });
 
-  /**
-   * The trap this guards: onboarding writes preferences one screen at a time,
-   * so a survey answered before the consent screen must not leave a row that
-   * says yes to proactive messages.
-   */
-  it('does not turn proactive messages on as a side effect of the survey', async () => {
+  it('stores both survey answers', async () => {
     await api()
       .post('/api/v1/onboarding/survey')
       .set('Cookie', auth)
       .send({ useCase: 'kerja', role: 'freelance' })
       .expect(204);
 
-    expect((await state()).proactiveEnabled).toBe(false);
-
     const preference = await dataSource
       .getRepository(UserPreference)
       .findOneByOrFail({ userId: user.id });
-    expect(preference.proactiveEnabled).toBe(false);
     expect(preference.useCase).toBe('kerja');
+    expect(preference.role).toBe('freelance');
   });
 
   it('rejects a survey answer that is not one of the offered options', async () => {
@@ -151,25 +144,6 @@ describe('Onboarding (e2e)', () => {
     expect(before.trialUsedAt).not.toBeNull();
   });
 
-  it('records proactive consent in the audit log', async () => {
-    await api()
-      .post('/api/v1/onboarding/proactive')
-      .set('Cookie', auth)
-      .send({ enabled: true })
-      .expect(204);
-
-    expect((await state()).proactiveEnabled).toBe(true);
-
-    const entries = await dataSource.query<
-      { action: string; metadata: { enabled: boolean } }[]
-    >('SELECT action, metadata FROM audit_log WHERE user_id = $1', [user.id]);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({
-      action: 'consent_change',
-      metadata: { enabled: true },
-    });
-  });
-
   it('refuses to finish onboarding with no channel at all', async () => {
     await api()
       .post('/api/v1/onboarding/channels')
@@ -210,19 +184,15 @@ describe('Onboarding (e2e)', () => {
   /**
    * The trap this guards: F01 §4.5 puts a "start the trial" button on the
    * channels screen, and it posts to `/onboarding/plan`. Writing the step
-   * unconditionally would send the user back to the consent screen and ask
-   * again for a decision they already made.
+   * unconditionally would send the user back a screen and ask again for
+   * something they already answered.
    */
   it('does not move onboarding backwards when the trial starts from the last screen', async () => {
     await api().post('/api/v1/onboarding/survey').set('Cookie', auth).send({});
     await api()
       .post('/api/v1/onboarding/plan')
       .set('Cookie', auth)
-      .send({ plan: 'free' });
-    await api()
-      .post('/api/v1/onboarding/proactive')
-      .set('Cookie', auth)
-      .send({ enabled: true })
+      .send({ plan: 'free' })
       .expect(204);
 
     expect(await state()).toMatchObject({ nextStep: 'channels' });
@@ -234,21 +204,12 @@ describe('Onboarding (e2e)', () => {
       .send({ plan: 'trial' })
       .expect(204);
 
-    const after = await state();
-    expect(after).toMatchObject({
-      completedStep: 'proactive',
+    expect(await state()).toMatchObject({
+      completedStep: 'plan',
       nextStep: 'channels',
       plan: 'trial',
       whatsappAvailable: true,
     });
-
-    // The consent already given stays given, and is not asked for twice.
-    expect(after.proactiveEnabled).toBe(true);
-    const entries = await dataSource.query<{ action: string }[]>(
-      'SELECT action FROM audit_log WHERE user_id = $1',
-      [user.id],
-    );
-    expect(entries).toHaveLength(1);
   });
 
   it('records the step it actually reached, not the last screen posted', async () => {
@@ -269,7 +230,7 @@ describe('Onboarding (e2e)', () => {
 
     expect(await state()).toMatchObject({
       completedStep: 'plan',
-      nextStep: 'proactive',
+      nextStep: 'channels',
     });
 
     const preference = await dataSource

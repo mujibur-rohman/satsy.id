@@ -27,7 +27,6 @@ Terakhir diperbarui: 2026-09-04
 | F05 | Kalender & Acara | 2 | [F05](features/F05-kalender-acara.md) |
 | F06 | Memori & Pencarian | 1 | [F06](features/F06-memori-dan-pencarian.md) · pencarian hybrid dan potongan dokumen jalan; pemangkasan memori belum |
 | F07 | Brankas Dokumen & Data Penting | 2 | [F07](features/F07-brankas-dokumen.md) |
-| F08 | Asisten Proaktif | 1 | [F08](features/F08-asisten-proaktif.md) |
 | F09 | Persona & Preferensi | 2 | [F09](features/F09-persona-dan-preferensi.md) |
 | F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · halaman File, Pencarian, dan Langganan jalan; Item, Pengaturan, Brankas, serta Data & Privasi belum |
 | F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) |

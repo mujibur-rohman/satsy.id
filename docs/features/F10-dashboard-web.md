@@ -47,7 +47,7 @@ Rancangan sebelumnya memakai kode enam digit yang dikirim lewat chat. Itu digant
 | **Pencarian** | Pencarian hybrid yang sama dengan [F06](F06-memori-dan-pencarian.md), dengan tampilan hasil yang lebih kaya |
 | **File** | Semua lampiran, bisa diurutkan berdasarkan ukuran dan tanggal, dengan pratinjau |
 | **Brankas** | Item brankas; memerlukan konfirmasi ulang untuk melihat isi |
-| **Pengaturan** | Persona, jadwal proaktif, jam tenang, zona waktu, kanal tertaut |
+| **Pengaturan** | Persona, zona waktu, kanal tertaut |
 | **Langganan** | Paket, riwayat pembayaran, pemakaian bulan ini terhadap batas wajar |
 | **Data & Privasi** | Ekspor, hapus akun, daftar subprosesor, riwayat persetujuan |
 

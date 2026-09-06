@@ -58,12 +58,6 @@ CREATE TABLE channel_links (
 CREATE TABLE user_preferences (
   user_id                 UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   persona                 TEXT NOT NULL DEFAULT 'ramah',   -- lihat F09
-  proactive_enabled       BOOLEAN NOT NULL DEFAULT true,
-  proactive_intensity     TEXT NOT NULL DEFAULT 'normal',  -- minim | normal | rajin
-  evening_review_at       TIME NOT NULL DEFAULT '21:00',
-  quiet_hours_start       TIME NOT NULL DEFAULT '22:00',
-  quiet_hours_end         TIME NOT NULL DEFAULT '06:00',
-  weekend_proactive       BOOLEAN NOT NULL DEFAULT false,
   updated_at              TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
@@ -100,9 +94,6 @@ CREATE TABLE items (
   target_contact_id UUID REFERENCES items(id),  -- item kind='contact', NULL kalau belum tersimpan
   target_label      TEXT,                       -- "Budi" apa adanya dari kalimat pengguna
 
-  -- pelacakan untuk nudge proaktif
-  last_nudged_at    TIMESTAMPTZ,
-  nudge_count       SMALLINT NOT NULL DEFAULT 0,
   snoozed_until     TIMESTAMPTZ,
   completed_at      TIMESTAMPTZ,
 
@@ -232,8 +223,8 @@ CREATE TABLE messages (
   content           TEXT,
   media_refs        JSONB,
 
-  -- hanya untuk pesan keluar proaktif
-  proactive_kind    TEXT,                   -- evening_review | nudge | due
+  -- hanya untuk pesan yang dikirim satsy sendiri
+  proactive_kind    TEXT,                   -- due
   proactive_batch_id UUID,
 
   tokens_in         INTEGER,
@@ -251,28 +242,6 @@ CREATE INDEX idx_messages_proactive ON messages (proactive_kind, created_at)
 ```
 
 Kolom `cache_read_tokens` dan `cost_micro_usd` ada di sini, bukan di tabel telemetri terpisah, karena biaya per pengguna adalah metrik bisnis harian, bukan data analitik yang boleh telat.
-
-### proactive_log
-
-Mencatat setiap keputusan proaktif — termasuk yang diputuskan untuk **tidak** dikirim. Bagian "tidak dikirim" yang membuat ambang kegunaan bisa disetel berdasarkan data.
-
-```sql
-CREATE TABLE proactive_log (
-  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind              TEXT NOT NULL,          -- evening_review | nudge
-  decided_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-  was_sent          BOOLEAN NOT NULL,
-  skip_reason       TEXT,                   -- quiet_hours | below_threshold | rate_limited | opted_out
-  usefulness_score  REAL,                   -- skor yang dihitung sebelum keputusan
-
-  message_id        UUID REFERENCES messages(id),
-  user_responded    BOOLEAN NOT NULL DEFAULT false,
-  responded_at      TIMESTAMPTZ,
-  led_to_action     BOOLEAN NOT NULL DEFAULT false
-);
-```
 
 ### subscriptions & payments
 
@@ -381,7 +350,6 @@ users ─┬─< channel_links >── wa_numbers
        ├─< items ─┬─< attachments
        │          └─< memories
        ├─< messages ──< (referensi asal untuk items, attachments, memories)
-       ├─< proactive_log
        ├─< subscriptions ──< payments
        ├─< usage_counters
        └─< audit_log

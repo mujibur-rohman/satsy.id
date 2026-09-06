@@ -10,7 +10,6 @@ import {
   type OnboardingStep,
   type User,
 } from '../../database/entities/index.js';
-import { AuditLogService } from '../audit/audit-log.service.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import {
   canStartTrial,
@@ -25,14 +24,13 @@ import type {
   ChooseChannelsDto,
   ChoosePlanDto,
   OnboardingStateDto,
-  ProactiveConsentDto,
   SurveyDto,
 } from './dto/onboarding.dto.js';
 
 /**
- * The four screens of F01 §4, in order: survey, plan, proactive consent,
- * channels. Each is a separate call so closing the tab loses at most one
- * answer, and `users.onboarding_step` records how far the user got.
+ * The three screens of F01 §4, in order: survey, plan, channels. Each is a
+ * separate call so closing the tab loses at most one answer, and
+ * `users.onboarding_step` records how far the user got.
  */
 @Injectable()
 export class OnboardingService {
@@ -40,14 +38,10 @@ export class OnboardingService {
     private readonly users: UsersRepository,
     private readonly preferences: UserPreferencesRepository,
     private readonly channels: ChannelLinkingService,
-    private readonly audit: AuditLogService,
   ) {}
 
   async state(user: User): Promise<OnboardingStateDto> {
-    const [preference, links] = await Promise.all([
-      this.preferences.find(user.id),
-      this.channels.listChannels(user.id),
-    ]);
+    const links = await this.channels.listChannels(user.id);
 
     return {
       completedStep: user.onboardingStep,
@@ -57,7 +51,6 @@ export class OnboardingService {
       planExpiresAt: user.planExpiresAt?.toISOString() ?? null,
       trialAvailable: canStartTrial(user),
       whatsappAvailable: canUseWhatsApp(user),
-      proactiveEnabled: preference?.proactiveEnabled ?? false,
       linkedChannels: links.map((link) => link.channel),
     };
   }
@@ -83,29 +76,6 @@ export class OnboardingService {
     }
 
     await this.users.setOnboardingStep(user.id, 'plan');
-  }
-
-  /**
-   * F01 §4.4 and 06-privasi-keamanan-pdp.md §3: consent is an active choice,
-   * and every change to it is auditable.
-   */
-  async setProactiveConsent(
-    user: User,
-    consent: ProactiveConsentDto,
-    ipAddress?: string,
-  ): Promise<void> {
-    await this.preferences.upsert(user.id, {
-      proactiveEnabled: consent.enabled,
-    });
-    await this.users.setOnboardingStep(user.id, 'proactive');
-    await this.audit.record({
-      userId: user.id,
-      actor: 'user',
-      action: 'consent_change',
-      target: 'proactive_messages',
-      metadata: { enabled: consent.enabled, source: 'onboarding' },
-      ipAddress,
-    });
   }
 
   /**

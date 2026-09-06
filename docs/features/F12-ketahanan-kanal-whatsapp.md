@@ -4,7 +4,7 @@ Fase 1 · Versi 0.2 · 2026-09-04
 
 ## 1. Konteks
 
-satsy memakai WhatsApp lewat jalur tidak resmi, bukan WhatsApp Business API. Keputusan ini diambil sadar dan tercatat di [01](../01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci): biaya pesan Rp0 adalah yang membuat asisten proaktif mungkin secara ekonomi di harga konsumen Indonesia. Perbandingan penuh dengan API resmi ada di bagian 10.
+satsy memakai WhatsApp lewat jalur tidak resmi, bukan WhatsApp Business API. Keputusan ini diambil sadar dan tercatat di [01](../01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci): biaya pesan Rp0 adalah yang membuat harga konsumen Indonesia mungkin sama sekali — lewat API resmi, balasan saja sudah melampaui harga langganan. Perbandingan penuh ada di bagian 10.
 
 Implementasinya memakai **WAHA (WhatsApp HTTP API)** — server self-hosted berbasis Docker yang membungkus otomasi WhatsApp Web di belakang REST API dan webhook.
 
@@ -83,21 +83,19 @@ Menugaskan pengguna ke nomor berdasarkan jumlah kepala adalah cara yang salah, k
 
 Perhitungan pesan keluar per pengguna per hari:
 
-| Intensitas | Balasan reaktif | Pesan proaktif | Total keluar |
-|------------|-----------------|----------------|--------------|
-| Ringan | 3 | 2 | 5 |
-| Sedang | 8 | 2 | 10 |
-| Berat | 20 | 2 | 22 |
+| Intensitas | Balasan reaktif | Pengingat | Total keluar |
+|------------|-----------------|-----------|--------------|
+| Ringan | 3 | 1 | 4 |
+| Sedang | 8 | 1 | 9 |
+| Berat | 20 | 1 | 21 |
 
-Dengan komposisi 60/30/10 yang dipakai di [05](../05-unit-economics.md), rata-ratanya **8,2 pesan keluar per pengguna per hari**. Pada anggaran 500/hari:
+Dengan komposisi 60/30/10 yang dipakai di [05](../05-unit-economics.md), rata-ratanya **7,2 pesan keluar per pengguna per hari**. Pada anggaran 500/hari:
 
-> 500 ÷ 8,2 ≈ **61 pengguna per nomor**
+> 500 ÷ 7,2 ≈ **69 pengguna per nomor**
 
-Angka yang dipakai spec ini adalah **50**, bukan 61 — memberi ruang untuk hari sibuk dan komposisi pengguna yang lebih berat dari asumsi.
+Angka yang dipakai spec ini tetap **50**, bukan 69. Pembatalan asisten proaktif memang menghapus dua pesan keluar per pengguna per hari, tapi melonggarkan batas keamanan berdasarkan model — bukan berdasarkan data pemblokiran nyata — adalah cara termahal untuk salah. Kelebihan ruangnya disimpan sebagai margin sampai ada angka dari lapangan.
 
-**Angka 200 di versi sebelumnya salah** dan bertentangan dengan batas 500 pesan/hari di baris yang sama: 200 pengguna × 8,2 = 1.640 pesan/hari, lebih dari tiga kali anggarannya.
-
-Rasio ini bisa dinaikkan bertahap ke 80–100 setelah ada data pemblokiran nyata, atau kalau pesan proaktif dipindahkan ke Telegram — lihat bagian berikutnya.
+**Angka 200 di versi sebelumnya salah** dan bertentangan dengan batas 500 pesan/hari di baris yang sama: bahkan pada 7,2 pesan/hari itu 1.440 pesan/hari, hampir tiga kali anggarannya.
 
 ### Sinyal yang sebenarnya memicu pemblokiran
 
@@ -109,23 +107,22 @@ Volume mentah bukan pemicu utama. Yang dipantau Meta adalah pola, dan tiga rasio
 | **Reply rate** (pesan yang dibalas ÷ pesan terkirim) | > 30% | < 15% dibaca sebagai bukti penerima tidak menginginkan pesannya |
 | **Kecepatan** | < 40 pesan/jam | > 60 pesan/jam dilaporkan memicu pembatasan langsung |
 
-**Di sini satsy punya keunggulan struktural yang nyata.** Alat blast punya reply rate 5–10% karena pesannya searah. satsy adalah percakapan dua arah: setiap balasan reaktif dipicu pesan masuk, jadi rasionya mendekati 1:1. Untuk pengguna sedang — 8 balasan reaktif ditambah 2 pesan proaktif yang ~25% dibalas — rasionya sekitar **85%**, jauh di atas ambang aman.
+**Di sini satsy punya keunggulan struktural yang nyata.** Alat blast punya reply rate 5–10% karena pesannya searah. satsy adalah percakapan dua arah: setiap balasan reaktif dipicu pesan masuk, jadi rasionya mendekati 1:1. Pembatalan asisten proaktif menaikkan rasio ini lagi — satu-satunya pesan keluar yang tidak dipicu pesan masuk sekarang adalah pengingat, dan pengingat pun dijadwalkan pengguna itu sendiri.
 
-Yang merusak rasio itu cuma satu hal: **pengguna yang berhenti aktif tapi tetap dikirimi pesan proaktif.** Itu murni keluar tanpa balasan, dan kalau menumpuk akan menarik rasio seluruh nomor ke bawah. Aturan di [F08](F08-asisten-proaktif.md#6-batasan-keras) — berhenti total setelah 14 hari tidak aktif — bukan sekadar sopan santun produk; itu yang menjaga nomor tetap hidup.
+Yang masih bisa merusaknya: **pengguna yang berhenti aktif tapi pengingat berulangnya jalan terus.** Itu murni keluar tanpa balasan, dan kalau menumpuk akan menarik rasio seluruh nomor ke bawah. Perlu aturan berhenti setelah sekian lama tidak ada balasan — dulu aturan itu hidup di spec asisten proaktif, dan ikut hilang bersamanya. **Belum ada penggantinya.**
 
-### Penjadwalan pesan proaktif per nomor
+### Penjadwalan pengingat per nomor
 
-Review malam yang dijadwalkan pada jam sama dapat menumpuk pada satu nomor. Pesan berstruktur serupa yang terkirim serentak ke banyak penerima meningkatkan risiko deteksi spam.
+Pengingat berulang yang jatuh pada jam bulat — 07:00, 09:00, 21:00 — menumpuk pada satu nomor. Pesan berstruktur serupa yang terkirim serentak ke banyak penerima meningkatkan risiko deteksi spam.
 
 Ini menabrak batas 40 pesan/jam sekaligus menciptakan tanda tangan broadcast.
 
-Tiga aturan wajib:
+Dua aturan wajib:
 
-1. **Sebar waktu kirim.** Jadwal review tiap pengguna digeser acak ±25 menit dari jam yang dia pilih, dan pergeseran itu **tetap sama untuk pengguna yang sama** supaya review-nya tidak terasa datang di jam acak tiap hari. Ini menyebarkan pengiriman pada rentang waktu yang lebih panjang; jam tenang tetap diperiksa.
-2. **Antrean per nomor dengan pembatas laju.** Adapter WhatsApp menahan pesan keluar supaya tidak pernah melebihi 40/jam per nomor, dengan jeda acak 1–4 detik antar pesan. Pesan yang tertahan diprioritaskan berdasarkan kepekaan waktunya — pengingat jatuh tempo lebih dulu, review menyusul.
-3. **Utamakan Telegram untuk pesan proaktif.** Kalau pengguna punya kedua kanal tertaut, kirim review dan nudge lewat Telegram meskipun WhatsApp adalah kanal utamanya, dan simpan WhatsApp untuk percakapan reaktif. Ini memangkas ~25% pesan keluar WhatsApp, menaikkan reply rate nomor mendekati 100%, dan menaikkan kapasitas per nomor ke ~95 pengguna.
+1. **Antrean per nomor dengan pembatas laju.** Adapter WhatsApp menahan pesan keluar supaya tidak pernah melebihi 40/jam per nomor, dengan jeda acak 1–4 detik antar pesan.
+2. **Utamakan Telegram kalau tersedia.** Kalau pengguna punya kedua kanal tertaut, kirim pengingat lewat Telegram meskipun WhatsApp adalah kanal utamanya, dan simpan WhatsApp untuk percakapan reaktif. Setiap pengingat yang lewat Telegram adalah pesan yang tidak membebani nomor pool.
 
-Aturan ketiga adalah tuas terbesar di seluruh dokumen ini: ia menghampir dua kali lipat kapasitas per nomor sekaligus menghilangkan pola paling mencurigakan. Konsekuensinya, pengguna yang hanya punya WhatsApp tanpa Telegram lebih mahal dilayani sekaligus lebih berisiko — dan itu argumen tambahan untuk mendorong penautan Telegram sejak onboarding.
+Konsekuensinya, pengguna yang hanya punya WhatsApp tanpa Telegram lebih mahal dilayani sekaligus lebih berisiko — dan itu argumen tambahan untuk mendorong penautan Telegram sejak onboarding.
 
 **Kenapa tidak semua sesi dalam satu kontainer:** WAHA sanggup menjalankan banyak sesi dalam satu proses, tapi itu menjadikan kontainer tersebut titik kegagalan tunggal — satu restart mematikan seluruh WhatsApp sekaligus. Membaginya ke beberapa kontainer dengan 10–20 sesi masing-masing membuat gangguan bersifat parsial dan bisa dipulihkan bertahap.
 
@@ -165,15 +162,14 @@ Ini yang paling menentukan — lebih menentukan daripada pilihan engine atau pus
 | Aturan | Diterapkan di |
 |--------|---------------|
 | **Pengguna selalu mengirim pesan pertama.** satsy tidak pernah memulai percakapan ke nomor yang belum pernah menghubunginya | [F01](F01-onboarding-dan-kanal.md#48-penautan-whatsapp) |
-| **Tidak ada pesan massal.** Setiap pesan keluar adalah balasan atau pesan proaktif ke pengguna yang menyetujui | [F08](F08-asisten-proaktif.md) |
-| **Berhenti mengirim ke pengguna yang tidak aktif** | [F08](F08-asisten-proaktif.md#6-batasan-keras) |
+| **Tidak ada pesan massal.** Setiap pesan keluar adalah balasan, atau pengingat yang pengguna sendiri menjadwalkannya | Kebijakan produk |
+| **Berhenti mengirim ke pengguna yang tidak aktif** | **Belum ada yang menerapkannya** — lihat catatan di [bagian 4](#sinyal-yang-sebenarnya-memicu-pemblokiran) |
 | **Jeda acak antar pesan keluar** (1–4 detik) | Adapter WA |
 | **Kirim indikator mengetik sebelum balasan panjang** | Adapter WA — WAHA menyediakan endpoint presence |
-| **Hormati jam tenang** | [F08](F08-asisten-proaktif.md#6-batasan-keras) |
 | **Deteksi pemblokiran oleh pengguna dan berhenti segera** | Adapter WA |
 | **Tanpa broadcast, tanpa grup, tanpa pesan pemasaran** | Kebijakan produk |
 
-Batasan proaktif di [F08](F08-asisten-proaktif.md) bukan hanya soal pengalaman pengguna — ia juga yang menjaga nomor tetap hidup. Dua tujuan yang kebetulan sejalan.
+Aturan-aturan ini bukan hanya soal pengalaman pengguna — ia juga yang menjaga nomor tetap hidup. Dua tujuan yang kebetulan sejalan.
 
 ## 7. Integrasi teknis
 
@@ -198,7 +194,7 @@ Yang berpindah dari kode satsy ke WAHA:
 | Penyimpanan state sesi | Kode sendiri | WAHA + PostgreSQL |
 | Unduh media | Kode sendiri | WAHA |
 | Normalisasi ke `InboundMessage` | Kode sendiri | Tetap kode sendiri |
-| Kebijakan perilaku (jeda, batas, jam tenang) | Kode sendiri | **Tetap kode sendiri** |
+| Kebijakan perilaku (jeda, batas laju) | Kode sendiri | **Tetap kode sendiri** |
 
 Baris terakhir penting. WAHA tidak tahu apa-apa tentang aturan di bagian 6, dan tidak akan menghentikanmu melanggarnya.
 
@@ -287,17 +283,16 @@ Skenario: Penugasan berdasarkan anggaran pesan, bukan jumlah kepala
   Dan kalau tidak ada yang tersedia, penautan ditunda dengan pemberitahuan
 
 Skenario: Review malam disebar, tidak meledak serentak
-  Diberikan 50 pengguna pada satu nomor mengaktifkan evening review pukul 21:00
-  Ketika review dijadwalkan
-  Maka waktu kirim tiap pengguna digeser acak dalam rentang ±25 menit
-  Dan pergeseran itu tetap sama untuk pengguna yang sama tiap hari
+  Diberikan 50 pengguna pada satu nomor punya pengingat pukul 21:00
+  Ketika pengingat-pengingat itu jatuh tempo
+  Maka pesannya diantrekan dengan jeda acak 1–4 detik
   Dan tidak ada nomor yang melebihi 40 pesan keluar dalam satu jam
 
-Skenario: Proaktif diutamakan lewat Telegram
+Skenario: Pengingat diutamakan lewat Telegram
   Diberikan pengguna punya Telegram dan WhatsApp tertaut
   Dan primary_channel bernilai whatsapp
-  Ketika evening review dikirim
-  Maka review dikirim lewat Telegram
+  Ketika pengingat dikirim
+  Maka pengingat dikirim lewat Telegram
   Dan percakapan reaktif tetap berjalan di WhatsApp
 
 Skenario: Reply rate rendah menurunkan status nomor
@@ -328,7 +323,7 @@ Skenario: Pengingat pengguna WhatsApp-saja diantrekan selama gangguan
 
 Skenario: satsy tidak pernah memulai percakapan
   Diberikan nomor pengguna belum pernah mengirim pesan ke nomor pool manapun
-  Ketika ada pesan proaktif yang jatuh waktunya untuk pengguna itu
+  Ketika ada pengingat yang jatuh waktunya untuk pengguna itu
   Maka pesan dikirim lewat Telegram, bukan WhatsApp
 
 Skenario: Sesi bertahan saat kontainer WAHA di-restart
@@ -369,7 +364,6 @@ Lapisan abstraksi kanal ([02](../02-arsitektur-teknis.md#31-channel-gateway)) di
 | Aspek | WAHA (tidak resmi) | API resmi |
 |-------|--------------------|-----------|
 | Biaya per balasan | Rp0 | ~Rp396 (Rp356,65 + PPN 11%) setelah 1 Okt 2026 |
-| Biaya proaktif 2×/hari | Rp0 | ~Rp23.760/pengguna/bulan |
 | Biaya tetap | ~$19/bulan lisensi, untuk seluruh sistem | Biaya platform BSP |
 | Tombol interaktif | Terbatas — diturunkan jadi daftar bernomor | Native |
 | Risiko blokir | Tinggi | Rendah |
@@ -441,7 +435,7 @@ Pada rasio ~50 pengguna per nomor:
 | 1.000 | 20 | 2 | 22 | 11 |
 | 2.000 | 40 | 3 | 43 | 22 |
 
-Kalau aturan "proaktif lewat Telegram" diterapkan dan mayoritas pengguna menautkan kedua kanal, rasionya naik ke ~95 dan seluruh kolom di tabel ini turun hampir setengah.
+Kalau aturan "pengingat lewat Telegram" diterapkan dan mayoritas pengguna menautkan kedua kanal, seluruh kolom di tabel ini turun — berapa banyak, tergantung berapa besar rasio 50/nomor akhirnya dilonggarkan setelah ada data pemblokiran.
 
 **Batas 2 nomor per HP dipilih sengaja, meskipun secara teknis bisa lebih.** Menumpuk 4 nomor di satu HP mengubah HP itu jadi titik kegagalan yang menjatuhkan 800 pengguna sekaligus, dan pola beberapa akun bisnis di satu perangkat lebih menarik perhatian daripada dua.
 
@@ -455,9 +449,9 @@ Kalau aturan "proaktif lewat Telegram" diterapkan dan mayoritas pengguna menautk
 
 Untuk 1.000 pengguna WhatsApp (22 nomor, 11 HP): ~Rp7,7 juta sekali beli, diamortisasi 24 bulan = Rp321.000/bulan, ditambah ~Rp440.000/bulan masa aktif SIM. Totalnya **~Rp761/pengguna/bulan**.
 
-Biaya ini hampir linear terhadap jumlah pengguna — tidak banyak membaik dengan skala, karena tiap ~50 pengguna menuntut satu nomor lagi. [05](../05-unit-economics.md#5-biaya-lain-per-pengguna-pro-per-bulan) memakai **Rp750/pengguna/bulan**.
+Biaya ini hampir linear terhadap jumlah pengguna — tidak banyak membaik dengan skala, karena tiap ~50 pengguna menuntut satu nomor lagi. [05](../05-unit-economics.md#4-biaya-lain-per-pengguna-pro-per-bulan) memakai **Rp750/pengguna/bulan**.
 
-Menerapkan aturan "proaktif lewat Telegram" memangkas angka ini menjadi sekitar **Rp400/pengguna/bulan**.
+Angka ini turun begitu rasio 50/nomor dilonggarkan — model di bagian 1.2 sudah menunjukkan ruang sampai ~69 — tapi pelonggarannya menunggu data pemblokiran nyata, jadi Rp750 tetap yang dipakai.
 
 ### Lima cara pool ini mati, dan pencegahannya
 

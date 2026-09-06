@@ -25,7 +25,11 @@ import type { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
 import { AttachmentsRepository } from '../attachments/attachments.repository.js';
 import { ItemsRepository } from './items.repository.js';
 import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
-import { isValidRecurrence, nextOccurrence } from './recurrence.js';
+import {
+  firstOccurrence,
+  isValidRecurrence,
+  nextOccurrence,
+} from './recurrence.js';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 
 const DEFAULT_LIMIT = 50;
@@ -71,7 +75,12 @@ export class ItemsService {
       });
     }
     const recurrence = this.validateRecurrence(dto.recurrence);
-    const dueAt = this.resolveInitialDueAt(dto, recurrence);
+    const dueAt = this.resolveDueAt(
+      dto.dueAt ?? null,
+      recurrence,
+      dto.kind === 'reminder',
+      dto.recurrenceUntil ?? null,
+    );
 
     if (dto.kind === 'reminder') {
       await this.assertReminderQuota(user);
@@ -82,11 +91,9 @@ export class ItemsService {
       title: dto.title,
       body: dto.body ?? null,
       dueAt,
-      endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
+      endsAt: this.parseDate(dto.endsAt),
       recurrence,
-      recurrenceUntil: dto.recurrenceUntil
-        ? new Date(dto.recurrenceUntil)
-        : null,
+      recurrenceUntil: this.parseDate(dto.recurrenceUntil),
       priority: dto.priority ?? null,
       tags: dto.tags ?? [],
       targetContactId: dto.targetContactId ?? null,
@@ -131,7 +138,44 @@ export class ItemsService {
   }
 
   async update(userId: string, id: string, dto: UpdateItemDto): Promise<Item> {
-    const recurrence = this.validateRecurrence(dto.recurrence);
+    // Due date, rule and end date decide one thing between them, so a change
+    // to any of the three is re-resolved against the other two as they will
+    // stand after the update — otherwise switching "besok jam 9" to weekly
+    // would leave the reminder on whatever day it was written.
+    const touchesSchedule =
+      dto.dueAt !== undefined ||
+      dto.recurrence !== undefined ||
+      dto.recurrenceUntil !== undefined;
+    const current = touchesSchedule ? await this.findOne(userId, id) : null;
+    const recurrence =
+      dto.recurrence !== undefined
+        ? this.validateRecurrence(dto.recurrence)
+        : (current?.recurrence ?? null);
+    // A new schedule supersedes snoozing and is owed its own notification.
+    let reschedule = false;
+    let dueAt: Date | null | undefined;
+
+    if (current) {
+      const open = current.status === 'active' || current.status === 'snoozed';
+      dueAt = this.resolveDueAt(
+        dto.dueAt !== undefined ? dto.dueAt : current.dueAt,
+        recurrence,
+        // Only a time the caller chose, or one a rule will move anyway, has to
+        // land in the future: dropping the repetition from an overdue reminder
+        // must not turn into a demand to pick a new time first.
+        (dto.kind ?? current.kind) === 'reminder' &&
+          open &&
+          (dto.dueAt !== undefined || recurrence !== null),
+        dto.recurrenceUntil !== undefined
+          ? dto.recurrenceUntil
+          : current.recurrenceUntil,
+      );
+      reschedule =
+        (dto.kind ?? current.kind) === 'reminder' &&
+        open &&
+        (dto.dueAt !== undefined ||
+          (dueAt?.getTime() ?? null) !== (current.dueAt?.getTime() ?? null));
+    }
 
     await this.items.update(
       userId,
@@ -140,11 +184,13 @@ export class ItemsService {
         ...(dto.kind !== undefined && { kind: dto.kind }),
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.body !== undefined && { body: dto.body }),
-        ...(dto.dueAt !== undefined && { dueAt: new Date(dto.dueAt) }),
-        ...(dto.endsAt !== undefined && { endsAt: new Date(dto.endsAt) }),
+        ...(dueAt !== undefined && { dueAt }),
+        ...(dto.endsAt !== undefined && {
+          endsAt: this.parseDate(dto.endsAt),
+        }),
         ...(dto.recurrence !== undefined && { recurrence }),
         ...(dto.recurrenceUntil !== undefined && {
-          recurrenceUntil: new Date(dto.recurrenceUntil),
+          recurrenceUntil: this.parseDate(dto.recurrenceUntil),
         }),
         ...(dto.priority !== undefined && { priority: dto.priority }),
         ...(dto.tags !== undefined && { tags: dto.tags }),
@@ -152,6 +198,11 @@ export class ItemsService {
           targetContactId: dto.targetContactId,
         }),
         ...(dto.targetLabel !== undefined && { targetLabel: dto.targetLabel }),
+        ...(reschedule && {
+          status: 'active' as const,
+          snoozedUntil: null,
+          notifiedAt: null,
+        }),
         ...(dto.status !== undefined && { status: dto.status }),
       },
     );
@@ -216,7 +267,6 @@ export class ItemsService {
             dueAt: next,
             status: 'active',
             snoozedUntil: null,
-            nudgeCount: 0,
             notifiedAt: null,
           },
     );
@@ -341,7 +391,32 @@ export class ItemsService {
     return where;
   }
 
-  private validateRecurrence(recurrence: string | undefined): string | null {
+  /**
+   * Every date this service is handed, parsed in one place.
+   *
+   * The agent's tools call these methods directly rather than over HTTP, so
+   * `@IsDateString()` on the DTO never runs for them: a model that answers
+   * `recurrence_until: "none"` used to reach Postgres as `Invalid Date` and
+   * abort the whole turn's transaction. Refusing here turns that into a
+   * sentence the model can act on.
+   */
+  private parseDate(value: string | Date | null | undefined): Date | null {
+    if (!value) {
+      return null;
+    }
+
+    const date = value instanceof Date ? value : new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      throw new BadRequestException(API_ERRORS.invalidDate);
+    }
+
+    return date;
+  }
+
+  private validateRecurrence(
+    recurrence: string | null | undefined,
+  ): string | null {
     if (!recurrence) {
       return null;
     }
@@ -354,36 +429,44 @@ export class ItemsService {
   }
 
   /**
-   * F03 §7: a reminder for a moment that has already passed is refused, and a
-   * recurring one is moved to its next occurrence instead. Silently keeping a
-   * due date in the past would create a reminder that can never fire.
+   * The moment a schedule really starts, from the three fields that decide it.
+   *
+   * F03 §7, twice over. A reminder for a moment that has already passed is
+   * refused, because it could never fire — unless it repeats, in which case it
+   * moves to its next occurrence. And a repeating item starts on a date its
+   * rule actually produces: "tiap Senin jam 9" written on a Tuesday is next
+   * Monday. `dueAt` keeps the clock time either way, so only the date moves.
    */
-  private resolveInitialDueAt(
-    dto: CreateItemDto,
+  private resolveDueAt(
+    value: string | Date | null,
     recurrence: string | null,
+    mustBeFuture: boolean,
+    recurrenceUntil: string | Date | null,
     now = new Date(),
   ): Date | null {
-    if (!dto.dueAt) {
+    const dueAt = this.parseDate(value);
+
+    if (!dueAt) {
       return null;
     }
 
-    const dueAt = new Date(dto.dueAt);
+    if (!recurrence) {
+      if (mustBeFuture && dueAt <= now) {
+        throw new BadRequestException(API_ERRORS.reminderTimeAlreadyPassed);
+      }
 
-    if (dto.kind !== 'reminder' || dueAt > now) {
       return dueAt;
     }
 
-    if (!recurrence) {
-      throw new BadRequestException(API_ERRORS.dueTimeAlreadyPassed);
-    }
+    const from = mustBeFuture && dueAt <= now ? now : dueAt;
+    const first = firstOccurrence(recurrence, dueAt, from);
+    const until = this.parseDate(recurrenceUntil);
 
-    const next = nextOccurrence(recurrence, dueAt, now);
-
-    if (!next) {
+    if (!first || (until && first > until)) {
       throw new BadRequestException(API_ERRORS.recurrenceExhausted);
     }
 
-    return next;
+    return first;
   }
 
   private async assertReminderQuota(user: User): Promise<void> {

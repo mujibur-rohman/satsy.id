@@ -34,14 +34,13 @@ Di bawah UU No. 27 Tahun 2022, pemrosesan data pribadi memerlukan dasar yang sah
 | Mengirim pengingat yang diminta pengguna | Pelaksanaan perjanjian |
 | Menyimpan nama orang ketiga yang disebut pengguna (`target_label`) | Kepentingan sah — hanya nama apa adanya, disimpan atas perintah pengguna, tidak pernah dipakai menghubungi orang itu |
 | Menyimpan kontak orang ketiga beserta nomornya | Pelaksanaan perjanjian atas perintah pengguna. **satsy tidak pernah menghubungi orang ketiga**; nomor hanya dipakai membentuk tautan yang dikirim pengguna sendiri ([F03](features/F03-pengingat.md#45-pengingat-yang-melibatkan-orang-lain)) |
-| **Mengirim pesan proaktif yang tidak diminta** | **Persetujuan** — harus eksplisit, terpisah, dan bisa ditarik |
 | Memproses pesan anggota grup yang bukan pengguna | **Tindakan aktif orang itu sendiri.** satsy hanya memproses pesan yang memanggilnya (`@satsy`); obrolan lain tidak dibaca, tidak dikirim ke model, tidak disimpan. Pemberitahuan dikirim saat satsy bergabung ([F13](features/F13-grup-dan-paket-bareng.md#41-aturan-yang-menentukan-segalanya-satsy-hanya-mendengar-saat-dipanggil)) |
 | Menyimpan nama tampilan anggota grup non-pengguna | Kepentingan sah — hanya untuk menampilkan pembuat item. Tidak dibuatkan akun. |
 | Mengirim isi pesan ke penyedia LLM untuk diproses | Pelaksanaan perjanjian + pemberitahuan jelas tentang subprosesor |
 | Telemetri agregat untuk perbaikan produk | Kepentingan yang sah |
 | Membaca isi data pengguna untuk dukungan teknis | Persetujuan spesifik per kejadian |
 
-Poin ketiga adalah yang paling mudah dilanggar. Proaktivitas adalah fitur inti satsy, dan justru karena itu persetujuannya harus dikumpulkan secara eksplisit saat onboarding, bukan dianggap tersirat dari fakta pengguna mendaftar. Lihat [F01](features/F01-onboarding-dan-kanal.md).
+satsy tidak mengirim pesan yang tidak diminta, jadi tidak ada pemrosesan yang bersandar pada persetujuan di tabel ini. Setiap pesan keluar adalah balasan, atau pengingat yang pengguna sendiri yang menjadwalkannya. Kalau suatu saat satsy mulai menyapa duluan, barisnya harus kembali ke tabel ini lengkap dengan persetujuan yang eksplisit, terpisah, dan bisa ditarik — bukan dianggap tersirat dari fakta pengguna mendaftar.
 
 ## 4. Hak subjek data
 
@@ -53,7 +52,6 @@ UU PDP memberi hak yang harus bisa dilaksanakan, bukan sekadar disebut di kebija
 | Akses & salinan | Perintah `/dataku` di chat, atau tombol di dashboard → berkas JSON + ZIP lampiran | ≤ 3 hari kerja, otomatis |
 | Perbaikan | Diedit lewat chat atau dashboard | Segera |
 | Penghapusan | Perintah `/hapusakun` dengan konfirmasi dua langkah | ≤ 7 hari, termasuk objek S3 |
-| Penarikan persetujuan | `/proaktif off` menghentikan pesan tak diminta tanpa menghapus akun | Segera |
 | Keberatan atas keputusan otomatis | satsy tidak membuat keputusan berdampak hukum; klasifikasi capture selalu bisa dikoreksi | Segera |
 | Portabilitas | Ekspor berformat mesin, sama dengan hak akses | ≤ 3 hari kerja |
 
@@ -146,7 +144,6 @@ Poin terakhir terasa berlawanan dengan naluri pemasaran, tapi justru itu yang me
 - [ ] Kebutuhan Pejabat Pelindung Data Pribadi dinilai
 - [ ] Ekspor data otomatis berfungsi ujung ke ujung
 - [ ] Penghapusan akun otomatis berfungsi, termasuk objek S3
-- [ ] Alur persetujuan proaktif terpisah dan tercatat
 - [ ] `audit_log` terisi untuk semua peristiwa yang diwajibkan
 - [ ] Log diverifikasi tidak memuat isi pesan
 - [ ] Rencana penanganan insiden tertulis dan diujicobakan sekali

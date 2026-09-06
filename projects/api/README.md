@@ -277,13 +277,10 @@ required and the process refuses to start without them.
 
 ## Onboarding and channels
 
-Four calls, one per screen of F01 §4, so closing the tab loses at most one
+Three calls, one per screen of F01 §4, so closing the tab loses at most one
 answer. `GET /onboarding` reports `completedStep` and `nextStep`, which is how
 a returning user resumes rather than starting over.
 
-- **Proactive consent defaults to off**, in the column as well as in the code.
-  Onboarding writes the preferences row one screen at a time, so a default of
-  true would have let the survey screen answer the consent question.
 - **The trial writes no `subscriptions` row.** It lives entirely in
   `users.plan` and `users.plan_expires_at`; `trial_used_at` is what stops a
   second one, and the guard is in the `UPDATE` predicate, not in a prior read.
@@ -614,8 +611,9 @@ created while the scheduler is down. The database knows which reminders were
 never delivered, so that is what gets asked.
 
 Due reminders are safe to run on more than one scheduler instance — BullMQ
-hands each job to exactly one worker. The daily rituals of F08 are not, and
-will need a single instance or a leader election when they arrive.
+hands each job to exactly one worker. Anything that ever sweeps users on a
+schedule rather than reacting to one job would not be, and would need a single
+instance or a leader election.
 
 ## Memory
 

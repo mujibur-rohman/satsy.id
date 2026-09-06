@@ -1,4 +1,8 @@
-import { isValidRecurrence, nextOccurrence } from './recurrence.js';
+import {
+  firstOccurrence,
+  isValidRecurrence,
+  nextOccurrence,
+} from './recurrence.js';
 
 const at = (year: number, month: number, day: number, hour = 2): Date =>
   new Date(Date.UTC(year, month - 1, day, hour));
@@ -45,6 +49,45 @@ describe('recurrence', () => {
     );
 
     expect(next?.getUTCHours()).toBe(2);
+  });
+
+  /**
+   * The date someone writes and the date their rule produces are not the same
+   * date: "tiap Senin jam 9" typed on a Tuesday starts next Monday.
+   */
+  it('starts a weekly rule on the day the rule names, not the day it was written', () => {
+    const tuesday = at(2026, 9, 8);
+
+    expect(firstOccurrence('FREQ=WEEKLY;BYDAY=MO', tuesday)?.toISOString()).toBe(
+      at(2026, 9, 14).toISOString(),
+    );
+  });
+
+  it('starts a monthly rule on its own day of the month', () => {
+    const seventh = at(2026, 9, 7);
+
+    expect(
+      firstOccurrence('FREQ=MONTHLY;BYMONTHDAY=25', seventh)?.toISOString(),
+    ).toBe(at(2026, 9, 25).toISOString());
+  });
+
+  it('keeps a date the rule already agrees with', () => {
+    const monday = at(2026, 9, 7);
+
+    expect(firstOccurrence('FREQ=WEEKLY;BYDAY=MO', monday)?.toISOString()).toBe(
+      monday.toISOString(),
+    );
+    expect(firstOccurrence('FREQ=DAILY', monday)?.toISOString()).toBe(
+      monday.toISOString(),
+    );
+  });
+
+  /** The clock time comes from dtstart even when the search starts later. */
+  it('keeps the requested time of day when catching up from the past', () => {
+    const nineAm = at(2026, 9, 1, 2);
+    const first = firstOccurrence('FREQ=DAILY', nineAm, at(2026, 9, 6, 17));
+
+    expect(first?.toISOString()).toBe(at(2026, 9, 7, 2).toISOString());
   });
 
   it('returns null once a bounded rule is exhausted', () => {

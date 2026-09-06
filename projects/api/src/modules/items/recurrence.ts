@@ -42,3 +42,24 @@ export function nextOccurrence(
     return null;
   }
 }
+
+/**
+ * The occurrence a rule actually starts on.
+ *
+ * `dtstart` fixes the clock time the user asked for, `from` is the earliest
+ * moment allowed. The two differ whenever the date someone wrote is not a date
+ * their rule produces: "tiap Senin jam 9" typed on a Tuesday means next
+ * Monday, and storing the Tuesday would fire once on the wrong day before the
+ * rule took over (F03 §7).
+ */
+export function firstOccurrence(
+  rule: string,
+  dtstart: Date,
+  from: Date = dtstart,
+): Date | null {
+  try {
+    return rrulestr(rule, { dtstart }).after(from, true);
+  } catch {
+    return null;
+  }
+}

@@ -30,21 +30,27 @@ export class CreateItemDto {
   /** UTC. The user's timezone only matters when displaying and scheduling. */
   @IsOptional()
   @IsDateString()
-  dueAt?: string;
+  dueAt?: string | null;
 
   @IsOptional()
   @IsDateString()
-  endsAt?: string;
+  endsAt?: string | null;
 
-  /** RRULE (RFC 5545), e.g. `FREQ=MONTHLY;BYMONTHDAY=1`. */
+  /**
+   * RRULE (RFC 5545), e.g. `FREQ=DAILY`, `FREQ=WEEKLY;BYDAY=MO,TH`,
+   * `FREQ=MONTHLY;BYMONTHDAY=25`. `null` on an update drops the repetition and
+   * leaves a one-off behind — the only way the dashboard can turn "setiap
+   * hari" back into a single reminder.
+   */
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  recurrence?: string;
+  recurrence?: string | null;
 
+  /** The last day the rule may produce an occurrence. */
   @IsOptional()
   @IsDateString()
-  recurrenceUntil?: string;
+  recurrenceUntil?: string | null;
 
   /** 1 highest .. 4 lowest. F04 §4.1: inferred from the user's words, never asked. */
   @IsOptional()

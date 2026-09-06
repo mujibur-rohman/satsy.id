@@ -12,7 +12,6 @@ Alasan menerimanya: username bot Telegram bersifat publik, jadi siapa pun yang m
 
 Dua hal yang dulu jadi masalah kini selesai gratis di web: **zona waktu** terbaca langsung dari browser, dan **identitas** datang dari Google. Keduanya tidak perlu ditanyakan.
 
-Yang tersisa sebagai kewajiban hukum: persetujuan eksplisit untuk pesan proaktif ([06](../06-privasi-keamanan-pdp.md#3-dasar-pemrosesan)).
 
 ## 2. User story
 
@@ -26,7 +25,7 @@ Yang tersisa sebagai kewajiban hukum: persetujuan eksplisit untuk pesan proaktif
 
 ## 3. Cakupan
 
-**Termasuk:** pendaftaran Google OAuth, survei onboarding, pemilihan paket, trial 7 hari, deteksi zona waktu otomatis, persetujuan proaktif, pemilihan kanal, penautan Telegram lewat deep link, penautan WhatsApp dari onboarding/web/Telegram, gerbang `/start` untuk akun tak dikenal, pemulihan akun.
+**Termasuk:** pendaftaran Google OAuth, survei onboarding, pemilihan paket, trial 7 hari, deteksi zona waktu otomatis, pemilihan kanal, penautan Telegram lewat deep link, penautan WhatsApp dari onboarding/web/Telegram, gerbang `/start` untuk akun tak dikenal, pemulihan akun.
 
 **Tidak termasuk:** login email/password, login sosial selain Google, onboarding penuh di dalam chat, pembuatan akun dari Telegram.
 
@@ -64,7 +63,7 @@ Sehari-hari kamu ngapain?
                                       [ Lewati ]  [ Lanjut ]
 ```
 
-Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](F09-persona-dan-preferensi.md) untuk menyetel persona awal dan [F08](F08-asisten-proaktif.md) untuk menentukan nada serta isi pesan proaktif — seorang freelance yang memakai satsy untuk kerjaan mendapat pesan yang berbeda dari mahasiswa yang memakainya untuk urusan pribadi.
+Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](F09-persona-dan-preferensi.md) untuk menyetel persona awal — seorang freelance yang memakai satsy untuk kerjaan mendapat nada yang berbeda dari mahasiswa yang memakainya untuk urusan pribadi.
 
 **Aturan yang tidak boleh dilanggar: kalau jawabannya tidak dipakai, pertanyaannya dihapus.** Survei onboarding yang jawabannya mengendap di database adalah gesekan tanpa imbalan, dan itu persis jenis kerugian yang bagian 1 peringatkan.
 
@@ -78,7 +77,7 @@ Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](
 │ • Telegram saja         │   │ • Telegram + WhatsApp   │
 │ • 20 capture/bulan      │   │ • Capture tanpa batas   │
 │ • 10 pengingat aktif    │   │ • Pengingat tanpa batas │
-│                         │   │ • Proaktif penuh        │
+│                         │   │ • Voice note 1 jam/bln  │
 │ • Memori 30 hari        │   │ • Memori permanen       │
 │ • Tanpa lampiran        │   │ • Lampiran 2 GB         │
 │                         │   │                         │
@@ -98,25 +97,7 @@ Karena tidak ada pembayaran di depan, trial harus dijaga dari penyalahgunaan:
 - **Batas pemakaian selama trial: 150 giliran AI.** Pemakaian normal 7 hari ada di ~90 giliran ([05](../05-unit-economics.md#3-biaya-ai-percakapan-per-bulan)), jadi batas ini longgar untuk pengguna asli dan mengikat untuk yang menyalahgunakan. Biaya satu trial penuh ~Rp3.500.
 - **WhatsApp aktif selama trial.** Menahannya menghapus alasan utama orang mencoba Pro.
 
-### 4.4 Persetujuan proaktif
-
-Layar terakhir sebelum masuk produk:
-
-```
-Ini yang bikin satsy beda dari aplikasi catatan biasa.
-
-Aku boleh mengingatkan tagihan yang mendekati jatuh tempo dan tugas
-yang kelamaan nggak gerak. Review malam tersedia kalau diaktifkan.
-Hanya saat relevan, di luar jam tenang. Bisa dimatikan kapan aja.
-
-[ Boleh, nyalakan ]        [ Nanti aja ]
-```
-
-Default **mati**. Persetujuan harus tindakan aktif, bukan kotak tercentang yang dilewati — lihat [06](../06-privasi-keamanan-pdp.md#3-dasar-pemrosesan).
-
-Kalau pengguna memilih "Nanti aja", tawaran diulang **satu kali** di dalam chat setelah 5 capture, lalu tidak pernah lagi. Merengek adalah cara tercepat merusak kepercayaan yang baru dibangun.
-
-**Risiko yang diwariskan rancangan ini:** versi sebelumnya menawarkan persetujuan setelah pengguna merasakan nilai, dan menargetkan penerimaan ≥60%. Meminta izin sebelum pengguna pernah melihat satu pun pesan proaktif kemungkinan besar menurunkan angka itu. Metrik di bagian 8 diturunkan targetnya, dan kalau realisasinya jatuh jauh, memindahkan layar ini ke dalam chat setelah capture kedua adalah perbaikan pertama yang harus dicoba.
+*4.4 — persetujuan pesan proaktif — dihapus bersama fiturnya. Nomor setelahnya sengaja tidak digeser: belasan komentar di kode merujuk `F01 §4.x`, dan menggesernya menukar satu celah kecil di sini dengan belasan rujukan yang menunjuk bagian yang salah.*
 
 ### 4.5 Pemilihan kanal
 
@@ -227,7 +208,7 @@ Saat itu terjadi, pengguna WhatsApp-saja diberi tahu lewat **email dan dashboard
 
 Alasan bukan "hubungi dari nomor lain": satu nomor pool melayani ~150 pengguna, jadi menghubungi mereka dari nomor pengganti berarti nomor itu mengirim pesan pertama ke ~150 nomor asing sekaligus — persis pola yang memicu blokir. Pemulihan seperti itu membakar nomor berikutnya dan berpotensi berantai ke seluruh pool. Aturan "pengguna selalu mengirim duluan" tetap berlaku bahkan saat pemulihan; email yang membawa pengguna kembali, bukan nomor yang mengejar pengguna.
 
-Catatan ekonomi yang tetap berlaku: pengguna yang juga menautkan Telegram lebih murah dilayani, karena memindahkan pesan proaktif ke sana menurunkan biaya HP & SIM dari Rp750 ke ~Rp400 per pengguna ([05](../05-unit-economics.md#5-biaya-lain-per-pengguna-pro-per-bulan)). Itu alasan menyarankan dua kanal di layar pemilihan — sebagai saran, bukan syarat.
+Catatan ekonomi yang tetap berlaku: pengguna yang juga menautkan Telegram lebih murah dilayani, karena setiap pesan yang lewat sana adalah pesan yang tidak membebani nomor WhatsApp pool ([05](../05-unit-economics.md#4-biaya-lain-per-pengguna-pro-per-bulan)). Itu alasan menyarankan dua kanal di layar pemilihan — sebagai saran, bukan syarat.
 
 ### 4.9 Pemulihan akun
 
@@ -279,18 +260,6 @@ Skenario: Trial berakhir tanpa pembayaran
   Maka akun turun ke paket gratis
   Dan kanal WhatsApp dinonaktifkan
   Dan tidak ada data yang dihapus
-
-Skenario: Persetujuan proaktif eksplisit dan tercatat
-  Diberikan pengguna berada di layar persetujuan proaktif
-  Ketika dia menekan "Boleh, nyalakan"
-  Maka user_preferences.proactive_enabled bernilai true
-  Dan audit_log berisi entri consent_change dengan waktu dan isi persetujuan
-
-Skenario: Penolakan proaktif dihormati
-  Diberikan pengguna menekan "Nanti aja" saat onboarding
-  Ketika pengguna mencapai 5 capture
-  Maka tawaran diulang tepat satu kali di dalam chat
-  Dan setelah penolakan kedua, tawaran tidak pernah muncul lagi secara otomatis
 
 Skenario: Pengguna trial bisa memilih dua kanal sekaligus
   Diberikan pengguna yang memilih trial berada di layar pemilihan kanal
@@ -434,11 +403,10 @@ Keduanya nullable — survei bisa dilewati.
 | Onboarding selesai → minimal satu kanal tertaut | ≥ 85% |
 | Pengguna trial menautkan dua kanal | ≥ 50% |
 | Waktu kanal pertama tertaut → capture pertama berhasil | p50 < 60 detik |
-| Persetujuan proaktif diterima saat onboarding | ≥ 45% |
 | Trial → berbayar | ≥ 25% |
 | Keberhasilan penautan WhatsApp | ≥ 90% dari yang memulai |
 
-Dua target sengaja diturunkan dari versi sebelumnya. **Persetujuan proaktif** turun dari 60% ke 45% karena sekarang diminta sebelum pengguna melihat manfaatnya. **Corong sampai capture pertama** kini terpecah jadi beberapa langkah, jadi angka tunggal "60 detik sejak `/start`" tidak lagi mengukur hal yang sama — yang diukur sekarang adalah tiap sambungan corong, karena di situlah kebocoran akan terlihat.
+**Corong sampai capture pertama** kini terpecah jadi beberapa langkah, jadi angka tunggal "60 detik sejak `/start`" tidak lagi mengukur hal yang sama — yang diukur sekarang adalah tiap sambungan corong, karena di situlah kebocoran akan terlihat.
 
 ## 9. Ketergantungan
 

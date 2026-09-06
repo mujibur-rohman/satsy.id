@@ -101,7 +101,7 @@ Ini bukan optimasi belakangan — struktur prompt harus dirancang di sekitarnya 
 │ pengguna di sini.                          │
 ├─ input[1] role: "developer" ──────────────┤
 │ Profil pengguna: nama, zona waktu, paket,  │  PER-SESI
-│ persona, jam tenang.                       │
+│ persona.                                   │
 │              ← cache breakpoint eksplisit  │
 ├─ input[2..n-1] ───────────────────────────┤
 │ Riwayat percakapan.                        │  BERTAMBAH
@@ -194,8 +194,8 @@ Tool didefinisikan dengan `type: "function"` dan `strict: true` sebagai field to
 | `search_items` | Cari item dengan filter | Untuk "tugas apa aja minggu ini" |
 | `search_memory` | Pencarian hybrid ke memori & dokumen | Lihat [F06](features/F06-memori-dan-pencarian.md) |
 | `save_memory` | Simpan fakta atau preferensi | Dipanggil saat pengguna menyatakan sesuatu yang tahan lama |
-| `get_agenda` | Ambil agenda rentang waktu | Dipakai review malam dan pertanyaan "hari ini ada apa" |
-| `update_preferences` | Ubah persona, jam review malam, intensitas proaktif | |
+| `get_agenda` | Ambil agenda rentang waktu | Menjawab "hari ini ada apa" |
+| `update_preferences` | Ubah persona | |
 
 Contoh definisi:
 

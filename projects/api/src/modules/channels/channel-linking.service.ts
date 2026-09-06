@@ -165,7 +165,7 @@ export class ChannelLinkingService {
       );
 
       // F01 §4.8: a WhatsApp-only account is legitimate, so the first channel
-      // linked becomes the one proactive messages go out on.
+      // linked becomes the one satsy's own messages go out on.
       await manager.query(
         `UPDATE users
             SET primary_channel = $2

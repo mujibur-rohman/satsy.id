@@ -10,7 +10,7 @@ satsy sudah hidup di aplikasi chat yang mereka buka. Masuk ke grup adalah perlua
 
 Dua hal yang membuat ini tidak sesederhana kelihatannya:
 
-**Biaya tidak bisa dibagi.** Berbeda dari SaaS pada umumnya di mana pengguna tambahan nyaris gratis, di sini setiap giliran AI berbiaya penuh. Tiga pengguna berbiaya ~Rp48.000/bulan apa pun harga paketnya ([05](../05-unit-economics.md#11-paket-bareng)). Ruang diskon karena itu sempit, dan paket ini dijual sebagai **satu tagihan dan ruang bersama**, bukan sebagai paket hemat.
+**Biaya tidak bisa dibagi.** Berbeda dari SaaS pada umumnya di mana pengguna tambahan nyaris gratis, di sini setiap giliran AI berbiaya penuh. Tiga pengguna berbiaya ~Rp48.000/bulan apa pun harga paketnya ([05](../05-unit-economics.md#10-paket-bareng)). Ruang diskon karena itu sempit, dan paket ini dijual sebagai **satu tagihan dan ruang bersama**, bukan sebagai paket hemat.
 
 **Grup berisi orang yang tidak pernah menyetujui apa pun.** Grup 12 orang dengan 3 pelanggan berarti 9 orang yang datanya akan lewat sistem kita. Ini yang paling menentukan bentuk desainnya.
 
@@ -28,7 +28,7 @@ Dua hal yang membuat ini tidak sesederhana kelihatannya:
 
 **Termasuk:** satsy sebagai anggota grup Telegram, paket Bareng untuk maksimum 3 pengguna, item milik grup, kuota grup, pemberitahuan transparansi saat bergabung, layanan untuk anggota grup non-pelanggan.
 
-**Tidak termasuk:** grup WhatsApp (lihat §4.7), pesan proaktif ke dalam grup, lebih dari 3 pelanggan per paket, hierarki peran di luar pemilik dan anggota, grup di dalam grup.
+**Tidak termasuk:** grup WhatsApp (lihat §4.7), lebih dari 3 pelanggan per paket, hierarki peran di luar pemilik dan anggota, grup di dalam grup.
 
 ## 4. Perilaku
 
@@ -83,7 +83,7 @@ Item pribadi tetap terpisah sepenuhnya. Tidak ada yang bocor dari chat pribadi k
 
 | Batas | Nilai | Alasan |
 |-------|-------|--------|
-| Giliran AI grup | 150/bulan | Di atas itu margin paket turun di bawah 28% ([05](../05-unit-economics.md#11-paket-bareng)) |
+| Giliran AI grup | 150/bulan | Di atas itu margin paket turun di bawah 28% ([05](../05-unit-economics.md#10-paket-bareng)) |
 | Giliran per anggota non-pelanggan | 5/hari | Mencegah satu orang iseng menguras kuota grup |
 | Grup per paket | 3 | Pemilik boleh memasang satsy di beberapa grup |
 | Pelanggan per paket | 3 | Termasuk pemilik |
@@ -107,7 +107,7 @@ Rp26.333 per orang — hemat 9% dari harga satuan. **Diskon yang tipis itu disen
 
 Pemilik paket yang membayar dan mengundang. Undangan lewat tautan, anggota tetap masuk lewat akun Google masing-masing ([F01](F01-onboarding-dan-kanal.md#41-pendaftaran-web)); tidak ada akun bersama dan tidak ada kredensial yang dibagi.
 
-Paket tahunan mengikuti pola diskon Pro (28%) di **Rp679.000/tahun**, tapi angka itu **belum diuji terhadap margin** dan ditandai di [05](../05-unit-economics.md#12-yang-harus-diverifikasi-untuk-paket-bareng).
+Paket tahunan mengikuti pola diskon Pro (28%) di **Rp679.000/tahun**, tapi angka itu **belum diuji terhadap margin** dan ditandai di [05](../05-unit-economics.md#11-yang-harus-diverifikasi-untuk-paket-bareng).
 
 ### 4.7 Grup WhatsApp — belum
 

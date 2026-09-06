@@ -14,12 +14,7 @@ export const USER_PLANS = ['free', 'trial', 'pro'] as const;
 export type UserPlan = (typeof USER_PLANS)[number];
 
 /** The onboarding screens of F01 §4, in order. */
-export const ONBOARDING_STEPS = [
-  'survey',
-  'plan',
-  'proactive',
-  'channels',
-] as const;
+export const ONBOARDING_STEPS = ['survey', 'plan', 'channels'] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /**

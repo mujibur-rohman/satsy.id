@@ -46,7 +46,7 @@ Lima aturan yang dipakai untuk memutuskan saat ada perdebatan fitur.
 1. **Satsy yang mulai duluan.** Kalau sebuah fitur hanya bekerja ketika pengguna ingat untuk memakainya, fitur itu belum selesai.
 2. **Nol format.** Pengguna tidak pernah diminta memilih kategori, mengisi form, atau menghafal perintah. Kalau AI-nya tidak yakin, ia menebak lalu menawarkan koreksi satu ketuk — bukan bertanya lebih dulu.
 3. **Satu pesan, satu hasil.** Setiap balasan harus menyelesaikan sesuatu. Tidak ada balasan "baik, mau saya buatkan pengingat?" untuk pesan yang sudah jelas berisi pengingat.
-4. **Diam itu fitur.** Notifikasi proaktif yang tidak berguna lebih merusak daripada tidak ada notifikasi. Setiap pesan keluar harus lolos ambang kegunaan, dan pengguna bisa mengecilkan volume kapan saja.
+4. **Diam itu fitur.** Pesan yang tidak berguna lebih merusak daripada tidak ada pesan. Setiap pesan keluar harus punya alasan yang pengguna sendiri yang membuatnya, dan pengguna bisa mengecilkan volume kapan saja.
 5. **Data pengguna adalah titipan.** Tidak ada pelatihan model dengan data pengguna. Tidak ada pembacaan manual tanpa izin eksplisit. Ekspor dan hapus selalu tersedia.
 
 ## 6. Keputusan yang sudah dikunci
@@ -54,8 +54,8 @@ Lima aturan yang dipakai untuk memutuskan saat ada perdebatan fitur.
 | Keputusan | Pilihan | Alasan |
 |-----------|---------|--------|
 | Posisi kompetitif | Head-on melawan Memoris | Mereka masih sangat awal, produknya reaktif, struktur biayanya akan tertekan Oktober 2026 |
-| Wedge produk | Proaktif (jiwa) + Smart Capture (pintu masuk) | Menyerang churn dan aktivasi — dua metrik yang membunuh kategori ini |
-| Kanal | Telegram (Bot API resmi) + WhatsApp non-resmi lewat [WAHA](https://waha.devlike.pro/) Plus | Biaya pesan Rp0 di kedua kanal; proaktivitas jadi mungkin secara ekonomi |
+| Wedge produk | Smart Capture (pintu masuk) | Menyerang aktivasi. **Separuhnya lowong:** wedge ini dulu berpasangan dengan asisten proaktif sebagai jawaban atas churn, dan sejak fitur itu dibatalkan belum ada penggantinya |
+| Kanal | Telegram (Bot API resmi) + WhatsApp non-resmi lewat [WAHA](https://waha.devlike.pro/) Plus | Biaya pesan Rp0 di kedua kanal. Lewat API resmi, pengingat saja sudah melampaui harga langganan ([05](05-unit-economics.md#8-pembanding-kalau-memakai-whatsapp-api-resmi)) |
 | Pengguna sasaran | Individu produktif, personal murni | Cakupan MVP terkecil, retensi paling bisa diukur |
 | Fitur tim | Tidak dibangun di fase 1 | Menambah kompleksitas tanpa memperdalam nilai untuk mayoritas pengguna |
 | Bahasa | Indonesia lebih dulu, campur kode Inggris didukung | Pasar sasaran |
@@ -71,9 +71,8 @@ Lima aturan yang dipakai untuk memutuskan saat ada perdebatan fitur.
 | [F01](features/F01-onboarding-dan-kanal.md) | Onboarding & Penautan Kanal | Tanpa ini tidak ada produk |
 | [F02](features/F02-smart-capture.md) | Smart Capture | Ini pintu masuknya. Nilai inti harus terasa di 60 detik pertama |
 | [F03](features/F03-pengingat.md) | Pengingat | Pekerjaan utama yang paling sering |
-| [F04](features/F04-tugas.md) | Tugas | Pasangan pengingat; bahan untuk nudge proaktif |
+| [F04](features/F04-tugas.md) | Tugas | Pasangan pengingat |
 | [F06](features/F06-memori-dan-pencarian.md) | Memori & Pencarian | Yang membuat capture punya nilai jangka panjang |
-| [F08](features/F08-asisten-proaktif.md) | Asisten Proaktif | Ini jiwa produknya. Bukan fitur fase 2 |
 | [F11](features/F11-langganan-dan-pembayaran.md) | Langganan & Pembayaran | Uji kemauan bayar sedini mungkin |
 | [F12](features/F12-ketahanan-kanal-whatsapp.md) | Kanal WhatsApp (WAHA) & Ketahanannya | Konsekuensi wajib dari keputusan kanal tidak resmi |
 
@@ -103,12 +102,11 @@ Karena kapasitas tim belum ditentukan, roadmap ini dinyatakan dalam urutan dan k
 |------|-----|---------------|----------------|
 | **0. Fondasi** | Skema database, lapisan abstraksi kanal, adapter Telegram, agent loop dasar, satu tool (buat pengingat) | 1–2 minggu | Bisa bilang "ingetin besok jam 9 meeting" di Telegram dan notifikasinya datang |
 | **1a. Inti** | F02 Smart Capture penuh, F03, F04, F06 | 3–4 minggu | 10 penguji internal memakai setiap hari selama seminggu tanpa dibimbing |
-| **1b. Jiwa** | F08 Asisten Proaktif | 1–2 minggu | Nudge relevan memicu tindakan, dan penguji tidak mematikannya |
-| **1c. Kanal & uang** | F01 penuh, F12, F11 | 2–3 minggu | Orang asing bisa daftar, tautkan WhatsApp, dan membayar tanpa bantuan |
-| **1d. Beta tertutup** | 50–100 pengguna undangan, tanpa fitur baru | 3–4 minggu | D7 retention ≥ 40%, ada minimal 10 pembayar |
-| **2. Kelengkapan** | F05, F07, F09, F10 | 4–6 minggu | Setara fitur Memoris, dengan proaktivitas sebagai pembeda |
+| **1b. Kanal & uang** | F01 penuh, F12, F11 | 2–3 minggu | Orang asing bisa daftar, tautkan WhatsApp, dan membayar tanpa bantuan |
+| **1c. Beta tertutup** | 50–100 pengguna undangan, tanpa fitur baru | 3–4 minggu | D7 retention ≥ 40%, ada minimal 10 pembayar |
+| **2. Kelengkapan** | F05, F07, F09, F10 | 4–6 minggu | Setara fitur Memoris |
 
-Gerbang paling penting adalah **1d**. Kalau D7 retention di bawah 25%, hipotesis proaktivitas salah dan strateginya harus diperiksa ulang sebelum menambah fitur apa pun.
+Gerbang paling penting adalah **1c**. Kalau D7 retention di bawah 25%, yang gugur adalah hipotesis bahwa capture dan pengingat saja cukup menahan orang — dan itu harus diperiksa ulang sebelum menambah fitur apa pun.
 
 ## 9. Monetisasi
 
@@ -118,7 +116,7 @@ Ringkasannya di sini; perhitungan lengkap ada di [05-unit-economics.md](05-unit-
 |-------|-------|-----|
 | **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, memori 30 hari, tanpa lampiran |
 | **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro, tanpa pembayaran di muka. Sekali per akun Google, batas 150 giliran AI. Tidak berlanjut otomatis — QRIS tidak bisa menagih sendiri. |
-| **Pro** | **Rp29.000/bln** atau **Rp249.000/thn** | Telegram + WhatsApp. Capture wajar tanpa batas, pengingat tanpa batas, proaktif penuh, memori permanen, lampiran 2 GB |
+| **Pro** | **Rp29.000/bln** atau **Rp249.000/thn** | Telegram + WhatsApp. Capture wajar tanpa batas, pengingat tanpa batas, voice note 1 jam/bulan, memori permanen, lampiran 2 GB |
 | **Bareng** | **Rp79.000/bln** | Seluruh isi Pro untuk 3 pengguna + satsy di maksimum 3 grup Telegram. Rp26.333/orang. Dijual sebagai satu tagihan dan ruang bersama, bukan paket hemat — biaya AI melekat per kepala ([F13](features/F13-grup-dan-paket-bareng.md)) |
 | **Pro Tahunan promo peluncuran** | **Rp149.000/thn** untuk 500 pengguna pertama, harga dikunci selamanya | Alat akuisisi awal |
 
@@ -129,7 +127,9 @@ Batas wajar pakai Pro: 400 giliran AI per bulan (~13/hari). Di atas itu satsy te
 ## 10. Metrik keberhasilan
 
 ### Metrik bintang utara
-**Pengguna aktif harian yang membalas pesan proaktif.** Bukan sekadar DAU — DAU bisa dipalsukan oleh notifikasi. Yang diukur adalah apakah sapaan satsy benar-benar memicu tindakan.
+**Belum ditetapkan ulang.** Metrik sebelumnya — pengguna aktif harian yang membalas pesan proaktif — ikut gugur bersama fiturnya, dan penggantinya adalah keputusan produk, bukan sesuatu yang bisa disimpulkan dari kode.
+
+Kandidat yang paling dekat semangatnya: **pengguna aktif harian yang menindaklanjuti pengingatnya** — selesai, ditunda, atau dijawab dalam sejam. Sama-sama mengukur tindakan, bukan sekadar kehadiran, dan sama-sama tidak bisa dipalsukan oleh notifikasi. Perlu dikonfirmasi sebelum dipakai.
 
 ### Metrik aktivasi
 | Metrik | Target | Kenapa |
@@ -145,12 +145,6 @@ Batas wajar pakai Pro: 400 giliran AI per bulan (~13/hari). Di atas itu satsy te
 | D7 retention | ≥ 40% | 23% (77% hilang di hari 3) |
 | D30 retention | ≥ 25% | — |
 | Retensi tahunan berbayar | ≥ 35% | 21,1% untuk aplikasi AI |
-
-### Metrik proaktif (paling penting untuk hipotesis inti)
-| Metrik | Target |
-|--------|--------|
-| Pengguna yang mematikan proaktif | ≤ 10% |
-| Nudge yang menghasilkan tindakan | ≥ 15% |
 
 ### Metrik bisnis
 | Metrik | Target fase 1d |

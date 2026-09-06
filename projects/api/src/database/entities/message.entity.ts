@@ -16,7 +16,12 @@ export type MessageDirection = (typeof MESSAGE_DIRECTIONS)[number];
 export const MESSAGE_ROLES = ['user', 'assistant', 'system'] as const;
 export type MessageRole = (typeof MESSAGE_ROLES)[number];
 
-export const PROACTIVE_KINDS = ['evening_review', 'nudge', 'due'] as const;
+/**
+ * Why satsy started a conversation. `due` is the only reason left now that the
+ * proactive assistant is gone, and the column stays because "did we already
+ * message them about this?" is still a question the delivery side asks.
+ */
+export const PROACTIVE_KINDS = ['due'] as const;
 export type ProactiveKind = (typeof PROACTIVE_KINDS)[number];
 
 /**
@@ -61,7 +66,7 @@ export class Message {
   @Column({ type: 'jsonb', nullable: true })
   mediaRefs: unknown | null;
 
-  /** Only set on proactive outbound messages. */
+  /** Only set on messages satsy sent on its own initiative. */
   @Column({ type: 'text', nullable: true })
   proactiveKind: ProactiveKind | null;
 

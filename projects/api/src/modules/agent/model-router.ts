@@ -18,16 +18,23 @@ const SHORT_MESSAGE_CHARS = 180;
  * CRUD, and a whole extra request to find that out costs more than the
  * occasional misroute.
  *
+ * With one exception, learned the hard way: "jam 9" answering "jam berapa?" is
+ * the shortest message there is, and also the turn that has to reconstruct the
+ * whole request from history and then act on it. The cheap model reads that as
+ * a conversation already finished and replies "sudah saya buat" without
+ * calling anything. An answer to a question is work, not chatter.
+ *
  * Note that routing has a cost of its own — prompt caches are per model, so
  * every switch writes a second cache entry (§1).
  */
 export function routeFor(
   text: string,
   config: AgentConfig,
-  options: { hasMedia?: boolean } = {},
+  options: { hasMedia?: boolean; answersQuestion?: boolean } = {},
 ): Route {
   const looksSimple =
     !options.hasMedia &&
+    !options.answersQuestion &&
     text.length <= SHORT_MESSAGE_CHARS &&
     !text.includes('?');
 

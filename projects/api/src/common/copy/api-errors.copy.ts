@@ -16,7 +16,8 @@ export const API_ERRORS = {
   snoozeIntoThePast: 'Waktu tundanya harus di masa depan.',
   bulkPriorityMissing: 'Aksi ubah prioritas butuh nilai prioritasnya.',
   invalidRecurrence: 'Aturan pengulangannya nggak kebaca.',
-  dueTimeAlreadyPassed: 'Waktunya sudah lewat.',
+  reminderTimeAlreadyPassed: 'Pilih waktu pengingat yang belum lewat.',
+  invalidDate: 'Format waktunya nggak kebaca.',
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',
   freeReminderLimit: (limit: number): string =>
     `Paket gratis cuma bisa ${limit} pengingat aktif. Selesaikan satu dulu, atau mulai trial 7 hari.`,

@@ -157,17 +157,15 @@ Inti sistem. Detail penuh di [04-desain-ai-agent.md](04-desain-ai-agent.md). Rin
 
 ### 3.4 Scheduler Worker
 
-Yang membuat satsy proaktif. Tiga jenis pekerjaan:
+Yang mengirim pesan satsy sendiri. Satu jenis pekerjaan:
 
 | Jenis | Pemicu | Sifat |
 |-------|--------|-------|
 | **Pengingat jatuh tempo** | Waktu spesifik per item | Presisi menit. Dijadwalkan saat item dibuat. |
-| **Ritual harian** | Cron per zona waktu pengguna | Evening review opsional. Dijadwalkan ulang tiap hari. |
-| **Nudge kontekstual** | Evaluasi berkala | Tugas mandek, jatuh tempo mendekat, pola terdeteksi. Harus lolos ambang kegunaan sebelum dikirim. |
 
 Presisi pengingat dijaga dengan BullMQ delayed job, bukan polling tabel tiap menit. Polling menit adalah cara paling umum fitur ini rusak diam-diam saat jumlah pengguna naik.
 
-**Zona waktu adalah sumber bug utama di sini.** Indonesia punya tiga (WIB/WITA/WIT), dan pengguna bepergian. Semua timestamp disimpan UTC; semua penjadwalan ritual dihitung dari `users.timezone` (IANA, misal `Asia/Jakarta`). Perubahan zona waktu menjadwalkan ulang semua ritual pengguna itu.
+**Zona waktu adalah sumber bug utama di sini.** Indonesia punya tiga (WIB/WITA/WIT), dan pengguna bepergian. Semua timestamp disimpan UTC; semua penjadwalan dihitung dari `users.timezone` (IANA, misal `Asia/Jakarta`). Perubahan zona waktu menjadwalkan ulang semua pengingat pengguna itu.
 
 ### 3.5 REST API
 
@@ -204,7 +202,7 @@ serverless: tidak ada state berumur panjang di sini. Detail di [F10](features/F1
 | Web | Next.js 15 App Router | Landing dan dashboard; klien REST API, tanpa akses database |
 | Database | PostgreSQL 16 + pgvector | Relasional dan pencarian vektor tanpa layanan kedua |
 | Antrean & penjadwalan | BullMQ di atas Redis | Delayed job, retry, dead-letter queue — sudah matang |
-| Penyimpanan objek | AWS S3 | **Diputuskan** — akun AWS sudah ada, jadi tidak menambah vendor baru. Biaya egress-nya nyata, tidak seperti R2; lihat catatan penyimpanan di [05](05-unit-economics.md#3-biaya-per-pengguna-per-bulan). Kode berbicara S3, jadi pindah ke R2 atau MinIO cuma ganti endpoint |
+| Penyimpanan objek | AWS S3 | **Diputuskan** — akun AWS sudah ada, jadi tidak menambah vendor baru. Biaya egress-nya nyata, tidak seperti R2; lihat catatan penyimpanan di [05](05-unit-economics.md#3-biaya-ai-percakapan-per-bulan). Kode berbicara S3, jadi pindah ke R2 atau MinIO cuma ganti endpoint |
 | LLM | OpenAI (`gpt-4o-mini` / `gpt-5.6-sol`) | Lihat [04](04-desain-ai-agent.md) dan [05](05-unit-economics.md) |
 | STT | Whisper (self-host atau Groq) | Kualitas bahasa Indonesia |
 | Embedding | Model multilingual dengan dukungan bahasa Indonesia kuat | Wajib diuji dengan kalimat campur kode |
@@ -234,16 +232,14 @@ Pengguna kirim voice note di WhatsApp
 
 Target latensi ujung ke ujung: **< 4 detik untuk teks, < 8 detik untuk voice note.** Di atas itu terasa rusak. Kalau Ingest melebihi 3 detik, kirim tanda "sedang mengetik" lebih dulu.
 
-### 5.2 Pesan proaktif keluar
+### 5.2 Pengingat keluar
 
 ```
-Scheduler Worker bangun untuk zona waktu tertentu
-  → ambil pengguna yang jadwal evening review-nya jatuh sekarang
-  → untuk tiap pengguna: kumpulkan agenda hari ini, jatuh tempo, tugas mandek
-  → kalau tidak lolos ambang kegunaan → lewati, catat alasannya
-  → susun review (satu panggilan LLM, atau template kalau isinya sederhana)
+Delayed job jatuh tempo untuk satu item
+  → baca ulang itemnya; kalau sudah selesai, ditunda, atau dihapus → berhenti
+  → susun pesannya
   → kirim lewat kanal utama pengguna; kalau gagal, coba kanal cadangan
-  → catat sebagai proactive_message untuk pengukuran
+  → tandai notified_at supaya worker yang restart tidak mengirim dua kali
 ```
 
 ## 6. Deployment
@@ -284,7 +280,6 @@ Metrik yang wajib ada sejak hari pertama, karena tanpa ini kegagalan terjadi dia
 | `input_tokens_details.cached_tokens` dari respons OpenAI | Nol pada permintaan berulang — artinya caching rusak |
 | Biaya AI per pengguna aktif harian | Melebihi ambang harian |
 | Tingkat kegagalan tool | > 2% |
-| Tingkat opt-out proaktif | Naik minggu ke minggu |
 
 Metrik cache disebut khusus karena kegagalan caching prompt tidak memunculkan error apa pun — permintaan tetap berhasil, tagihannya saja yang naik berlipat.
 

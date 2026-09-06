@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Ip,
   Post,
 } from '@nestjs/common';
 import {
@@ -22,7 +21,6 @@ import {
   ChooseChannelsDto,
   ChoosePlanDto,
   OnboardingStateDto,
-  ProactiveConsentDto,
   SurveyDto,
 } from './dto/onboarding.dto.js';
 import { OnboardingService } from './onboarding.service.js';
@@ -56,20 +54,6 @@ export class OnboardingController {
   @ApiNoContentResponse()
   plan(@CurrentUser() user: User, @Body() body: ChoosePlanDto): Promise<void> {
     return this.onboarding.choosePlan(user, body);
-  }
-
-  @Post('proactive')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({
-    summary: 'Turn proactive messages on or off — recorded in the audit log',
-  })
-  @ApiNoContentResponse()
-  proactive(
-    @CurrentUser() user: User,
-    @Body() body: ProactiveConsentDto,
-    @Ip() ip: string,
-  ): Promise<void> {
-    return this.onboarding.setProactiveConsent(user, body, ip);
   }
 
   @Post('channels')

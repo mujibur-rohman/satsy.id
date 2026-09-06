@@ -21,8 +21,6 @@ export const onboardingApi = {
   plan: (plan: "free" | "trial") =>
     api.post<void>("/onboarding/plan", { plan }),
 
-  proactive: (enabled: boolean) =>
-    api.post<void>("/onboarding/proactive", { enabled }),
 
   channels: (channels: Channel[]) =>
     api.post<ChannelSelection>("/onboarding/channels", { channels }),

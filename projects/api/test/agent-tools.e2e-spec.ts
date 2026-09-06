@@ -167,8 +167,52 @@ describe('Agent tools (e2e)', () => {
       });
 
       expect(result).toMatchObject({ ok: false });
-      expect(String(result.reason)).toContain('sudah');
+      expect(String(result.reason)).toContain('lewat');
     });
+
+    /**
+     * A model that answers `"none"` — the sentinel `update_item` uses — used to
+     * reach Postgres as `Invalid Date`, and the aborted transaction took the
+     * rest of the turn down with it, reply included.
+     */
+    it('treats "none" as no end date rather than a date', async () => {
+      const result = await run('create_item', {
+        kind: 'reminder',
+        title: 'vitamin',
+        due_at: soon(),
+        recurrence: 'FREQ=DAILY',
+        recurrence_until: 'none',
+        tags: [],
+      });
+
+      expect(result).toMatchObject({ ok: true });
+    });
+
+    it('refuses a date it cannot read instead of handing it to the database', async () => {
+      const result = await run('create_item', {
+        kind: 'reminder',
+        title: 'entah kapan',
+        due_at: soon(),
+        recurrence: 'FREQ=DAILY',
+        recurrence_until: 'akhir bulan',
+        tags: [],
+      });
+
+      expect(result).toMatchObject({ ok: false });
+      expect(String(result.reason)).toContain('kebaca');
+    });
+  });
+
+  describe('an id the model invented', () => {
+    it.each(['complete_item', 'snooze_item', 'update_item', 'delete_item'])(
+      '%s says so instead of failing the turn',
+      async (name) => {
+        const result = await run(name, { id: '1', until: soon() });
+
+        expect(result).toMatchObject({ ok: false });
+        expect(String(result.reason)).toContain('search_items');
+      },
+    );
   });
 
   describe('search_items', () => {

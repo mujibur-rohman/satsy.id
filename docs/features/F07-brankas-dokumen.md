@@ -32,7 +32,7 @@ Item ditandai rahasia dengan cara alami:
 Pengguna: simpen nomor rekening BCA aku 1234567890, ini rahasia ya
 
 satsy: 🔒 Tersimpan di brankas.
-       Aku nggak akan nyebut isinya di pesan proaktif atau ringkasan.
+       Aku nggak akan nyebut isinya di ringkasan atau pengingat.
 ```
 
 Atau model mendeteksinya sendiri dari isi: nomor kartu, NIK, kredensial, hasil medis. Deteksi otomatis selalu menghasilkan pemberitahuan, tidak pernah senyap:
@@ -47,7 +47,7 @@ satsy: 🔒 Ini kelihatannya data sensitif, jadi aku simpan di brankas.
 | Aspek | Item biasa | Item brankas |
 |-------|-----------|--------------|
 | Penyimpanan | Enkripsi at-rest tingkat volume | Ditambah enkripsi tingkat kolom, kunci dari secret manager |
-| Muncul di pesan proaktif | Ya | Tidak pernah |
+| Muncul di isi pengingat yang dikirim | Ya | Tidak pernah |
 | Muncul di hasil pencarian umum | Ya | Hanya kalau pengguna menyebut secara spesifik |
 | Ditampilkan di dashboard | Langsung | Perlu konfirmasi ulang |
 | Masuk ke konteks LLM | Bebas | Hanya ketika pengguna bertanya langsung tentangnya |
@@ -79,9 +79,9 @@ Pernyataan ini masuk ke halaman keamanan ([06](../06-privasi-keamanan-pdp.md#10-
 ## 6. Kriteria penerimaan
 
 ```gherkin
-Skenario: Item rahasia tidak muncul di pesan proaktif
+Skenario: Item rahasia tidak muncul di pesan yang dikirim satsy
   Diberikan ada item brankas berisi nomor rekening
-  Ketika pesan proaktif disusun
+  Ketika pesan pengingat disusun
   Maka isinya tidak disebut dalam bentuk apa pun
 
 Skenario: Isi brankas tidak masuk pengambilan rutin

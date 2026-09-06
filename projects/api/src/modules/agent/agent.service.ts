@@ -70,9 +70,14 @@ export class AgentService {
 
   async respond(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
+    const asked = request.history?.at(-1);
     const route = request.cheapModel
       ? { model: this.config.simpleModel }
-      : routeFor(request.text, this.config);
+      : routeFor(request.text, this.config, {
+          answersQuestion:
+            asked?.role === 'assistant' &&
+            asked.content.trimEnd().endsWith('?'),
+        });
 
     const input: ResponseInput[] = [
       developerInstructions(),

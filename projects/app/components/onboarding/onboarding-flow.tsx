@@ -15,7 +15,6 @@ import { ROUTES } from "@/lib/routes"
 import { ChannelHandoff } from "./channel-handoff"
 import { StepChannels } from "./step-channels"
 import { StepPlan } from "./step-plan"
-import { StepProactive } from "./step-proactive"
 import { StepSurvey } from "./step-survey"
 
 export function OnboardingFlow() {
@@ -52,8 +51,6 @@ export function OnboardingFlow() {
       return <StepSurvey />
     case "plan":
       return <StepPlan trialAvailable={state.trialAvailable} />
-    case "proactive":
-      return <StepProactive />
     case "channels":
       return (
         <StepChannels

@@ -9,6 +9,7 @@ export const ROUTES = {
   onboarding: "/onboarding",
   /** Halaman pembuka pengguna yang sudah masuk (F10 §5). */
   dashboard: "/dashboard",
+  reminders: "/pengingat",
   /** Lampiran: suara, foto, dokumen, dan tautan yang pernah dikirim. */
   files: "/file",
   /** Pencarian hybrid ke seluruh memori (F06). */
