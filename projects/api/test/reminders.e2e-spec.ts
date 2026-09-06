@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { Queue } from 'bullmq';
+import { DelayedError, Queue, Worker } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { configuration } from '../src/config/configuration.js';
 import { validateEnv } from '../src/config/env.validation.js';
@@ -15,12 +15,14 @@ import {
   type OutboundMessage,
   type SendResult,
 } from '../src/modules/gateway/channel-adapter.js';
+import { ItemsRepository } from '../src/modules/items/items.repository.js';
 import { ItemsService } from '../src/modules/items/items.service.js';
 import { ItemsModule } from '../src/modules/items/items.module.js';
 import { RemindersWorkerModule } from '../src/modules/reminders/reminders-worker.module.js';
 import { RemindersProcessor } from '../src/modules/reminders/reminders.processor.js';
 import { ReminderSchedulerService } from '../src/modules/reminders/reminder-scheduler.service.js';
 import {
+  REMINDER_DUE_JOB,
   digestJobId,
   reminderJobId,
 } from '../src/modules/reminders/reminder-job.js';
@@ -33,6 +35,8 @@ const HOUR = 60 * 60 * 1000;
 class FakeAdapter implements ChannelAdapter {
   readonly sent: { to: string; message: OutboundMessage }[] = [];
   offline = false;
+  readonly attempts: OutboundMessage[] = [];
+  private readonly sentKeys = new Set<string>();
 
   constructor(readonly channel: Channel) {}
 
@@ -40,10 +44,15 @@ class FakeAdapter implements ChannelAdapter {
   async stop(): Promise<void> {}
 
   async send(to: string, message: OutboundMessage): Promise<SendResult> {
+    this.attempts.push(message);
     if (this.offline) {
       throw new ChannelUnavailableError(this.channel, 'session disconnected');
     }
 
+    if (this.sentKeys.has(message.idempotencyKey)) {
+      return { channelMessageId: '', deduplicated: true };
+    }
+    this.sentKeys.add(message.idempotencyKey);
     this.sent.push({ to, message });
 
     return { channelMessageId: String(this.sent.length), deduplicated: false };
@@ -269,6 +278,23 @@ describe('Reminder scheduling (e2e)', () => {
       expect(telegram.sent).toHaveLength(1);
     });
 
+    it('retries a failed send without marking the reminder delivered', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'coba lagi',
+        dueAt: soon(1000).toISOString(),
+      });
+      telegram.offline = true;
+      await expect(runDueJob(item.id)).rejects.toThrow('No channel');
+      expect((await items.findOne(user.id, item.id)).notifiedAt).toBeNull();
+
+      telegram.offline = false;
+      await runDueJob(item.id);
+      await runDueJob(item.id);
+      expect(telegram.texts).toEqual(['⏰ coba lagi']);
+      expect((await items.findOne(user.id, item.id)).notifiedAt).not.toBeNull();
+    });
+
     it('does not fire a reminder that was deleted after the job was queued', async () => {
       const item = await items.create(user, {
         kind: 'reminder',
@@ -389,6 +415,129 @@ describe('Reminder scheduling (e2e)', () => {
       }
     });
 
+    it('retries a failed digest without losing any of its reminders', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'digest retry',
+        dueAt: soon(1000).toISOString(),
+      });
+      await dataSource.query(
+        `UPDATE items SET due_at = now() - interval '6 hours' WHERE id = $1`,
+        [item.id],
+      );
+      await scheduler.requestMissedDigest(user.id, 0);
+      const job = (await queue.getJob(digestJobId(user.id)))!;
+      telegram.offline = true;
+      await expect(processor.process(job)).rejects.toThrow('No channel');
+      expect((await items.findOne(user.id, item.id)).notifiedAt).toBeNull();
+      telegram.offline = false;
+      await processor.process(job);
+      await processor.process(job);
+      expect(telegram.sent).toHaveLength(1);
+      expect(telegram.texts[0]).toContain('digest retry');
+      expect((await items.findOne(user.id, item.id)).notifiedAt).not.toBeNull();
+    });
+
+    it('rolls recurring reminders past all missed dates after a digest', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'harian',
+        dueAt: soon(1000).toISOString(),
+        recurrence: 'FREQ=DAILY',
+      });
+      await dataSource.query(
+        `UPDATE items SET due_at = date_trunc('second', now()) - interval '3 days 6 hours' WHERE id = $1`,
+        [item.id],
+      );
+      const original = await items.findOne(user.id, item.id);
+      await scheduler.requestMissedDigest(user.id, 0);
+      const job = (await queue.getJob(digestJobId(user.id)))!;
+      await processor.process(job);
+      await processor.process(job);
+
+      const series = await items.findOne(user.id, item.id);
+      expect(series.notifiedAt).toBeNull();
+      expect(series.dueAt!.getTime()).toBeGreaterThan(Date.now());
+      expect(series.dueAt!.getTime()).toBeLessThan(Date.now() + 24 * HOUR);
+      expect(series.dueAt!.getUTCHours()).toBe(original.dueAt!.getUTCHours());
+      const nextJob = (await queue.getJob(reminderJobId(item.id)))!;
+      expect(nextJob.data.dueAt).toBe(series.dueAt!.toISOString());
+      const [all] = await items.list(user.id, { kind: ['reminder'] });
+      expect(all).toHaveLength(2);
+      expect(all.find((row) => row.id !== item.id)?.notifiedAt).not.toBeNull();
+      expect(telegram.sent).toHaveLength(1);
+    });
+
+    it('recovers overdue snoozes without sending snoozes that are still in the future', async () => {
+      const missed = await items.create(user, {
+        kind: 'reminder',
+        title: 'snooze lewat',
+        dueAt: soon(1000).toISOString(),
+        recurrence: 'FREQ=DAILY',
+      });
+      const future = await items.create(user, {
+        kind: 'reminder',
+        title: 'snooze nanti',
+        dueAt: soon(1000).toISOString(),
+      });
+      await dataSource.query(
+        `UPDATE items SET status = 'snoozed', due_at = now() - interval '1 day',
+          snoozed_until = now() - interval '6 hours' WHERE id = $1`,
+        [missed.id],
+      );
+      await dataSource.query(
+        `UPDATE items SET status = 'snoozed', due_at = now() - interval '1 day',
+          snoozed_until = now() + interval '6 hours' WHERE id = $1`,
+        [future.id],
+      );
+      await scheduler.requestMissedDigest(user.id, 0);
+      await processor.process((await queue.getJob(digestJobId(user.id)))!);
+      expect(telegram.texts[0]).toContain('snooze lewat');
+      expect(telegram.texts[0]).not.toContain('snooze nanti');
+      const series = await items.findOne(user.id, missed.id);
+      expect(series.status).toBe('active');
+      expect(series.snoozedUntil).toBeNull();
+      expect(series.dueAt!.getTime()).toBeGreaterThan(Date.now());
+      expect((await items.findOne(user.id, future.id)).notifiedAt).toBeNull();
+    });
+
+    it('does not resurrect a recurrence that expired during downtime', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'sudah berakhir',
+        dueAt: soon(1000).toISOString(),
+        recurrence: 'FREQ=DAILY',
+      });
+      await dataSource.query(
+        `UPDATE items SET due_at = now() - interval '3 days',
+          recurrence_until = now() - interval '1 day' WHERE id = $1`,
+        [item.id],
+      );
+      await scheduler.requestMissedDigest(user.id, 0);
+      await processor.process((await queue.getJob(digestJobId(user.id)))!);
+      expect((await items.findOne(user.id, item.id)).notifiedAt).not.toBeNull();
+      expect(await queue.getJob(reminderJobId(item.id))).toBeUndefined();
+      expect((await items.list(user.id, {}))[1]).toBe(1);
+    });
+
+    it('serializes overlapping due and digest jobs so they deliver only once', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'bersamaan',
+        dueAt: soon(1000).toISOString(),
+      });
+      await dataSource.query(
+        `UPDATE items SET due_at = now() - interval '1 minute' WHERE id = $1`,
+        [item.id],
+      );
+      await scheduler.sync(await items.findOne(user.id, item.id));
+      await scheduler.requestMissedDigest(user.id, 0);
+      const due = (await queue.getJob(reminderJobId(item.id)))!;
+      const digest = (await queue.getJob(digestJobId(user.id)))!;
+      await Promise.all([processor.process(due), processor.process(digest)]);
+      expect(telegram.sent).toHaveLength(1);
+    });
+
     it('marks the digested reminders delivered so they do not come back', async () => {
       const item = await items.create(user, {
         kind: 'reminder',
@@ -435,6 +584,129 @@ describe('Reminder scheduling (e2e)', () => {
       // The occurrence that fired is left behind for the user to tick off.
       const [all] = await items.list(user.id, { kind: ['reminder'] });
       expect(all).toHaveLength(2);
+    });
+
+    it('rolls back history and due time together when saving the recurrence fails', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'transaksi',
+        dueAt: soon(1000).toISOString(),
+        recurrence: 'FREQ=DAILY',
+      });
+      const originalUpdate = ItemsRepository.prototype.update;
+      const update = vi
+        .spyOn(ItemsRepository.prototype, 'update')
+        .mockImplementation(async function (
+          this: ItemsRepository,
+          owner,
+          where,
+          patch,
+        ) {
+          if (where.id === item.id && patch.dueAt)
+            throw new Error('database write failed');
+          return originalUpdate.call(this, owner, where, patch);
+        });
+      try {
+        await expect(runDueJob(item.id)).rejects.toThrow(
+          'database write failed',
+        );
+        const after = await items.findOne(user.id, item.id);
+        expect(after.notifiedAt).toBeNull();
+        expect(after.dueAt).toEqual(item.dueAt);
+        expect((await items.list(user.id, {}))[1]).toBe(1);
+      } finally {
+        update.mockRestore();
+      }
+      await runDueJob(item.id);
+      expect((await items.list(user.id, {}))[1]).toBe(2);
+      expect(telegram.sent).toHaveLength(1);
+      expect(telegram.attempts[1].idempotencyKey).toBe(
+        telegram.attempts[0].idempotencyKey,
+      );
+    });
+
+    it('reschedules a job that is actually locked by a BullMQ worker', async () => {
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'worker nyata',
+        dueAt: soon(1000).toISOString(),
+        recurrence: 'FREQ=DAILY',
+      });
+      const dueAt = new Date(Date.now() - 1000).toISOString();
+      await dataSource
+        .getRepository(Item)
+        .update(item.id, { dueAt: new Date(dueAt) });
+      await scheduler.cancel(item.id);
+
+      // An isolated queue avoids consuming reminders belonging to a local user.
+      const name = `reminder-test-${randomUUID()}`;
+      const isolated = new Queue(name, { connection: queue.opts.connection });
+      const worker = new Worker(name, undefined, {
+        connection: queue.opts.connection,
+        autorun: false,
+      });
+      try {
+        await isolated.add(
+          REMINDER_DUE_JOB,
+          { itemId: item.id, userId: user.id, dueAt },
+          { jobId: reminderJobId(item.id), attempts: 3 },
+        );
+        // One failure on the first occurrence must not consume the next
+        // occurrence's retry budget.
+        const failedToken = randomUUID();
+        const failed = (await worker.getNextJob(failedToken))!;
+        await failed.moveToFailed(
+          new Error('first occurrence failed'),
+          failedToken,
+        );
+        const token = randomUUID();
+        const active = (await worker.getNextJob(token))!;
+        expect(await active.isActive()).toBe(true);
+        await expect(processor.process(active, token)).rejects.toBeInstanceOf(
+          DelayedError,
+        );
+        const nextJob = (await isolated.getJob(reminderJobId(item.id)))!;
+        expect(await nextJob.getState()).toBe('delayed');
+        expect(nextJob.data.dueAt).toBe(
+          (await items.findOne(user.id, item.id)).dueAt!.toISOString(),
+        );
+        expect(telegram.sent).toHaveLength(1);
+
+        // Simulate a retry after updateData persisted the new date but the
+        // transition to delayed failed: it must not send tomorrow's reminder.
+        await nextJob.promote();
+        const retryToken = randomUUID();
+        const retry = (await worker.getNextJob(retryToken))!;
+        await expect(
+          processor.process(retry, retryToken),
+        ).rejects.toBeInstanceOf(DelayedError);
+        expect(await retry.getState()).toBe('delayed');
+        expect(telegram.sent).toHaveLength(1);
+
+        // Bring the second occurrence due and fail it three times. It should
+        // still receive all three attempts despite the earlier failure.
+        const secondDue = new Date(Date.now() - 500).toISOString();
+        await dataSource
+          .getRepository(Item)
+          .update(item.id, { dueAt: new Date(secondDue) });
+        await retry.updateData({ ...retry.data, dueAt: secondDue });
+        await retry.promote();
+        telegram.offline = true;
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          const failureToken = randomUUID();
+          const due = (await worker.getNextJob(failureToken))!;
+          await expect(processor.process(due, failureToken)).rejects.toThrow(
+            'No channel',
+          );
+          await due.moveToFailed(new Error('channel offline'), failureToken);
+          expect(await due.getState()).toBe(attempt < 3 ? 'waiting' : 'failed');
+        }
+        expect((await items.findOne(user.id, item.id)).notifiedAt).toBeNull();
+      } finally {
+        await worker.close();
+        await isolated.obliterate({ force: true });
+        await isolated.close();
+      }
     });
 
     it('stops once the rule runs out', async () => {

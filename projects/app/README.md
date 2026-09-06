@@ -20,24 +20,33 @@ API harus jalan lebih dulu di port 3100:
 cd ../api && npm run db:up && npm run start:dev
 ```
 
-| Perintah            | Kegunaan                          |
-| ------------------- | --------------------------------- |
-| `npm run dev`       | Server pengembangan               |
-| `npm run build`     | Build produksi                    |
-| `npm run typecheck` | `tsc --noEmit`                    |
-| `npm run lint`      | ESLint                            |
-| `npm run format`    | Prettier                          |
+| Perintah            | Kegunaan            |
+| ------------------- | ------------------- |
+| `npm run dev`       | Server pengembangan |
+| `npm run build`     | Build produksi      |
+| `npm run typecheck` | `tsc --noEmit`      |
+| `npm run lint`      | ESLint              |
+| `npm run format`    | Prettier            |
 
 ## Susunan berkas
 
 ```
-app/                 rute App Router
+app/page.tsx         halaman depan, terbuka untuk siapa pun
+app/onboarding/      empat layar onboarding
+app/(app)/           rute yang menuntut sesi + onboarding selesai
+app/(app)/dashboard/ "Hari ini", halaman pembuka dashboard
 components/ui/       komponen shadcn (Base UI, style nova)
+components/landing/  bagian halaman depan
+components/dashboard/ rangka dan isi dashboard
 components/          komponen milik produk
 hooks/               hook React, termasuk hook data
 lib/api/             klien REST + tipe DTO
 lib/query/           setup TanStack Query
+lib/routes.ts        tabel rute web
 ```
+
+Rute di dalam grup `(app)` dijaga sekali di `app/(app)/layout.tsx`. Halaman
+dashboard baru cukup diletakkan di dalam grup itu — penjagaannya sudah ikut.
 
 ## Strategi pengambilan data
 
@@ -98,25 +107,38 @@ langsung pakai hook-nya.
 - **Menandai selesai bersifat optimistis** (`useCompleteItem`): daftar berubah
   lebih dulu, dikembalikan kalau server menolak.
 
-## Pengalihan setelah masuk
+## Rute dan pengalihan setelah masuk
+
+| Rute          | Siapa yang boleh membuka                |
+| ------------- | --------------------------------------- |
+| `/`           | Siapa pun, termasuk yang sudah masuk    |
+| `/onboarding` | Sudah masuk, `onboardedAt` masih kosong |
+| `/dashboard`  | Sudah masuk dan onboarding selesai      |
+
+Halaman depan tidak pernah mengalihkan pengunjung yang sudah masuk. Yang berubah
+cuma ajakannya: `SignInCta` menampilkan "Lanjutkan dengan Google", "Lanjutkan
+onboarding", atau "Buka dashboard" sesuai isi sesi.
 
 API tidak tahu tabel rute dashboard. Setelah callback Google ia selalu kembali
 ke `WEB_APP_URL` dengan `?signed_in=1&onboarded=0|1`, dan **web yang memutuskan
-tujuannya** — logikanya di `lib/auth/guard.ts`.
+tujuannya** — logikanya di `lib/auth/guard.ts`, alamatnya di `lib/routes.ts`.
 
 Param itu cuma petunjuk, bukan sumber kebenaran: pengguna bisa membuka `/` dari
 bookmark tanpa param apa pun. Yang dibaca adalah `onboardedAt` di sesi.
 
-| Keadaan                        | Hasil                                  |
-| ------------------------------ | -------------------------------------- |
-| Masuk, `onboardedAt` kosong    | `/` → `/onboarding`                    |
-| Masuk, sudah onboarded         | `/onboarding` → `/`                    |
-| Belum masuk                    | `/onboarding` → `/` (tombol masuk di sana) |
-| `?signed_in=1` sudah diproses  | Param dibuang dari URL                 |
-| `?auth_error=…`                | Pesan gagal di halaman depan           |
+| Keadaan                       | Hasil                                       |
+| ----------------------------- | ------------------------------------------- |
+| `?signed_in=1`, belum selesai | `/` → `/onboarding`, param dibuang dari URL |
+| `?signed_in=1`, sudah selesai | `/` → `/dashboard`, param dibuang dari URL  |
+| Belum masuk                   | `/dashboard` dan `/onboarding` → `/`        |
+| Masuk, `onboardedAt` kosong   | `/dashboard` → `/onboarding`                |
+| Masuk, sudah onboarded        | `/onboarding` → `/dashboard`                |
+| `?auth_error=…`               | Pesan gagal di halaman depan                |
 
-Setiap halaman dashboard baru butuh penjagaan yang sama — pakai `loadSession()`
-dan `redirectIfOnboardingPending()`, jangan mengulang logikanya.
+Halaman dashboard baru tidak perlu memanggil apa pun: `requireDashboardSession()`
+sudah berjalan di layout grup `(app)`. Halaman di luar grup itu yang butuh sesi
+memakai `loadSession()` dan `redirectIfOnboardingPending()`, jangan mengulang
+logikanya.
 
 ## Onboarding
 
@@ -155,16 +177,16 @@ menegakkan aturan CLAUDE.md: minimal 64px, wajib `alt` deskriptif atau
 <Mascot pose="morning" size={148} decorative />
 ```
 
-| Pose          | Berkas          | Dipakai di                       |
-| ------------- | --------------- | -------------------------------- |
-| `waving`      | product.png     | Hero halaman depan               |
-| `morning`     | clock.png       | Layar persetujuan proaktif       |
-| `celebrating` | happy.png       | Layar sukses setelah pilih kanal |
-| `confused`    | not-found.png   | Halaman 404                      |
-| `sleeping`    | empty.png       | _belum dipakai_ — empty state    |
-| `chatting`    | chat.png        | _belum dipakai_ — halaman kanal  |
-| `documents`   | document.png    | _belum dipakai_ — File / Brankas |
-| `running`     | run.png         | _belum dipakai_                  |
+| Pose          | Berkas        | Dipakai di                       |
+| ------------- | ------------- | -------------------------------- |
+| `waving`      | product.png   | Hero halaman depan               |
+| `morning`     | clock.png     | Layar persetujuan proaktif       |
+| `celebrating` | happy.png     | Layar sukses setelah pilih kanal |
+| `confused`    | not-found.png | Halaman 404                      |
+| `sleeping`    | empty.png     | _belum dipakai_ — empty state    |
+| `chatting`    | chat.png      | _belum dipakai_ — halaman kanal  |
+| `documents`   | document.png  | _belum dipakai_ — File / Brankas |
+| `running`     | run.png       | _belum dipakai_                  |
 
 **Maksimal satu maskot per layar**, dan jangan dipakai di layar padat data,
 tabel, atau pengaturan. Layar survei, paket, dan pemilihan kanal sengaja tidak
@@ -180,12 +202,12 @@ Yang perlu diketahui saat memakainya:
 
 | Kebutuhan             | Pakai                                          |
 | --------------------- | ---------------------------------------------- |
-| Teks oranye           | `text-primary-text` — **bukan** `text-primary`  |
-| Isi tombol utama      | `bg-primary` dengan `text-primary-foreground`   |
-| Teks sekunder         | `text-muted-foreground`                         |
-| Placeholder, metadata | `text-faint-foreground`                         |
-| Skala tipografi       | `text-display` `text-h1`…`text-caption`         |
-| Angka data            | tambahkan atribut `data-numeric`                |
+| Teks oranye           | `text-primary-text` — **bukan** `text-primary` |
+| Isi tombol utama      | `bg-primary` dengan `text-primary-foreground`  |
+| Teks sekunder         | `text-muted-foreground`                        |
+| Placeholder, metadata | `text-faint-foreground`                        |
+| Skala tipografi       | `text-display` `text-h1`…`text-caption`        |
+| Angka data            | tambahkan atribut `data-numeric`               |
 
 Radius sudah dipetakan ke peran: `rounded-lg` 12px untuk tombol dan input,
 `rounded-xl` 20px untuk kartu, `rounded-2xl` 24px untuk modal, `rounded-4xl`
@@ -213,7 +235,9 @@ dengan `type="button"` (atribut yang tidak berlaku di `<a>`) dan **tanpa**
 `role="button"`:
 
 ```tsx
-<Button nativeButton={false} render={<a href={url} />}>Lanjutkan</Button>
+<Button nativeButton={false} render={<a href={url} />}>
+  Lanjutkan
+</Button>
 ```
 
 ### Penyesuaian pada komponen

@@ -65,45 +65,56 @@ export function StepChannels({
   return (
     <OnboardingShell
       step="channels"
-      title="Terakhir — mau pakai satsy di mana?"
+      title="Chat sehari-hari, sekarang lebih rapi."
       description={
         whatsappAvailable
-          ? "Pilih dua-duanya juga boleh — datanya sama, tinggal chat dari mana aja."
-          : undefined
+          ? "Pilih Telegram, WhatsApp, atau dua-duanya. Semua catatan tetap nyambung."
+          : "Mulai dari Telegram. Satsy siap bantu langsung dari chat kamu."
       }
       actions={
-        <Button onClick={onContinue} disabled={submit.isPending}>
+        <Button
+          onClick={onContinue}
+          disabled={submit.isPending || startTrial.isPending}
+        >
           {submit.isPending ? <Spinner data-icon="inline-start" /> : null}
-          Lanjut
+          Hubungkan chat
         </Button>
       }
     >
       <FieldGroup>
         <FieldLabel htmlFor="channel-telegram">
-          <Field orientation="horizontal">
+          <Field orientation="horizontal" className="p-4">
             <Checkbox
               id="channel-telegram"
+              disabled={submit.isPending || startTrial.isPending}
+              aria-invalid={showEmptyError}
               checked={channels.includes("telegram")}
               onCheckedChange={(checked) => toggle("telegram", checked)}
             />
             <FieldContent>
               <FieldTitle>Telegram</FieldTitle>
-              <FieldDescription>Langsung nyambung</FieldDescription>
+              <FieldDescription>
+                Catat, atur, dan ingatkan lewat chat Telegram.
+              </FieldDescription>
             </FieldContent>
           </Field>
         </FieldLabel>
 
         {whatsappAvailable ? (
           <FieldLabel htmlFor="channel-whatsapp">
-            <Field orientation="horizontal">
+            <Field orientation="horizontal" className="p-4">
               <Checkbox
                 id="channel-whatsapp"
+                disabled={submit.isPending || startTrial.isPending}
+                aria-invalid={showEmptyError}
                 checked={channels.includes("whatsapp")}
                 onCheckedChange={(checked) => toggle("whatsapp", checked)}
               />
               <FieldContent>
                 <FieldTitle>WhatsApp</FieldTitle>
-                <FieldDescription>Butuh satu langkah lagi</FieldDescription>
+                <FieldDescription>
+                  Bawa satsy ke WhatsApp yang kamu pakai tiap hari.
+                </FieldDescription>
               </FieldContent>
             </Field>
           </FieldLabel>
@@ -117,7 +128,7 @@ export function StepChannels({
 
         {showEmptyError ? (
           <FieldError>
-            Pilih minimal satu kanal — satsy hidupnya di dalam chat.
+            Pilih minimal satu tempat chat untuk mulai pakai satsy.
           </FieldError>
         ) : null}
       </FieldGroup>
@@ -135,7 +146,7 @@ function LockedWhatsApp({
   onStartTrial: () => void
 }) {
   return (
-    <div className="flex w-full flex-col gap-3 rounded-lg border border-border bg-card p-3">
+    <div className="flex w-full flex-col gap-3 rounded-xl border border-border bg-background p-6">
       <div className="flex items-start gap-2">
         <LockIcon
           className="mt-0.5 size-4 shrink-0 text-faint-foreground"
@@ -144,7 +155,9 @@ function LockedWhatsApp({
         <div className="flex flex-col gap-0.5">
           <p className="text-label text-foreground">WhatsApp</p>
           <p className="text-caption text-muted-foreground">
-            {trialAvailable ? "Cuma di Pro" : "Cuma di Pro dan selama trial"}
+            {trialAvailable
+              ? "Tersedia di Pro. Bisa dicoba gratis 7 hari."
+              : "Tersedia dengan paket Pro."}
           </p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import type { Job } from 'bullmq';
-import { IsNull, LessThanOrEqual } from 'typeorm';
+import { createHash } from 'node:crypto';
+import { DelayedError, type Job } from 'bullmq';
 import type { Item } from '../../database/entities/index.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
 import { ItemsRepository } from '../items/items.repository.js';
@@ -41,10 +41,46 @@ export class RemindersProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<ReminderDueJob | MissedDigestJob>): Promise<void> {
+  async process(
+    job: Job<ReminderDueJob | MissedDigestJob>,
+    token?: string,
+  ): Promise<void> {
     if (job.name === REMINDER_DUE_JOB) {
-      await this.fire(job.data as ReminderDueJob);
+      const data = job.data as ReminderDueJob;
+      // BullMQ counts failures over the lifetime of the reused job. Give each
+      // occurrence its own retry budget while retaining that lifetime counter.
+      const attemptsPerOccurrence =
+        data.attemptsPerOccurrence ?? job.opts.attempts ?? 0;
+      job.opts.attempts =
+        attemptsPerOccurrence + (data.attemptsAtOccurrenceStart ?? 0);
+      // updateData may have succeeded before moveToDelayed failed. A worker
+      // retry then carries the next occurrence and must wait for its due time.
+      if ((await job.isActive()) && Date.parse(data.dueAt) > Date.now()) {
+        await job.moveToDelayed(Date.parse(data.dueAt), token);
+        throw new DelayedError();
+      }
+      await this.fire(data);
 
+      // A running job cannot be removed/re-added: BullMQ holds its lock.
+      // Reuse it for the next occurrence instead. This also repairs a retry
+      // after the database committed but the queue update failed.
+      const current = await this.items.findOne(data.userId, {
+        id: data.itemId,
+      });
+      const nextAt = current && pendingFireAt(current);
+      if (current && nextAt && nextAt.toISOString() !== data.dueAt) {
+        if (await job.isActive()) {
+          await job.updateData({
+            ...data,
+            dueAt: nextAt.toISOString(),
+            attemptsPerOccurrence,
+            attemptsAtOccurrenceStart: job.attemptsMade,
+          });
+          await job.moveToDelayed(nextAt.getTime(), token);
+          throw new DelayedError();
+        }
+        await this.scheduler.sync(current);
+      }
       return;
     }
 
@@ -54,62 +90,34 @@ export class RemindersProcessor extends WorkerHost {
   }
 
   private async fire(data: ReminderDueJob, now = new Date()): Promise<void> {
-    const item = await this.items.findOne(data.userId, { id: data.itemId });
+    const user = await this.users.findById(data.userId);
+    if (!user) return;
 
-    // Deleted, finished, or already delivered. `notifiedAt` is what makes a
-    // worker that died mid-send safe to restart.
-    if (
-      !item ||
-      item.status === 'done' ||
-      item.status === 'cancelled' ||
-      item.notifiedAt
-    ) {
-      return;
-    }
+    await this.items.withLockedItems(
+      data.userId,
+      [data.itemId],
+      async ([item], items) => {
+        const fireAt = item && pendingFireAt(item);
+        if (!item || !fireAt || fireAt.toISOString() !== data.dueAt) return;
 
-    const fireAt = item.status === 'snoozed' ? item.snoozedUntil : item.dueAt;
+        if (now.getTime() - fireAt.getTime() > LATE_THRESHOLD_MS) {
+          await this.scheduler.requestMissedDigest(
+            data.userId,
+            DIGEST_DELAY_MS,
+          );
+          return;
+        }
 
-    if (!fireAt) {
-      return;
-    }
-
-    // The reminder moved after this job was queued. The newer job carries the
-    // newer time; this one has nothing left to do.
-    if (fireAt.toISOString() !== data.dueAt) {
-      return;
-    }
-
-    if (now.getTime() - fireAt.getTime() > LATE_THRESHOLD_MS) {
-      await this.scheduler.requestMissedDigest(data.userId, DIGEST_DELAY_MS);
-
-      return;
-    }
-
-    await this.send(item, now);
-  }
-
-  private async send(item: Item, now: Date): Promise<void> {
-    const user = await this.users.findById(item.userId);
-
-    if (!user) {
-      return;
-    }
-
-    // Marked before sending, not after: a crash between the two costs one
-    // missed reminder, while the other order costs a duplicate every restart —
-    // and a reminder sent twice reads as a broken product.
-    await this.items.update(item.userId, { id: item.id }, { notifiedAt: now });
-
-    await this.delivery.deliver(user, {
-      text: REMINDER_COPY.due(item.title),
-      buttons: REMINDER_COPY.buttons(item.id),
-      proactiveKind: 'due',
-      idempotencyKey: `due:${item.id}:${fireKey(item, now)}`,
-    });
-
-    if (item.recurrence) {
-      await this.rollForward(item, now);
-    }
+        // A failed send rolls back without a delivery marker, so BullMQ can retry.
+        await this.delivery.deliver(user, {
+          text: REMINDER_COPY.due(item.title),
+          buttons: REMINDER_COPY.buttons(item.id),
+          proactiveKind: 'due',
+          idempotencyKey: `due:${item.id}:${fireAt.toISOString()}`,
+        });
+        await this.recordDelivery(items, item, now);
+      },
+    );
   }
 
   /**
@@ -121,17 +129,26 @@ export class RemindersProcessor extends WorkerHost {
    * recurring reminder that nobody presses "Selesai" on would fire once and
    * then go quiet for ever.
    */
-  private async rollForward(item: Item, now: Date): Promise<void> {
+  private async recordDelivery(
+    items: ItemsRepository,
+    item: Item,
+    now: Date,
+  ): Promise<void> {
     const from = item.dueAt ?? now;
     const next = item.recurrence
-      ? nextOccurrence(item.recurrence, from, from)
+      ? nextOccurrence(
+          item.recurrence,
+          from,
+          new Date(Math.max(from.getTime(), now.getTime())),
+        )
       : null;
 
     if (!next || (item.recurrenceUntil && next > item.recurrenceUntil)) {
+      await items.update(item.userId, { id: item.id }, { notifiedAt: now });
       return;
     }
 
-    await this.items.create(item.userId, {
+    await items.create(item.userId, {
       kind: item.kind,
       title: item.title,
       body: item.body,
@@ -145,58 +162,82 @@ export class RemindersProcessor extends WorkerHost {
       createdBy: 'system',
     });
 
-    await this.items.update(
+    await items.update(
       item.userId,
       { id: item.id },
       { dueAt: next, notifiedAt: null, snoozedUntil: null, status: 'active' },
     );
-
-    const rolled = await this.items.findOne(item.userId, { id: item.id });
-
-    if (rolled) {
-      await this.scheduler.sync(rolled, now);
-    }
   }
 
   /** One message for everything missed while the worker was down (F03 §5). */
   private async digest(userId: string, now = new Date()): Promise<void> {
-    const overdue = await this.items.find(userId, {
-      where: {
-        kind: 'reminder',
-        status: 'active',
-        notifiedAt: IsNull(),
-        dueAt: LessThanOrEqual(now),
-      },
-      order: { dueAt: 'ASC' },
-    });
-
-    if (overdue.length === 0) {
-      return;
-    }
+    const candidates = await this.items.dueReminders(userId, now);
+    if (candidates.length === 0) return;
 
     const user = await this.users.findById(userId);
+    if (!user) return;
 
-    if (!user) {
-      return;
-    }
+    const delivered = await this.items.withLockedItems(
+      userId,
+      candidates.map((item) => item.id),
+      async (locked, items) => {
+        // Recheck after obtaining the locks: a due job may have delivered or
+        // rescheduled one of these while this digest was waiting.
+        const overdue = locked
+          .filter((item) => {
+            const fireAt = pendingFireAt(item);
+            return fireAt && fireAt <= now;
+          })
+          .sort(
+            (a, b) =>
+              pendingFireAt(a)!.getTime() - pendingFireAt(b)!.getTime() ||
+              a.id.localeCompare(b.id),
+          );
+        if (overdue.length === 0) return [];
 
-    for (const item of overdue) {
-      await this.items.update(userId, { id: item.id }, { notifiedAt: now });
-    }
+        // Same occurrences, same key even if retry crosses a minute boundary.
+        const batch = createHash('sha256')
+          .update(
+            JSON.stringify(
+              overdue.map((item) => [
+                item.id,
+                pendingFireAt(item)!.toISOString(),
+              ]),
+            ),
+          )
+          .digest('hex');
+        await this.delivery.deliver(user, {
+          text: REMINDER_COPY.missedDigest(overdue.map((item) => item.title)),
+          proactiveKind: 'due',
+          idempotencyKey: `digest:${userId}:${batch}`,
+        });
 
-    await this.delivery.deliver(user, {
-      text: REMINDER_COPY.missedDigest(overdue.map((item) => item.title)),
-      proactiveKind: 'due',
-      idempotencyKey: `digest:${userId}:${now.toISOString().slice(0, 16)}`,
-    });
-
-    this.logger.log(
-      `Sent a digest of ${overdue.length} missed reminders to ${userId}`,
+        for (const item of overdue) {
+          await this.recordDelivery(items, item, now);
+        }
+        return overdue.map((item) => item.id);
+      },
     );
+
+    for (const id of delivered) {
+      const current = await this.items.findOne(userId, { id });
+      if (current) await this.scheduler.sync(current, now);
+    }
+    if (delivered.length > 0) {
+      this.logger.log(
+        `Sent a digest of ${delivered.length} missed reminders to ${userId}`,
+      );
+    }
   }
 }
 
-/** Distinguishes one occurrence of a recurring reminder from the next. */
-function fireKey(item: Item, now: Date): string {
-  return (item.dueAt ?? item.snoozedUntil ?? now).toISOString();
+function pendingFireAt(item: Item): Date | null {
+  if (
+    item.kind !== 'reminder' ||
+    item.deletedAt ||
+    item.notifiedAt ||
+    (item.status !== 'active' && item.status !== 'snoozed')
+  )
+    return null;
+  return item.status === 'snoozed' ? item.snoozedUntil : item.dueAt;
 }

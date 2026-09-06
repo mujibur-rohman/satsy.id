@@ -19,30 +19,31 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
   const { telegram, whatsapp, whatsappDeferred } = selection
 
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-xl flex-col justify-center gap-8 px-6 py-12">
-      <header className="flex flex-col items-start gap-4">
+    <div className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
+      <header className="flex flex-col items-center gap-4 text-center">
         <Mascot pose="celebrating" size={140} decorative />
         <div className="flex flex-col gap-2">
-          <h1 className="text-h1 text-foreground">Tinggal satu langkah</h1>
+          <h1 className="text-h1 text-foreground">
+            Satsy siap nemenin harimu.
+          </h1>
           <p className="max-w-[70ch] text-body text-muted-foreground">
-            Akun kamu sudah siap. Sekarang sambungkan tempat kamu bakal chat
-            sama satsy.
+            Sambungkan chat kamu, lalu kirim hal pertama yang mau kamu ingat.
           </p>
         </div>
       </header>
 
       {telegram ? (
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-6 shadow-card">
           <div className="flex flex-col gap-1">
             <h2 className="text-h3 text-foreground">Telegram</h2>
             <p className="text-body text-muted-foreground">
-              Tautannya langsung membuka chat dan menyambungkan akun kamu. Nggak
-              perlu ngetik apa-apa.
+              Buka chat satsy, lalu ikuti petunjuk di Telegram untuk
+              menyambungkan akun kamu.
             </p>
           </div>
           <Button
             nativeButton={false}
-            className="w-fit"
+            className="min-h-12 w-full sm:w-fit"
             render={
               <a href={telegram.deepLink} target="_blank" rel="noreferrer" />
             }
@@ -54,7 +55,7 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
       ) : null}
 
       {whatsapp ? (
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-6 shadow-card">
           <div className="flex flex-col gap-1">
             <h2 className="text-h3 text-foreground">WhatsApp</h2>
             <p className="text-body text-muted-foreground">
@@ -70,8 +71,8 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
 
       {whatsappDeferred ? (
         <p className="max-w-[70ch] text-body text-muted-foreground">
-          WhatsApp menyusul. Setelah kamu kirim sesuatu yang pertama lewat
-          Telegram, satsy bakal nawarin nyambungin WhatsApp dari sana.
+          WhatsApp menyusul. Kirim catatan pertama lewat Telegram, lalu satsy
+          akan bantu sambungkan WhatsApp dari sana.
         </p>
       ) : null}
     </div>
@@ -91,14 +92,15 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background p-3">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-caption text-faint-foreground">{label}</span>
-        <span className="truncate text-body-lg text-foreground" data-numeric>
+        <span className="text-caption text-muted-foreground">{label}</span>
+        <span className="text-body-lg break-all text-foreground" data-numeric>
           {value}
         </span>
       </div>
       <Button
         variant="ghost"
-        size="icon-sm"
+        size="icon"
+        className="min-h-12 min-w-12"
         onClick={copy}
         aria-label={`Salin ${label.toLowerCase()}`}
       >

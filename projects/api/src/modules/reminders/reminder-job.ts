@@ -6,6 +6,9 @@ export interface ReminderDueJob {
   userId: string;
   /** The occurrence this job was scheduled for, so a stale job can tell. */
   dueAt: string;
+  /** BullMQ keeps attemptsMade when an active job is moved back to delayed. */
+  attemptsAtOccurrenceStart?: number;
+  attemptsPerOccurrence?: number;
 }
 
 export interface MissedDigestJob {

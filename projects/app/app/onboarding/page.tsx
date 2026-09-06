@@ -6,6 +6,7 @@ import { OnboardingFlow } from "@/components/onboarding/onboarding-flow"
 import { loadSession, redirectIfOnboarded } from "@/lib/auth/guard"
 import { getQueryClient } from "@/lib/query/client"
 import { onboardingQuery } from "@/lib/query/options"
+import { ROUTES } from "@/lib/routes"
 
 export const metadata: Metadata = {
   title: "Onboarding",
@@ -19,7 +20,7 @@ export default async function Page() {
   // ini SSR merender skeleton dulu, dan ajakan masuk baru muncul setelah klien
   // sempat kena 401.
   if (!user) {
-    redirect("/")
+    redirect(ROUTES.landing)
   }
 
   // Sudah selesai — dipulangkan di server, supaya tidak ada kedipan layar

@@ -1,11 +1,19 @@
+import { CheckIcon } from "lucide-react"
+
+import { Mascot, type MascotPose } from "@/components/mascot"
 import { cn } from "@/lib/utils"
 import { ONBOARDING_STEPS, type OnboardingStep } from "@/lib/api/types"
 
-/**
- * Kerangka yang sama untuk keempat layar F01 §4: satu kolom, satu pertanyaan,
- * aksi di bawah. Layarnya berganti, bingkainya tidak — supaya pengguna tahu dia
- * masih di alur yang sama.
- */
+const STEP_DETAILS: Record<
+  OnboardingStep,
+  { label: string; pose: MascotPose }
+> = {
+  survey: { label: "Kenalan", pose: "waving" },
+  plan: { label: "Pilih paket", pose: "documents" },
+  proactive: { label: "Pengingat pagi", pose: "morning" },
+  channels: { label: "Mulai chat", pose: "chatting" },
+}
+
 export function OnboardingShell({
   step,
   title,
@@ -20,50 +28,80 @@ export function OnboardingShell({
   actions: React.ReactNode
 }) {
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-xl flex-col gap-8 px-6 py-12">
+    <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-8 sm:py-8">
       <StepIndicator step={step} />
-
-      <header className="flex flex-col gap-2">
-        <h1 className="text-h1 text-foreground">{title}</h1>
-        {description ? (
-          <p className="max-w-[70ch] text-body text-muted-foreground">
-            {description}
-          </p>
+      <div className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6 shadow-card sm:gap-8 sm:p-8">
+        <header className="flex flex-col items-start gap-4 sm:flex-row-reverse sm:items-center sm:gap-6">
+          <Mascot
+            pose={STEP_DETAILS[step].pose}
+            size={112}
+            decorative
+            priority
+            className="h-20 w-auto shrink-0 sm:h-28"
+          />
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <h1 className="text-h1 text-balance text-foreground sm:text-display">
+              {title}
+            </h1>
+            {description ? (
+              <p className="max-w-[52ch] text-body text-pretty text-muted-foreground">
+                {description}
+              </p>
+            ) : null}
+          </div>
+        </header>
+        <div>{children}</div>
+        {actions ? (
+          <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-6 [&>button]:min-h-12 [&>button]:flex-1 sm:[&>button]:min-w-36 sm:[&>button]:flex-none">
+            {actions}
+          </footer>
         ) : null}
-      </header>
-
-      <div className="flex-1">{children}</div>
-
-      <footer className="flex flex-wrap items-center justify-end gap-3">
-        {actions}
-      </footer>
+      </div>
     </div>
   )
 }
 
-/**
- * Warna saja tidak boleh jadi satu-satunya penanda, jadi posisinya juga
- * disebut dengan angka.
- */
 function StepIndicator({ step }: { step: OnboardingStep }) {
   const current = ONBOARDING_STEPS.indexOf(step)
 
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-caption text-faint-foreground" data-numeric>
-        Langkah {current + 1} dari {ONBOARDING_STEPS.length}
+    <nav aria-label="Progres onboarding" className="flex flex-col gap-4">
+      <p className="text-caption text-muted-foreground" data-numeric>
+        Langkah {current + 1} dari {ONBOARDING_STEPS.length} ·{" "}
+        {STEP_DETAILS[step].label}
       </p>
-      <ol className="flex gap-2" aria-hidden="true">
+      <ol className="grid grid-cols-4 gap-2 sm:gap-4">
         {ONBOARDING_STEPS.map((name, index) => (
           <li
             key={name}
-            className={cn(
-              "h-1 flex-1 rounded-4xl",
-              index <= current ? "bg-primary" : "bg-border"
-            )}
-          />
+            aria-current={index === current ? "step" : undefined}
+            className="flex flex-col gap-2"
+          >
+            <span
+              className={cn(
+                "h-1 rounded-4xl",
+                index <= current ? "bg-primary" : "bg-border"
+              )}
+            />
+            <span
+              className={cn(
+                "flex items-center gap-1 text-caption",
+                index === current
+                  ? "font-semibold text-primary-text"
+                  : "text-muted-foreground"
+              )}
+            >
+              {index < current ? (
+                <CheckIcon className="size-3 shrink-0" aria-hidden="true" />
+              ) : null}
+              {STEP_DETAILS[name].label}
+              {index < current ? (
+                <span className="sr-only">, selesai</span>
+              ) : null}
+            </span>
+          </li>
         ))}
       </ol>
-    </div>
+    </nav>
   )
 }

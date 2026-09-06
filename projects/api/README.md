@@ -378,9 +378,14 @@ of one per call site.
 - **Scheduling failures are logged and swallowed.** Redis being unreachable
   must not stop a user creating a reminder — an unscheduled reminder is
   recoverable, a refused one is lost.
-- **`notified_at` is written before the send, not after.** A crash between the
-  two costs one missed reminder; the other order costs a duplicate on every
-  restart, and a reminder that arrives twice reads as a broken product.
+- **`notified_at` is written only after delivery succeeds.** A failed send
+  leaves the reminder pending for retry. Row locks serialize overlapping due
+  and digest jobs; the delivery marker, occurrence history, and next due time
+  commit in one database transaction. Channel sends cannot be rolled back:
+  a crash after the provider accepts a message but before commit can still
+  duplicate delivery after restart (the adapter's deduplication is in memory).
+- **An active recurring job moves back to delayed with its worker lock token.**
+  Removing and re-adding an active BullMQ job fails because it is locked.
 - **A stale job does nothing.** The job carries the time it was queued for; if
   the item has moved since, the newer job owns it.
 - **Delivery goes to the primary channel only**, and falls back to the other
@@ -398,7 +403,14 @@ F03 §5 calls this out as the scenario most often missed: four notifications in
 a row after an outage feel like a fault, not a recovery. A job that runs more
 than five minutes late does not send on its own — it asks for a per-user digest
 job instead, and repeat requests collapse into one. The digest then sends a
-single message listing everything that was owed.
+single message listing everything that was owed. Failed digests keep all their
+items pending. The idempotency key identifies the occurrences in the digest,
+not the wall-clock minute of the attempt. Overdue snoozes are included, while
+snoozes whose wake-up time is still in the future are left alone.
+
+After a successful digest, recurring items advance directly to the first
+occurrence after recovery time, retaining one history row for the missed item.
+Expired rules stop; future occurrences are scheduled normally.
 
 `RemindersRecovery` asks the same question of the database on boot, because
 delayed jobs alone are not enough: Redis can be flushed, and a reminder can be

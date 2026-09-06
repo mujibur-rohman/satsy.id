@@ -15,20 +15,17 @@ export const GATEWAY_COPY = {
   ].join('\n'),
 
   /** F01 §4.6. The first thing a newly linked account sees. */
-  welcome: (name: string | null): string =>
+  welcome: (): string =>
     [
-      name
-        ? `Halo, ${name}. Akun kamu udah nyambung.`
-        : 'Akun kamu udah nyambung.',
+      'Hai, aku satsy. Akun kamu sudah terhubung 😊',
       '',
-      'Cara pakainya cuma satu: kirim aja apa pun ke sini.',
-      'Mau ngingetin sesuatu, nyimpen catatan, atau lempar foto struk —',
-      'aku yang urus sisanya.',
+      'Lagi banyak yang dipikirin? Ceritain aja di sini. Aku bantu simpan hal penting, catat rencana kamu, dan ngingetin sesuatu yang kamu perlu.',
       '',
-      'Coba sekarang: ketik sesuatu yang kamu takut lupa minggu ini.',
+      'Mau mulai dari apa hari ini?',
     ].join('\n'),
 
-  alreadyLinked: 'Akun kamu udah nyambung ke sini. Tinggal kirim aja apa pun.',
+  alreadyLinked:
+    'Akun kamu udah nyambung ke sini. Tinggal kirim aja apa pun yang kamu mau.',
 
   /** F01 §5: an expired or spent code sends the user back to the web to get a new one. */
   linkCodeRejected:

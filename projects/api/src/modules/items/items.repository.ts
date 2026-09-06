@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, LessThanOrEqual, Repository } from 'typeorm';
+import { In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { Item } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 
@@ -9,9 +9,8 @@ import { ScopedRepository } from '../../database/scoped.repository.js';
  * (03-model-data.md §items), so this one repository serves F03, F04, F05 and
  * the agent tools alike.
  *
- * It adds nothing to ScopedRepository yet on purpose: the point of the class
- * is that `Repository<Item>` is not injectable anywhere else, so no caller can
- * reach an item without naming its owner.
+ * Delivery transactions keep the occurrence history and the next due time
+ * together. Callers still use the scoped repository inside the transaction.
  */
 @Injectable()
 export class ItemsRepository extends ScopedRepository<Item> {
@@ -21,6 +20,30 @@ export class ItemsRepository extends ScopedRepository<Item> {
 
   protected override get resourceLabel(): string {
     return 'Item';
+  }
+
+  async withLockedItems<T>(
+    userId: string,
+    ids: string[],
+    work: (items: Item[], repository: ItemsRepository) => Promise<T>,
+  ): Promise<T> {
+    return this.repository.manager.transaction(async (manager) => {
+      const scoped = new ItemsRepository(manager.getRepository(Item));
+      // Consistent lock order lets a due job and a digest overlap safely.
+      const locked = await scoped.find(userId, {
+        where: { id: In(ids) },
+        order: { id: 'ASC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      return work(locked, scoped);
+    });
+  }
+
+  dueReminders(userId: string, before: Date): Promise<Item[]> {
+    return this.find(userId, {
+      where: dueReminderCriteria(before),
+      order: { dueAt: 'ASC', id: 'ASC' },
+    });
   }
 
   /**
@@ -33,15 +56,27 @@ export class ItemsRepository extends ScopedRepository<Item> {
    */
   async usersOwedReminders(before: Date): Promise<string[]> {
     const rows = await this.repository.find({
-      where: {
-        kind: 'reminder',
-        status: 'active',
-        notifiedAt: IsNull(),
-        dueAt: LessThanOrEqual(before),
-      },
+      where: dueReminderCriteria(before),
       select: { userId: true },
     });
 
     return [...new Set(rows.map((row) => row.userId))];
   }
+}
+
+function dueReminderCriteria(before: Date) {
+  return [
+    {
+      kind: 'reminder' as const,
+      status: 'active' as const,
+      notifiedAt: IsNull(),
+      dueAt: LessThanOrEqual(before),
+    },
+    {
+      kind: 'reminder' as const,
+      status: 'snoozed' as const,
+      notifiedAt: IsNull(),
+      snoozedUntil: LessThanOrEqual(before),
+    },
+  ];
 }

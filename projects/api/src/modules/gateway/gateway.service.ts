@@ -78,11 +78,7 @@ export class GatewayService {
         channelUserId: inbound.channelUserId,
       });
 
-      const user = await this.users.findById(userId);
-      await this.reply(
-        inbound,
-        GATEWAY_COPY.welcome(user?.displayName ?? null),
-      );
+      await this.reply(inbound, GATEWAY_COPY.welcome());
       this.logger.log(`Linked ${inbound.channel} chat to user ${userId}`);
     } catch (error) {
       await this.reply(

@@ -180,13 +180,15 @@ describe('Channel gateway (e2e)', () => {
   });
 
   describe('linking through a deep link', () => {
-    it('links the account and welcomes the user by name', async () => {
+    it('links the account and welcomes the user', async () => {
       const { code } = await linking.offerTelegram(rina.id);
       const telegramChat = chat();
 
       await gateway.handle(inbound(telegramChat, `/start ${code}`));
 
-      expect(adapter.texts[0]).toContain('Halo, Rina');
+      expect(adapter.texts[0]).toContain(
+        'Hai, aku satsy. Akun kamu sudah terhubung',
+      );
       const link = await linking.identify('telegram', telegramChat);
       expect(link?.userId).toBe(rina.id);
     });

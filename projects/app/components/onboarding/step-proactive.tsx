@@ -1,6 +1,6 @@
 "use client"
 
-import { Mascot } from "@/components/mascot"
+import { CalendarDaysIcon, BellRingIcon, ListTodoIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useProactiveConsent } from "@/hooks/use-onboarding"
@@ -18,7 +18,8 @@ export function StepProactive() {
   return (
     <OnboardingShell
       step="proactive"
-      title="Ini yang bikin satsy beda dari aplikasi catatan biasa"
+      title="Biar harimu nggak ada yang kelewat."
+      description="Satsy bisa nyapa duluan, jadi kamu nggak harus ingat semuanya sendirian."
       actions={
         <>
           <Button
@@ -40,17 +41,45 @@ export function StepProactive() {
         </>
       }
     >
-      <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-8">
-        <Mascot pose="morning" size={148} decorative className="shrink-0" />
-        <div className="flex max-w-[70ch] flex-col gap-4 text-body-lg">
-          <p>
-            Aku bisa nyapa kamu tiap pagi — ringkasan agenda hari itu, tagihan
-            yang mau jatuh tempo, tugas yang kelamaan nggak gerak.
-          </p>
-          <p className="text-muted-foreground">
-            Sekali sehari, jam 7 pagi. Bisa dimatikan atau digeser kapan aja.
-          </p>
-        </div>
+      <div className="flex flex-col gap-6">
+        <section
+          aria-label="Isi ringkasan pagi"
+          className="rounded-xl bg-secondary p-6"
+        >
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-h2">Pagi lebih siap.</h2>
+            <span className="text-label text-primary-text" data-numeric>
+              07.00
+            </span>
+          </div>
+          <ul className="flex flex-col gap-4">
+            {[
+              {
+                icon: CalendarDaysIcon,
+                text: "Agenda hari ini, biar tahu mulai dari mana.",
+              },
+              {
+                icon: BellRingIcon,
+                text: "Tagihan mendekati jatuh tempo, sebelum kelupaan.",
+              },
+              {
+                icon: ListTodoIcon,
+                text: "Tugas yang tertunda, biar nggak terlewat lagi.",
+              },
+            ].map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-start gap-3 text-body">
+                <Icon
+                  className="mt-1 size-4 shrink-0 text-primary-text"
+                  aria-hidden="true"
+                />
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <p className="text-body text-muted-foreground">
+          Sekali sehari, jam 7 pagi. Bisa dimatikan atau digeser kapan aja.
+        </p>
       </div>
     </OnboardingShell>
   )

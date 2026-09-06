@@ -10,7 +10,8 @@ import { useSession } from "@/hooks/use-session"
 
 /**
  * Contoh utuh dari strategi pengambilan data: definisi query yang sama sudah
- * di-prefetch di server (lihat app/page.tsx), lalu dibaca di sini lewat
+ * di-prefetch di server (lihat app/(app)/dashboard/page.tsx), lalu dibaca
+ * di sini lewat
  * TanStack Query — tanpa loading kedua saat halaman terbuka.
  */
 export function ConnectionStatus() {

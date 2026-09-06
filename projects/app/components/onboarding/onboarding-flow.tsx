@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 
+import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -10,6 +11,7 @@ import { useOnboardingState } from "@/hooks/use-onboarding"
 import { googleSignInUrl } from "@/lib/api/auth"
 import { ApiError, messageForUser } from "@/lib/api/error"
 import type { ChannelSelection } from "@/lib/api/types"
+import { ROUTES } from "@/lib/routes"
 import { ChannelHandoff } from "./channel-handoff"
 import { StepChannels } from "./step-channels"
 import { StepPlan } from "./step-plan"
@@ -21,10 +23,11 @@ export function OnboardingFlow() {
   const { data: state, isPending, error } = useOnboardingState()
   const [selection, setSelection] = React.useState<ChannelSelection>()
 
-  // Onboarding selesai — tidak ada lagi yang perlu ditanyakan di sini.
+  // Onboarding selesai — tidak ada lagi yang perlu ditanyakan di sini,
+  // jadi langsung ke dashboard.
   React.useEffect(() => {
     if (state && !state.nextStep && !selection) {
-      router.replace("/")
+      router.replace(ROUTES.dashboard)
     }
   }, [state, selection, router])
 
@@ -64,13 +67,13 @@ export function OnboardingFlow() {
 
 function OnboardingSkeleton() {
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-xl flex-col gap-8 px-6 py-12">
+    <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
       <Skeleton className="h-1 w-full" />
       <div className="flex flex-col gap-3">
         <Skeleton className="h-8 w-3/4" />
         <Skeleton className="h-4 w-1/2" />
       </div>
-      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-80 w-full rounded-2xl" />
     </div>
   )
 }
@@ -79,9 +82,10 @@ function OnboardingError({ error }: { error: Error }) {
   const needsSignIn = error instanceof ApiError && error.isUnauthorized
 
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-xl flex-col justify-center gap-4 px-6 py-12">
+    <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+      <Mascot pose="confused" size={112} decorative />
       <h1 className="text-h2 text-foreground">
-        {needsSignIn ? "Masuk dulu ya" : "Onboarding belum bisa dimuat"}
+        {needsSignIn ? "Masuk dulu ya" : "Yuk, coba buka lagi."}
       </h1>
       <p className="max-w-[70ch] text-body text-muted-foreground">
         {messageForUser(error)}

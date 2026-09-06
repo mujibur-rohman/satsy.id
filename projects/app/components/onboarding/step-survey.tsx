@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { BriefcaseBusinessIcon, HouseIcon, LayersIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -9,10 +10,14 @@ import { useSaveSurvey } from "@/hooks/use-onboarding"
 import type { UseCase, UserRole } from "@/lib/api/types"
 import { OnboardingShell } from "./onboarding-shell"
 
-const USE_CASE_OPTIONS: { value: UseCase; label: string }[] = [
-  { value: "kerja", label: "Kerjaan" },
-  { value: "pribadi", label: "Urusan pribadi" },
-  { value: "keduanya", label: "Dua-duanya" },
+const USE_CASE_OPTIONS: {
+  value: UseCase
+  label: string
+  icon: typeof HouseIcon
+}[] = [
+  { value: "kerja", label: "Kerjaan", icon: BriefcaseBusinessIcon },
+  { value: "pribadi", label: "Urusan pribadi", icon: HouseIcon },
+  { value: "keduanya", label: "Dua-duanya", icon: LayersIcon },
 ]
 
 const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
@@ -37,8 +42,8 @@ export function StepSurvey() {
   return (
     <OnboardingShell
       step="survey"
-      title="Biar satsy langsung nyambung sama kamu"
-      description="Dua pertanyaan, dan dua-duanya boleh dilewati."
+      title="Kenalan dulu, yuk."
+      description="Ceritain sedikit tentang harimu, biar satsy tahu cara bantu kamu. Boleh dilewati juga."
       actions={
         <>
           <Button
@@ -53,34 +58,49 @@ export function StepSurvey() {
             disabled={save.isPending}
           >
             {save.isPending ? <Spinner data-icon="inline-start" /> : null}
-            Lanjut
+            Pilih paket
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-8">
-        <Question label="Kamu bakal pakai satsy buat apa?">
+        <Question label="Apa yang mau kamu bikin lebih rapi?">
           <ToggleGroup
             value={useCase ? [useCase] : []}
             onValueChange={(value) => setUseCase(value[0] as UseCase)}
-            className="flex-wrap"
+            variant="outline"
+            disabled={save.isPending}
+            aria-label="Kebutuhan kamu"
+            className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3"
           >
             {USE_CASE_OPTIONS.map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value}>
+              <ToggleGroupItem
+                key={option.value}
+                value={option.value}
+                className="min-h-16 gap-2"
+              >
+                <option.icon aria-hidden="true" />
                 {option.label}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         </Question>
 
-        <Question label="Sehari-hari kamu ngapain?">
+        <Question label="Keseharian kamu paling dekat dengan…">
           <ToggleGroup
             value={role ? [role] : []}
             onValueChange={(value) => setRole(value[0] as UserRole)}
-            className="flex-wrap"
+            variant="outline"
+            disabled={save.isPending}
+            aria-label="Keseharian kamu"
+            className="flex w-full flex-wrap gap-3"
           >
             {ROLE_OPTIONS.map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value}>
+              <ToggleGroupItem
+                key={option.value}
+                value={option.value}
+                className="min-h-12 px-4"
+              >
                 {option.label}
               </ToggleGroupItem>
             ))}

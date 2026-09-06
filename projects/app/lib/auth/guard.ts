@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query"
 
 import type { CurrentUser } from "@/lib/api/types"
 import { sessionQuery } from "@/lib/query/options"
+import { ROUTES } from "@/lib/routes"
 
 /**
  * Ke mana pengguna diarahkan setelah masuk.
@@ -16,22 +17,47 @@ import { sessionQuery } from "@/lib/query/options"
 export async function loadSession(
   queryClient: QueryClient
 ): Promise<CurrentUser | null> {
-  // API tidak terjangkau bukan berarti belum masuk — tapi untuk keputusan
-  // pengalihan, keduanya sama-sama "belum ada jawaban pasti", dan halaman
-  // depan yang menangani sisanya.
   return queryClient.fetchQuery(sessionQuery()).catch(() => null)
 }
 
-/** Onboarding belum selesai — tidak ada halaman lain yang boleh dibuka dulu. */
+/** Rumah pengguna ini sekarang: landing, onboarding, atau dashboard. */
+export function homeUrlFor(user: CurrentUser | null): string {
+  if (!user) {
+    return ROUTES.landing
+  }
+
+  return user.onboardedAt ? ROUTES.dashboard : ROUTES.onboarding
+}
+
+/** Onboarding belum selesai — tidak ada halaman dashboard yang boleh dibuka dulu. */
 export function redirectIfOnboardingPending(user: CurrentUser | null): void {
   if (user && !user.onboardedAt) {
-    redirect("/onboarding")
+    redirect(ROUTES.onboarding)
   }
 }
 
 /** Kebalikannya: onboarding sudah selesai, tidak ada yang perlu ditanya lagi. */
 export function redirectIfOnboarded(user: CurrentUser | null): void {
   if (user?.onboardedAt) {
-    redirect("/")
+    redirect(ROUTES.dashboard)
   }
+}
+
+/**
+ * Penjaga tunggal untuk seluruh rute di grup `(app)`. Dipanggil sekali di
+ * layout-nya, jadi halaman dashboard baru tidak perlu mengulang logikanya —
+ * cukup diletakkan di dalam grup itu.
+ */
+export async function requireDashboardSession(
+  queryClient: QueryClient
+): Promise<CurrentUser> {
+  const user = await loadSession(queryClient)
+
+  if (!user) {
+    redirect(ROUTES.landing)
+  }
+
+  redirectIfOnboardingPending(user)
+
+  return user
 }
