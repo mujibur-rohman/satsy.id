@@ -1,3 +1,4 @@
+import { AgentTurn } from './agent-turn.entity.js';
 import { AuditLog } from './audit-log.entity.js';
 import { ChannelLink } from './channel-link.entity.js';
 import { ChannelLinkCode } from './channel-link-code.entity.js';
@@ -13,6 +14,7 @@ import { User } from './user.entity.js';
  * a silent "entity metadata not found" at the first query.
  */
 export const entities = [
+  AgentTurn,
   User,
   AuditLog,
   UserPreference,
@@ -31,3 +33,5 @@ export * from './memory.entity.js';
 export * from './message.entity.js';
 export * from './user-preference.entity.js';
 export * from './user.entity.js';
+
+export * from './agent-turn.entity.js';

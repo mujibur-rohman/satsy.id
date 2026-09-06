@@ -126,6 +126,36 @@ describe('TelegramAdapter', () => {
     });
   });
 
+  it('retries persistence failures before acknowledging the polling offset', async () => {
+    vi.useFakeTimers();
+    const offsets: number[] = [];
+    let polling: TelegramAdapter;
+    const pollApi = {
+      getMe: async () => ({ first_name: 'test' }),
+      getUpdates: async (offset: number) => {
+        offsets.push(offset);
+        if (offsets.length <= 2)
+          return [textUpdate('simpan'), { update_id: 2 }];
+        await polling.stop();
+        return [];
+      },
+    } as unknown as TelegramApi;
+    polling = new TelegramAdapter(pollApi);
+    const accept = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('database unavailable'))
+      .mockResolvedValue(undefined);
+    try {
+      await polling.start(accept);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(accept).toHaveBeenCalledTimes(2);
+      expect(offsets).toEqual([0, 0, 3]);
+    } finally {
+      await polling.stop();
+      vi.useRealTimers();
+    }
+  });
+
   describe('sending', () => {
     it('renders quick actions as an inline keyboard', async () => {
       await adapter.send('12345', {

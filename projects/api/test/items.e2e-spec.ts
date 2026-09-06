@@ -249,6 +249,7 @@ describe('Items (e2e)', () => {
         .set('Cookie', auth);
 
       const open = await api().get('/api/v1/items').set('Cookie', auth);
+      expect(open.status, JSON.stringify(open.body)).toBe(200);
       expect(open.body.total).toBe(2);
 
       const done = await api()

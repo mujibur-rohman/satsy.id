@@ -1,0 +1,123 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { IsNull, LessThan, MoreThan, Repository } from 'typeorm';
+import { AgentTurn, Message } from '../../database/entities/index.js';
+import { ScopedRepository } from '../../database/scoped.repository.js';
+import type { InboundMessage } from '../gateway/channel-adapter.js';
+import { MessagesRepository } from '../messages/messages.repository.js';
+
+export const HISTORY_TURNS = 20;
+export const HISTORY_CHARACTERS = 12_000;
+export type HistoryMessage = { role: 'user' | 'assistant'; content: string };
+
+@Injectable()
+export class ConversationsRepository extends ScopedRepository<AgentTurn> {
+  constructor(@InjectRepository(AgentTurn) repository: Repository<AgentTurn>) {
+    super(repository);
+  }
+
+  async accept(userId: string, inbound: InboundMessage): Promise<AgentTurn> {
+    return this.repository.manager.transaction(async (manager) => {
+      // Acceptance has its own short lock; it never waits for an LLM call.
+      // It also ensures sequence order matches committed acceptance order.
+      await manager.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+        [`ingest:${userId}`],
+      );
+      const turns = new ConversationsRepository(
+        manager.getRepository(AgentTurn),
+      );
+      const identity = {
+        channel: inbound.channel,
+        channelUserId: inbound.channelUserId,
+        channelMessageId: inbound.channelMessageId,
+      };
+      const existing = await turns.findOne(userId, identity);
+      if (existing) return existing;
+
+      const messages = new MessagesRepository(manager.getRepository(Message));
+      const message = await messages.create(userId, {
+        channel: inbound.channel,
+        channelMessageId: inbound.channelMessageId,
+        direction: 'inbound',
+        role: 'user',
+        content: inbound.text ?? null,
+        mediaRefs: inbound.media ?? null,
+      });
+      return turns.create(userId, {
+        ...identity,
+        inboundMessageId: message.id,
+      });
+    });
+  }
+
+  async firstPending(userId: string): Promise<AgentTurn | null> {
+    const [turn] = await this.find(userId, {
+      where: { completedAt: IsNull() },
+      order: { sequence: 'ASC' },
+      take: 1,
+    });
+    return turn ?? null;
+  }
+
+  /** Cross-account IDs only, for repairing the database-to-Redis handoff. */
+  pendingPage(afterSequence = '0'): Promise<AgentTurn[]> {
+    return this.repository.find({
+      where: { completedAt: IsNull(), sequence: MoreThan(afterSequence) },
+      order: { sequence: 'ASC' },
+      take: 100,
+    });
+  }
+
+  async history(turn: AgentTurn): Promise<HistoryMessage[]> {
+    const previous = await this.find(turn.userId, {
+      where: { sequence: LessThan(turn.sequence) },
+      order: { sequence: 'DESC' },
+      take: HISTORY_TURNS,
+      relations: { inboundMessage: true },
+    });
+    const groups: HistoryMessage[][] = previous
+      .filter((entry) => entry.completedAt && entry.reply)
+      .reverse()
+      .map((entry) => [
+        ...(entry.inboundMessage?.content
+          ? [{ role: 'user' as const, content: entry.inboundMessage.content }]
+          : []),
+        { role: 'assistant' as const, content: entry.reply!.text },
+      ]);
+
+    // Retain pre-migration conversations without letting queued future input
+    // enter the context. New conversations are paired by accepted sequence,
+    // since an earlier reply can be written after a later message arrives.
+    if (previous.length < HISTORY_TURNS) {
+      const [first] = await this.find(turn.userId, {
+        order: { sequence: 'ASC' },
+        take: 1,
+      });
+      if (first) {
+        const legacy = await new MessagesRepository(
+          this.repository.manager.getRepository(Message),
+        ).historyBefore(turn.userId, first.createdAt);
+        groups.unshift(legacy);
+      }
+    }
+    const selected: HistoryMessage[][] = [];
+    let characters = 0;
+    let count = 0;
+    for (const group of groups.reverse()) {
+      const size = group.reduce(
+        (sum, message) => sum + message.content.length,
+        0,
+      );
+      if (
+        characters + size > HISTORY_CHARACTERS ||
+        count + group.length > HISTORY_TURNS * 2
+      )
+        break;
+      selected.unshift(group);
+      characters += size;
+      count += group.length;
+    }
+    return selected.flat();
+  }
+}

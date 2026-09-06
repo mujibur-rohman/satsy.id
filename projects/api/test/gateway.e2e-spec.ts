@@ -1,3 +1,11 @@
+import { getQueueToken } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { AgentTurn } from '../src/database/entities/agent-turn.entity.js';
+import { ConversationsWorkerModule } from '../src/modules/conversations/conversations-worker.module.js';
+import { ConversationWorker } from '../src/modules/conversations/conversation-worker.service.js';
+import { ConversationsRepository } from '../src/modules/conversations/conversations.repository.js';
+import { conversationJobId } from '../src/modules/conversations/conversation-queue.service.js';
+import { AGENT_QUEUE } from '../src/modules/queue/queue.module.js';
 import { randomUUID } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -59,6 +67,16 @@ describe('Channel gateway (e2e)', () => {
   let items: ItemsService;
   const agentReplies: string[] = [];
 
+  const handle = async (message: InboundMessage): Promise<void> => {
+    await gateway.handle(message);
+    const link = await linking.identify(message.channel, message.channelUserId);
+    if (!link) return;
+    const turns = moduleRef.get(ConversationsRepository);
+    const worker = moduleRef.get(ConversationWorker);
+    const pending = await turns.firstPending(link.userId);
+    if (pending) await worker.run({ userId: link.userId, turnId: pending.id });
+  };
+
   const chat = (): string => `tg-${randomUUID()}`;
 
   const inbound = (channelUserId: string, text: string): InboundMessage => ({
@@ -93,6 +111,7 @@ describe('Channel gateway (e2e)', () => {
         }),
         DatabaseModule,
         GatewayModule,
+        ConversationsWorkerModule,
       ],
     })
       // Stubbed so the suite asserts the same thing whether or not a developer
@@ -129,6 +148,13 @@ describe('Channel gateway (e2e)', () => {
   });
 
   afterEach(async () => {
+    const queue = moduleRef.get<Queue>(getQueueToken(AGENT_QUEUE));
+    for (const userId of [rina.id, dimas.id]) {
+      const turns = await dataSource
+        .getRepository(AgentTurn)
+        .findBy({ userId });
+      for (const turn of turns) await queue.remove(conversationJobId(turn.id));
+    }
     await dataSource.getRepository(User).delete([rina.id, dimas.id]);
   });
 
@@ -138,7 +164,7 @@ describe('Channel gateway (e2e)', () => {
 
   describe('the /start gate (F01 §4.7)', () => {
     it('invites an unknown account to sign up on the web', async () => {
-      await gateway.handle(inbound(chat(), '/start'));
+      await handle(inbound(chat(), '/start'));
 
       expect(adapter.texts).toEqual([GATEWAY_COPY.signUpGate]);
     });
@@ -147,7 +173,7 @@ describe('Channel gateway (e2e)', () => {
     it('stores nothing and answers nothing to an unknown account that just talks', async () => {
       const message = inbound(chat(), 'ingetin besok jam 9 meeting');
 
-      await gateway.handle(message);
+      await handle(message);
 
       expect(adapter.sent).toHaveLength(1);
       expect(adapter.texts[0]).toBe(GATEWAY_COPY.signUpGate);
@@ -163,9 +189,9 @@ describe('Channel gateway (e2e)', () => {
     it('answers a repeating stranger once, then stays quiet', async () => {
       const stranger = chat();
 
-      await gateway.handle(inbound(stranger, '/start'));
-      await gateway.handle(inbound(stranger, '/start'));
-      await gateway.handle(inbound(stranger, 'halo?'));
+      await handle(inbound(stranger, '/start'));
+      await handle(inbound(stranger, '/start'));
+      await handle(inbound(stranger, 'halo?'));
 
       expect(adapter.sent).toHaveLength(1);
     });
@@ -173,7 +199,7 @@ describe('Channel gateway (e2e)', () => {
     it('binds a stranger chat to no account at all', async () => {
       const stranger = chat();
 
-      await gateway.handle(inbound(stranger, '/start'));
+      await handle(inbound(stranger, '/start'));
 
       expect(await linking.identify('telegram', stranger)).toBeNull();
     });
@@ -184,7 +210,7 @@ describe('Channel gateway (e2e)', () => {
       const { code } = await linking.offerTelegram(rina.id);
       const telegramChat = chat();
 
-      await gateway.handle(inbound(telegramChat, `/start ${code}`));
+      await handle(inbound(telegramChat, `/start ${code}`));
 
       expect(adapter.texts[0]).toContain(
         'Hai, aku satsy. Akun kamu sudah terhubung',
@@ -194,7 +220,7 @@ describe('Channel gateway (e2e)', () => {
     });
 
     it('sends an expired code back to the web for a new one', async () => {
-      await gateway.handle(inbound(chat(), '/start lnk_nonexistent'));
+      await handle(inbound(chat(), '/start lnk_nonexistent'));
 
       expect(adapter.texts).toEqual([GATEWAY_COPY.linkCodeRejected]);
     });
@@ -203,10 +229,10 @@ describe('Channel gateway (e2e)', () => {
     it('refuses a chat that already belongs to another account', async () => {
       const taken = chat();
       const first = await linking.offerTelegram(dimas.id);
-      await gateway.handle(inbound(taken, `/start ${first.code}`));
+      await handle(inbound(taken, `/start ${first.code}`));
 
       const second = await linking.offerTelegram(rina.id);
-      await gateway.handle(inbound(taken, `/start ${second.code}`));
+      await handle(inbound(taken, `/start ${second.code}`));
 
       expect(adapter.texts.at(-1)).toBe(GATEWAY_COPY.linkTakenByAnotherAccount);
       expect((await linking.identify('telegram', taken))?.userId).toBe(
@@ -217,9 +243,9 @@ describe('Channel gateway (e2e)', () => {
     it('tells an already-linked chat that it is already linked', async () => {
       const { code } = await linking.offerTelegram(rina.id);
       const telegramChat = chat();
-      await gateway.handle(inbound(telegramChat, `/start ${code}`));
+      await handle(inbound(telegramChat, `/start ${code}`));
 
-      await gateway.handle(inbound(telegramChat, '/start'));
+      await handle(inbound(telegramChat, '/start'));
 
       expect(adapter.texts.at(-1)).toBe(GATEWAY_COPY.alreadyLinked);
     });
@@ -231,16 +257,14 @@ describe('Channel gateway (e2e)', () => {
     beforeEach(async () => {
       telegramChat = chat();
       const { code } = await linking.offerTelegram(rina.id);
-      await gateway.handle(inbound(telegramChat, `/start ${code}`));
+      await handle(inbound(telegramChat, `/start ${code}`));
       adapter.sent.length = 0;
     });
 
     it('stores the message, answers, and records what the turn cost', async () => {
       agentReplies.push('Oke, besok jam 9 aku ingetin bayar listrik.');
 
-      await gateway.handle(
-        inbound(telegramChat, 'ingetin besok jam 9 bayar listrik'),
-      );
+      await handle(inbound(telegramChat, 'ingetin besok jam 9 bayar listrik'));
 
       const stored = await dataSource
         .getRepository(Message)
@@ -280,7 +304,7 @@ describe('Channel gateway (e2e)', () => {
       });
 
       it('completes the item without asking the model', async () => {
-        await gateway.handle(inbound(telegramChat, `done:${itemId}`));
+        await handle(inbound(telegramChat, `done:${itemId}`));
 
         expect(adapter.texts).toEqual([GATEWAY_COPY.itemDone]);
         expect(
@@ -290,7 +314,7 @@ describe('Channel gateway (e2e)', () => {
       });
 
       it('snoozes the item without asking the model', async () => {
-        await gateway.handle(inbound(telegramChat, `snooze1h:${itemId}`));
+        await handle(inbound(telegramChat, `snooze1h:${itemId}`));
 
         expect(adapter.texts[0]).toContain('satu jam lagi');
         expect(
@@ -302,7 +326,7 @@ describe('Channel gateway (e2e)', () => {
       it('says so when the item is already gone', async () => {
         await items.remove(rina.id, itemId);
 
-        await gateway.handle(inbound(telegramChat, `done:${itemId}`));
+        await handle(inbound(telegramChat, `done:${itemId}`));
 
         expect(adapter.texts).toEqual([GATEWAY_COPY.itemGone]);
       });
@@ -311,10 +335,10 @@ describe('Channel gateway (e2e)', () => {
       it('does not act on a button belonging to someone else', async () => {
         const dimasChat = chat();
         const { code } = await linking.offerTelegram(dimas.id);
-        await gateway.handle(inbound(dimasChat, `/start ${code}`));
+        await handle(inbound(dimasChat, `/start ${code}`));
         adapter.sent.length = 0;
 
-        await gateway.handle(inbound(dimasChat, `done:${itemId}`));
+        await handle(inbound(dimasChat, `done:${itemId}`));
 
         expect(adapter.texts).toEqual([GATEWAY_COPY.itemGone]);
         expect(
@@ -331,8 +355,8 @@ describe('Channel gateway (e2e)', () => {
     it('ignores a redelivered message instead of storing it twice', async () => {
       const message = inbound(telegramChat, 'sekali saja');
 
-      await gateway.handle(message);
-      await gateway.handle(message);
+      await handle(message);
+      await handle(message);
 
       const stored = await dataSource
         .getRepository(Message)
@@ -345,7 +369,7 @@ describe('Channel gateway (e2e)', () => {
       await linking.unlink(rina.id, link!.id);
       adapter.sent.length = 0;
 
-      await gateway.handle(inbound(telegramChat, 'masih bisa?'));
+      await handle(inbound(telegramChat, 'masih bisa?'));
 
       expect(adapter.texts).toEqual([GATEWAY_COPY.signUpGate]);
     });

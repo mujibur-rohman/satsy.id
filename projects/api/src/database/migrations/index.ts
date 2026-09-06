@@ -1,3 +1,4 @@
+import { AgentTurns1757500000000 } from './1757500000000-AgentTurns.js';
 import { InitialSchema1757000000000 } from './1757000000000-InitialSchema.js';
 import { AuditLog1757100000000 } from './1757100000000-AuditLog.js';
 import { OnboardingState1757200000000 } from './1757200000000-OnboardingState.js';
@@ -14,4 +15,5 @@ export const migrations = [
   OnboardingState1757200000000,
   ReminderDelivery1757300000000,
   Memories1757400000000,
+  AgentTurns1757500000000,
 ];

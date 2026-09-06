@@ -4,6 +4,7 @@ import { BullModule } from '@nestjs/bullmq';
 import type { QueueConfig } from '../../config/configuration.js';
 
 export const REMINDERS_QUEUE = 'reminders';
+export const AGENT_QUEUE = 'agent';
 
 /**
  * BullMQ over Redis (02-arsitektur-teknis.md §4).
@@ -34,7 +35,7 @@ export const REMINDERS_QUEUE = 'reminders';
         },
       }),
     }),
-    BullModule.registerQueue({ name: REMINDERS_QUEUE }),
+    BullModule.registerQueue({ name: REMINDERS_QUEUE }, { name: AGENT_QUEUE }),
   ],
   exports: [BullModule],
 })

@@ -11,13 +11,15 @@ npm run db:up        # PostgreSQL 16 + pgvector on :5433
 npm run db:migrate
 npm run start:dev            # the REST API on :3100
 npm run start:gateway:dev    # the channel gateway
+npm run start:agent:dev      # durable conversation processing
 npm run start:scheduler:dev  # the reminder scheduler
 ```
 
-Three processes out of one codebase (02-arsitektur-teknis.md §2). The API
-serves HTTP and can run many instances; the gateway holds a long-lived
-connection to Telegram; the scheduler consumes the reminder queue. What
-separates them is their lifecycle, not their language.
+Four processes out of one codebase (02-arsitektur-teknis.md §2): the API
+serves HTTP, the gateway receives Telegram updates, the agent worker consumes
+conversation jobs, and the scheduler consumes reminder jobs. Run all four for
+chat capture and reminder delivery. The agent worker sends replies but never
+starts Telegram polling.
 
 Which is why `GatewayModule` is absent from `AppModule` and `GatewayRunner`
 from both: importing the gateway module gives a process the ability to *send*,
@@ -332,9 +334,9 @@ Details that are decisions, not accidents:
   API error rather than slightly wrong formatting.
 - **A tapped button arrives as an ordinary inbound message**, carrying the
   button's value as its text, so nothing downstream needs a second code path.
-- **The poll offset advances before the message is handled.** An update that
-  throws must not be replayed for ever, or one malformed message stops the
-  channel.
+- **The poll offset advances after the message is accepted.** A database
+  failure retries the update after backoff, so Telegram does not acknowledge
+  a message that the inbox never stored. Irrelevant updates are skipped.
 
 ### The `/start` gate
 
@@ -348,15 +350,53 @@ A stranger gets the sign-up invitation at most once an hour (F01 §7) — twenty
 through `ChannelLinkingService`, and a chat that already belongs to another
 account is refused rather than moved quietly.
 
-A message from a linked account is stored and answered. Redelivery is expected
-rather than exceptional — Telegram replays updates after a restart, WAHA
-retries failed webhooks — so an already-seen `channelMessageId` is dropped
-instead of stored twice.
+A message from a linked account is stored in `messages` together with an
+`agent_turns` inbox entry in one transaction. A unique index covers the owner,
+channel, chat identity, and channel message ID; concurrent redeliveries create
+one turn. The gateway only publishes the turn ID to BullMQ's `agent` queue.
 
-Right now the answer says the message cannot be processed yet. That is where
-the ingest and agent queues attach (02 §5.1); until they exist, saying so is
-the only honest reply, because doc 02 §8 is explicit that satsy is never
-silent.
+### Durable conversations
+
+Run `npm run start:agent:dev` for the worker (`start:agent:prod` after building).
+Deployments must apply `npm run db:migrate` before starting the updated gateway
+and worker. The new `agent_turns` table stores acceptance order, prepared replies,
+model-failure counts, and completion status.
+
+- **The database is the durable inbox.** A startup sweep and a sweep every
+  30 seconds republish pending entries, including a crash between database
+  commit and queue publication. Failed queue jobs are retried. A Redis outage
+  bounds gateway handoff waits to two seconds and at most 32 outstanding
+  handoffs; remaining entries stay in the database for recovery.
+- **One conversation at a time per user.** PostgreSQL advisory locks serialize
+  workers across processes. Acceptance uses a separate short lock, so a slow
+  model never blocks storing the next message. Workers check accepted sequence;
+  an out-of-order job goes back to delayed without consuming a retry attempt.
+  Up to four different users can be processed concurrently per worker.
+- **History contains earlier completed turns only**, paired in acceptance
+  order, even when a later inbound message arrived before the earlier reply.
+  At most 20 turns / 12,000 characters enter the prompt. Pre-inbox message
+  history is retained within the same limits. Current, future, and other
+  users' messages are excluded. Relative dates use the turn's acceptance time.
+- **Tool changes and the prepared reply commit together.** Scoped item and
+  memory repositories join the worker's transaction through an async-local
+  transaction context. Failure rolls them back together; reminder queue
+  changes are deferred until commit. If channel delivery fails after commit,
+  the retry sends the saved reply without running the model or tools again.
+- **Model failures stop after three attempts**, persistently counted across
+  queue retries and restarts. The worker saves an explanatory fallback reply,
+  then delivers it before allowing the next turn through. A delivery outage
+  leaves the prepared reply pending for recovery without further model spend.
+- **Button actions use the same durable path without a model call.** Media
+  without text receives an explanatory reply while media ingest is pending.
+  Ownership and channel linkage are checked again before delivery.
+
+The atomic boundary covers database changes, not model API charges or channel
+sends. A crash after the channel accepts a reply but before completion is saved
+can still duplicate the reply after restart: adapter deduplication is currently
+in memory. Committed tool actions are not repeated. Transactions span model
+calls and use a database connection; size worker concurrency with the database
+pool. As with item writes from the API, a crash after commit but before a derived
+reminder queue write relies on reminder recovery.
 
 ## Reminders
 

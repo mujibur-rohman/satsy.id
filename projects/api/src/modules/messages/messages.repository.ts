@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, LessThan, Not, IsNull, Repository } from 'typeorm';
 import { Message } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 
@@ -14,16 +14,19 @@ export class MessagesRepository extends ScopedRepository<Message> {
     return 'Pesan';
   }
 
-  /**
-   * True when this exact channel message has already been stored. WAHA retries
-   * failed webhooks and Telegram can redeliver an update after a restart, so
-   * the same message arriving twice is expected rather than exceptional
-   * (F12 §7).
-   */
-  async alreadySeen(
-    userId: string,
-    channelMessageId: string,
-  ): Promise<boolean> {
-    return this.exists(userId, { channelMessageId, direction: 'inbound' });
+  async historyBefore(userId: string, before: Date) {
+    const rows = await this.find(userId, {
+      where: {
+        createdAt: LessThan(before),
+        role: In(['user', 'assistant']),
+        content: Not(IsNull()),
+      },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      take: 40,
+    });
+    return rows.reverse().map((row) => ({
+      role: row.role as 'user' | 'assistant',
+      content: row.content!,
+    }));
   }
 }

@@ -10,6 +10,7 @@ import {
   type SelectQueryBuilder,
 } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity.js';
+import { transactionManager } from './transaction-context.js';
 import { API_ERRORS } from '../common/copy/api-errors.copy.js';
 
 /** Every table except `users` itself belongs to exactly one account. */
@@ -37,7 +38,14 @@ export interface UserOwned extends ObjectLiteral {
  *    criteria built here add the check.
  */
 export abstract class ScopedRepository<T extends UserOwned> {
-  protected constructor(protected readonly repository: Repository<T>) {}
+  protected constructor(private readonly baseRepository: Repository<T>) {}
+
+  protected get repository(): Repository<T> {
+    return (
+      transactionManager()?.getRepository<T>(this.baseRepository.target) ??
+      this.baseRepository
+    );
+  }
 
   /**
    * What this resource is called when a person is told it is missing.

@@ -127,20 +127,12 @@ export class TelegramAdapter implements ChannelAdapter {
         );
 
         for (const update of updates) {
-          // Advance first: an update that throws must not be replayed for
-          // ever, or one malformed message stops the whole channel.
-          this.offset = update.update_id + 1;
-
           const inbound = this.normalise(update);
-
-          if (inbound) {
-            await onMessage(inbound).catch((error: unknown) => {
-              this.logger.error(
-                `Handling update ${update.update_id} failed`,
-                error,
-              );
-            });
-          }
+          if (inbound) await onMessage(inbound);
+          // Acknowledge only after the gateway committed the inbox entry.
+          // If persistence fails, retry this update after backoff. Invalid or
+          // irrelevant updates are skipped without blocking the stream.
+          this.offset = update.update_id + 1;
         }
       } catch (error) {
         if (!this.running) {

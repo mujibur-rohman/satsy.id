@@ -2,6 +2,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import type { Item } from '../../database/entities/index.js';
+import { deferUntilCommit } from '../../database/transaction-context.js';
 import { REMINDERS_QUEUE } from '../queue/queue.module.js';
 import {
   MISSED_DIGEST_JOB,
@@ -30,6 +31,7 @@ export class ReminderSchedulerService {
 
   /** Schedules, reschedules or cancels according to the item's current state. */
   async sync(item: Item, now = new Date()): Promise<void> {
+    if (deferUntilCommit(`reminder:${item.id}`, () => this.sync(item))) return;
     const shouldFire =
       item.kind === 'reminder' &&
       item.status !== 'done' &&
@@ -50,6 +52,8 @@ export class ReminderSchedulerService {
   }
 
   async cancel(itemId: string): Promise<void> {
+    if (deferUntilCommit(`reminder:${itemId}`, () => this.cancel(itemId)))
+      return;
     try {
       await this.queue.remove(reminderJobId(itemId));
     } catch (error) {
