@@ -4,13 +4,13 @@ Fase 2 · Versi 0.1 · 2026-09-04
 
 ## 1. Masalah
 
-Acara berbeda dari pengingat: ia punya durasi, sering melibatkan orang lain, dan hampir selalu sudah ada di kalender lain. Asisten yang tidak tahu isi Google Calendar penggunanya akan memberi morning brief yang salah — dan morning brief yang salah lebih buruk daripada tidak ada.
+Acara berbeda dari pengingat: ia punya durasi, sering melibatkan orang lain, dan hampir selalu sudah ada di kalender lain. Asisten perlu mengetahui isi Google Calendar agar jawaban tentang agenda lengkap dan tidak melewatkan acara.
 
-Ini alasan fitur ini ada di fase 2 dan bukan fase 3: [F08](F08-asisten-proaktif.md) hanya sekuat data yang dimilikinya.
+Ini alasan fitur ini ada di fase 2 dan bukan fase 3: jawaban tentang agenda hanya sekuat data yang dimilikinya.
 
 ## 2. User story
 
-> Sebagai **pengguna**, saya ingin **satsy tahu isi Google Calendar saya**, supaya **brief paginya lengkap dan bukan setengah cerita**.
+> Sebagai **pengguna**, saya ingin **satsy tahu isi Google Calendar saya**, supaya **jawaban tentang agenda saya lengkap**.
 
 > Sebagai **pengguna**, saya ingin **membuat acara lewat chat dan muncul di kalender saya**, supaya **saya tidak perlu memasukkannya dua kali**.
 
@@ -56,7 +56,7 @@ Google Calendar meminta izin OAuth yang luas, dan pengguna yang peduli privasi a
 satsy: Buat baca kalender kamu, aku butuh izin dari Google.
 
        Yang aku akses: judul acara, waktu, dan lokasi.
-       Yang aku simpan: cuma itu, buat brief pagi.
+       Yang aku simpan: cuma itu, buat menjawab pertanyaan tentang agenda.
        Yang nggak aku lakukan: undang orang, hapus acara, atau baca
        kalender orang lain.
 
@@ -70,11 +70,11 @@ Scope diminta seminimal mungkin. Kalau `calendar.readonly` cukup untuk sebagian 
 ## 6. Kriteria penerimaan
 
 ```gherkin
-Skenario: Acara Google muncul di brief pagi
+Skenario: Acara Google muncul saat agenda ditanyakan
   Diberikan pengguna sudah menghubungkan Google Calendar
   Dan ada acara "Meeting tim" pukul 10:00 hari ini di Google
-  Ketika morning brief disusun
-  Maka acara itu muncul di brief
+  Ketika pengguna bertanya tentang agenda hari ini
+  Maka acara itu muncul dalam jawaban
 
 Skenario: Acara dari chat masuk ke Google
   Diberikan pengguna sudah memberi izin tulis
@@ -105,11 +105,11 @@ Skenario: Pencabutan izin ditangani
 | Kasus | Penanganan |
 |-------|------------|
 | Acara berulang di Google | Tarik kemunculan yang jatuh dalam 30 hari, bukan aturannya |
-| Acara sepanjang hari | `all_day = true`; jangan tampilkan jam di brief |
+| Acara sepanjang hari | `all_day = true`; jangan tampilkan jam di agenda |
 | Acara di kalender selain utama | Fase 2 hanya kalender utama; pilihan kalender masuk backlog |
 | Token OAuth kedaluwarsa | Refresh otomatis; kalau gagal, minta hubungkan ulang sekali |
 | Zona waktu acara berbeda dari pengguna | Tampilkan dalam waktu pengguna, sebutkan zona aslinya kalau berbeda |
-| Ratusan acara per hari (kalender bersama) | Batasi tampilan di brief; jangan tarik kalender bersama secara default |
+| Ratusan acara per hari (kalender bersama) | Batasi tampilan agenda; jangan tarik kalender bersama secara default |
 
 ## 8. Metrik
 
@@ -118,8 +118,8 @@ Skenario: Pencabutan izin ditangani
 | Pengguna Pro yang menghubungkan Google Calendar | ≥ 40% |
 | Kegagalan sinkronisasi | < 1% |
 | Keterlambatan sinkronisasi | p95 < 5 menit |
-| Kelengkapan brief (acara yang seharusnya muncul dan muncul) | ≥ 98% |
+| Kelengkapan agenda (acara yang seharusnya muncul dan muncul) | ≥ 98% |
 
 ## 9. Ketergantungan
 
-Google Calendar API, OAuth, [F08](F08-asisten-proaktif.md) sebagai konsumen utama.
+Google Calendar API, OAuth, tool `get_agenda` dan dashboard sebagai konsumen utama.

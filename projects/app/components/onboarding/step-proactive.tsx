@@ -1,6 +1,6 @@
 "use client"
 
-import { CalendarDaysIcon, BellRingIcon, ListTodoIcon } from "lucide-react"
+import { MoonIcon, BellRingIcon, ListTodoIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useProactiveConsent } from "@/hooks/use-onboarding"
@@ -43,20 +43,17 @@ export function StepProactive() {
     >
       <div className="flex flex-col gap-6">
         <section
-          aria-label="Isi ringkasan pagi"
+          aria-label="Pesan proaktif"
           className="rounded-xl bg-secondary p-6"
         >
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-h2">Pagi lebih siap.</h2>
-            <span className="text-label text-primary-text" data-numeric>
-              07.00
-            </span>
-          </div>
+          <h2 className="mb-4 text-h2">
+            Bantuan saat ada yang perlu diperhatikan.
+          </h2>
           <ul className="flex flex-col gap-4">
             {[
               {
-                icon: CalendarDaysIcon,
-                text: "Agenda hari ini, biar tahu mulai dari mana.",
+                icon: MoonIcon,
+                text: "Review malam untuk melihat apa yang selesai, kalau diaktifkan.",
               },
               {
                 icon: BellRingIcon,
@@ -78,7 +75,7 @@ export function StepProactive() {
           </ul>
         </section>
         <p className="text-body text-muted-foreground">
-          Sekali sehari, jam 7 pagi. Bisa dimatikan atau digeser kapan aja.
+          Hanya saat relevan, di luar jam tenang. Bisa dimatikan kapan aja.
         </p>
       </div>
     </OnboardingShell>

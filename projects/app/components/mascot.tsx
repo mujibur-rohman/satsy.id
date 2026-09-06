@@ -21,7 +21,7 @@ const POSES = {
     width: 482,
     height: 512,
   },
-  morning: {
+  reminder: {
     src: "/mascot/clock.png",
     alt: "Satsy memeluk jam weker",
     width: 402,

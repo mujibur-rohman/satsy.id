@@ -1,3 +1,5 @@
+import { BillingModule } from './modules/billing/billing.module.js';
+import { UsageModule } from './modules/usage/usage.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { NotFoundModule } from './common/controllers/not-found.module.js';
@@ -13,7 +15,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
-  imports: [
+  imports: [BillingModule, UsageModule,
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,

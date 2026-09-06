@@ -75,7 +75,7 @@ Service message akan mengikuti tarif utility, jadi ~Rp356,65 + PPN = **~Rp396 pe
 
 Model "Rp19.000/bulan, chat sepuasnya lewat WhatsApp API resmi" tidak bisa hidup setelah 1 Oktober 2026. Ini bukan kelemahan yang bisa ditutupi efisiensi — biayanya linear terhadap jumlah pesan dan tidak ada diskon volume.
 
-Ini juga sebabnya **asisten proaktif mustahil dibangun di atas WhatsApp API resmi dengan harga konsumen Indonesia**: setiap sapaan pagi adalah pesan berbayar, dan pesan yang dikirim di luar window justru masuk kategori template yang lebih mahal.
+Ini juga sebabnya **asisten proaktif mustahil dibangun di atas WhatsApp API resmi dengan harga konsumen Indonesia**: setiap pesan proaktif adalah pesan berbayar, dan pesan yang dikirim di luar window justru masuk kategori template yang lebih mahal.
 
 ## 4. Temuan kritis: retensi adalah pembunuh kategori ini
 

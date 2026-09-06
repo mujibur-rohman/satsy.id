@@ -22,7 +22,7 @@ Harga Sol bersifat **promosi sampai setidaknya 21 November 2026**. Seluruh model
 |---------------|-------|-----------------|
 | CRUD sederhana — "ingetin besok jam 9", "udah selesai", "batalin" | `gpt-4o-mini` | ~70% |
 | Capture + klasifikasi media | `gpt-4o-mini` | ~15% |
-| Tanya jawab memori, ringkas dokumen, penalaran multi-langkah, brief proaktif | `gpt-5.6-sol` | ~15% |
+| Tanya jawab memori, ringkas dokumen, penalaran multi-langkah, review malam | `gpt-5.6-sol` | ~15% |
 
 Penentu rute adalah satu panggilan klasifikasi murah di depan, atau heuristik: pesan pendek tanpa lampiran dan tanpa tanda tanya hampir selalu CRUD.
 
@@ -47,12 +47,12 @@ const response = await client.responses.create({
 
 Catatan per parameter:
 
-- **`reasoning: { effort }`** — nilai yang didukung GPT-5.6: `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Untuk balasan chat pendek, `low` sudah cukup. Naikkan ke `medium` atau `high` hanya untuk penyusunan brief dan tanya jawab dokumen. **Mengubah `reasoning.effort` di tengah percakapan membatalkan cache**, jadi tetapkan per rute, jangan diubah-ubah dalam satu percakapan.
+- **`reasoning: { effort }`** — nilai yang didukung GPT-5.6: `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Untuk balasan chat pendek, `low` sudah cukup. Naikkan ke `medium` atau `high` hanya untuk penyusunan review dan tanya jawab dokumen. **Mengubah `reasoning.effort` di tengah percakapan membatalkan cache**, jadi tetapkan per rute, jangan diubah-ubah dalam satu percakapan.
 - **Token penalaran ditagih sebagai token output.** Ini perbedaan biaya yang paling mudah terlewat: `max_output_tokens` 4096 dibagi antara penalaran dan teks balasan, dan jumlahnya muncul di `usage.output_tokens_details.reasoning_tokens`. Anggaran token di [05](05-unit-economics.md) sudah menyertakan perkiraan ini, tapi angkanya masih tebakan sampai diukur.
 - **`max_output_tokens`** — 4096 cukup untuk balasan chat. Jangan diperkecil sampai memotong balasan di tengah kalimat; ingat penalaran ikut memakan jatah ini.
 - **`gpt-4o-mini` bukan model penalaran.** Jangan kirim `reasoning` ke rute CRUD — hemat, dan tidak ada yang hilang untuk pekerjaan sesederhana itu.
 - **Structured outputs** memakai `text: { format: { type: "json_schema", strict: true, schema } }`.
-- **Streaming** untuk balasan panjang (ringkasan dokumen, brief). Untuk balasan chat pendek, non-streaming lebih sederhana dan tetap di bawah timeout.
+- **Streaming** untuk balasan panjang (ringkasan dokumen, review). Untuk balasan chat pendek, non-streaming lebih sederhana dan tetap di bawah timeout.
 
 ### Penanganan penolakan
 
@@ -194,8 +194,8 @@ Tool didefinisikan dengan `type: "function"` dan `strict: true` sebagai field to
 | `search_items` | Cari item dengan filter | Untuk "tugas apa aja minggu ini" |
 | `search_memory` | Pencarian hybrid ke memori & dokumen | Lihat [F06](features/F06-memori-dan-pencarian.md) |
 | `save_memory` | Simpan fakta atau preferensi | Dipanggil saat pengguna menyatakan sesuatu yang tahan lama |
-| `get_agenda` | Ambil agenda rentang waktu | Dipakai brief proaktif dan pertanyaan "hari ini ada apa" |
-| `update_preferences` | Ubah persona, jam brief, intensitas proaktif | |
+| `get_agenda` | Ambil agenda rentang waktu | Dipakai review malam dan pertanyaan "hari ini ada apa" |
+| `update_preferences` | Ubah persona, jam review malam, intensitas proaktif | |
 
 Contoh definisi:
 

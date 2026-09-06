@@ -84,7 +84,7 @@ export class AuthService {
 
     // The timezone is deliberately not refreshed: the user may have moved it
     // on purpose, and a laptop in another country for a week should not
-    // reschedule their morning brief.
+    // reschedule their reminders.
     await this.users.refreshProfile(existing.id, profile);
 
     return { ...existing, ...profile, deletedAt: null };
@@ -93,7 +93,7 @@ export class AuthService {
   /**
    * `Intl.DateTimeFormat().resolvedOptions().timeZone` from the browser. An
    * unknown or missing value falls back rather than failing the sign-in — a
-   * wrong brief hour is fixable, a blocked sign-up is not.
+   * wrong reminder hour is fixable, a blocked sign-up is not.
    */
   private normaliseTimezone(timezone: string | undefined): string {
     if (!timezone) {

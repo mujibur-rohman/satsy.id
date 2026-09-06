@@ -58,9 +58,6 @@ export class UserPreference {
   proactiveIntensity: ProactiveIntensity;
 
   /** Local time in the user's timezone, not UTC. The scheduler resolves it per user. */
-  @Column({ type: 'time', default: '07:00:00' })
-  morningBriefAt: string;
-
   @Column({ type: 'time', default: '21:00:00' })
   eveningReviewAt: string;
 

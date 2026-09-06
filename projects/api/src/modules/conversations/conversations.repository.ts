@@ -66,6 +66,7 @@ export class ConversationsRepository extends ScopedRepository<AgentTurn> {
       where: { completedAt: IsNull(), sequence: MoreThan(afterSequence) },
       order: { sequence: 'ASC' },
       take: 100,
+      select: { id: true, userId: true, sequence: true, completedAt: true },
     });
   }
 
@@ -98,7 +99,7 @@ export class ConversationsRepository extends ScopedRepository<AgentTurn> {
         const legacy = await new MessagesRepository(
           this.repository.manager.getRepository(Message),
         ).historyBefore(turn.userId, first.createdAt);
-        groups.unshift(legacy);
+        groups.unshift(...legacy.map((message) => [message]));
       }
     }
     const selected: HistoryMessage[][] = [];

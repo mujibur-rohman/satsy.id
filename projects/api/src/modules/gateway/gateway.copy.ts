@@ -37,6 +37,8 @@ export const GATEWAY_COPY = {
 
   /** Doc 02 §8: satsy is never silent, so a failure gets an answer too. */
   agentUnavailable: 'Lagi ada gangguan, coba lagi sebentar ya.',
+  textOnly:
+    'Aku baru bisa membaca pesan teks. Boleh tuliskan isi lampirannya dulu?',
 
   /** Answers to the buttons on a reminder. Handled without the model. */
   itemDone: 'Sip, dicoret.',

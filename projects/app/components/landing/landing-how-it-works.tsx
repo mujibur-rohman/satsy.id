@@ -11,7 +11,7 @@ const STEPS = [
   },
   {
     title: "Satsy yang ingetin",
-    body: "Pengingatnya datang di chat yang sama, plus brief pagi kalau kamu mau dibangunkan dengan rencana harimu.",
+    body: "Pengingatnya datang di chat yang sama, tepat saat kamu membutuhkannya.",
   },
 ]
 

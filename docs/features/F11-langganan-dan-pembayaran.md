@@ -12,7 +12,7 @@ Pada saat yang sama, pembayaran adalah tempat friksi paling mahal: setiap langka
 
 | Paket | Harga | Isi |
 |-------|-------|-----|
-| **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, morning brief 3×/minggu, memori 30 hari, tanpa lampiran |
+| **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, memori 30 hari, tanpa lampiran |
 | **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro Bulanan, tanpa pembayaran di muka. Sekali per akun Google. Batas 150 giliran AI. |
 | **Pro Bulanan** | Rp29.000 | Telegram + WhatsApp, capture wajar tanpa batas, pengingat tanpa batas, proaktif penuh, memori permanen, lampiran 2 GB |
 | **Pro Tahunan** | Rp249.000 | Sama, hemat 28% |
@@ -53,7 +53,6 @@ Pengguna: upgrade
 satsy: Pro Rp29.000/bulan. Yang kamu dapat:
        • WhatsApp, bukan cuma Telegram
        • Capture dan pengingat tanpa batas
-       • Brief pagi tiap hari, bukan 3× seminggu
        • Memori permanen — sekarang kamu kehilangan catatan setelah 30 hari
 
        Atau Rp249.000/tahun (hemat 28%).

@@ -19,7 +19,6 @@ export const FREE_PLAN: PlanCopy = {
     "Telegram saja",
     "20 catatan per bulan",
     "10 pengingat aktif",
-    "Brief 3× seminggu",
     "Memori 30 hari",
     "Tanpa lampiran",
   ],

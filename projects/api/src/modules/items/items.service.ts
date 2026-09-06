@@ -1,3 +1,4 @@
+import { UsageService } from '../usage/usage.service.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -46,10 +47,24 @@ const OPEN_STATUSES: ItemStatus[] = ['active', 'snoozed'];
 export class ItemsService {
   constructor(
     private readonly items: ItemsRepository,
+    private readonly usage: UsageService,
     private readonly reminders: ReminderSchedulerService,
   ) {}
 
   async create(user: User, dto: CreateItemDto): Promise<Item> {
+    return this.usage.withUser(user.id, async (current) => {
+      return this.createCaptured(current, dto);
+    });
+  }
+
+  private async createCaptured(user: User, dto: CreateItemDto): Promise<Item> {
+    const accepted = await this.usage.consumeCapture(user);
+    if (!accepted) {
+      return this.items.create(user.id, {
+        kind: 'note', title: dto.title, body: dto.body ?? null,
+        tags: dto.tags ?? [], sourceMessageId: dto.sourceMessageId ?? null,
+      });
+    }
     const recurrence = this.validateRecurrence(dto.recurrence);
     const dueAt = this.resolveInitialDueAt(dto, recurrence);
 

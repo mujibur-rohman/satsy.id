@@ -22,7 +22,7 @@ const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: CalendarDaysIcon,
     title: "Jadwal",
-    body: "Acara harian plus brief pagi yang menyebut apa saja yang menunggu hari itu.",
+    body: "Simpan acara dan cek agenda harian langsung dari chat.",
   },
   {
     icon: NotebookPenIcon,

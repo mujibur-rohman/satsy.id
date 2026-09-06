@@ -7,7 +7,7 @@ Versi 0.2 · 2026-09-04
 Empat batasan menentukan hampir semua keputusan di dokumen ini.
 
 1. **Sesi WhatsApp adalah proses stateful berumur panjang.** satsy memakai [WAHA](https://waha.devlike.pro/) — server self-hosted yang membungkus otomasi WhatsApp Web di belakang REST API dan webhook. WAHA memegang koneksi WebSocket per nomor, jadi ia tidak bisa dijalankan di serverless dan tidak bisa di-scale tanpa sharding per-nomor. Detail di [F12](features/F12-ketahanan-kanal-whatsapp.md).
-2. **Pekerjaan terjadwal adalah jalur kritis, bukan pelengkap.** Pengingat yang telat 10 menit adalah cacat produk. Morning brief yang gagal terkirim menghapus alasan produk ini ada.
+2. **Pekerjaan terjadwal adalah jalur kritis, bukan pelengkap.** Pengingat yang telat 10 menit adalah cacat produk.
 3. **Biaya AI adalah biaya variabel terbesar.** Arsitektur harus membuat caching prompt bekerja secara struktural, bukan sebagai optimasi belakangan.
 4. **Kanal harus bisa ditukar.** WhatsApp non-resmi mungkin harus diganti ke API resmi dengan pemberitahuan mendadak.
 
@@ -45,7 +45,7 @@ Empat batasan menentukan hampir semua keputusan di dokumen ini.
 │                │        │                   │      │                    │
 │ • unduh media  │        │ • ambil memori    │      │ • pengingat jatuh  │
 │ • STT voice    │        │ • panggil OpenAI  │      │   tempo            │
-│ • OCR/ekstrak  │        │ • jalankan tool   │      │ • morning brief    │
+│ • OCR/ekstrak  │        │ • jalankan tool   │      │ • evening review   │
 │ • embedding    │        │ • susun balasan   │      │ • evening review   │
 └───────┬────────┘        └─────────┬─────────┘      │ • deteksi nudge    │
         │                           │                └──────────┬─────────┘
@@ -162,7 +162,7 @@ Yang membuat satsy proaktif. Tiga jenis pekerjaan:
 | Jenis | Pemicu | Sifat |
 |-------|--------|-------|
 | **Pengingat jatuh tempo** | Waktu spesifik per item | Presisi menit. Dijadwalkan saat item dibuat. |
-| **Ritual harian** | Cron per zona waktu pengguna | Morning brief, evening review. Dijadwalkan ulang tiap hari. |
+| **Ritual harian** | Cron per zona waktu pengguna | Evening review opsional. Dijadwalkan ulang tiap hari. |
 | **Nudge kontekstual** | Evaluasi berkala | Tugas mandek, jatuh tempo mendekat, pola terdeteksi. Harus lolos ambang kegunaan sebelum dikirim. |
 
 Presisi pengingat dijaga dengan BullMQ delayed job, bukan polling tabel tiap menit. Polling menit adalah cara paling umum fitur ini rusak diam-diam saat jumlah pengguna naik.
@@ -238,10 +238,10 @@ Target latensi ujung ke ujung: **< 4 detik untuk teks, < 8 detik untuk voice not
 
 ```
 Scheduler Worker bangun untuk zona waktu tertentu
-  → ambil pengguna yang jadwal morning brief-nya jatuh sekarang
+  → ambil pengguna yang jadwal evening review-nya jatuh sekarang
   → untuk tiap pengguna: kumpulkan agenda hari ini, jatuh tempo, tugas mandek
   → kalau tidak lolos ambang kegunaan → lewati, catat alasannya
-  → susun brief (satu panggilan LLM, atau template kalau isinya sederhana)
+  → susun review (satu panggilan LLM, atau template kalau isinya sederhana)
   → kirim lewat kanal utama pengguna; kalau gagal, coba kanal cadangan
   → catat sebagai proactive_message untuk pengukuran
 ```

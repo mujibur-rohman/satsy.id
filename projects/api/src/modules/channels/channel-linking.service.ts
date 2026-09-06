@@ -146,7 +146,7 @@ export class ChannelLinkingService {
       }
 
       // One active link per channel per account: two live Telegram chats would
-      // leave "where does the morning brief go?" undecidable. This only ever
+      // leave "where does the reminder go?" undecidable. This only ever
       // retires the same user's own earlier link.
       await repository.update(
         { userId: spent.userId, channel, isActive: true },

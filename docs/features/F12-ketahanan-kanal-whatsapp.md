@@ -113,17 +113,17 @@ Volume mentah bukan pemicu utama. Yang dipantau Meta adalah pola, dan tiga rasio
 
 Yang merusak rasio itu cuma satu hal: **pengguna yang berhenti aktif tapi tetap dikirimi pesan proaktif.** Itu murni keluar tanpa balasan, dan kalau menumpuk akan menarik rasio seluruh nomor ke bawah. Aturan di [F08](F08-asisten-proaktif.md#6-batasan-keras) — berhenti total setelah 14 hari tidak aktif — bukan sekadar sopan santun produk; itu yang menjaga nomor tetap hidup.
 
-### Ledakan pagi: pola paling berbahaya di desain satsy
+### Penjadwalan pesan proaktif per nomor
 
-Morning brief dikirim ke semua pengguna pada jam yang mereka pilih, dan mayoritas akan memilih default 07:00. Untuk satu nomor dengan 50 pengguna, itu berarti ~40 pesan berstruktur mirip terkirim dalam hitungan menit — persis bentuk yang dicari deteksi spam: banyak pesan dengan panjang dan struktur serupa, dalam satu jendela waktu, ke banyak penerima sekaligus.
+Review malam yang dijadwalkan pada jam sama dapat menumpuk pada satu nomor. Pesan berstruktur serupa yang terkirim serentak ke banyak penerima meningkatkan risiko deteksi spam.
 
 Ini menabrak batas 40 pesan/jam sekaligus menciptakan tanda tangan broadcast.
 
 Tiga aturan wajib:
 
-1. **Sebar waktu kirim.** Jadwal brief tiap pengguna digeser acak ±25 menit dari jam yang dia pilih, dan pergeseran itu **tetap sama untuk pengguna yang sama** supaya briefnya tidak terasa datang di jam acak tiap hari. Ini mengubah ledakan 40 pesan dalam 5 menit menjadi aliran merata selama satu jam.
-2. **Antrean per nomor dengan pembatas laju.** Adapter WhatsApp menahan pesan keluar supaya tidak pernah melebihi 40/jam per nomor, dengan jeda acak 1–4 detik antar pesan. Pesan yang tertahan diprioritaskan berdasarkan kepekaan waktunya — pengingat jatuh tempo lebih dulu, brief menyusul.
-3. **Utamakan Telegram untuk pesan proaktif.** Kalau pengguna punya kedua kanal tertaut, kirim brief dan nudge lewat Telegram meskipun WhatsApp adalah kanal utamanya, dan simpan WhatsApp untuk percakapan reaktif. Ini memangkas ~25% pesan keluar WhatsApp, menaikkan reply rate nomor mendekati 100%, dan menaikkan kapasitas per nomor ke ~95 pengguna.
+1. **Sebar waktu kirim.** Jadwal review tiap pengguna digeser acak ±25 menit dari jam yang dia pilih, dan pergeseran itu **tetap sama untuk pengguna yang sama** supaya review-nya tidak terasa datang di jam acak tiap hari. Ini menyebarkan pengiriman pada rentang waktu yang lebih panjang; jam tenang tetap diperiksa.
+2. **Antrean per nomor dengan pembatas laju.** Adapter WhatsApp menahan pesan keluar supaya tidak pernah melebihi 40/jam per nomor, dengan jeda acak 1–4 detik antar pesan. Pesan yang tertahan diprioritaskan berdasarkan kepekaan waktunya — pengingat jatuh tempo lebih dulu, review menyusul.
+3. **Utamakan Telegram untuk pesan proaktif.** Kalau pengguna punya kedua kanal tertaut, kirim review dan nudge lewat Telegram meskipun WhatsApp adalah kanal utamanya, dan simpan WhatsApp untuk percakapan reaktif. Ini memangkas ~25% pesan keluar WhatsApp, menaikkan reply rate nomor mendekati 100%, dan menaikkan kapasitas per nomor ke ~95 pengguna.
 
 Aturan ketiga adalah tuas terbesar di seluruh dokumen ini: ia menghampir dua kali lipat kapasitas per nomor sekaligus menghilangkan pola paling mencurigakan. Konsekuensinya, pengguna yang hanya punya WhatsApp tanpa Telegram lebih mahal dilayani sekaligus lebih berisiko — dan itu argumen tambahan untuk mendorong penautan Telegram sejak onboarding.
 
@@ -286,9 +286,9 @@ Skenario: Penugasan berdasarkan anggaran pesan, bukan jumlah kepala
   Maka dia ditugaskan ke nomor lain yang anggarannya masih longgar
   Dan kalau tidak ada yang tersedia, penautan ditunda dengan pemberitahuan
 
-Skenario: Brief pagi disebar, tidak meledak serentak
-  Diberikan 50 pengguna pada satu nomor memilih morning brief pukul 07:00
-  Ketika brief dijadwalkan
+Skenario: Review malam disebar, tidak meledak serentak
+  Diberikan 50 pengguna pada satu nomor mengaktifkan evening review pukul 21:00
+  Ketika review dijadwalkan
   Maka waktu kirim tiap pengguna digeser acak dalam rentang ±25 menit
   Dan pergeseran itu tetap sama untuk pengguna yang sama tiap hari
   Dan tidak ada nomor yang melebihi 40 pesan keluar dalam satu jam
@@ -296,8 +296,8 @@ Skenario: Brief pagi disebar, tidak meledak serentak
 Skenario: Proaktif diutamakan lewat Telegram
   Diberikan pengguna punya Telegram dan WhatsApp tertaut
   Dan primary_channel bernilai whatsapp
-  Ketika morning brief dikirim
-  Maka brief dikirim lewat Telegram
+  Ketika evening review dikirim
+  Maka review dikirim lewat Telegram
   Dan percakapan reaktif tetap berjalan di WhatsApp
 
 Skenario: Reply rate rendah menurunkan status nomor

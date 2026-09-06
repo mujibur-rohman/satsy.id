@@ -405,6 +405,73 @@ describe('Durable conversations (e2e)', () => {
     expect(adapter.sent[0].text).toContain('pesan teks');
   });
 
+  it('retains pre-inbox history within the same user boundary', async () => {
+    const messages = source.getRepository(Message);
+    const before = new Date(Date.now() - 60_000);
+    await messages.save([
+      messages.create({
+        userId: user.id,
+        channel: 'telegram',
+        direction: 'inbound',
+        role: 'user',
+        content: 'pesan lama',
+        createdAt: before,
+      }),
+      messages.create({
+        userId: user.id,
+        channel: 'telegram',
+        direction: 'outbound',
+        role: 'assistant',
+        content: 'jawaban lama',
+        createdAt: new Date(before.getTime() + 1000),
+      }),
+      messages.create({
+        userId: other.id,
+        channel: 'telegram',
+        direction: 'inbound',
+        role: 'user',
+        content: 'rahasia lain',
+        createdAt: before,
+      }),
+    ]);
+    const current = await accept('lanjutkan');
+    await run(current);
+    expect(respond.mock.calls[0][0].history).toEqual([
+      { role: 'user', content: 'pesan lama' },
+      { role: 'assistant', content: 'jawaban lama' },
+    ]);
+  });
+
+  it('rechecks linkage when the channel is unlinked during model processing', async () => {
+    let entered!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    respond.mockImplementation(async () => {
+      entered();
+      await blocked;
+      return reply('privat');
+    });
+    const turn = await accept('rahasia');
+    const processing = run(turn);
+    try {
+      await started;
+      const channel = await linking.identify('telegram', chat);
+      await linking.unlink(user.id, channel!.id);
+    } finally {
+      release();
+      await processing;
+    }
+    expect(adapter.sent).toHaveLength(0);
+    expect(
+      (await turns.findOneOrFail(user.id, { id: turn.id })).completedAt,
+    ).not.toBeNull();
+  });
+
   it('keeps history bounded and never includes current or another user input', async () => {
     for (let index = 0; index < 24; index += 1) {
       const turn = await turns.accept(

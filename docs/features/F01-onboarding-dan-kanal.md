@@ -64,7 +64,7 @@ Sehari-hari kamu ngapain?
                                       [ Lewati ]  [ Lanjut ]
 ```
 
-Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](F09-persona-dan-preferensi.md) untuk menyetel persona awal dan [F08](F08-asisten-proaktif.md) untuk menentukan nada serta isi brief pagi — seorang freelance yang memakai satsy untuk kerjaan mendapat brief yang berbeda dari mahasiswa yang memakainya untuk urusan pribadi.
+Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](F09-persona-dan-preferensi.md) untuk menyetel persona awal dan [F08](F08-asisten-proaktif.md) untuk menentukan nada serta isi pesan proaktif — seorang freelance yang memakai satsy untuk kerjaan mendapat pesan yang berbeda dari mahasiswa yang memakainya untuk urusan pribadi.
 
 **Aturan yang tidak boleh dilanggar: kalau jawabannya tidak dipakai, pertanyaannya dihapus.** Survei onboarding yang jawabannya mengendap di database adalah gesekan tanpa imbalan, dan itu persis jenis kerugian yang bagian 1 peringatkan.
 
@@ -78,7 +78,7 @@ Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](
 │ • Telegram saja         │   │ • Telegram + WhatsApp   │
 │ • 20 capture/bulan      │   │ • Capture tanpa batas   │
 │ • 10 pengingat aktif    │   │ • Pengingat tanpa batas │
-│ • Brief 3×/minggu       │   │ • Proaktif penuh        │
+│                         │   │ • Proaktif penuh        │
 │ • Memori 30 hari        │   │ • Memori permanen       │
 │ • Tanpa lampiran        │   │ • Lampiran 2 GB         │
 │                         │   │                         │
@@ -105,9 +105,9 @@ Layar terakhir sebelum masuk produk:
 ```
 Ini yang bikin satsy beda dari aplikasi catatan biasa.
 
-Aku bisa nyapa kamu tiap pagi — ringkasan agenda hari itu, tagihan
-yang mau jatuh tempo, tugas yang kelamaan nggak gerak.
-Sekali sehari, jam 7 pagi. Bisa dimatikan atau digeser kapan aja.
+Aku boleh mengingatkan tagihan yang mendekati jatuh tempo dan tugas
+yang kelamaan nggak gerak. Review malam tersedia kalau diaktifkan.
+Hanya saat relevan, di luar jam tenang. Bisa dimatikan kapan aja.
 
 [ Boleh, nyalakan ]        [ Nanti aja ]
 ```
@@ -116,7 +116,7 @@ Default **mati**. Persetujuan harus tindakan aktif, bukan kotak tercentang yang 
 
 Kalau pengguna memilih "Nanti aja", tawaran diulang **satu kali** di dalam chat setelah 5 capture, lalu tidak pernah lagi. Merengek adalah cara tercepat merusak kepercayaan yang baru dibangun.
 
-**Risiko yang diwariskan rancangan ini:** versi sebelumnya menawarkan persetujuan setelah pengguna merasakan nilai, dan menargetkan penerimaan ≥60%. Meminta izin sebelum pengguna pernah melihat satu pun brief kemungkinan besar menurunkan angka itu. Metrik di bagian 8 diturunkan targetnya, dan kalau realisasinya jatuh jauh, memindahkan layar ini ke dalam chat setelah capture kedua adalah perbaikan pertama yang harus dicoba.
+**Risiko yang diwariskan rancangan ini:** versi sebelumnya menawarkan persetujuan setelah pengguna merasakan nilai, dan menargetkan penerimaan ≥60%. Meminta izin sebelum pengguna pernah melihat satu pun pesan proaktif kemungkinan besar menurunkan angka itu. Metrik di bagian 8 diturunkan targetnya, dan kalau realisasinya jatuh jauh, memindahkan layar ini ke dalam chat setelah capture kedua adalah perbaikan pertama yang harus dicoba.
 
 ### 4.5 Pemilihan kanal
 

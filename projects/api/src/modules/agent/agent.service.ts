@@ -31,6 +31,7 @@ export interface AgentRequest {
   /** Prior turns, oldest first. Sits between the cached prefix and the volatile tail. */
   history?: { role: 'user' | 'assistant'; content: string }[];
   now?: Date;
+  cheapModel?: boolean;
 }
 
 export interface AgentReply {
@@ -67,7 +68,7 @@ export class AgentService {
 
   async respond(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
-    const route = routeFor(request.text, this.config);
+    const route = request.cheapModel ? { model: this.config.simpleModel } : routeFor(request.text, this.config);
 
     const input: ResponseInput[] = [
       developerInstructions(),

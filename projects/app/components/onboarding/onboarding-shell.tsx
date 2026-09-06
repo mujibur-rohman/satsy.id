@@ -10,7 +10,7 @@ const STEP_DETAILS: Record<
 > = {
   survey: { label: "Kenalan", pose: "waving" },
   plan: { label: "Pilih paket", pose: "documents" },
-  proactive: { label: "Pengingat pagi", pose: "morning" },
+  proactive: { label: "Pesan proaktif", pose: "chatting" },
   channels: { label: "Mulai chat", pose: "chatting" },
 }
 

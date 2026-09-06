@@ -315,7 +315,7 @@ export class DeleteItemTool implements AgentTool {
   }
 }
 
-/** Answers "hari ini ngapain aja" (F04 §4.2), and later the morning brief of F08. */
+/** Answers "hari ini ngapain aja" (F04 §4.2), and agenda views in the dashboard. */
 @Injectable()
 export class GetAgendaTool implements AgentTool {
   private readonly logger = new Logger(GetAgendaTool.name);

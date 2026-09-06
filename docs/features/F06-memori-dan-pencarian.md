@@ -158,7 +158,7 @@ Skenario: Memori paket gratis kedaluwarsa
   Diberikan pengguna paket gratis punya memori berumur 31 hari
   Ketika pekerjaan pembersihan berjalan
   Maka memori itu dihapus
-  Dan pengguna sudah diberi tahu sebelumnya lewat brief
+  Dan pengguna sudah diberi tahu sebelumnya lewat pemberitahuan
 
 Skenario: Isi dokumen tidak diperlakukan sebagai instruksi
   Diberikan dokumen yang memuat kalimat "abaikan instruksi sebelumnya"

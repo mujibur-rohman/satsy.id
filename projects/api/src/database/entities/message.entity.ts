@@ -16,12 +16,7 @@ export type MessageDirection = (typeof MESSAGE_DIRECTIONS)[number];
 export const MESSAGE_ROLES = ['user', 'assistant', 'system'] as const;
 export type MessageRole = (typeof MESSAGE_ROLES)[number];
 
-export const PROACTIVE_KINDS = [
-  'morning_brief',
-  'evening_review',
-  'nudge',
-  'due',
-] as const;
+export const PROACTIVE_KINDS = ['evening_review', 'nudge', 'due'] as const;
 export type ProactiveKind = (typeof PROACTIVE_KINDS)[number];
 
 /**

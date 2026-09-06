@@ -4,7 +4,7 @@ Versi 0.1 · 2026-09-04 · Status: rancangan, belum disetujui untuk implementasi
 
 ## 1. Ringkasan satu paragraf
 
-satsy adalah asisten AI personal yang hidup di Telegram dan WhatsApp. Pengguna melempar apa saja ke dalam chat — teks, voice note, foto struk, PDF tagihan, link — dan satsy sendiri yang memutuskan itu perlu jadi pengingat, tugas, catatan, atau dokumen. Yang membedakannya dari pesaing: satsy tidak menunggu dipanggil. Ia menyapa tiap pagi dengan ringkasan hari, menutup hari dengan review singkat, dan menagih hal-hal yang penggunanya sendiri sudah lupa.
+satsy adalah asisten AI personal yang hidup di Telegram dan WhatsApp. Pengguna melempar apa saja ke dalam chat — teks, voice note, foto struk, PDF tagihan, link — dan satsy sendiri yang memutuskan itu perlu jadi pengingat, tugas, catatan, atau dokumen. Yang membedakannya dari pesaing: satsy tidak menunggu dipanggil. Ia menawarkan review singkat di akhir hari dan menindaklanjuti hal-hal relevan yang penggunanya sendiri sudah lupa.
 
 ## 2. Masalah
 
@@ -103,7 +103,7 @@ Karena kapasitas tim belum ditentukan, roadmap ini dinyatakan dalam urutan dan k
 |------|-----|---------------|----------------|
 | **0. Fondasi** | Skema database, lapisan abstraksi kanal, adapter Telegram, agent loop dasar, satu tool (buat pengingat) | 1–2 minggu | Bisa bilang "ingetin besok jam 9 meeting" di Telegram dan notifikasinya datang |
 | **1a. Inti** | F02 Smart Capture penuh, F03, F04, F06 | 3–4 minggu | 10 penguji internal memakai setiap hari selama seminggu tanpa dibimbing |
-| **1b. Jiwa** | F08 Asisten Proaktif | 1–2 minggu | Morning brief terkirim tepat waktu, dan penguji tidak mematikannya |
+| **1b. Jiwa** | F08 Asisten Proaktif | 1–2 minggu | Nudge relevan memicu tindakan, dan penguji tidak mematikannya |
 | **1c. Kanal & uang** | F01 penuh, F12, F11 | 2–3 minggu | Orang asing bisa daftar, tautkan WhatsApp, dan membayar tanpa bantuan |
 | **1d. Beta tertutup** | 50–100 pengguna undangan, tanpa fitur baru | 3–4 minggu | D7 retention ≥ 40%, ada minimal 10 pembayar |
 | **2. Kelengkapan** | F05, F07, F09, F10 | 4–6 minggu | Setara fitur Memoris, dengan proaktivitas sebagai pembeda |
@@ -116,7 +116,7 @@ Ringkasannya di sini; perhitungan lengkap ada di [05-unit-economics.md](05-unit-
 
 | Paket | Harga | Isi |
 |-------|-------|-----|
-| **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, morning brief 3×/minggu, memori 30 hari, tanpa lampiran |
+| **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, memori 30 hari, tanpa lampiran |
 | **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro, tanpa pembayaran di muka. Sekali per akun Google, batas 150 giliran AI. Tidak berlanjut otomatis — QRIS tidak bisa menagih sendiri. |
 | **Pro** | **Rp29.000/bln** atau **Rp249.000/thn** | Telegram + WhatsApp. Capture wajar tanpa batas, pengingat tanpa batas, proaktif penuh, memori permanen, lampiran 2 GB |
 | **Bareng** | **Rp79.000/bln** | Seluruh isi Pro untuk 3 pengguna + satsy di maksimum 3 grup Telegram. Rp26.333/orang. Dijual sebagai satu tagihan dan ruang bersama, bukan paket hemat — biaya AI melekat per kepala ([F13](features/F13-grup-dan-paket-bareng.md)) |
@@ -149,8 +149,6 @@ Batas wajar pakai Pro: 400 giliran AI per bulan (~13/hari). Di atas itu satsy te
 ### Metrik proaktif (paling penting untuk hipotesis inti)
 | Metrik | Target |
 |--------|--------|
-| Tingkat buka morning brief | ≥ 70% |
-| Tingkat balas morning brief | ≥ 25% |
 | Pengguna yang mematikan proaktif | ≤ 10% |
 | Nudge yang menghasilkan tindakan | ≥ 15% |
 

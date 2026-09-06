@@ -1,3 +1,6 @@
+import { Subscription } from './subscription.entity.js';
+import { Payment } from './payment.entity.js';
+import { UsageCounter } from './usage-counter.entity.js';
 import { AgentTurn } from './agent-turn.entity.js';
 import { AuditLog } from './audit-log.entity.js';
 import { ChannelLink } from './channel-link.entity.js';
@@ -14,6 +17,9 @@ import { User } from './user.entity.js';
  * a silent "entity metadata not found" at the first query.
  */
 export const entities = [
+  Subscription,
+  Payment,
+  UsageCounter,
   AgentTurn,
   User,
   AuditLog,
@@ -35,3 +41,8 @@ export * from './user-preference.entity.js';
 export * from './user.entity.js';
 
 export * from './agent-turn.entity.js';
+
+export * from './usage-counter.entity.js';
+
+export * from './subscription.entity.js';
+export * from './payment.entity.js';

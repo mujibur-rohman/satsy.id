@@ -1,3 +1,4 @@
+import { UsageModule } from '../usage/usage.module.js';
 import { Module } from '@nestjs/common';
 import { AgentModule } from '../agent/agent.module.js';
 import { ChannelsModule } from '../channels/channels.module.js';
@@ -11,7 +12,7 @@ import { ConversationProcessor } from './conversation.processor.js';
 import { ConversationRecovery } from './conversation.recovery.js';
 
 @Module({
-  imports: [
+  imports: [UsageModule,
     ConversationsModule,
     AgentModule,
     GatewayModule,

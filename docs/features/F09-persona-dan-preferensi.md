@@ -4,7 +4,7 @@ Fase 2 · Versi 0.1 · 2026-09-04
 
 ## 1. Masalah
 
-Asisten yang menyapa tiap pagi punya kehadiran yang jauh lebih terasa daripada aplikasi yang menunggu dibuka. Kehadiran itu bisa jadi menyenangkan atau menyebalkan, dan yang menentukan sering bukan isi pesannya melainkan nadanya.
+Asisten yang menyapa saat ada hal relevan punya kehadiran yang jauh lebih terasa daripada aplikasi yang menunggu dibuka. Kehadiran itu bisa jadi menyenangkan atau menyebalkan, dan yang menentukan sering bukan isi pesannya melainkan nadanya.
 
 Nada yang cocok untuk satu orang salah untuk orang lain. Pengguna yang ingin asisten seperti sekretaris profesional akan terganggu oleh yang terlalu akrab; yang ingin teman akan merasa dingin dengan yang formal.
 
@@ -14,11 +14,11 @@ Memoris mengiklankan "persona chat unik". Fitur ini setara, tapi dengan batasan 
 
 > Sebagai **pengguna**, saya ingin **mengatur cara satsy bicara ke saya**, supaya **kehadirannya tiap hari terasa pas, bukan mengganggu**.
 
-> Sebagai **pengguna**, saya ingin **mengubah jam brief dan intensitas notifikasi dengan bahasa biasa**, supaya **saya tidak perlu mencari menu pengaturan**.
+> Sebagai **pengguna**, saya ingin **mengubah jam review malam dan intensitas notifikasi dengan bahasa biasa**, supaya **saya tidak perlu mencari menu pengaturan**.
 
 ## 3. Cakupan
 
-**Termasuk:** tiga persona, kontrol proaktif, jam brief, jam tenang, akhir pekan, zona waktu, bahasa; semuanya bisa diubah lewat bahasa alami.
+**Termasuk:** tiga persona, kontrol proaktif, jam review malam, jam tenang, akhir pekan, zona waktu, bahasa; semuanya bisa diubah lewat bahasa alami.
 
 **Tidak termasuk:** persona buatan pengguna dengan prompt bebas, suara, avatar, roleplay.
 
@@ -48,7 +48,7 @@ Semua preferensi bisa diubah tanpa membuka menu:
 |-------------------------|-----------|
 | "jangan terlalu formal" | `persona` = ramah |
 | "singkat aja" | `persona` = ringkas |
-| "briefnya jam 6" | `morning_brief_at` = 06:00 |
+| "review malamnya jam 8" | `evening_review_at` = 20:00 |
 | "jangan ganggu setelah jam 9 malam" | `quiet_hours_start` = 21:00 |
 | "aktifin juga sabtu minggu" | `weekend_proactive` = true |
 | "kurangin notifnya" | `proactive_intensity` turun satu tingkat |
@@ -57,7 +57,7 @@ Semua preferensi bisa diubah tanpa membuka menu:
 Setiap perubahan dikonfirmasi dengan menyatakan efeknya, bukan sekadar "oke":
 
 ```
-satsy: Oke, mulai besok brief-nya jam 6 pagi.
+satsy: Oke, mulai besok review malamnya jam 8.
 ```
 
 Konfirmasi yang menyatakan efek memungkinkan pengguna menangkap salah tafsir seketika. "Oke" tidak.
@@ -72,16 +72,16 @@ Skenario: Persona mengubah nada, bukan perilaku
   Dan hanya kalimat balasannya yang berbeda
 
 Skenario: Preferensi diubah lewat bahasa alami
-  Ketika pengguna mengirim "briefnya jam 6 aja"
-  Maka morning_brief_at menjadi 06:00
+  Ketika pengguna mengirim "review malamnya jam 8 aja"
+  Maka evening_review_at menjadi 20:00
   Dan pekerjaan terjadwal pengguna itu dijadwalkan ulang
   Dan satsy mengonfirmasi dengan menyebut jam barunya
 
 Skenario: Perubahan zona waktu menjadwalkan ulang semuanya
-  Diberikan pengguna berzona waktu Asia/Jakarta dengan brief 07:00
+  Diberikan pengguna berzona waktu Asia/Jakarta dengan review malam aktif pukul 21:00
   Ketika dia mengirim "aku pindah ke makassar"
   Maka timezone menjadi Asia/Makassar
-  Dan brief berikutnya terkirim pukul 07:00 WITA
+  Dan review berikutnya terkirim pukul 21:00 WITA
   Dan seluruh pengingat aktif menyesuaikan
 
 Skenario: Persona tidak bisa disuntik instruksi
@@ -105,7 +105,7 @@ Skenario: Blok persona berada di bagian prompt yang benar
 | Kasus | Penanganan |
 |-------|------------|
 | Pengguna minta persona yang tidak ada ("jadi kayak Jarvis") | Petakan ke yang terdekat, jelaskan pilihan yang ada |
-| Jam tenang mencakup jam brief | Beri tahu bentroknya, minta pengguna pilih |
+| Jam tenang mencakup jam review malam | Beri tahu bentroknya, minta pengguna pilih |
 | Zona waktu tidak dikenali | Minta klarifikasi kota, jangan menebak |
 | Pengguna mengubah preferensi berkali-kali dalam sehari | Diizinkan; tidak perlu batasan |
 
@@ -114,7 +114,7 @@ Skenario: Blok persona berada di bagian prompt yang benar
 | Metrik | Target |
 |--------|--------|
 | Pengguna yang mengubah persona dari default | Dipantau — angka tinggi berarti default salah |
-| Pengguna yang mengatur jam brief | ≥ 30% |
+| Pengguna yang mengatur jam review malam | ≥ 30% |
 | Perubahan preferensi lewat bahasa alami vs dashboard | Dipantau — chat harus mendominasi |
 
 ## 10. Ketergantungan

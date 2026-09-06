@@ -76,18 +76,18 @@ Angka-angka ini mengasumsikan caching prompt bekerja. Kalau caching rusak — da
 
 ## 4. Biaya pesan proaktif
 
-Morning brief dan evening review, 2×/hari = 60 pesan/bulan.
+Skenario anggaran maksimum: satu evening review dan satu nudge relevan per hari, hingga 60 pesan/bulan. Pemakaian aktual lebih rendah karena review opsional dan nudge harus lolos ambang kegunaan.
 
-Prompt penyusun brief identik untuk semua pengguna, jadi bagian itu ter-cache lintas pengguna. Hanya data agenda yang tidak ter-cache. Menyusun brief adalah pekerjaan memformat, bukan penalaran — `gpt-4o-mini` cukup.
+Prompt penyusun pesan proaktif identik untuk semua pengguna, jadi bagian itu ter-cache lintas pengguna. Hanya data agenda yang tidak ter-cache. Menyusun review singkat adalah pekerjaan memformat, bukan penalaran — `gpt-4o-mini` cukup.
 
-| Model penyusun | Per brief | Per bulan (60) |
+| Model penyusun | Per pesan | Per bulan (60) |
 |----------------|-----------|----------------|
 | 4o mini | Rp8 | **Rp502** |
 | Sol | Rp194 | Rp11.629 |
 
 Ini perbaikan besar dari rencana Claude, yang menganggarkan Rp2.150/bulan untuk Haiku. Biaya proaktif praktis berhenti jadi pos yang berarti.
 
-Untuk brief yang isinya sederhana (nol sampai dua item), lewati LLM sepenuhnya dan pakai template. Penghematannya sekarang kecil, tapi ini tetap menghilangkan risiko brief yang bertele-tele.
+Untuk pesan yang isinya sederhana (nol sampai dua item), lewati LLM sepenuhnya dan pakai template. Penghematannya sekarang kecil, tapi ini tetap menghilangkan risiko pesan yang bertele-tele.
 
 ## 5. Biaya lain per pengguna Pro per bulan
 
@@ -125,7 +125,7 @@ Skenario: **Rp29.000/bulan, routing 4o mini + Sol, pembayaran QRIS.**
 
 ### Titik impas
 
-Biaya yang tidak bergantung pemakaian berjumlah **Rp5.019** — turun dari Rp6.667 di rencana Claude, hampir seluruhnya karena brief proaktif jadi jauh lebih murah. Sisanya, **Rp23.981**, adalah anggaran untuk AI percakapan.
+Biaya yang tidak bergantung pemakaian berjumlah **Rp5.019** — turun dari Rp6.667 di rencana Claude, hampir seluruhnya karena pesan proaktif jadi jauh lebih murah. Sisanya, **Rp23.981**, adalah anggaran untuk AI percakapan.
 
 Pada Rp59/giliran, itu berarti:
 
@@ -149,7 +149,7 @@ Ini di bawah target 55% di [01](01-spesifikasi-produk.md#10-metrik-keberhasilan)
 
 1. **Pakai `gpt-5.6-terra` untuk giliran kompleks.** Rp35/giliran, margin campuran **60%** — melampaui target tanpa mengubah harga maupun batas pakai. Ini satu-satunya opsi yang memperbaiki margin tanpa menyentuh produk, dan karena itu yang harus diuji lebih dulu.
 2. **Tegakkan batas wajar pakai 350 giliran/bulan.** Margin campuran naik ke **49%**. Batas ini lebih ketat daripada 400 di rencana lama karena titik impasnya memang lebih rendah.
-3. **Pindahkan pesan proaktif ke Telegram** untuk pengguna yang menautkan kedua kanal. Kapasitas per nomor naik dari ~50 ke ~95, biaya HP & SIM turun dari Rp750 ke ~Rp400, dan margin campuran naik ~1,2 poin. Ini juga menghilangkan pola pengiriman paling berisiko ([F12](features/F12-ketahanan-kanal-whatsapp.md#ledakan-pagi-pola-paling-berbahaya-di-desain-satsy)).
+3. **Pindahkan pesan proaktif ke Telegram** untuk pengguna yang menautkan kedua kanal. Kapasitas per nomor naik dari ~50 ke ~95, biaya HP & SIM turun dari Rp750 ke ~Rp400, dan margin campuran naik ~1,2 poin. Ini juga menghilangkan pola pengiriman paling berisiko ([F12](features/F12-ketahanan-kanal-whatsapp.md#penjadwalan-pesan-proaktif-per-nomor)).
 4. **Harga Rp39.000/bulan.** Margin campuran jadi 59%. Masih jauh di bawah Dola ($9,99 ≈ Rp165.000).
 
 Rekomendasi: **uji kualitas Terra dulu.** Kalau lolos, margin selesai tanpa mengorbankan apa pun. Kalau tidak, kombinasikan batas 350 giliran dengan kesiapan menaikkan harga ke Rp39.000.
@@ -167,18 +167,17 @@ Sedikit lebih baik daripada Opus 5 di rencana lama (-19%), tapi kesimpulannya sa
 
 ## 7. Biaya pengguna gratis
 
-Paket gratis: Telegram saja, 20 capture/bulan (~40 giliran), brief 3×/minggu (12/bulan).
+Paket gratis: Telegram saja, 20 capture/bulan (~40 giliran).
 
 | Komponen | Biaya |
 |----------|-------|
 | AI percakapan (40 × Rp59) | Rp2.375 |
-| AI proaktif (12 × Rp8) | Rp96 |
 | Infrastruktur | Rp500 |
-| **Total** | **Rp2.971/bulan** |
+| **Total** | **Rp2.875/bulan** |
 
-Pada konversi 8%, setiap pengguna berbayar "membawa" 12,5 pengguna gratis. Biaya akuisisi tidak langsung lewat paket gratis: **~Rp37.100 per pengguna berbayar** — sebelum biaya pemasaran apa pun.
+Pada konversi 8%, setiap pengguna berbayar "membawa" 12,5 pengguna gratis. Biaya akuisisi tidak langsung lewat paket gratis: **~Rp35.900 per pengguna berbayar** — sebelum biaya pemasaran apa pun.
 
-Angka ini penting. Paket gratis bukan gratis, dan kalau konversi turun ke 4%, biayanya berlipat jadi Rp74.200 per pembayar dan langsung menekan LTV/CAC ke bawah ambang sehat. Batas paket gratis harus ditegakkan ketat, dan konversi adalah metrik yang harus dipantau mingguan sejak beta.
+Angka ini penting. Paket gratis bukan gratis, dan kalau konversi turun ke 4%, biayanya berlipat jadi Rp71.900 per pembayar dan langsung menekan LTV/CAC ke bawah ambang sehat. Batas paket gratis harus ditegakkan ketat, dan konversi adalah metrik yang harus dipantau mingguan sejak beta.
 
 Kalau giliran kompleks dipindah ke Terra, biaya pengguna gratis turun ke ~Rp2.000/bulan dan beban akuisisi tidak langsung turun ke ~Rp25.000 — perbaikan yang sama besarnya dengan efeknya pada margin.
 

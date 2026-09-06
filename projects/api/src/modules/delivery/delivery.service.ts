@@ -36,7 +36,7 @@ export class NoChannelAvailableError extends Error {
 }
 
 /**
- * Sends satsy's own messages — reminders now, the morning brief and nudges of
+ * Sends satsy's own messages — reminders now, the evening review and nudges of
  * F08 later.
  *
  * F03 §5 asks for three things at once: the message goes to the primary

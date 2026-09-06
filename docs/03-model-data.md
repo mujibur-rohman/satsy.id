@@ -60,7 +60,6 @@ CREATE TABLE user_preferences (
   persona                 TEXT NOT NULL DEFAULT 'ramah',   -- lihat F09
   proactive_enabled       BOOLEAN NOT NULL DEFAULT true,
   proactive_intensity     TEXT NOT NULL DEFAULT 'normal',  -- minim | normal | rajin
-  morning_brief_at        TIME NOT NULL DEFAULT '07:00',
   evening_review_at       TIME NOT NULL DEFAULT '21:00',
   quiet_hours_start       TIME NOT NULL DEFAULT '22:00',
   quiet_hours_end         TIME NOT NULL DEFAULT '06:00',
@@ -212,7 +211,7 @@ CREATE TABLE messages (
   media_refs        JSONB,
 
   -- hanya untuk pesan keluar proaktif
-  proactive_kind    TEXT,                   -- morning_brief | evening_review | nudge | due
+  proactive_kind    TEXT,                   -- evening_review | nudge | due
   proactive_batch_id UUID,
 
   tokens_in         INTEGER,
@@ -239,7 +238,7 @@ Mencatat setiap keputusan proaktif — termasuk yang diputuskan untuk **tidak** 
 CREATE TABLE proactive_log (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind              TEXT NOT NULL,          -- morning_brief | evening_review | nudge
+  kind              TEXT NOT NULL,          -- evening_review | nudge
   decided_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
 
   was_sent          BOOLEAN NOT NULL,

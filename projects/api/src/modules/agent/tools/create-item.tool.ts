@@ -87,6 +87,7 @@ export class CreateItemTool implements AgentTool {
 
       return JSON.stringify({
         ok: true,
+        ...(item.kind !== kind && { warning: 'Kuota capture habis; disimpan sebagai catatan tanpa pengingat. Tawarkan upgrade ke Pro.' }),
         id: item.id,
         kind: item.kind,
         title: item.title,

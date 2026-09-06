@@ -1,3 +1,4 @@
+import { UsageService, USAGE_COPY } from '../usage/usage.service.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { AgentTurn } from '../../database/entities/index.js';
@@ -20,6 +21,7 @@ export class ConversationWorker {
   private readonly logger = new Logger(ConversationWorker.name);
   constructor(
     private readonly source: DataSource,
+    private readonly usage: UsageService,
     private readonly turns: ConversationsRepository,
     private readonly messages: MessagesRepository,
     private readonly agent: AgentService,
@@ -81,13 +83,16 @@ export class ConversationWorker {
             const action = /^(done|snooze1h|snooze1d):([0-9a-f-]{36})$/.exec(
               message.content?.trim() ?? '',
             );
+            const quota = !action && message.content
+              ? await this.usage.consumeTurn(user) : null;
             const reply = action
               ? plainReply(await this.runAction(current, action[1], action[2]))
               : !message.content
-                ? plainReply(
-                    'Aku baru bisa membaca pesan teks. Boleh tuliskan isi lampirannya dulu?',
-                  )
-                : await this.agent.respond({
+                ? plainReply(GATEWAY_COPY.textOnly)
+                : quota && !quota.allowed
+                  ? plainReply(USAGE_COPY.trialLimit)
+                  : await this.agent.respond({
+                    cheapModel: quota?.cheap,
                     user,
                     preference: await this.preferences.find(current.userId),
                     text: message.content,
@@ -95,6 +100,7 @@ export class ConversationWorker {
                     // Relative dates stay anchored to acceptance, even on retry.
                     now: current.createdAt,
                   });
+            if (quota?.notify) reply.text += `\n\n${USAGE_COPY.fairUse}`;
             await this.turns.update(
               current.userId,
               { id: current.id },

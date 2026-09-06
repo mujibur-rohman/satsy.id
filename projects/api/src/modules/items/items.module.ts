@@ -1,3 +1,4 @@
+import { UsageModule } from '../usage/usage.module.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Item } from '../../database/entities/index.js';
@@ -13,7 +14,7 @@ import { ItemsService } from './items.service.js';
  * ItemsService, and that is what the agent tools will call.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([Item]), RemindersModule],
+  imports: [UsageModule,TypeOrmModule.forFeature([Item]), RemindersModule],
   controllers: [ItemsController],
   providers: [ItemsService, ItemsRepository],
   exports: [ItemsService, ItemsRepository],

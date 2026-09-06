@@ -174,13 +174,13 @@ menegakkan aturan CLAUDE.md: minimal 64px, wajib `alt` deskriptif atau
 
 ```tsx
 <Mascot pose="waving" size={168} priority className="mascot-enter" />
-<Mascot pose="morning" size={148} decorative />
+<Mascot pose="reminder" size={148} decorative />
 ```
 
 | Pose          | Berkas        | Dipakai di                       |
 | ------------- | ------------- | -------------------------------- |
 | `waving`      | product.png   | Hero halaman depan               |
-| `morning`     | clock.png     | Layar persetujuan proaktif       |
+| `reminder`     | clock.png     | Pengingat terjadwal       |
 | `celebrating` | happy.png     | Layar sukses setelah pilih kanal |
 | `confused`    | not-found.png | Halaman 404                      |
 | `sleeping`    | empty.png     | _belum dipakai_ — empty state    |

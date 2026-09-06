@@ -1,0 +1,17 @@
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { User } from './user.entity.js';
+export type BillingPlan = 'pro_monthly' | 'pro_yearly';
+@Entity('subscriptions')
+export class Subscription {
+ @PrimaryGeneratedColumn('uuid') id: string;
+ @Column({type:'uuid',unique:true}) userId: string;
+ @Column({type:'text'}) plan: BillingPlan;
+ @Column({type:'text',default:'active'}) status: 'active'|'past_due'|'expired';
+ @Column({type:'integer'}) priceIdr: number;
+ @Column({type:'timestamptz'}) currentPeriodStart: Date;
+ @Column({type:'timestamptz'}) currentPeriodEnd: Date;
+ @Column({type:'text',default:'midtrans'}) gateway: string;
+ @CreateDateColumn({type:'timestamptz'}) createdAt: Date;
+ @UpdateDateColumn({type:'timestamptz'}) updatedAt: Date;
+ @ManyToOne(()=>User,{onDelete:'CASCADE'}) @JoinColumn({name:'user_id'}) user?: User;
+}
