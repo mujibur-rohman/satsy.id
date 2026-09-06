@@ -39,14 +39,14 @@ interface NavItem {
 const WORK: NavItem[] = [
   { label: "Hari ini", icon: CalendarCheckIcon, href: ROUTES.dashboard },
   { label: "Item", icon: ListTodoIcon },
-  { label: "Pencarian", icon: SearchIcon },
-  { label: "File", icon: PaperclipIcon },
+  { label: "Pencarian", icon: SearchIcon, href: ROUTES.search },
+  { label: "File", icon: PaperclipIcon, href: ROUTES.files },
   { label: "Brankas", icon: LockKeyholeIcon },
 ]
 
 const ACCOUNT: NavItem[] = [
   { label: "Pengaturan", icon: SettingsIcon },
-  { label: "Langganan", icon: CreditCardIcon },
+  { label: "Langganan", icon: CreditCardIcon, href: ROUTES.subscription },
   { label: "Data & privasi", icon: ShieldCheckIcon },
 ]
 

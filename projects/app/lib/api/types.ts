@@ -90,7 +90,8 @@ export interface BulkItemsInput {
   priority?: number
 }
 
-export type UserPlan = "free" | "plus" | "pro"
+/** Sama persis dengan `USER_PLANS` di API — "plus" tidak pernah ada di sana. */
+export type UserPlan = "free" | "trial" | "pro"
 
 export interface CurrentUser {
   id: string
@@ -181,4 +182,115 @@ export interface ChannelLink {
   /** Disamarkan: dashboard menampilkan akun mana yang tertaut, bukan id penuhnya. */
   maskedIdentity: string
   linkedAt: string | null
+}
+
+/* ── Lampiran (F10 §5, "File") ─────────────────────────────────────────── */
+
+export const ATTACHMENT_KINDS = ["audio", "image", "document", "link"] as const
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number]
+
+export const ATTACHMENT_SORTS = ["newest", "oldest", "largest"] as const
+export type AttachmentSort = (typeof ATTACHMENT_SORTS)[number]
+
+export type ExtractionStatus = "pending" | "done" | "failed" | "skipped"
+
+export interface Attachment {
+  id: string
+  kind: AttachmentKind
+  filename: string
+  mimeType: string
+  /** Nol untuk tautan, yang tidak punya berkas di mana pun. */
+  sizeBytes: number
+  durationSeconds: number | null
+  extractionStatus: ExtractionStatus
+  /** Kode alasan ditolak: too_long, too_large, quota, unsupported, unavailable. */
+  extractionError: string | null
+  excerpt: string | null
+  truncated: boolean
+  /** Alamatnya sendiri, untuk tautan. */
+  url: string | null
+  /** False kalau tidak ada yang pernah diunggah — berkas ditolak, atau tautan. */
+  downloadable: boolean
+  itemId: string | null
+  sourceMessageId: string | null
+  createdAt: string
+}
+
+export interface AttachmentPage {
+  attachments: Attachment[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface AttachmentsQuery {
+  kind?: AttachmentKind
+  sort?: AttachmentSort
+  limit?: number
+  offset?: number
+}
+
+export interface AttachmentUrl {
+  url: string
+  expiresAt: string
+}
+
+/* ── Pencarian memori (F06, F10 §5) ────────────────────────────────────── */
+
+export type MemoryKind = "fact" | "preference" | "document_chunk" | "event_log"
+
+export interface MemoryHit {
+  id: string
+  content: string
+  summary: string | null
+  kind: MemoryKind
+  importance: number
+  tags: string[]
+  sourceAttachmentId: string | null
+  sourceItemId: string | null
+  createdAt: string
+  score: number
+}
+
+export interface MemorySearch {
+  query: string
+  hits: MemoryHit[]
+}
+
+/* ── Pemakaian dan langganan (F11) ─────────────────────────────────────── */
+
+export interface Usage {
+  /** Bulan berjalan, UTC, format YYYY-MM-01. */
+  period: string
+  aiTurns: number
+  captures: number
+  trialAiTurns: number
+  sttSeconds: number
+  fileReads: number
+  limits: {
+    /** Null berarti tanpa batas. */
+    captures: number | null
+    trialAiTurns: number
+    proAiTurns: number
+    sttSeconds: number
+    fileReads: number
+  }
+}
+
+export type BillingPlan = "pro_monthly" | "pro_yearly"
+export type SubscriptionStatus = "active" | "past_due" | "expired"
+
+export interface Subscription {
+  plan: BillingPlan
+  status: SubscriptionStatus
+  currentPeriodEnd: string
+  cancelAtPeriodEnd?: boolean
+}
+
+export interface BillingSummary {
+  /** False kalau payment gateway belum disetel di server ini. */
+  configured: boolean
+  prices: Record<BillingPlan, number>
+  subscription: Subscription | null
+  usage: Usage
 }

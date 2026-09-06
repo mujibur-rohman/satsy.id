@@ -4,6 +4,14 @@ import { useQuery } from "@tanstack/react-query"
 
 import { channelsQuery } from "@/lib/query/options"
 
-export function useChannels() {
-  return useQuery(channelsQuery())
+/**
+ * `poll` dipakai layar serah-terima onboarding: penautannya terjadi di
+ * Telegram, di luar jangkauan web, jadi satu-satunya cara tahu ia sudah
+ * selesai adalah bertanya berkala.
+ */
+export function useChannels({ poll }: { poll?: number | false } = {}) {
+  return useQuery({
+    ...channelsQuery(),
+    ...(poll === undefined ? {} : { refetchInterval: poll }),
+  })
 }

@@ -18,7 +18,13 @@ export interface ToolDefinition {
 export interface DeveloperInput {
   role: 'developer';
   content: string;
-  /** Marks the end of the per-session prefix (§3). */
+  /**
+   * Marks the end of the per-session prefix (§3).
+   *
+   * Not transmitted: it is what keeps the prompt ordered around a boundary,
+   * and `openai-responses.client.ts` explains why the API's own field for it
+   * stays off for now.
+   */
   cacheBreakpoint?: boolean;
 }
 

@@ -107,6 +107,31 @@ langsung pakai hook-nya.
 - **Menandai selesai bersifat optimistis** (`useCompleteItem`): daftar berubah
   lebih dulu, dikembalikan kalau server menolak.
 
+## Halaman dashboard yang sudah ada
+
+| Rute | Isi | Sumber data |
+|------|-----|-------------|
+| `/dashboard` | Sapaan dan kanal tertaut. Agenda menyusul. | `/channels` |
+| `/file` | Lampiran: suara, foto, dokumen, tautan — beserta isi yang berhasil dibaca | `/attachments` |
+| `/pencarian` | Pencarian hybrid ke seluruh memori (F06) | `/memories/search` |
+| `/langganan` | Paket sekarang dan pemakaian bulan ini | `/billing` |
+
+Tiga catatan yang gampang keliru kalau halaman-halaman ini dilanjutkan:
+
+- **Halaman File bukan pengelola berkas.** Yang jadi tokoh di tiap baris adalah
+  kutipan isi — apa yang Satsy dengar di voice note dan baca di struk. Nama
+  file cuma penanda. Baris yang gagal dibaca tetap ditampilkan dengan alasannya;
+  itu satu-satunya jejak capture yang tidak jadi apa-apa (F02 §12).
+- **Tautan unduh diminta saat diklik, bukan disimpan.** Umurnya lima menit dan
+  ia mewakili berkas privat, jadi ia tidak pernah masuk ke state React —
+  lihat `useDownloadAttachment`.
+- **Pencarian di-debounce 300 ms.** Tiap pencarian memanggil model embedding di
+  server, jadi mengetik delapan huruf tidak boleh jadi delapan panggilan.
+
+Halaman Langganan sengaja read-only untuk sekarang: endpoint checkout Tripay
+sudah ada di API, tapi alurnya belum dipasang di web. Kalau `configured` bernilai
+false, halamannya mengatakan itu apa adanya.
+
 ## Rute dan pengalihan setelah masuk
 
 | Rute          | Siapa yang boleh membuka                |

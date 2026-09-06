@@ -21,6 +21,10 @@ export interface HybridHit {
   summary: string | null;
   kind: string;
   importance: number;
+  tags: string[];
+  /** Set when the memory is what a file said (F06 §6). */
+  sourceAttachmentId: string | null;
+  sourceItemId: string | null;
   createdAt: Date;
   score: number;
 }
@@ -85,6 +89,9 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
              m.summary,
              m.kind,
              m.importance,
+             m.tags,
+             m.source_attachment_id AS "sourceAttachmentId",
+             m.source_item_id AS "sourceItemId",
              m.created_at AS "createdAt",
              (
                (COALESCE(1.0 / ($6 + v.rank), 0) + COALESCE(1.0 / ($6 + t.rank), 0))

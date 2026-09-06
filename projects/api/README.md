@@ -9,19 +9,42 @@ cp .env.example .env
 npm install
 npm run db:up        # PostgreSQL 16 + pgvector on :5433
 npm run db:migrate
+
+npm run dev          # all five processes, one terminal
+```
+
+`npm run dev` builds once, then keeps a single compiler watching while each
+process reloads from `dist/` — five `nest start --watch` would be five
+TypeScript compilers watching the same files. Output is prefixed per process,
+and a subset works too:
+
+```bash
+npm run dev api gateway      # only what the work at hand needs
+```
+
+Each process also runs on its own, which is what a process manager calls in
+production:
+
+```bash
 npm run start:dev            # the REST API on :3100
 npm run start:gateway:dev    # the channel gateway
 npm run start:agent:dev      # durable conversation processing
-npm run start:ingest:dev     # voice notes and photos into text
+npm run start:ingest:dev     # voice notes, photos, PDFs and links into text
 npm run start:scheduler:dev  # the reminder scheduler
 ```
 
 Five processes out of one codebase (02-arsitektur-teknis.md §2): the API serves
 HTTP, the gateway receives Telegram updates, the agent worker consumes
 conversation jobs, the ingest worker turns media into text before the agent
-sees it, and the scheduler consumes reminder jobs. Run all five for chat
-capture, voice notes and reminder delivery. Everything but the gateway sends
-without ever starting Telegram polling.
+sees it, and the scheduler consumes reminder jobs.
+
+Which ones you need depends on the work. The API alone is enough for the
+dashboard, but **nothing arrives from Telegram without the gateway** — the
+first thing to check when a `/start` goes unanswered — and nothing is answered
+without the agent worker. Media needs ingest, reminders need the scheduler.
+Everything but the gateway sends without ever starting Telegram polling, and
+two gateways at once is a 409 from Telegram: receiving belongs to exactly one
+process.
 
 Which is why `GatewayModule` is absent from `AppModule` and `GatewayRunner`
 from both: importing the gateway module gives a process the ability to *send*,
@@ -35,6 +58,9 @@ start polling Telegram, and neither must the scheduler.
 | `http://localhost:3100/api/v1/onboarding` | Onboarding state and its four steps |
 | `http://localhost:3100/api/v1/channels` | Linked channels, and codes to link more |
 | `http://localhost:3100/api/v1/items` | Reminders, tasks, notes, events, contacts |
+| `http://localhost:3100/api/v1/attachments` | Files a user sent, and short-lived download links |
+| `http://localhost:3100/api/v1/memories/search` | Hybrid search over everything satsy remembers |
+| `http://localhost:3100/api/v1/usage` | This month against the plan's limits |
 | `http://localhost:3100/api/v1/health/live` | Liveness probe |
 | `http://localhost:3100/api/v1/health/ready` | Readiness probe (memory indicators) |
 | `http://localhost:3100/docs` | Swagger UI |
@@ -507,6 +533,26 @@ what makes the history read as three user messages followed by one answer,
 rather than an answer with a stray fragment after it. `ConversationsRepository.
 history()` therefore keeps turns that have no reply — dropping them is how
 "jam 10" disappears and the next question stops making sense.
+
+## Reading it back on the web
+
+Three endpoints exist for the dashboard rather than for the agent, and each one
+draws a line the agent's own path does not:
+
+- **`GET /attachments`** lists what a person sent, refusals included. A file
+  satsy could not read is still in the list with the reason — that row is the
+  only trace of a capture that became nothing, and hiding it in the API would
+  make F02 §12's "zero lost captures" unmeasurable from the outside.
+- **`GET /attachments/:id/url`** signs a five-minute link straight to S3. The
+  bytes never pass through this process: streaming a 10 MB PDF through the
+  event loop that answers everything else is a self-inflicted outage waiting
+  for a slow client. A file that was refused before it was ever uploaded has no
+  key, and answers 404 rather than a broken link.
+- **`GET /memories/search`** is the same hybrid query the agent runs, minus the
+  two things that only make sense inside a prompt: the character budget and the
+  five-result cap. It also does not count as an access — F06 §4 lets
+  often-opened memories drift up the ranking, and a page of search results is
+  not something the user opened.
 
 ## Reminders
 

@@ -10,6 +10,8 @@ import { MemoriesRepository, type HybridHit } from './memories.repository.js';
 
 /** F06 §4, and it is binding: more context is the most expensive mistake here. */
 export const MAX_RETRIEVED = 5;
+/** The dashboard shows a page of results, not a prompt's worth. */
+export const MAX_SEARCHED = 20;
 export const MAX_RETRIEVED_CHARS = 4500;
 
 /** F06 §5: above this, update what is there instead of adding a near-copy. */
@@ -115,6 +117,31 @@ export class MemoriesService {
     await this.memories.markAccessed(kept.map((hit) => hit.id));
 
     return kept;
+  }
+
+  /**
+   * The search behind the dashboard's own page (F10 §5). The same hybrid query
+   * the agent uses, without the two things that only make sense in a prompt:
+   * the character budget, and the five-result cap.
+   *
+   * It also does not count as an access. F06 §4 lets often-opened memories
+   * drift upward in the ranking, and a list of results is not something the
+   * user opened — inflating the counter here would slowly bend the ranking
+   * towards whatever happened to match a search.
+   */
+  async search(
+    userId: string,
+    query: string,
+    limit = MAX_SEARCHED,
+  ): Promise<HybridHit[]> {
+    if (!query.trim()) return [];
+
+    return this.memories.searchHybrid(
+      userId,
+      await this.embedder.embed(query),
+      query,
+      limit,
+    );
   }
 
   private expiryFor(user: User): Date | null {

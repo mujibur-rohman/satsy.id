@@ -12,6 +12,15 @@ export abstract class ObjectStorage {
 
   abstract get(key: string): Promise<Buffer>;
 
+  /**
+   * A URL the browser can fetch directly, valid for `ttlSeconds`.
+   *
+   * Streaming files through the API instead would put a 10 MB PDF on the same
+   * event loop that answers everything else, and the object stays private
+   * either way — which is the whole reason the bucket is not public.
+   */
+  abstract signedUrl(key: string, ttlSeconds: number): Promise<string>;
+
   abstract remove(key: string): Promise<void>;
 }
 

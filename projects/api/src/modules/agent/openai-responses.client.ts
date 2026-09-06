@@ -122,23 +122,42 @@ export class OpenAiResponsesClient extends ResponsesClient {
   }
 }
 
-function toApiInput(input: unknown): unknown {
-  const item = input as {
-    role?: string;
-    content?: string;
+/**
+ * Strips the port's own bookkeeping on the way out. Everything else goes over
+ * the wire as it is.
+ *
+ * `cacheBreakpoint` marks where the per-session prefix ends (§3), and the API
+ * does have a field for that idea — `prompt_cache_breakpoint: { mode:
+ * "explicit" }`. Two things about it are easy to get wrong, and this code has
+ * had both:
+ *
+ * 1. It belongs on a **content block** (`{ type: "input_text", ... }`), not on
+ *    the message item. On the item it is rejected outright:
+ *    `Unknown parameter: 'input[1].prompt_cache_breakpoint'`.
+ * 2. It is only supported from `gpt-5.6` on, and most turns route to the cheap
+ *    model (04-desain-ai-agent.md §1), which refuses it the same way.
+ *
+ * So the flag stays internal and caching runs on the implicit breakpoints every
+ * model gets — the prefix is stable and ordered for exactly that reason, and
+ * `prompt_cache_key` still routes a user's requests to the same cache. Turning
+ * the explicit one on is a small change the day the routing pins 5.6: wrap the
+ * content and add the field there, on that model only.
+ *
+ * Exported for its test, because the failure mode is a 400 from a live request
+ * and every test in this codebase uses a fake client.
+ */
+export function toApiInput(input: unknown): unknown {
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    !('cacheBreakpoint' in input)
+  ) {
+    return input;
+  }
+
+  const { cacheBreakpoint: _internal, ...rest } = input as {
     cacheBreakpoint?: boolean;
   };
 
-  if (item.role === 'developer' && item.cacheBreakpoint) {
-    // The boundary between the per-session prefix and the growing history is
-    // the one place we know is right; explicit beats the automatic heuristic
-    // precisely because this is the thing that decides the bill (§3).
-    return {
-      role: 'developer',
-      content: item.content,
-      prompt_cache_breakpoint: { mode: 'explicit' },
-    };
-  }
-
-  return input;
+  return rest;
 }

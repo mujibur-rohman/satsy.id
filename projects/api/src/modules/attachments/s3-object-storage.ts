@@ -4,6 +4,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
   Injectable,
   Logger,
@@ -78,6 +79,14 @@ export class S3ObjectStorage extends ObjectStorage {
     );
 
     return Buffer.from(await response.Body!.transformToByteArray());
+  }
+
+  signedUrl(key: string, ttlSeconds: number): Promise<string> {
+    return getSignedUrl(
+      this.require(),
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      { expiresIn: ttlSeconds },
+    );
   }
 
   async remove(key: string): Promise<void> {

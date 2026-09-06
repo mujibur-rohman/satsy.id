@@ -1,6 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Not, Repository } from 'typeorm';
+import {
+  And,
+  IsNull,
+  Like,
+  Not,
+  Repository,
+  type FindOptionsWhere,
+} from 'typeorm';
+import type {
+  AttachmentGroup,
+  AttachmentSort,
+} from './dto/query-attachments.dto.js';
 import { Attachment } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 
@@ -14,6 +25,33 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
 
   protected override get resourceLabel(): string {
     return 'Lampiran';
+  }
+
+  /**
+   * A page of the file list (F10 §5).
+   *
+   * `size_bytes` is a bigint, which arrives as a string — sorting on it in SQL
+   * rather than in JavaScript is what keeps "largest first" true across pages
+   * instead of only within one.
+   */
+  page(
+    userId: string,
+    query: {
+      kind?: AttachmentGroup;
+      sort?: AttachmentSort;
+      limit: number;
+      offset: number;
+    },
+  ): Promise<[Attachment[], number]> {
+    return this.findAndCount(userId, {
+      where: whereFor(query.kind),
+      order:
+        query.sort === 'largest'
+          ? { sizeBytes: 'DESC', createdAt: 'DESC' }
+          : { createdAt: query.sort === 'oldest' ? 'ASC' : 'DESC' },
+      take: query.limit,
+      skip: query.offset,
+    });
   }
 
   /** Everything that arrived with one message, oldest first. */
@@ -67,5 +105,35 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
       extractionStatus: 'done',
       sourceMessageId: Not(excludeMessageId),
     });
+  }
+}
+
+/**
+ * The list groups by what a person would call the thing, and the MIME type is
+ * what says so — there is no column for "kind" and adding one would be a
+ * second source of the same truth.
+ */
+function whereFor(
+  kind: AttachmentGroup | undefined,
+): FindOptionsWhere<Attachment> | undefined {
+  switch (kind) {
+    case 'audio':
+      return { mimeType: Like('audio/%') };
+    case 'image':
+      return { mimeType: Like('image/%') };
+    case 'link':
+      return { mimeType: 'text/uri-list' };
+    case 'document':
+      // Everything that is not one of the other three, so a format satsy
+      // refused to read still shows up somewhere.
+      return {
+        mimeType: And(
+          Not(Like('audio/%')),
+          Not(Like('image/%')),
+          Not('text/uri-list'),
+        ),
+      };
+    default:
+      return undefined;
   }
 }

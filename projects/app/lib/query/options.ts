@@ -1,10 +1,13 @@
 import { queryOptions } from "@tanstack/react-query"
 
+import { attachmentsApi } from "@/lib/api/attachments"
 import { authApi } from "@/lib/api/auth"
+import { billingApi } from "@/lib/api/billing"
 import { channelsApi } from "@/lib/api/channels"
 import { itemsApi } from "@/lib/api/items"
+import { memoriesApi } from "@/lib/api/memories"
 import { onboardingApi } from "@/lib/api/onboarding"
-import type { ItemsQuery } from "@/lib/api/types"
+import type { AttachmentsQuery, ItemsQuery } from "@/lib/api/types"
 import { queryKeys } from "./keys"
 
 /**
@@ -47,4 +50,28 @@ export const channelsQuery = () =>
   queryOptions({
     queryKey: queryKeys.channels.list(),
     queryFn: () => channelsApi.list(),
+  })
+
+export const attachmentsQuery = (query: AttachmentsQuery = {}) =>
+  queryOptions({
+    queryKey: queryKeys.attachments.list(query),
+    queryFn: () => attachmentsApi.list(query),
+  })
+
+/**
+ * Pencarian hanya jalan kalau ada yang diketik. `enabled` dipakai supaya
+ * halaman kosong tidak memanggil model embedding untuk string kosong.
+ */
+export const memorySearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: queryKeys.memories.search(q),
+    queryFn: () => memoriesApi.search(q),
+    enabled: q.trim().length > 0,
+    staleTime: 60 * 1000,
+  })
+
+export const billingQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.billing.summary(),
+    queryFn: () => billingApi.summary(),
   })

@@ -1,11 +1,19 @@
 "use client"
 
-import { CopyIcon, SendIcon } from "lucide-react"
+import * as React from "react"
+import { useRouter } from "next/navigation"
+import { CheckIcon, CopyIcon, SendIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
-import type { ChannelSelection } from "@/lib/api/types"
+import { Spinner } from "@/components/ui/spinner"
+import { useChannels } from "@/hooks/use-channels"
+import type { Channel, ChannelSelection } from "@/lib/api/types"
+import { ROUTES } from "@/lib/routes"
+
+/** Cukup sering supaya terasa seketika, cukup jarang supaya tidak berisik. */
+const POLL_MS = 3000
 
 /**
  * Setelah layar kanal, penautannya terjadi di luar web. Halaman ini cuma
@@ -14,9 +22,30 @@ import type { ChannelSelection } from "@/lib/api/types"
  * Kalau dua-duanya dipilih, Telegram lebih dulu (F01 §4.5) — yang instan
  * diselesaikan duluan supaya pengguna sudah punya kanal yang berfungsi sebelum
  * menghadapi langkah yang lebih repot.
+ *
+ * Penautannya sendiri terjadi di aplikasi chat, jadi halaman ini bertanya
+ * berkala apakah kanalnya sudah muncul, lalu pindah sendiri ke dashboard. Tanpa
+ * itu pengguna kembali dari Telegram ke layar yang sama dan menyangka
+ * penautannya gagal.
  */
 export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
   const { telegram, whatsapp, whatsappDeferred } = selection
+  const router = useRouter()
+
+  const expected: Channel[] = [
+    ...(telegram ? (["telegram"] as const) : []),
+    ...(whatsapp ? (["whatsapp"] as const) : []),
+  ]
+  const { data: channels } = useChannels({ poll: POLL_MS })
+  const linked = new Set(channels?.map((link) => link.channel))
+  const connected = expected.length > 0 && expected.every((c) => linked.has(c))
+
+  React.useEffect(() => {
+    if (!connected) return
+
+    toast.success("Chat kamu udah tersambung")
+    router.replace(ROUTES.dashboard)
+  }, [connected, router])
 
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
@@ -51,6 +80,7 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
             <SendIcon data-icon="inline-start" />
             Buka satsy di Telegram
           </Button>
+          <Waiting linked={linked.has("telegram")} />
         </section>
       ) : null}
 
@@ -66,6 +96,7 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
 
           <CopyRow label="Nomor" value={whatsapp.phoneNumber} />
           <CopyRow label="Kode" value={whatsapp.code} />
+          <Waiting linked={linked.has("whatsapp")} />
         </section>
       ) : null}
 
@@ -75,7 +106,35 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
           akan bantu sambungkan WhatsApp dari sana.
         </p>
       ) : null}
+
+      {/* Jalan keluar yang selalu ada: menyambungkan nanti tidak boleh berarti
+          terjebak di layar ini. */}
+      <Button
+        variant="ghost"
+        nativeButton={false}
+        className="min-h-12 w-full sm:w-fit"
+        render={<a href={ROUTES.dashboard} />}
+      >
+        Nanti aja, buka dashboard
+      </Button>
     </div>
+  )
+}
+
+function Waiting({ linked }: { linked: boolean }) {
+  return linked ? (
+    <p className="flex items-center gap-2 text-caption text-success-text">
+      <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
+      Tersambung. Sebentar, aku bukakan dashboard.
+    </p>
+  ) : (
+    <p
+      className="flex items-center gap-2 text-caption text-muted-foreground"
+      aria-live="polite"
+    >
+      <Spinner className="size-4 shrink-0" />
+      Nunggu kamu menyambungkan…
+    </p>
   )
 }
 

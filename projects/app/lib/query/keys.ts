@@ -1,4 +1,4 @@
-import type { ItemsQuery } from "@/lib/api/types"
+import type { AttachmentsQuery, ItemsQuery } from "@/lib/api/types"
 
 /**
  * Satu tempat untuk semua query key. Kunci disusun dari yang umum ke yang
@@ -25,6 +25,24 @@ export const queryKeys = {
     list: () => [...queryKeys.channels.all, "list"] as const,
   },
 
+  attachments: {
+    all: ["attachments"] as const,
+    lists: () => [...queryKeys.attachments.all, "list"] as const,
+    list: (query: AttachmentsQuery = {}) =>
+      [...queryKeys.attachments.lists(), normalize(query)] as const,
+  },
+
+  memories: {
+    all: ["memories"] as const,
+    searches: () => [...queryKeys.memories.all, "search"] as const,
+    search: (q: string) => [...queryKeys.memories.searches(), q] as const,
+  },
+
+  billing: {
+    all: ["billing"] as const,
+    summary: () => [...queryKeys.billing.all, "summary"] as const,
+  },
+
   onboarding: {
     all: ["onboarding"] as const,
     state: () => [...queryKeys.onboarding.all, "state"] as const,
@@ -36,7 +54,9 @@ export const queryKeys = {
  * `{ kind: ['task'], limit: 20 }` adalah query yang sama, jadi field diurutkan
  * dan yang kosong dibuang.
  */
-function normalize(query: ItemsQuery): Record<string, unknown> {
+function normalize(
+  query: ItemsQuery | AttachmentsQuery
+): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(query)
       .filter(([, value]) =>

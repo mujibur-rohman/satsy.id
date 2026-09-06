@@ -159,6 +159,9 @@ class FakeStorage extends ObjectStorage {
   async get(key: string) {
     return this.objects.get(key)!;
   }
+  async signedUrl(key: string) {
+    return `https://storage.test/${key}`;
+  }
   async remove(key: string) {
     this.objects.delete(key);
   }

@@ -29,7 +29,7 @@ Terakhir diperbarui: 2026-09-04
 | F07 | Brankas Dokumen & Data Penting | 2 | [F07](features/F07-brankas-dokumen.md) |
 | F08 | Asisten Proaktif | 1 | [F08](features/F08-asisten-proaktif.md) |
 | F09 | Persona & Preferensi | 2 | [F09](features/F09-persona-dan-preferensi.md) |
-| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) |
+| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · halaman File, Pencarian, dan Langganan jalan; Item, Pengaturan, Brankas, serta Data & Privasi belum |
 | F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) |
 | F12 | Kanal WhatsApp (WAHA) & Ketahanannya | 1 | [F12](features/F12-ketahanan-kanal-whatsapp.md) |
 | F13 | Grup & Paket Bareng | 2 | [F13](features/F13-grup-dan-paket-bareng.md) |
