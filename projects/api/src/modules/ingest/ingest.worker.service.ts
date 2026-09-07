@@ -16,8 +16,6 @@ import { MessagesRepository } from '../messages/messages.repository.js';
 import { UsageService } from '../usage/usage.service.js';
 import { storageLimitBytes } from '../users/plan.js';
 import { UsersRepository } from '../users/users.repository.js';
-import { detectSensitive } from '../vault/sensitive.js';
-import { VaultService } from '../vault/vault.service.js';
 import type { IngestJob } from './ingest-job.js';
 import {
   ASSUMED_AUDIO_SECONDS,
@@ -76,7 +74,6 @@ export class IngestWorker {
     private readonly files: FileReader,
     private readonly links: LinkReader,
     private readonly memories: MemoriesService,
-    private readonly vault: VaultService,
   ) {}
 
   async run(job: IngestJob): Promise<void> {
@@ -281,11 +278,6 @@ export class IngestWorker {
         sizeBytes: String(bytes.byteLength),
         extractedText: duplicate.extractedText,
         extractionStatus: 'done',
-        // Copying the text without copying the lock would put the KTP that was
-        // locked last week straight back into the message, because this branch
-        // skips the reading where the detection normally happens.
-        isVault:
-          duplicate.isVault || !!detectSensitive(duplicate.extractedText),
       });
 
       return;
@@ -344,10 +336,6 @@ export class IngestWorker {
           ? {
               extractedText: text,
               extractionStatus: 'done',
-              // F07 §4: a photo of a KTP locks itself. The user is told in the
-              // reply and can undo it, which is what makes guessing towards
-              // the vault the safe direction to guess in.
-              isVault: !!detectSensitive(text),
             }
           : // Silence, or a photo of nothing. F02 §11 is explicit that this
             // asks to be typed rather than guessed at.
@@ -423,26 +411,6 @@ export class IngestWorker {
       return;
     }
 
-    // A file that locked itself does not get chunked into searchable memory —
-    // that is exactly the path F07 §4 keeps it off. One encrypted entry
-    // instead, findable by its filename and nothing else.
-    if (attachment.isVault) {
-      try {
-        await this.vault.create(user, {
-          title: attachment.filename,
-          content: text,
-          tags: [attachment.filename],
-          importance: 4,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `Could not vault attachment ${attachment.id}: ${String(error)}`,
-        );
-      }
-
-      return;
-    }
-
     // One memory for a photo, a chunk per idea for a document (F06 §6). The
     // source is written into the chunk itself, because an answer about a
     // document has to be able to say which file it came from.
@@ -505,18 +473,6 @@ export class IngestWorker {
  */
 function inContext(attachment: Attachment): string {
   const text = attachment.extractedText!.trim();
-
-  // F07 §4, the row of the table that is easiest to break by accident: what a
-  // vault file said is not pasted into the message. If it were, it would be in
-  // the history of every later turn — which is the opposite of "only when the
-  // user asks about it directly", and would send the most sensitive thing the
-  // user owns to the model most often of all.
-  if (attachment.isVault) {
-    return asFileBlock(
-      attachment.filename,
-      '(isinya sensitif, jadi disimpan di brankas dan tidak ditampilkan di sini)',
-    );
-  }
 
   if (attachment.mimeType.startsWith('audio/')) return text;
 

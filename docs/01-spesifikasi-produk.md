@@ -81,7 +81,7 @@ Lima aturan yang dipakai untuk memutuskan saat ada perdebatan fitur.
 | ID | Fitur |
 |----|-------|
 | [F05](features/F05-kalender-acara.md) | Kalender & Acara + integrasi Google Calendar |
-| [F07](features/F07-brankas-dokumen.md) | Brankas Dokumen & Data Penting |
+| [F07](features/F07-manajemen-file.md) | Manajemen File |
 | [F09](features/F09-persona-dan-preferensi.md) | Persona & Preferensi |
 | [F10](features/F10-dashboard-web.md) | Dashboard Web |
 | [F13](features/F13-grup-dan-paket-bareng.md) | Grup & Paket Bareng |

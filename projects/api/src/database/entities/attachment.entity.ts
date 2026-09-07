@@ -56,9 +56,6 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 @Index('idx_attachments_message', ['sourceMessageId'], {
   where: 'deleted_at IS NULL',
 })
-@Index('idx_attachments_vault', ['userId', 'createdAt'], {
-  where: 'is_vault AND deleted_at IS NULL',
-})
 export class Attachment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -131,19 +128,6 @@ export class Attachment {
    */
   @Column({ type: 'text', nullable: true })
   channelMediaId: string | null;
-
-  /**
-   * F07 §4. A file behind the same door as a vault memory: it stays out of the
-   * ordinary file list, its text is kept out of routine retrieval, and every
-   * link minted for it is written to `audit_log`.
-   *
-   * The bytes are not encrypted a second time. They are already at rest under
-   * the bucket's own key, the object name carries no filename, and a signed
-   * URL is the only way to them — encrypting the blob as well would break the
-   * deduplication that makes the same file cost one object instead of two.
-   */
-  @Column({ type: 'boolean', default: false })
-  isVault: boolean;
 
   @Column({ type: 'uuid', nullable: true })
   sourceMessageId: string | null;

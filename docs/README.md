@@ -27,9 +27,9 @@ Terakhir diperbarui: 2026-09-07
 | F04 | Tugas | 1 | [F04](features/F04-tugas.md) · CRUD & bahasa alami jalan, deteksi mandek belum |
 | F05 | Kalender & Acara | 2 | [F05](features/F05-kalender-acara.md) |
 | F06 | Memori & Pencarian | 1 | [F06](features/F06-memori-dan-pencarian.md) · pencarian hybrid dan potongan dokumen jalan; pemangkasan memori belum |
-| F07 | Brankas Dokumen & Data Penting | 2 | [F07](features/F07-brankas-dokumen.md) · jalan ujung ke ujung: enkripsi kolom, isolasi dari pencarian rutin, deteksi otomatis, halaman Brankas, dan kuota penyimpanan |
+| F07 | Manajemen File | 2 | [F07](features/F07-manajemen-file.md) · penyimpanan, pencarian, dan pengiriman file asli |
 | F09 | Persona & Preferensi | 2 | [F09](features/F09-persona-dan-preferensi.md) · agent, copy backend, dan dashboard bilingual Indonesia–English |
-| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · sebelas halaman berjalan dan mengikuti locale akun, termasuk Brankas, Pengaturan, dan Data & Privasi |
+| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · halaman dashboard berjalan dan mengikuti locale akun, termasuk File, Pengaturan, dan Data & Privasi |
 | F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) |
 | F12 | Kanal WhatsApp (WAHA) & Ketahanannya | 1 | [F12](features/F12-ketahanan-kanal-whatsapp.md) |
 | F13 | Grup & Paket Bareng | 2 | [F13](features/F13-grup-dan-paket-bareng.md) |
@@ -48,8 +48,8 @@ Terakhir diperbarui: 2026-09-07
 Dokumen ini adalah **rancangan**. Implementasi berjalan di `projects/api` dan
 `projects/app` — fondasi database, lapisan kepemilikan, autentikasi, sisi API
 dari F01, CRUD item, adapter Telegram, agent loop dengan tool item, memori dan
-brankas, percakapan durable, penjadwal pengingat, capture teks sampai dokumen,
-brankas F07, serta dashboard webnya.
+percakapan durable, penjadwal pengingat, capture teks sampai dokumen,
+Manajemen File F07, serta dashboard webnya.
 
 Yang masih menganga: **kanal WhatsApp belum ada kodenya sama sekali**, jadi
 F01 dan F12 sama-sama menunggu adapter WAHA dan pool nomornya

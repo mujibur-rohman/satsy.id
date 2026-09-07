@@ -61,7 +61,7 @@ satsy butuh **Plus**, karena dua hal yang mengikat
 1. **Pool nomor mustahil di Core.** Seluruh strategi ketahanan F12 bertumpu
    pada beberapa nomor; Core dibatasi satu sesi.
 2. **satsy perlu mengirim media** — gambar QRIS saat pembayaran (F11) dan
-   dokumen yang dikembalikan dari brankas (F07).
+   dokumen yang dikembalikan dari Manajemen File (F07).
 
 Penyimpanan sesi ke PostgreSQL juga hanya ada di Plus.
 

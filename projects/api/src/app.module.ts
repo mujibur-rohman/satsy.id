@@ -15,7 +15,6 @@ import { ItemsModule } from './modules/items/items.module.js';
 import { MemoriesModule } from './modules/memories/memories.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { UsersModule } from './modules/users/users.module.js';
-import { VaultModule } from './modules/vault/vault.module.js';
 
 @Module({
   imports: [
@@ -38,7 +37,6 @@ import { VaultModule } from './modules/vault/vault.module.js';
     ItemsModule,
     AttachmentsModule,
     MemoriesModule,
-    VaultModule,
 
     NotFoundModule,
   ],

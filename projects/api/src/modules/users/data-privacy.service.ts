@@ -18,7 +18,6 @@ import {
 import { ObjectStorage } from '../attachments/object-storage.js';
 import { AuditLogService } from '../audit/audit-log.service.js';
 import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
-import { VaultService } from '../vault/vault.service.js';
 import type { ExportFormat } from './dto/data-privacy.dto.js';
 
 export interface DataExportFile {
@@ -33,7 +32,6 @@ export class DataPrivacyService {
     private readonly source: DataSource,
     private readonly storage: ObjectStorage,
     private readonly reminders: ReminderSchedulerService,
-    private readonly vault: VaultService,
     private readonly audit: AuditLogService,
   ) {}
 
@@ -140,12 +138,6 @@ export class DataPrivacyService {
     });
   }
 
-  /**
-   * 06 §hak subjek data promises portability, and an export full of ciphertext
-   * would not be one — so vault entries come out readable. The decryption is
-   * recorded as a vault read like any other, which is the point of logging
-   * reads rather than logging openings of the dashboard.
-   */
   private async collect(user: User) {
     const [
       preference,
@@ -192,11 +184,6 @@ export class DataPrivacyService {
       }),
     ]);
 
-    const opened = await this.vault.decryptForExport(
-      user,
-      memories.filter((memory) => memory.isVault),
-    );
-
     return {
       exportedAt: new Date().toISOString(),
       account: {
@@ -215,18 +202,7 @@ export class DataPrivacyService {
         identity: channelUserId,
       })),
       items,
-      memories: memories.map(
-        ({
-          embedding: _embedding,
-          contentEncrypted: _encrypted,
-          ...memory
-        }) => ({
-          ...memory,
-          content: memory.isVault
-            ? (opened.get(memory.id) ?? memory.content)
-            : memory.content,
-        }),
-      ),
+      memories: memories.map(({ embedding: _embedding, ...memory }) => memory),
       messages,
       attachments: attachments.map(
         ({ storageKey: _storageKey, ...file }) => file,

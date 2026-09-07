@@ -232,7 +232,7 @@ menegakkan aturan CLAUDE.md: minimal 64px, wajib `alt` deskriptif atau
 | `confused`    | not-found.png | Halaman 404                      |
 | `sleeping`    | empty.png     | _belum dipakai_ — empty state    |
 | `chatting`    | chat.png      | _belum dipakai_ — halaman kanal  |
-| `documents`   | document.png  | _belum dipakai_ — File / Brankas |
+| `documents`   | document.png  | _belum dipakai_ — File |
 | `running`     | run.png       | _belum dipakai_                  |
 
 **Maksimal satu maskot per layar**, dan jangan dipakai di layar padat data,

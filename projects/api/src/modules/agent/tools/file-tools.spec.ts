@@ -51,7 +51,6 @@ describe('file retrieval through chat', () => {
   it('issues a short-lived URL for the requesting user’s original file', async () => {
     const { tool, signedUrl, findOneOrFail } = download({
       storageKey: 'private/key',
-      isVault: false,
     });
     const result = JSON.parse(await tool.run({ id }, context));
     expect(findOneOrFail).toHaveBeenCalledWith('user-1', { id });
@@ -67,7 +66,6 @@ describe('file retrieval through chat', () => {
       id,
       filename: 'logo.png',
       storageKey: 'private/key',
-      isVault: false,
     });
     const attachFile = vi.fn();
     const result = JSON.parse(
@@ -82,12 +80,8 @@ describe('file retrieval through chat', () => {
     expect(signedUrl).not.toHaveBeenCalled();
   });
 
-  it.each([
-    null,
-    { storageKey: null, isVault: false },
-    { storageKey: 'vault/key', isVault: true },
-  ])(
-    'does not issue a link for missing, unretained or vault files: %j',
+  it.each([null, { storageKey: null }])(
+    'does not issue a link for missing or unretained files: %j',
     async (file) => {
       const { tool, signedUrl } = download(file);
       expect(JSON.parse(await tool.run({ id }, context)).ok).toBe(false);

@@ -23,7 +23,7 @@ Locale yang didukung agent adalah `id-ID` dan `en-US`. Input Indonesia, English,
 atau campuran tetap dipahami; locale menentukan bahasa keluaran yang konsisten.
 Setelah identitas pengguna diketahui, copy backend deterministik juga mengikuti
 locale: welcome dan status Telegram, pengingat serta tombolnya, kegagalan ingest,
-brankas, kuota, pembayaran, aksi done/snooze, dan error API. Format jam ringkas
+kuota, pembayaran, aksi done/snooze, dan error API. Format jam ringkas
 berubah dari `09.00` menjadi `9:00 AM` untuk `en-US`. Dashboard web memakai
 locale akun yang sama, termasuk navigasi, form, dialog, toast, error, tanggal,
 angka, dan judul tab. Landing page, error autentikasi, onboarding, 404, metadata,

@@ -18,9 +18,9 @@ describe('localized API errors', () => {
     expect(translateApiMessage(API_ERRORS.freeReminderLimit(10), 'en-US')).toBe(
       API_ERRORS_EN.freeReminderLimit(10),
     );
-    expect(
-      translateApiMessage(API_ERRORS.notFound('Isi brankas'), 'en-US'),
-    ).toBe('Vault entry was not found.');
+    expect(translateApiMessage(API_ERRORS.notFound('Berkas'), 'en-US')).toBe(
+      'File was not found.',
+    );
     expect(
       translateApiMessage(
         API_ERRORS.channelTakenByAnotherAccount('telegram'),

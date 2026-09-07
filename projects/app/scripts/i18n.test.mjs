@@ -46,7 +46,6 @@ const source = (relativePath) =>
 
 const localizedRoutes = {
   "app/(app)/acara/page.tsx": ["Acara", "Events"],
-  "app/(app)/brankas/page.tsx": ["Brankas", "Vault"],
   "app/(app)/catatan/page.tsx": ["Catatan", "Notes"],
   "app/(app)/dashboard/page.tsx": ["Hari Ini", "Today"],
   "app/(app)/data-privasi/page.tsx": ["Data & Privasi", "Data & Privacy"],

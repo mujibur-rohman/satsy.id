@@ -183,7 +183,6 @@ function englishResource(resource: string): string {
       Lampiran: 'Attachment',
       Memori: 'Memory',
       Pesan: 'Message',
-      'Isi brankas': 'Vault entry',
     }[resource] ?? resource
   );
 }

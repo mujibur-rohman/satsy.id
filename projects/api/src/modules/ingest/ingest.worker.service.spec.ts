@@ -13,8 +13,6 @@ import type { UsageService } from '../usage/usage.service.js';
 import type { UsersRepository } from '../users/users.repository.js';
 import type { MemoriesService } from '../memories/memories.service.js';
 import { PRO_STORAGE_BYTES } from '../users/plan.js';
-import { detectSensitive } from '../vault/sensitive.js';
-import type { VaultService } from '../vault/vault.service.js';
 import { IngestWorker } from './ingest.worker.service.js';
 import type { LinkPreview, LinkReader } from './link-reader.js';
 import type { Transcriber } from './transcriber.js';
@@ -146,7 +144,6 @@ const setup = (
   const read = vi.fn(over.read ?? (async () => EXTRACTED));
   const save = vi.fn().mockResolvedValue(undefined);
   const follow = vi.fn(over.link ?? (async () => null));
-  const vaultCreate = vi.fn().mockResolvedValue({ id: 'vault-1' });
   const worker = new IngestWorker(
     messages as unknown as MessagesRepository,
     attachments as unknown as AttachmentsRepository,
@@ -160,12 +157,6 @@ const setup = (
     { isConfigured: true, read } as unknown as FileReader,
     { read: follow } as unknown as LinkReader,
     { isConfigured: true, save } as unknown as MemoriesService,
-    {
-      // The real detector, so a test that sends a NIK exercises the rule the
-      // product ships rather than a stub that agrees with it.
-      detect: (text: string) => detectSensitive(text),
-      create: vaultCreate,
-    } as unknown as VaultService,
   );
 
   return {
@@ -181,7 +172,6 @@ const setup = (
     read,
     follow,
     save,
-    vaultCreate,
   };
 };
 
@@ -638,12 +628,10 @@ describe('Voice note ingestion', () => {
 describe('attachment storage (F07 §5)', () => {
   const photo = () =>
     message({
-      mediaRefs: [
-        { id: 'file-1', kind: 'image', sizeBytes: IMAGE.byteLength },
-      ],
+      mediaRefs: [{ id: 'file-1', kind: 'image', sizeBytes: IMAGE.byteLength }],
     });
 
-  it('reads a free user\'s photo but keeps no object for it', async () => {
+  it("reads a free user's photo but keeps no object for it", async () => {
     const { worker, attachments, messages, fetchMedia, put, save } = setup({
       user: freeUser,
     });
@@ -682,88 +670,5 @@ describe('attachment storage (F07 §5)', () => {
     expect(put).not.toHaveBeenCalled();
     // A refused file must not also cost the monthly allowance for reading one.
     expect(consumeFileRead).not.toHaveBeenCalled();
-  });
-});
-
-/**
- * F07 §4, the scenario the spec spells out: a photo carrying a NIK locks
- * itself, tells the user, and is not left anywhere the routine paths look.
- */
-describe('a file that locks itself (F07 §4)', () => {
-  const ktp = () =>
-    message({
-      mediaRefs: [
-        { id: 'file-1', kind: 'image', sizeBytes: IMAGE.byteLength },
-      ],
-    });
-  const KTP_TEXT =
-    'REPUBLIK INDONESIA\nNIK: 3175 0620 0890 0001\nNama: RINA PUSPITA';
-
-  const readKtp = () => setup({ read: async () => KTP_TEXT });
-
-  it('marks the attachment', async () => {
-    const { worker, attachments, messages, fetchMedia } = readKtp();
-    messages.findOne.mockResolvedValue(ktp());
-    fetchMedia.mockResolvedValue(IMAGE);
-
-    await worker.run(job);
-
-    expect(attachments.rows[0].isVault).toBe(true);
-  });
-
-  it('encrypts what it said instead of putting it in searchable memory', async () => {
-    const { worker, messages, fetchMedia, save, vaultCreate } = readKtp();
-    messages.findOne.mockResolvedValue(ktp());
-    fetchMedia.mockResolvedValue(IMAGE);
-
-    await worker.run(job);
-
-    expect(save).not.toHaveBeenCalled();
-    expect(vaultCreate).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ content: KTP_TEXT }),
-    );
-  });
-
-  it('stays locked when the same file arrives again', async () => {
-    const { worker, attachments, messages, fetchMedia } = readKtp();
-    attachments.rows.push({
-      id: 'attachment-0',
-      userId: 'user-1',
-      sourceMessageId: 'message-0',
-      sha256: IMAGE_SHA,
-      storageKey: `attachments/user-1/${IMAGE_SHA}.jpg`,
-      extractedText: KTP_TEXT,
-      extractionStatus: 'done',
-      isVault: true,
-    } as unknown as Attachment);
-    messages.findOne.mockResolvedValue(ktp());
-    fetchMedia.mockResolvedValue(IMAGE);
-
-    await worker.run(job);
-
-    // The dedup branch skips the reading, which is where detection normally
-    // runs — so the flag has to be carried rather than re-derived by luck.
-    expect(attachments.rows.at(-1)!.isVault).toBe(true);
-    expect(messages.update.mock.calls[0][2].content).not.toContain('3175');
-  });
-
-  /**
-   * The one that would be easiest to get wrong. The text is written onto the
-   * message, and the message is the history every later turn carries — so
-   * pasting a NIK there would send it to the model on every turn afterwards,
-   * which is the opposite of what F07 §4 promises.
-   */
-  it('never writes the content onto the message', async () => {
-    const { worker, messages, fetchMedia } = readKtp();
-    messages.findOne.mockResolvedValue(ktp());
-    fetchMedia.mockResolvedValue(IMAGE);
-
-    await worker.run(job);
-
-    const [, , patch] = messages.update.mock.calls[0];
-
-    expect(patch.content).not.toContain('3175');
-    expect(patch.content).toContain('brankas');
   });
 });

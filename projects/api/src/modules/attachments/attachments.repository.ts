@@ -44,9 +44,7 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
     },
   ): Promise<[Attachment[], number]> {
     return this.findAndCount(userId, {
-      // F07 §4: a vault file is not part of the ordinary file list. It has its
-      // own page, behind a confirmation, and every link to it is logged.
-      where: { ...whereFor(query.kind), isVault: false },
+      where: whereFor(query.kind),
       order:
         query.sort === 'largest'
           ? { sizeBytes: 'DESC', createdAt: 'DESC' }
@@ -56,11 +54,10 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
     });
   }
 
-  /** Search only the current user's ordinary files; never expose vault text. */
+  /** Search files belonging to the current user. */
   searchFiles(userId: string, query: string): Promise<Attachment[]> {
     const builder = this.scopedQueryBuilder(userId, 'attachment')
       .andWhere('attachment.deletedAt IS NULL')
-      .andWhere('attachment.isVault = false')
       .andWhere("attachment.mimeType != 'text/uri-list'")
       .orderBy('attachment.createdAt', 'DESC')
       .take(10);
@@ -72,19 +69,6 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
       );
     });
     return builder.getMany();
-  }
-
-  /** The other half of `page`: only what is in the vault, newest first. */
-  pageVault(
-    userId: string,
-    query: { limit: number; offset: number },
-  ): Promise<[Attachment[], number]> {
-    return this.findAndCount(userId, {
-      where: { isVault: true },
-      order: { createdAt: 'DESC' },
-      take: query.limit,
-      skip: query.offset,
-    });
   }
 
   /**
@@ -119,8 +103,6 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
   /** The largest files first, for the "what can I delete?" answer of F07 §6. */
   largest(userId: string, limit: number): Promise<Attachment[]> {
     return this.find(userId, {
-      // Vault files count against the same quota, so they belong in the answer
-      // to "what is taking up the space". A name and a size are not content.
       where: { storageKey: Not(IsNull()) },
       order: { sizeBytes: 'DESC' },
       take: limit,

@@ -286,7 +286,7 @@ export class ConversationWorker {
         throw new Error(`No adapter registered for ${turn.channel}`);
       for (const id of turn.reply.attachmentIds ?? []) {
         // Resolve bytes at delivery time: retries do not depend on expiring URLs,
-        // and deletion, vault status and ownership are checked again before sending.
+        // and deletion and ownership are checked again before sending.
         const media = await this.attachments.fileMedia(turn.userId, id);
         await adapter.send(turn.channelUserId, {
           text: '',

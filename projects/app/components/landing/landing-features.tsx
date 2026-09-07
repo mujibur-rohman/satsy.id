@@ -61,8 +61,8 @@ export function LandingFeatures({ locale }: { locale: SupportedLocale }) {
       title: translate(locale, "Dokumen", "Documents"),
       body: translate(
         locale,
-        "Foto struk, PDF kontrak, dan lampiran lain tersimpan rapi di brankas.",
-        "Receipt photos, contract PDFs, and other attachments stay organized in your vault."
+        "Foto struk, PDF kontrak, dan lampiran lain tersimpan rapi di Manajemen File.",
+        "Receipt photos, contract PDFs, and other attachments stay organized in your files."
       ),
     },
   ]

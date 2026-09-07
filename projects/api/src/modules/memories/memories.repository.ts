@@ -57,7 +57,6 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
   ): Promise<[Memory[], number]> {
     const builder = this.scopedQueryBuilder(userId, 'memory')
       .andWhere('memory.deletedAt IS NULL')
-      .andWhere('memory.isVault = false')
       // File chunks are a search index, not standalone user notes.
       .andWhere("memory.kind != 'document_chunk'")
       .andWhere('memory.sourceAttachmentId IS NULL')
@@ -75,42 +74,6 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
     }
 
     return builder.getManyAndCount();
-  }
-
-  /**
-   * The vault list of F07 §8: titles, never content.
-   *
-   * The query can only touch `summary` and `tags`, which are the two things
-   * about a vault entry that stay in the clear. There is nothing to search in
-   * `content` — the constraint in the migration keeps it empty — and that is
-   * the honest shape of the promise: satsy can tell you what is in the vault
-   * without opening any of it.
-   */
-  listVault(
-    userId: string,
-    options: ListNotesOptions,
-  ): Promise<[Memory[], number]> {
-    const builder = this.scopedQueryBuilder(userId, 'memory')
-      .andWhere('memory.deletedAt IS NULL')
-      .andWhere('memory.isVault = true')
-      .orderBy('memory.updatedAt', 'DESC')
-      .addOrderBy('memory.id', 'ASC')
-      .take(options.limit)
-      .skip(options.offset);
-
-    if (options.query) {
-      builder.andWhere(
-        "(memory.summary ILIKE :vaultQuery OR array_to_string(memory.tags, ' ') ILIKE :vaultQuery)",
-        { vaultQuery: `%${options.query}%` },
-      );
-    }
-
-    return builder.getManyAndCount();
-  }
-
-  /** One vault entry, ciphertext included. Only the vault service may call it. */
-  findVaultEntry(userId: string, id: string): Promise<Memory | null> {
-    return this.findOne(userId, { id, isVault: true } as never);
   }
 
   /**
@@ -134,7 +97,6 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
           FROM memories
          WHERE user_id = $1
            AND deleted_at IS NULL
-           AND is_vault = false
            AND embedding IS NOT NULL
            AND (expires_at IS NULL OR expires_at > now())
          ORDER BY embedding <=> $2::vector
@@ -149,7 +111,6 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
           FROM memories
          WHERE user_id = $1
            AND deleted_at IS NULL
-           AND is_vault = false
            AND (expires_at IS NULL OR expires_at > now())
            AND to_tsvector('indonesian', content) @@ plainto_tsquery('indonesian', $3)
          LIMIT $4
@@ -176,12 +137,7 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
         FROM memories m
         LEFT JOIN by_vector v ON v.id = m.id
         LEFT JOIN by_text  t ON t.id = m.id
-       -- Said three times in one query on purpose. F07 §9 puts "vault content
-       -- reached a routine prompt" among the failures that must never happen,
-       -- and the cost of repeating the predicate is nothing next to the cost of
-       -- one refactor dropping it from the only place it appeared.
-       WHERE m.is_vault = false
-         AND (v.id IS NOT NULL OR t.id IS NOT NULL)
+       WHERE (v.id IS NOT NULL OR t.id IS NOT NULL)
        ORDER BY score DESC
        LIMIT $5
       `,
@@ -212,7 +168,6 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
         FROM memories
        WHERE user_id = $1
          AND deleted_at IS NULL
-         AND is_vault = false
          AND embedding IS NOT NULL
          AND 1 - (embedding <=> $2::vector) >= $3
        ORDER BY embedding <=> $2::vector

@@ -12,11 +12,6 @@ export const AUDIT_ACTIONS = [
   'admin_read',
   'consent_change',
   'preference_change',
-  // F07 §6: every read of vault content is logged, whoever asked for it —
-  // the dashboard, the agent, or an export. A vault whose openings leave no
-  // trace is a promise nobody can check.
-  'vault_read',
-  'vault_write',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

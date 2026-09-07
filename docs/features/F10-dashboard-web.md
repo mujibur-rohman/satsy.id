@@ -57,7 +57,6 @@ Rancangan sebelumnya memakai kode enam digit yang dikirim lewat chat. Itu digant
 | **Item** | Semua item dengan filter jenis, status, tag, rentang tanggal. Aksi massal: selesai, hapus, ubah prioritas. |
 | **Pencarian** | Pencarian hybrid yang sama dengan [F06](F06-memori-dan-pencarian.md), dengan tampilan hasil yang lebih kaya |
 | **File** | Semua lampiran, bisa diurutkan berdasarkan ukuran dan tanggal, dengan pratinjau |
-| **Brankas** | Item brankas; memerlukan konfirmasi ulang untuk melihat isi |
 | **Pengaturan** | Persona, zona waktu, kanal tertaut |
 | **Langganan** | Paket, riwayat pembayaran, pemakaian bulan ini terhadap batas wajar |
 | **Data & Privasi** | Ekspor, hapus akun, daftar subprosesor, riwayat persetujuan |
@@ -120,12 +119,6 @@ Skenario: Hapus akun memerlukan konfirmasi dua langkah
   Dan setelah keduanya, penghapusan dijadwalkan
   Dan seluruh data termasuk objek S3 hilang dalam 7 hari
 
-Skenario: Isi brankas tidak tampil tanpa konfirmasi
-  Diberikan pengguna membuka halaman Brankas
-  Ketika halaman dimuat
-  Maka hanya judul yang tampil
-  Dan isi baru ditampilkan setelah konfirmasi eksplisit
-  Dan akses tercatat di audit_log
 ```
 
 ## 8. Teknis

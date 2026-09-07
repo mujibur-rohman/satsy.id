@@ -11,7 +11,6 @@ import {
   NotebookPenIcon,
   ContactRoundIcon,
   PaperclipIcon,
-  LockIcon,
   SettingsIcon,
   ShieldCheckIcon,
   type LucideIcon,
@@ -59,7 +58,6 @@ const WORK: NavItem[] = [
     icon: PaperclipIcon,
     href: ROUTES.files,
   },
-  { label: ["Brankas", "Vault"], icon: LockIcon, href: ROUTES.vault },
   {
     label: ["Kontak", "Contacts"],
     icon: ContactRoundIcon,

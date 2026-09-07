@@ -102,8 +102,6 @@ describe('Agent tools (e2e)', () => {
       'update_memory',
       'delete_memory',
       'update_preferences',
-      'open_vault',
-      'set_secret',
       'search_files',
       'download_file',
     ]);

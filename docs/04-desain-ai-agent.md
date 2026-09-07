@@ -279,7 +279,7 @@ Ketika berjalan, batasnya **maksimum 5 potongan, total ≤ 1.500 token.** Godaan
 
 **Catatan yang harus dibaca sebelum implementasi.** Rencana Claude sebelumnya mengandalkan *mid-conversation system message* sebagai kanal instruksi yang aman terhadap injeksi. Role `developer` di OpenAI memberi presedensi, tapi presedensi bukan hal yang sama dengan jaminan kanal terpisah — dan penempatannya di awal prompt berarti ia tidak bisa dipakai untuk menyisipkan instruksi di tengah percakapan tanpa membatalkan cache.
 
-Konsekuensinya, pertahanan terhadap injeksi di sini bertumpu sepenuhnya pada **pembungkusan data yang disiplin**: setiap isi dokumen, hasil OCR, dan hasil pencarian web dibungkus penanda eksplisit dan diberi label sebagai data. Ini harus diuji dengan dokumen yang sengaja berisi instruksi jahat sebelum fitur brankas dokumen ([F07](features/F07-brankas-dokumen.md)) dirilis.
+Konsekuensinya, pertahanan terhadap injeksi di sini bertumpu sepenuhnya pada **pembungkusan data yang disiplin**: setiap isi dokumen, hasil OCR, dan hasil pencarian web dibungkus penanda eksplisit dan diberi label sebagai data. Ini harus diuji dengan dokumen yang sengaja berisi instruksi jahat sebelum fitur manajemen file ([F07](features/F07-manajemen-file.md)) dirilis.
 
 ## 8. Perbedaan dari Claude API
 

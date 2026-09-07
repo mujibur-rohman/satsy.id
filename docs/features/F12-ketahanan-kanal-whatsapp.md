@@ -30,7 +30,7 @@ Implementasinya memakai **WAHA (WhatsApp HTTP API)** — server self-hosted berb
 **satsy membutuhkan Plus, minimum.** Dua alasan yang mengikat:
 
 1. **Pool nomor mustahil di Core** — Core dibatasi satu sesi, sementara seluruh strategi ketahanan di dokumen ini bertumpu pada beberapa nomor.
-2. **satsy perlu mengirim media** — gambar QRIS saat pembayaran ([F11](F11-langganan-dan-pembayaran.md)), dan mengembalikan dokumen yang tersimpan ketika pengguna memintanya ([F07](F07-brankas-dokumen.md)).
+2. **satsy perlu mengirim media** — gambar QRIS saat pembayaran ([F11](F11-langganan-dan-pembayaran.md)), dan mengembalikan dokumen yang tersimpan ketika pengguna memintanya ([F07](F07-manajemen-file.md)).
 
 Penyimpanan sesi ke PostgreSQL juga hanya ada di Plus, dan itu yang membuat bagian 7 mungkin.
 

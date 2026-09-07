@@ -176,7 +176,6 @@ Penamaan hasil tersedia sejak tahap A. Ringkasan dokumen dan tanya jawab memakai
 - Gunakan pencarian milik pengguna dengan rentang waktu eksplisit yang diturunkan dari zona waktunya. Jangan menganggap bulan dokumen selalu sama dengan bulan unggahan.
 - Jika tanggal dokumen dan tanggal unggahan menghasilkan pilihan berbeda atau pencarian tidak menjamin lengkap, tampilkan kandidat dan minta pemilihan. Jangan menyebut “semua invoice” dari hasil pencarian yang terpotong.
 - Bekukan daftar ID sumber saat job dibuat. Unggahan baru tidak ikut terselip ke job yang sedang berjalan.
-- Dokumen brankas mengikuti otorisasi F07; hasil pencarian biasa tidak boleh membuka brankas secara implisit.
 
 ### PDF17 — Dokumen ke pengingat/tugas
 
@@ -311,7 +310,6 @@ Penyimpanan sementara tetap dihitung terhadap kapasitas penyimpanan pengguna aga
 ## 10. Privasi, retensi, dan keutuhan dokumen
 
 - Cek kepemilikan setiap sumber, job, dan output; job tahap awal hanya melalui percakapan personal. Pemakaian dalam grup menunggu aturan F13 tentang kepemilikan dan audiens hasil.
-- Jika salah satu sumber adalah brankas, seluruh hasil dan intermediate mewarisi perlindungan brankas. Hasil tidak muncul dalam pencarian biasa, ringkasan rutin, atau tautan chat tanpa pemeriksaan akses F07.
 - Operasi mekanis tidak memerlukan isi dokumen dikirim ke LLM. OCR/ekstraksi berbasis provider mengikuti kebijakan pemrosesan F02/F07 dan privasi, termasuk pembatasan akses konteks.
 - File kerja dihapus segera setelah job selesai/gagal/batal; sweeper menangani sisa akibat worker crash, target maksimal 1 jam. Hasil sementara dihapus pada kedaluwarsa dan akses langsung ditolak sejak waktunya habis.
 - Sumber tersimpan tetap mengikuti kebijakan lampiran; hasil yang dipilih untuk disimpan mengikuti kebijakan retensi dokumen [06](../06-privasi-keamanan-pdp.md). Penghapusan akun mencakup input, intermediate, hasil, job sensitif, dan memori turunan sesuai tenggat kebijakan tersebut.
@@ -360,14 +358,13 @@ Kriteria berikut menjadi dasar pengujian implementasi, bukan klaim bahwa penguji
 | Formulir | Hanya field yang diminta diisi; data hilang tidak direkayasa; checkbox terpetakan benar |
 | Catatan | PDF mempertahankan judul, isi, dan karakter sumber tanpa menambahkan fakta |
 | Paket | Merge berhasil tetapi kompresi gagal menghasilkan status parsial dan langkah gagal yang jelas |
-| Pencarian | Dua invoice ambigu meminta pemilihan; dokumen pengguna lain dan brankas tidak bocor |
+| Pencarian | Dua invoice ambigu meminta pemilihan; dokumen pengguna lain tidak bocor |
 | Pengingat | Tanggal terverifikasi dari dokumen membuat satu item tertaut; retry tidak menggandakan |
 | Batch | Tiga lampiran bertahap membentuk satu job; lampiran setelah snapshot tidak ikut |
 | Idempotensi | Pesan/job terkirim ulang dan crash setelah upload tidak menghasilkan output atau pemotongan kuota ganda |
 | Pengiriman | Kegagalan kanal hanya mengulang delivery, tanpa memanggil OCR/engine lagi |
 | Cancel/hapus | Cancel yang menang sebelum publikasi mencegah pengiriman; akun terhapus tidak menerima hasil |
 | Retensi | Output sementara tidak dapat diakses setelah kedaluwarsa dan dibersihkan; tautan diperbarui hanya setelah cek akses |
-| Brankas | Campuran sumber biasa + brankas menghasilkan output brankas dan tidak masuk konteks rutin |
 | Dokumen aktif | Teks prompt injection, JavaScript PDF, dan URL resource tidak menjalankan tindakan atau akses jaringan bebas |
 | Proteksi | PDF encrypted dan bertanda tangan ditangani sesuai §10 sebelum transformasi |
 | Batas sumber daya | Dokumen kecil dengan render sangat besar dihentikan oleh limit piksel/memori tanpa mematikan worker lain |
@@ -390,7 +387,7 @@ Metrik: keberhasilan per operasi dan tipe dokumen, p50/p95 antrean serta proses,
 - [F02 Smart Capture](F02-smart-capture.md): menerima file, batch pesan, dan routing pengolahan versus pembacaan isi.
 - [F03 Pengingat](F03-pengingat.md) / [F04 Tugas](F04-tugas.md): output item dari PDF17.
 - [F06 Memori & Pencarian](F06-memori-dan-pencarian.md): pemilihan dokumen lama dan indeks hasil tersimpan.
-- [F07 Brankas](F07-brankas-dokumen.md): otorisasi dan perlindungan hasil turunan.
+- [F07 Manajemen File](F07-manajemen-file.md): otorisasi dan perlindungan hasil turunan.
 - [F10 Dashboard](F10-dashboard-web.md): preview halaman, operasi multi-file, dan unduhan hasil.
 - [F11 Langganan](F11-langganan-dan-pembayaran.md): hak akses, ledger, dan keputusan jatah PDF/OCR.
 - [F12 WhatsApp](F12-ketahanan-kanal-whatsapp.md): pengiriman media hasil dan fallback kanal.
