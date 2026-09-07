@@ -1,20 +1,56 @@
 import { describe, expect, it } from 'vitest';
 import { GATEWAY_COPY } from './gateway.copy.js';
 
+const PERSONAS = ['ringkas', 'ramah', 'tegas'] as const;
+
 describe('GATEWAY_COPY persona actions', () => {
   it('uses distinct confirmations for every persona', () => {
     expect(GATEWAY_COPY.actionDone('ringkas')).toBe('Selesai.');
     expect(GATEWAY_COPY.actionDone('ramah')).toBe('Sip, dicoret.');
-    expect(GATEWAY_COPY.actionDone('tegas')).toBe(
-      'Selesai. Lanjut ke berikutnya.',
-    );
+    expect(GATEWAY_COPY.actionDone('tegas')).toBe('Kelar. Berikutnya.');
   });
 
   it('keeps the snooze time visible in every persona', () => {
-    for (const persona of ['ringkas', 'ramah', 'tegas'] as const) {
-      expect(GATEWAY_COPY.actionSnoozed('satu jam lagi', persona)).toContain(
-        'satu jam lagi',
+    for (const persona of PERSONAS) {
+      expect(GATEWAY_COPY.actionSnoozed('10.00', persona)).toContain('10.00');
+    }
+  });
+
+  /**
+   * These are read three times a day. "Jangan lewatkan lagi" on every single
+   * snooze stopped being firm and became nagging (F09-usulan §4.7); Mandor
+   * gets to say it once, in the mildest form there is.
+   */
+  it('never scolds on a snooze', () => {
+    for (const persona of PERSONAS) {
+      expect(GATEWAY_COPY.actionSnoozed('10.00', persona)).not.toContain(
+        'Jangan lewatkan lagi',
       );
     }
+
+    expect(GATEWAY_COPY.actionSnoozed('10.00', 'tegas')).toBe(
+      'Ditunda ke 10.00. Terakhir ya.',
+    );
+  });
+
+  /**
+   * The persona is known before the channel is linked (the survey runs first),
+   * and the first message is the one that establishes who is talking to whom.
+   */
+  it('greets a newly linked account in its own persona', () => {
+    const greetings = PERSONAS.map((persona) => GATEWAY_COPY.welcome(persona));
+
+    expect(new Set(greetings).size).toBe(3);
+    expect(greetings.every((greeting) => greeting.includes('satsy'))).toBe(
+      true,
+    );
+
+    // Asisten reports in: "saya", never "aku", and no emoji.
+    const asisten = GATEWAY_COPY.welcome('ringkas');
+    expect(asisten).toContain('Saya satsy');
+    expect(asisten).not.toContain('😊');
+    expect(asisten).not.toMatch(/\baku\b/);
+
+    expect(GATEWAY_COPY.welcome()).toBe(GATEWAY_COPY.welcome('ramah'));
   });
 });

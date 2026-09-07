@@ -16,8 +16,13 @@ export class UpdatePreferencesTool implements AgentTool {
     name: 'update_preferences',
     description:
       'Ubah preferensi akun ketika pengguna memintanya dengan bahasa alami. ' +
-      'Persona yang tersedia: ringkas untuk jawaban paling pendek, ramah untuk ' +
-      'nada hangat, dan tegas untuk arahan lugas. Zona waktu wajib nama IANA ' +
+      'Persona yang tersedia adalah tiga peran: ringkas (Asisten) — staf yang ' +
+      'melapor, memakai saya dan Anda; ramah (Sobat) — teman dekat yang hangat ' +
+      'tanpa bertele-tele; tegas (Mandor) — pengawas yang menghitung, menagih, ' +
+      'dan selalu memberi langkah berikutnya. Petakan permintaan bahasa alami ' +
+      'ke peran yang paling dekat: "jadi kayak Jarvis" atau "yang formal aja" ' +
+      'jadi ringkas, "santai aja" jadi ramah, "mandorin aku" atau "galakin" ' +
+      'jadi tegas. Zona waktu wajib nama IANA ' +
       'yang pasti, misalnya Asia/Jakarta atau Asia/Makassar; kalau kota atau ' +
       'zona waktunya ambigu, tanya dulu. Setelah berhasil, jelaskan field yang ' +
       'berubah dan efeknya. Field yang tidak berubah diisi null.',

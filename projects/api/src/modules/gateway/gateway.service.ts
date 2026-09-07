@@ -8,6 +8,7 @@ import type { Channel } from '../../common/types/channel.type.js';
 import type { User } from '../../database/entities/index.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import { UsersRepository } from '../users/users.repository.js';
+import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import type { InboundMessage } from './channel-adapter.js';
 import { ChannelRegistry } from './channel-registry.js';
 import { GATEWAY_COPY } from './gateway.copy.js';
@@ -33,6 +34,7 @@ export class GatewayService {
   constructor(
     private readonly linking: ChannelLinkingService,
     private readonly users: UsersRepository,
+    private readonly preferences: UserPreferencesRepository,
     private readonly conversations: ConversationsRepository,
     private readonly queue: ConversationQueue,
     private readonly ingest: IngestQueue,
@@ -77,7 +79,11 @@ export class GatewayService {
         channelUserId: inbound.channelUserId,
       });
 
-      await this.reply(inbound, GATEWAY_COPY.welcome());
+      // The survey runs before channel linking, so the persona is already
+      // known by the time the first message goes out (F09-usulan §4.8).
+      const persona = (await this.preferences.find(userId))?.persona ?? 'ramah';
+
+      await this.reply(inbound, GATEWAY_COPY.welcome(persona));
       this.logger.log(`Linked ${inbound.channel} chat to user ${userId}`);
     } catch (error) {
       await this.reply(

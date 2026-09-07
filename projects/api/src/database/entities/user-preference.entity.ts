@@ -11,6 +11,21 @@ import { User } from './user.entity.js';
 export const PERSONAS = ['ringkas', 'ramah', 'tegas'] as const;
 export type Persona = (typeof PERSONAS)[number];
 
+/**
+ * The role each persona key names (F09-usulan §3).
+ *
+ * The keys stay what they have always been because renaming them buys a
+ * `user_preferences` migration and eight touched files for a word no user ever
+ * sees — the role lives in the UI and in the prompt, not in the schema
+ * (F09-usulan §6). This map is the one place the gap between key and label is
+ * allowed to exist.
+ */
+export const PERSONA_ROLES: Record<Persona, string> = {
+  ringkas: 'Asisten',
+  ramah: 'Sobat',
+  tegas: 'Mandor',
+};
+
 export const USE_CASES = ['kerja', 'pribadi', 'keduanya'] as const;
 export type UseCase = (typeof USE_CASES)[number];
 
@@ -28,9 +43,10 @@ export type UserRole = (typeof USER_ROLES)[number];
  * from F01 §6.
  *
  *
- * NOTE: the docs disagree on the persona default. 03-model-data.md says
- * `ramah`, F09 §4 marks `ringkas` as the default. The schema doc wins here
- * until the product side settles it.
+ * The persona default is `ramah` (Sobat), matching 03-model-data.md. F09 §4
+ * used to say `ringkas`; that was the doc being wrong, not the schema — the
+ * first message goes to somebody who has never met satsy, and a stranger
+ * reporting in reads as cold.
  */
 @Entity('user_preferences')
 export class UserPreference {

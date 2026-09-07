@@ -68,21 +68,60 @@ describe('prompt assembly', () => {
     });
 
     it.each([
-      ['ringkas', 'satu atau dua kalimat pendek'],
-      ['ramah', 'hangat, santai, dan membantu'],
-      ['tegas', 'Utamakan keputusan, tenggat'],
-    ] as const)(
-      'turns persona %s into concrete tone rules',
-      (persona, rule) => {
-        const content = userProfile(user, {
-          persona,
-        } as UserPreference).content;
+      ['ringkas', 'Asisten', 'kamu staf yang bekerja untuk pengguna'],
+      ['ramah', 'Sobat', 'kamu teman dekat yang ingat hal-hal kecil'],
+      ['tegas', 'Mandor', 'kamu pengawas yang memegang catatan progres'],
+    ] as const)('turns persona %s into the role %s', (persona, role, rule) => {
+      const content = userProfile(user, {
+        persona,
+      } as UserPreference).content;
 
-        expect(content).toContain(`Persona: ${persona}`);
-        expect(content).toContain(rule);
-        expect(content).toContain('Persona hanya mengubah nada');
-      },
-    );
+      expect(content).toContain(`Persona: ${persona} (${role})`);
+      expect(content).toContain(rule);
+      expect(content).toContain('Aturan kerja, akurasi, dan keputusan tool');
+    });
+
+    /**
+     * The point of the rewrite (F09-usulan §1): three traits could be phrased
+     * as synonyms of each other, three roles cannot. If the blocks ever
+     * converge again this is what notices.
+     */
+    it('gives each role its own pronouns, so no two blocks read alike', () => {
+      const asisten = userProfile(user, {
+        persona: 'ringkas',
+      } as UserPreference).content;
+
+      expect(asisten).toContain('“saya”');
+      expect(asisten).toContain('“Anda”');
+      expect(asisten).toContain('Jangan pernah pakai “Pak” atau “Bu”');
+
+      for (const persona of ['ramah', 'tegas'] as const) {
+        expect(
+          userProfile(user, { persona } as UserPreference).content,
+        ).toContain('Kata ganti: “aku” dan “kamu”.');
+      }
+    });
+
+    it('leaves pronouns to the persona instead of fixing them globally', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain(
+        'Kata ganti untuk dirimu dan untuk pengguna ditentukan persona',
+      );
+    });
+
+    /**
+     * "Siap." is the core of Asisten, and the house rule bans opening with
+     * "Tentu!". The exception has to be narrow enough that Sobat and Mandor
+     * still cannot use it.
+     */
+    it('carves out the one-word report opener without dropping the ban', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain(
+        'Jangan mulai dengan "Tentu!" atau "Baik!"',
+      );
+      expect(DEVELOPER_INSTRUCTIONS).toContain(
+        'hanya kalau personamu memang menetapkannya',
+      );
+      expect(DEVELOPER_INSTRUCTIONS).toContain('"Siap."');
+    });
 
     it('uses the same default as the database and preferences API', () => {
       expect(userProfile(user, null).content).toContain('Persona: ramah');

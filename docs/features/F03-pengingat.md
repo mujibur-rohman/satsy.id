@@ -36,6 +36,17 @@ satsy: ⏰ Bayar listrik
 
 Isi pengingat pendek. Tidak ada basa-basi, tidak ada pengulangan konteks yang sudah jelas. Pengguna sedang di tengah sesuatu ketika ini datang.
 
+Nadanya mengikuti persona ([F09 §4](F09-persona-dan-preferensi.md#4-persona)):
+
+```
+Asisten   09.00 — Bayar listrik.          15 menit lagi: berangkat gym.
+Sobat     ⏰ Bayar listrik nih, sekarang   ⏰ 15 menit lagi berangkat gym — siap-siap ya.
+          waktunya.
+Mandor    ⏰ Bayar listrik. Sekarang.      ⏰ 15 menit lagi: berangkat gym. Gerak.
+```
+
+**Pengecualian emoji.** Prompt agent melarang emoji, tapi ⏰ di pengingat boleh dan memang harus ada. Pengingat bukan percakapan: ia di-scan sambil berjalan, dan ⏰ bekerja sebagai ikon yang menandai jenis pesan, bukan sebagai nada. Pengecualian ini berhenti di pengingat — balasan chat tetap tanpa emoji. Asisten juga tetap tanpa emoji di mana pun; itu memang karakternya, bukan kelalaian.
+
 ### 4.2 Snooze
 
 | Pilihan | Efek |

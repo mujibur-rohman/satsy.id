@@ -31,29 +31,8 @@ import {
 } from "@/components/ui/select"
 import { useChannels } from "@/hooks/use-channels"
 import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences"
-import type { Channel, UserPersona, UserPreferences } from "@/lib/api/types"
-
-const PERSONAS: Array<{
-  value: UserPersona
-  label: string
-  description: string
-}> = [
-  {
-    value: "ringkas",
-    label: "Ringkas",
-    description: "Jawaban pendek dan langsung ke inti.",
-  },
-  {
-    value: "ramah",
-    label: "Ramah",
-    description: "Bahasa hangat dengan detail secukupnya.",
-  },
-  {
-    value: "tegas",
-    label: "Tegas",
-    description: "Arahan jelas dan lebih lugas.",
-  },
-]
+import type { Channel, UserPreferences } from "@/lib/api/types"
+import { PERSONA_ROLE_LIST } from "@/lib/persona"
 
 const TIMEZONES = [
   { value: "Asia/Jakarta", label: "Jakarta · WIB (UTC+7)" },
@@ -142,14 +121,14 @@ function SettingsForm({
         <SettingsSection
           icon={<UserRoundIcon />}
           title="Gaya bicara Satsy"
-          description="Pilih cara Satsy menyampaikan jawaban dan arahan kepadamu."
+          description="Pilih siapa yang menemani kamu di chat. Yang berubah cuma caranya bicara — apa yang dikerjakan tetap sama."
         >
           <div
             role="radiogroup"
             aria-label="Gaya bicara Satsy"
             className="grid gap-3 sm:grid-cols-3"
           >
-            {PERSONAS.map((persona) => {
+            {PERSONA_ROLE_LIST.map((persona) => {
               const selected = draft.persona === persona.value
               return (
                 <button
@@ -168,6 +147,9 @@ function SettingsForm({
                   </span>
                   <span className="mt-2 block text-caption text-muted-foreground">
                     {persona.description}
+                  </span>
+                  <span className="mt-2 block text-caption text-muted-foreground italic">
+                    &ldquo;{persona.sample}&rdquo;
                   </span>
                 </button>
               )

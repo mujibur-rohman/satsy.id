@@ -105,3 +105,11 @@ export function toHumanLocal(date: Date, timeZone: string): string {
     `${pad(local.hour)}:${pad(local.minute)}`
   );
 }
+
+/** `09.00` — the way Asisten writes a clock time (F09-usulan §3.1). */
+export function toShortClock(date: Date, timeZone: string): string {
+  const local = partsIn(date, timeZone);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+
+  return `${pad(local.hour)}.${pad(local.minute)}`;
+}

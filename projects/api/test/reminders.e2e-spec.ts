@@ -334,7 +334,9 @@ describe('Reminder scheduling (e2e)', () => {
 
       await runDueJob(item.id);
 
-      expect(telegram.texts).toEqual(['⏰ bayar listrik']);
+      expect(telegram.texts).toEqual([
+        '⏰ bayar listrik nih, sekarang waktunya.',
+      ]);
       expect(
         telegram.sent[0].message.buttons?.map((button) => button.label),
       ).toEqual(['Selesai', 'Tunda 1 jam', 'Tunda besok']);
@@ -371,7 +373,7 @@ describe('Reminder scheduling (e2e)', () => {
       telegram.offline = false;
       await runDueJob(item.id);
       await runDueJob(item.id);
-      expect(telegram.texts).toEqual(['⏰ coba lagi']);
+      expect(telegram.texts).toEqual(['⏰ coba lagi nih, sekarang waktunya.']);
       expect((await items.findOne(user.id, item.id)).notifiedAt).not.toBeNull();
     });
 
@@ -461,7 +463,9 @@ describe('Reminder scheduling (e2e)', () => {
       await runLeadJob(item.id);
 
       expect(telegram.sent).toHaveLength(1);
-      expect(telegram.sent[0].message.text).toBe('⏰ 15 menit lagi: nge-gym');
+      expect(telegram.sent[0].message.text).toBe(
+        '⏰ 15 menit lagi nge-gym — siap-siap ya.',
+      );
       expect(
         telegram.sent[0].message.buttons?.map((button) => button.label),
       ).toEqual(['Selesai']);
@@ -473,7 +477,9 @@ describe('Reminder scheduling (e2e)', () => {
 
       await runDueJob(item.id);
       expect(telegram.sent).toHaveLength(2);
-      expect(telegram.sent[1].message.text).toBe('⏰ nge-gym');
+      expect(telegram.sent[1].message.text).toBe(
+        '⏰ nge-gym nih, sekarang waktunya.',
+      );
     });
 
     it('says nothing once the moment it was warning about has arrived', async () => {

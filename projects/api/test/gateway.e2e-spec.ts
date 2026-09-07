@@ -216,8 +216,9 @@ describe('Channel gateway (e2e)', () => {
 
       await handle(inbound(telegramChat, `/start ${code}`));
 
+      // The default persona is Sobat, and the welcome is written in it.
       expect(adapter.texts[0]).toContain(
-        'Hai, aku satsy. Akun kamu sudah terhubung',
+        'Hai, aku satsy. Akun kamu udah nyambung',
       );
       const link = await linking.identify('telegram', telegramChat);
       expect(link?.userId).toBe(rina.id);
@@ -320,7 +321,10 @@ describe('Channel gateway (e2e)', () => {
       it('snoozes the item without asking the model', async () => {
         await handle(inbound(telegramChat, `snooze1h:${itemId}`));
 
-        expect(adapter.texts[0]).toContain('satu jam lagi');
+        // The new time in the user's own zone, not "satu jam lagi": a button
+        // answer is read later than it is sent, and by then a relative phrase
+        // no longer points anywhere (F09-usulan §4.7).
+        expect(adapter.texts[0]).toMatch(/aku colek lagi \d{2}\.\d{2}\./);
         expect(
           (await dataSource.getRepository(Item).findOneByOrFail({ id: itemId }))
             .status,

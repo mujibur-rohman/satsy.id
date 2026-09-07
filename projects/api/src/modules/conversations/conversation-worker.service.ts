@@ -12,6 +12,7 @@ import { ItemsService } from '../items/items.service.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { UsersRepository } from '../users/users.repository.js';
+import { toShortClock } from '../agent/local-time.js';
 import { ConversationsRepository } from './conversations.repository.js';
 import type { ConversationJob } from './conversation-queue.service.js';
 
@@ -405,13 +406,19 @@ export class ConversationWorker {
         return GATEWAY_COPY.actionDone(persona);
       }
       const hours = verb === 'snooze1h' ? 1 : 24;
+      const until = new Date(turn.createdAt.getTime() + hours * 3_600_000);
       await this.items.snooze(turn.userId, itemId, {
-        until: new Date(
-          turn.createdAt.getTime() + hours * 3_600_000,
-        ).toISOString(),
+        until: until.toISOString(),
       });
+
+      // The new time, not "satu jam lagi": the answer is read later than it is
+      // sent, and by then a relative phrase no longer points anywhere.
+      const timezone =
+        (await this.users.findById(turn.userId))?.timezone ?? 'Asia/Jakarta';
+      const clock = toShortClock(until, timezone);
+
       return GATEWAY_COPY.actionSnoozed(
-        hours === 1 ? 'satu jam lagi' : 'besok jam segini',
+        hours === 1 ? clock : `besok ${clock}`,
         persona,
       );
     } catch (error) {

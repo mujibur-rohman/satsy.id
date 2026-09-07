@@ -9,6 +9,7 @@ import { nextOccurrence } from '../items/recurrence.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { REMINDERS_QUEUE } from '../queue/queue.module.js';
+import { toShortClock } from '../agent/local-time.js';
 import { REMINDER_COPY } from './reminders.copy.js';
 import {
   MISSED_DIGEST_JOB,
@@ -151,7 +152,11 @@ export class RemindersProcessor extends WorkerHost {
 
         // A failed send rolls back without a delivery marker, so BullMQ can retry.
         await this.delivery.deliver(user, {
-          text: REMINDER_COPY.due(item.title, persona),
+          text: REMINDER_COPY.due(
+            item.title,
+            persona,
+            toShortClock(fireAt, user.timezone),
+          ),
           buttons: REMINDER_COPY.buttons(item.id),
           proactiveKind: 'due',
           idempotencyKey: `due:${item.id}:${fireAt.toISOString()}`,
