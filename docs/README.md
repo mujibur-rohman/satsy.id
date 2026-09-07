@@ -15,6 +15,7 @@ Terakhir diperbarui: 2026-09-07
 | 04 | [Desain AI & Agent](04-desain-ai-agent.md) | Routing model, tool, memori, prompt, guardrail |
 | 05 | [Unit Economics](05-unit-economics.md) | Biaya per user, harga, margin, batas wajar pakai |
 | 06 | [Privasi, Keamanan & UU PDP](06-privasi-keamanan-pdp.md) | Enkripsi, retensi, hak subjek data, kepatuhan |
+| 07 | [Telegram Beta Readiness](07-beta-readiness-telegram.md) | Manual QA menyeluruh: respons yang diharapkan, edge case, recovery, keamanan, dan exit criteria beta |
 
 ## Spesifikasi per fitur
 
