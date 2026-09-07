@@ -1,3 +1,4 @@
+import { AttachmentsService } from '../attachments/attachments.service.js';
 import { UsageService, usageCopy } from '../usage/usage.service.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
@@ -87,6 +88,7 @@ export class ConversationWorker {
     private readonly ingest: IngestService,
     private readonly channels: ChannelRegistry,
     private readonly items: ItemsService,
+    private readonly attachments: AttachmentsService,
   ) {}
 
   async run(data: ConversationJob): Promise<'done' | 'waiting'> {
@@ -205,6 +207,7 @@ export class ConversationWorker {
                         preference: await this.preferences.find(leader.userId),
                         text,
                         messageId: inbound.id,
+                        fileDelivery: leader.channel === 'telegram',
                         // The history of where the burst started, so its own
                         // messages are not in it twice.
                         history: await this.turns.history(leader),
@@ -281,6 +284,16 @@ export class ConversationWorker {
       const adapter = this.channels.get(turn.channel);
       if (!adapter)
         throw new Error(`No adapter registered for ${turn.channel}`);
+      for (const id of turn.reply.attachmentIds ?? []) {
+        // Resolve bytes at delivery time: retries do not depend on expiring URLs,
+        // and deletion, vault status and ownership are checked again before sending.
+        const media = await this.attachments.fileMedia(turn.userId, id);
+        await adapter.send(turn.channelUserId, {
+          text: '',
+          media,
+          idempotencyKey: `turn:${turn.id}:file:${id}`,
+        });
+      }
       const sent = await adapter.send(turn.channelUserId, {
         text: turn.reply.text,
         idempotencyKey: `turn:${turn.id}`,

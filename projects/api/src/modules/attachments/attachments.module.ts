@@ -15,6 +15,6 @@ import { S3ObjectStorage } from './s3-object-storage.js';
     AttachmentsRepository,
     { provide: ObjectStorage, useClass: S3ObjectStorage },
   ],
-  exports: [AttachmentsRepository, ObjectStorage],
+  exports: [AttachmentsRepository, AttachmentsService, ObjectStorage],
 })
 export class AttachmentsModule {}

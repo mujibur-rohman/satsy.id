@@ -56,6 +56,24 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
     });
   }
 
+  /** Search only the current user's ordinary files; never expose vault text. */
+  searchFiles(userId: string, query: string): Promise<Attachment[]> {
+    const builder = this.scopedQueryBuilder(userId, 'attachment')
+      .andWhere('attachment.deletedAt IS NULL')
+      .andWhere('attachment.isVault = false')
+      .andWhere("attachment.mimeType != 'text/uri-list'")
+      .orderBy('attachment.createdAt', 'DESC')
+      .take(10);
+    const words = query.trim().split(/\s+/).filter(Boolean).slice(0, 10);
+    words.forEach((word, index) => {
+      builder.andWhere(
+        `(attachment.filename ILIKE :fileWord${index} OR attachment.extractedText ILIKE :fileWord${index})`,
+        { [`fileWord${index}`]: `%${word.replace(/[\\%_]/g, '\\$&')}%` },
+      );
+    });
+    return builder.getMany();
+  }
+
   /** The other half of `page`: only what is in the vault, newest first. */
   pageVault(
     userId: string,

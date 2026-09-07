@@ -1,3 +1,5 @@
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { SearchFilesTool, DownloadFileTool } from './tools/file-tools.js';
 import { Module } from '@nestjs/common';
 import { ItemsModule } from '../items/items.module.js';
 import { MemoriesModule } from '../memories/memories.module.js';
@@ -43,10 +45,18 @@ const TOOLS = [
   // leaves every earlier tool's position alone.
   OpenVaultTool,
   SetSecretTool,
+  SearchFilesTool,
+  DownloadFileTool,
 ];
 
 @Module({
-  imports: [ItemsModule, MemoriesModule, UsersModule, VaultModule],
+  imports: [
+    AttachmentsModule,
+    ItemsModule,
+    MemoriesModule,
+    UsersModule,
+    VaultModule,
+  ],
   providers: [
     AgentService,
     ...TOOLS,

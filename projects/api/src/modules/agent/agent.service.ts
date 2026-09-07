@@ -46,6 +46,7 @@ export interface AgentRequest {
   cheapModel?: boolean;
   /** The message being answered. Tools use it to record where an item came from. */
   messageId?: string;
+  fileDelivery?: boolean;
 }
 
 export interface AgentReply {
@@ -53,6 +54,7 @@ export interface AgentReply {
   model: string;
   usage: ResponseUsage;
   toolCalls: number;
+  attachmentIds?: string[];
 }
 
 /**
@@ -112,6 +114,12 @@ export class AgentService {
       reasoningTokens: 0,
     };
     let toolCalls = 0;
+    const attachmentIds: string[] = [];
+    const attachFile = request.fileDelivery
+      ? (id: string) => {
+          if (!attachmentIds.includes(id)) attachmentIds.push(id);
+        }
+      : undefined;
 
     for (let turn = 0; turn < MAX_TOOL_TURNS; turn += 1) {
       const response = await this.client.create({
@@ -142,6 +150,7 @@ export class AgentService {
           model: route.model,
           usage: total,
           toolCalls,
+          ...(attachmentIds.length ? { attachmentIds } : {}),
         };
       }
 
@@ -158,6 +167,7 @@ export class AgentService {
             request.user,
             now,
             request.messageId,
+            attachFile,
           ),
         })),
       );
@@ -177,6 +187,7 @@ export class AgentService {
       model: route.model,
       usage: total,
       toolCalls,
+      ...(attachmentIds.length ? { attachmentIds } : {}),
     };
   }
 
@@ -214,6 +225,7 @@ export class AgentService {
     user: User,
     now: Date,
     messageId?: string,
+    attachFile?: (id: string) => void,
   ): Promise<string> {
     const tool = this.tools.find(
       (candidate) => candidate.definition.name === name,
@@ -238,7 +250,12 @@ export class AgentService {
       });
     }
 
-    return tool.run(args, { user, now, messageId });
+    return tool.run(args, {
+      user,
+      now,
+      messageId,
+      ...(attachFile ? { attachFile } : {}),
+    });
   }
 }
 

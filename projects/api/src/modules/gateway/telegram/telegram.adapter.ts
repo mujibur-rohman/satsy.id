@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { telegramHtml } from './telegram-format.js';
 import type { Channel } from '../../../common/types/channel.type.js';
 import {
   ChannelUnavailableError,
@@ -65,15 +66,37 @@ export class TelegramAdapter implements ChannelAdapter {
   async send(to: string, message: OutboundMessage): Promise<SendResult> {
     // The key is what stops a retry from sending the same reminder twice.
     if (this.sentKeys.has(message.idempotencyKey)) {
+      if (message.media && message.text)
+        await this.send(to, {
+          text: message.text,
+          buttons: message.buttons,
+          idempotencyKey: `${message.idempotencyKey}:text`,
+        });
       return { channelMessageId: '', deduplicated: true };
+    }
+
+    if (message.media) {
+      const sent = await this.api.sendDocument(
+        to,
+        message.media.data,
+        message.media.fileName,
+      );
+      // Keep a separate key for the text so a retry after document delivery
+      // does not duplicate the file if sending its accompanying text fails.
+      this.remember(message.idempotencyKey);
+      if (message.text)
+        await this.send(to, {
+          text: message.text,
+          buttons: message.buttons,
+          idempotencyKey: `${message.idempotencyKey}:text`,
+        });
+      return { channelMessageId: String(sent.message_id), deduplicated: false };
     }
 
     const sent = await this.api.sendMessage({
       chat_id: to,
-      // No parse_mode: MarkdownV2 requires escaping a dozen characters, and a
-      // missed one turns the whole message into an API error rather than
-      // slightly wrong formatting. Plain text always arrives.
-      text: message.text,
+      text: telegramHtml(message.text),
+      parse_mode: 'HTML',
       link_preview_options: { is_disabled: true },
       ...(message.buttons?.length && {
         reply_markup: {

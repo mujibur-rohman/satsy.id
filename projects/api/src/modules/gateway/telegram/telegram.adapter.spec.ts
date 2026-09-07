@@ -193,14 +193,16 @@ describe('TelegramAdapter', () => {
       expect(sent).toHaveLength(1);
     });
 
-    it('sends plain text, so no escaping can turn a message into an API error', async () => {
+    it('renders Markdown as safe Telegram HTML', async () => {
       await adapter.send('12345', {
-        text: 'harga *5.000* (diskon!)',
+        text: 'harga **5.000** (diskon!) < 6.000 & hemat',
         idempotencyKey: 'k3',
       });
 
-      expect(sent[0].payload.parse_mode).toBeUndefined();
-      expect(sent[0].payload.text).toBe('harga *5.000* (diskon!)');
+      expect(sent[0].payload.parse_mode).toBe('HTML');
+      expect(sent[0].payload.text).toBe(
+        'harga <b>5.000</b> (diskon!) &lt; 6.000 &amp; hemat',
+      );
     });
   });
 });

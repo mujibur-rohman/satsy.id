@@ -39,7 +39,7 @@ export class AttachmentsService {
    * is a matter of not issuing another one — and a file that was refused
    * before it was ever uploaded is a 404, not a broken link.
    */
-  async downloadUrl(userId: string, id: string): Promise<AttachmentUrlDto> {
+  async storedFile(userId: string, id: string): Promise<Attachment> {
     const attachment = await this.attachments.findOneOrFail(userId, { id });
 
     // A vault file has its own endpoint, and the difference is the audit entry
@@ -54,9 +54,23 @@ export class AttachmentsService {
       throw new NotFoundException(API_ERRORS.notFound('Berkas'));
     }
 
+    return attachment;
+  }
+
+  async fileMedia(userId: string, id: string) {
+    const attachment = await this.storedFile(userId, id);
+    return {
+      kind: 'document' as const,
+      data: await this.storage.get(attachment.storageKey!),
+      fileName: attachment.filename,
+    };
+  }
+
+  async downloadUrl(userId: string, id: string): Promise<AttachmentUrlDto> {
+    const attachment = await this.storedFile(userId, id);
     return {
       url: await this.storage.signedUrl(
-        attachment.storageKey,
+        attachment.storageKey!,
         DOWNLOAD_TTL_SECONDS,
       ),
       expiresAt: new Date(

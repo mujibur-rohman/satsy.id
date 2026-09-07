@@ -104,6 +104,8 @@ describe('Agent tools (e2e)', () => {
       'update_preferences',
       'open_vault',
       'set_secret',
+      'search_files',
+      'download_file',
     ]);
     expect(new Set(names).size).toBe(names.length);
   });

@@ -428,3 +428,42 @@ describe('AgentService', () => {
 function contentOf(input: ResponseInput): string {
   return (input as { content?: string }).content ?? '';
 }
+
+describe('durable file replies', () => {
+  it('persists deduplicated file ids in the reply without exposing storage URLs', async () => {
+    const client = new ScriptedClient([
+      { toolCalls: [toolCall('c1', {})] },
+      { text: 'Ini filenya.' },
+    ]);
+    const tool: AgentTool = {
+      definition: {
+        type: 'function',
+        name: 'create_item',
+        description: '',
+        strict: true,
+        parameters: {},
+      },
+      run: async (_args, context) => {
+        context.attachFile!('file-id');
+        context.attachFile!('file-id');
+        return '{"ok":true,"delivery":"attachment"}';
+      },
+    };
+    const agent = new AgentService(
+      client,
+      [tool],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService,
+    );
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'kirim file',
+      fileDelivery: true,
+    });
+    expect(JSON.parse(JSON.stringify(reply))).toMatchObject({
+      text: 'Ini filenya.',
+      attachmentIds: ['file-id'],
+    });
+  });
+});

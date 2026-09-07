@@ -97,6 +97,17 @@ export class TelegramApi {
     return this.call<TelegramMessage>('sendMessage', payload);
   }
 
+  sendDocument(
+    chatId: string,
+    data: Buffer,
+    filename: string,
+  ): Promise<TelegramMessage> {
+    const form = new FormData();
+    form.set('chat_id', chatId);
+    form.set('document', new Blob([new Uint8Array(data)]), filename);
+    return this.call<TelegramMessage>('sendDocument', form);
+  }
+
   answerCallbackQuery(callbackQueryId: string): Promise<boolean> {
     return this.call<boolean>('answerCallbackQuery', {
       callback_query_id: callbackQueryId,
@@ -136,8 +147,10 @@ export class TelegramApi {
     try {
       response = await fetch(`${BASE_URL}/bot${this.token}/${method}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
+        ...(payload instanceof FormData
+          ? {}
+          : { headers: { 'content-type': 'application/json' } }),
+        body: payload instanceof FormData ? payload : JSON.stringify(payload),
         signal,
       });
     } catch (error) {

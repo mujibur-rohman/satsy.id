@@ -58,6 +58,9 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
     const builder = this.scopedQueryBuilder(userId, 'memory')
       .andWhere('memory.deletedAt IS NULL')
       .andWhere('memory.isVault = false')
+      // File chunks are a search index, not standalone user notes.
+      .andWhere("memory.kind != 'document_chunk'")
+      .andWhere('memory.sourceAttachmentId IS NULL')
       .andWhere('(memory.expiresAt IS NULL OR memory.expiresAt > now())')
       .orderBy('memory.updatedAt', 'DESC')
       .addOrderBy('memory.id', 'ASC')

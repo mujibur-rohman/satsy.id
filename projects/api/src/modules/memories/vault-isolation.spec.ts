@@ -79,6 +79,8 @@ describe('vault isolation', () => {
     await memories.listNotes('user-1', { limit: 50, offset: 0 });
 
     expect(conditions).toContain('memory.isVault = false');
+    expect(conditions).toContain("memory.kind != 'document_chunk'");
+    expect(conditions).toContain('memory.sourceAttachmentId IS NULL');
   });
 
   it('lists vault rows only where it is meant to', async () => {
