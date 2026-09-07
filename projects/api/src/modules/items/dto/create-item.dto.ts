@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -27,6 +28,21 @@ export class CreateItemDto {
   @IsString()
   @MaxLength(20_000)
   body?: string;
+
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(320)
+  contactEmail?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  contactPhone?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  contactCompany?: string | null;
 
   /** UTC. The user's timezone only matters when displaying and scheduling. */
   @IsOptional()
@@ -85,13 +101,13 @@ export class CreateItemDto {
   /** The contact item a reminder is about (F03 §4.5). */
   @IsOptional()
   @IsUUID()
-  targetContactId?: string;
+  targetContactId?: string | null;
 
   /** What the user called them, when no contact item exists yet. */
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  targetLabel?: string;
+  targetLabel?: string | null;
 
   /** The message this came from, so satsy can answer "where did this come from?". */
   @IsOptional()

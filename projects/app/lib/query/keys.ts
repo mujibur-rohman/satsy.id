@@ -1,4 +1,8 @@
-import type { AttachmentsQuery, ItemsQuery } from "@/lib/api/types"
+import type {
+  AttachmentsQuery,
+  ItemsQuery,
+  MemoryNotesQuery,
+} from "@/lib/api/types"
 
 /**
  * Satu tempat untuk semua query key. Kunci disusun dari yang umum ke yang
@@ -34,6 +38,9 @@ export const queryKeys = {
 
   memories: {
     all: ["memories"] as const,
+    notes: () => [...queryKeys.memories.all, "notes"] as const,
+    noteList: (query: MemoryNotesQuery = {}) =>
+      [...queryKeys.memories.notes(), normalize(query)] as const,
     searches: () => [...queryKeys.memories.all, "search"] as const,
     search: (q: string) => [...queryKeys.memories.searches(), q] as const,
   },
@@ -55,7 +62,7 @@ export const queryKeys = {
  * dan yang kosong dibuang.
  */
 function normalize(
-  query: ItemsQuery | AttachmentsQuery
+  query: ItemsQuery | AttachmentsQuery | MemoryNotesQuery
 ): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(query)

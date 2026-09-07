@@ -34,7 +34,7 @@ import { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
 import { ItemsService } from './items.service.js';
 
 /**
- * Reminders, tasks, notes, events and contacts share one table and therefore
+ * Reminders, tasks, events and contacts share one table and therefore
  * one controller (03-model-data.md §items).
  */
 @ApiTags('items')
@@ -96,7 +96,7 @@ export class ItemsController {
 
   @Patch(':id')
   @ApiOperation({
-    summary: 'Change an item — including turning a note into a task',
+    summary: 'Change an item, including its kind and schedule',
   })
   @ApiOkResponse({ type: ItemDto })
   async update(

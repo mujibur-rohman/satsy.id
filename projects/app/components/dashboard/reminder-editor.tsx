@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
+import { useCreateItem, useItems, useUpdateItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
 import {
   buildRecurrence,
@@ -36,6 +36,13 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 /**
  * The four shapes worth a button. A rule the agent wrote that none of them can
@@ -61,6 +68,11 @@ export function ReminderEditor({
 }) {
   const create = useCreateItem()
   const update = useUpdateItem()
+  const contacts = useItems({
+    kind: ["contact"],
+    status: ["active"],
+    limit: 200,
+  })
   const existingTime = item ? scheduledAt(item) : null
   const [title, setTitle] = useState(item?.title ?? "")
   const [body, setBody] = useState(item?.body ?? "")
@@ -74,6 +86,9 @@ export function ReminderEditor({
     parseRecurrence(item?.recurrence ?? null)
   )
   const [lead, setLead] = useState(item?.leadMinutes ?? 0)
+  const [targetContactId, setTargetContactId] = useState<string | null>(
+    item?.targetContactId ?? null
+  )
   const [until, setUntil] = useState(() =>
     item?.recurrenceUntil
       ? localInput(new Date(item.recurrenceUntil), zone).slice(0, 10)
@@ -131,6 +146,9 @@ export function ReminderEditor({
     const changedUntil =
       recurrenceUntil !== (item?.recurrenceUntil ?? null) &&
       !(recurrenceUntil === null && !item?.recurrenceUntil)
+    const selectedContact = contacts.data?.items.find(
+      (contact) => contact.id === targetContactId
+    )
     try {
       const saved = item
         ? await update.mutateAsync({
@@ -143,6 +161,8 @@ export function ReminderEditor({
             ...(leadMinutes !== (item.leadMinutes ?? null)
               ? { leadMinutes }
               : {}),
+            targetContactId,
+            targetLabel: selectedContact?.title ?? null,
           })
         : await create.mutateAsync({
             kind: "reminder",
@@ -152,14 +172,12 @@ export function ReminderEditor({
             recurrence,
             recurrenceUntil,
             leadMinutes,
+            targetContactId,
+            targetLabel: selectedContact?.title ?? null,
           })
-      if (saved.kind !== "reminder")
-        toast.warning(
-          "Batas pemakaian tercapai. Disimpan sebagai catatan tanpa pengingat."
-        )
       // The rule decides the real start date, so show where it landed rather
       // than leaving the form's date as the last thing the user saw.
-      else if (saved.dueAt && saved.dueAt !== dueAt)
+      if (saved.dueAt && saved.dueAt !== dueAt)
         toast.info(`Jadwal pertama: ${displayTime(saved.dueAt, zone)}.`)
       onClose()
     } catch {
@@ -200,6 +218,34 @@ export function ReminderEditor({
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Misalnya, bayar tagihan internet"
               />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="reminder-contact">
+                Orang terkait (opsional)
+              </FieldLabel>
+              <Select
+                value={targetContactId ?? "none"}
+                onValueChange={(value) =>
+                  setTargetContactId(value === "none" ? null : String(value))
+                }
+              >
+                <SelectTrigger id="reminder-contact" className="min-h-12 w-full">
+                  <SelectValue placeholder="Pilih kontak" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Tanpa kontak</SelectItem>
+                  {[...(contacts.data?.items ?? [])]
+                    .sort((a, b) => a.title.localeCompare(b.title, "id-ID"))
+                    .map((contact) => (
+                      <SelectItem key={contact.id} value={contact.id}>
+                        {contact.title}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription>
+                Membantu Satsy mengenali siapa yang dimaksud saat mengingatkan.
+              </FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="reminder-time">Tanggal dan jam</FieldLabel>

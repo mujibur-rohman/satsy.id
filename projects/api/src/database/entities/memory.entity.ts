@@ -6,6 +6,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 import { Item } from './item.entity.js';
 import { Message } from './message.entity.js';
@@ -16,6 +17,7 @@ export const MEMORY_KINDS = [
   'preference',
   'document_chunk',
   'event_log',
+  'note',
 ] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
 
@@ -116,6 +118,9 @@ export class Memory {
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
 
   @DeleteDateColumn({ type: 'timestamptz', nullable: true })
   deletedAt: Date | null;

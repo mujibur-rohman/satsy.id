@@ -343,7 +343,7 @@ describe('AgentService', () => {
     /** A runaway loop is the fastest way to spend one user's whole budget (§5). */
     it('stops at the turn limit and still answers', async () => {
       const { agent, client } = build([
-        { toolCalls: [toolCall('c1', { kind: 'note', title: 'lagi' })] },
+        { toolCalls: [toolCall('c1', { kind: 'task', title: 'lagi' })] },
       ]);
 
       const reply = await ask(agent, 'terus aja');
@@ -373,7 +373,7 @@ describe('AgentService', () => {
 
   it('adds up the usage across every turn of the loop', async () => {
     const { agent } = build([
-      { toolCalls: [toolCall('c1', { kind: 'note', title: 'a' })] },
+      { toolCalls: [toolCall('c1', { kind: 'task', title: 'a' })] },
       { text: 'oke' },
     ]);
 

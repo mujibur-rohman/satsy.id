@@ -11,7 +11,9 @@ export const ROUTES = {
   dashboard: "/dashboard",
   reminders: "/pengingat",
   tasks: "/tugas",
+  notes: "/catatan",
   events: "/acara",
+  contacts: "/kontak",
   /** Lampiran: suara, foto, dokumen, dan tautan yang pernah dikirim. */
   files: "/file",
   /** Pencarian hybrid ke seluruh memori (F06). */

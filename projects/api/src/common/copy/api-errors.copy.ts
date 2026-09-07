@@ -22,9 +22,13 @@ export const API_ERRORS = {
   eventEndRequired: 'Acara perlu waktu selesai.',
   eventEndBeforeStart: 'Waktu selesai harus setelah waktu mulai.',
   invalidTaskBoard: 'Susunan papan tugasnya tidak valid.',
+  contactDetailsOnly: 'Email, telepon, dan perusahaan hanya untuk kontak.',
   invalidLeadMinutes:
     'Ancang-ancangnya harus antara 1 menit dan 7 hari sebelum waktunya.',
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',
+  noteTitleRequired: 'Catatan perlu judul.',
+  freeCaptureLimit:
+    'Kuota 20 capture bulan ini sudah habis. Upgrade ke Pro untuk menambah item baru.',
   freeReminderLimit: (limit: number): string =>
     `Paket gratis cuma bisa ${limit} pengingat aktif. Selesaikan satu dulu, atau mulai trial 7 hari.`,
 

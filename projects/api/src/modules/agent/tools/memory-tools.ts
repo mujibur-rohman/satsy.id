@@ -26,6 +26,18 @@ function failed(error: unknown, logger: Logger, what: string): string {
   return JSON.stringify({ ok: false, reason: 'Terjadi gangguan teknis.' });
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function memoryId(args: Record<string, unknown>): string | null {
+  const id = typeof args.id === 'string' ? args.id : '';
+  return UUID.test(id) ? id : null;
+}
+
+const UNKNOWN_MEMORY_ID = JSON.stringify({
+  ok: false,
+  reason: 'Itu bukan id catatan. Cari dulu catatannya pakai search_memory.',
+});
+
 /**
  * F06 §5. The guidance about what deserves remembering lives in the
  * description, where the model reads it, rather than in a comment.
@@ -55,8 +67,13 @@ export class SaveMemoryTool implements AgentTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['content', 'kind', 'importance', 'tags'],
+      required: ['title', 'content', 'kind', 'importance', 'tags'],
       properties: {
+        title: {
+          type: ['string', 'null'],
+          description:
+            'Judul pendek kalau kind note; null untuk jenis memori lain',
+        },
         content: {
           type: 'string',
           description:
@@ -85,11 +102,39 @@ export class SaveMemoryTool implements AgentTool {
     }
 
     try {
+      const kind = typeof args.kind === 'string' ? args.kind : 'fact';
+      const title = typeof args.title === 'string' ? args.title.trim() : '';
+      const importance =
+        typeof args.importance === 'number' ? args.importance : 3;
+      const tags = Array.isArray(args.tags) ? args.tags.map(String) : undefined;
+      if (kind === 'note') {
+        if (!title) {
+          return JSON.stringify({
+            ok: false,
+            reason: 'Catatan perlu judul.',
+          });
+        }
+        const memory = await this.memories.createNote(context.user, {
+          title,
+          content,
+          importance,
+          tags,
+        });
+        return JSON.stringify({
+          ok: true,
+          id: memory.id,
+          title: memory.summary,
+          content: memory.content,
+          kind: memory.kind,
+          merged_with_existing: false,
+        });
+      }
+
       const { memory, merged } = await this.memories.save(context.user, {
         content,
-        kind: (typeof args.kind === 'string' ? args.kind : 'fact') as never,
-        importance: typeof args.importance === 'number' ? args.importance : 3,
-        tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
+        kind: kind as never,
+        importance,
+        tags,
       });
 
       return JSON.stringify({
@@ -165,11 +210,112 @@ export class SearchMemoryTool implements AgentTool {
         memories: hits.map((hit) => ({
           id: hit.id,
           kind: hit.kind,
-          content: hit.summary ?? hit.content,
+          title: hit.summary,
+          content: hit.content,
         })),
       });
     } catch (error) {
       return failed(error, this.logger, 'search_memory');
+    }
+  }
+}
+
+@Injectable()
+export class UpdateMemoryTool implements AgentTool {
+  private readonly logger = new Logger(UpdateMemoryTool.name);
+
+  constructor(private readonly memories: MemoriesService) {}
+
+  readonly definition: ToolDefinition = {
+    type: 'function',
+    name: 'update_memory',
+    description:
+      'Ubah memori atau catatan yang ditemukan lewat search_memory. Hanya isi field ' +
+      'yang berubah; field lain diisi null.',
+    strict: true,
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id', 'title', 'content', 'importance', 'tags'],
+      properties: {
+        id: { type: 'string', description: 'Id dari search_memory' },
+        title: { type: ['string', 'null'] },
+        content: { type: ['string', 'null'] },
+        importance: {
+          type: ['integer', 'null'],
+          minimum: 1,
+          maximum: 5,
+        },
+        tags: {
+          type: ['array', 'null'],
+          items: { type: 'string' },
+        },
+      },
+    },
+  };
+
+  async run(
+    args: Record<string, unknown>,
+    context: ToolContext,
+  ): Promise<string> {
+    const id = memoryId(args);
+    if (!id) return UNKNOWN_MEMORY_ID;
+
+    try {
+      const memory = await this.memories.updateNote(context.user.id, id, {
+        ...(typeof args.title === 'string' && { title: args.title }),
+        ...(typeof args.content === 'string' && { content: args.content }),
+        ...(typeof args.importance === 'number' && {
+          importance: args.importance,
+        }),
+        ...(Array.isArray(args.tags) && { tags: args.tags.map(String) }),
+      });
+      return JSON.stringify({
+        ok: true,
+        id: memory.id,
+        title: memory.summary,
+        content: memory.content,
+        kind: memory.kind,
+      });
+    } catch (error) {
+      return failed(error, this.logger, 'update_memory');
+    }
+  }
+}
+
+@Injectable()
+export class DeleteMemoryTool implements AgentTool {
+  private readonly logger = new Logger(DeleteMemoryTool.name);
+
+  constructor(private readonly memories: MemoriesService) {}
+
+  readonly definition: ToolDefinition = {
+    type: 'function',
+    name: 'delete_memory',
+    description:
+      'Hapus satu memori yang sudah ditemukan lewat search_memory. Kalau ada ' +
+      'lebih dari satu hasil yang cocok, tanyakan yang mana.',
+    strict: true,
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id'],
+      properties: { id: { type: 'string', description: 'Id catatan' } },
+    },
+  };
+
+  async run(
+    args: Record<string, unknown>,
+    context: ToolContext,
+  ): Promise<string> {
+    const id = memoryId(args);
+    if (!id) return UNKNOWN_MEMORY_ID;
+
+    try {
+      await this.memories.removeNote(context.user.id, id);
+      return JSON.stringify({ ok: true, id });
+    } catch (error) {
+      return failed(error, this.logger, 'delete_memory');
     }
   }
 }

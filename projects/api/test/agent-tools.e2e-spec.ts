@@ -99,6 +99,8 @@ describe('Agent tools (e2e)', () => {
       'get_agenda',
       'save_memory',
       'search_memory',
+      'update_memory',
+      'delete_memory',
     ]);
     expect(new Set(names).size).toBe(names.length);
   });
@@ -121,6 +123,40 @@ describe('Agent tools (e2e)', () => {
   });
 
   describe('create_item', () => {
+    it('creates a contact with details the dashboard can edit', async () => {
+      const result = await run('create_item', {
+        kind: 'contact',
+        title: 'Rina Pratama',
+        body: 'PIC proyek situs',
+        contact_email: 'rina@example.com',
+        contact_phone: '+62 812 3456 7890',
+        contact_company: 'Alunika',
+        tags: ['klien'],
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        kind: 'contact',
+        contact_email: 'rina@example.com',
+        contact_phone: '+62 812 3456 7890',
+        contact_company: 'Alunika',
+      });
+
+      const reminder = await run('create_item', {
+        kind: 'reminder',
+        title: 'Follow up Rina',
+        due_at: soon(),
+        target_contact_id: result.id,
+        target_label: 'Rina Pratama',
+        tags: [],
+      });
+      expect(reminder).toMatchObject({
+        ok: true,
+        target_contact_id: result.id,
+        target_label: 'Rina Pratama',
+      });
+    });
+
     it('files a reminder and reports it back in the user own timezone', async () => {
       const result = await run('create_item', {
         kind: 'reminder',
@@ -280,7 +316,7 @@ describe('Agent tools (e2e)', () => {
         kind: 'task',
         title: 'kirim proposal klien B',
       });
-      await items.create(user, { kind: 'note', title: 'ide kampanye' });
+      await items.create(user, { kind: 'contact', title: 'ide kampanye' });
     });
 
     /**
@@ -309,14 +345,14 @@ describe('Agent tools (e2e)', () => {
       });
       expect((tasks.items as { stale_days: number }[])[0].stale_days).toBe(0);
 
-      // A note has no staleness to report, so the field is simply absent.
-      const notes = await run('search_items', {
+      // A non-task has no staleness to report, so the field is simply absent.
+      const contacts = await run('search_items', {
         query: 'ide',
         kind: null,
         status: null,
       });
       expect(
-        (notes.items as { stale_days?: number }[])[0].stale_days,
+        (contacts.items as { stale_days?: number }[])[0].stale_days,
       ).toBeUndefined();
     });
 
@@ -446,8 +482,11 @@ describe('Agent tools (e2e)', () => {
       });
     });
 
-    it('turns a note into a task', async () => {
-      const item = await items.create(user, { kind: 'note', title: 'ide' });
+    it('turns a contact into a task', async () => {
+      const item = await items.create(user, {
+        kind: 'contact',
+        title: 'hubungi Rina',
+      });
 
       const result = await run('update_item', {
         id: item.id,
@@ -459,6 +498,38 @@ describe('Agent tools (e2e)', () => {
       });
 
       expect(result).toMatchObject({ ok: true, kind: 'task', priority: 2 });
+    });
+
+    it('updates and clears structured contact details', async () => {
+      const item = await items.create(user, {
+        kind: 'contact',
+        title: 'Rina Pratama',
+        contactEmail: 'lama@example.com',
+        contactPhone: '+62 811 0000',
+      });
+
+      const result = await run('update_item', {
+        id: item.id,
+        title: null,
+        body: null,
+        contact_email: 'rina@example.com',
+        contact_phone: 'none',
+        contact_company: 'Alunika',
+        due_at: null,
+        recurrence: null,
+        recurrence_until: null,
+        lead_minutes: null,
+        priority: null,
+        kind: null,
+        status: null,
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        contact_email: 'rina@example.com',
+        contact_phone: null,
+        contact_company: 'Alunika',
+      });
     });
 
     it('soft deletes, leaving the row for an undo', async () => {

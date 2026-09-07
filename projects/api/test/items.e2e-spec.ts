@@ -131,6 +131,25 @@ describe('Items (e2e)', () => {
       });
     });
 
+    it('creates a contact with structured details', async () => {
+      const response = await create({
+        kind: 'contact',
+        title: 'Rina Pratama',
+        contactEmail: 'rina@example.com',
+        contactPhone: '+62 812 3456 7890',
+        contactCompany: 'Alunika',
+        body: 'PIC untuk proyek situs.',
+      }).expect(201);
+
+      expect(response.body).toMatchObject({
+        kind: 'contact',
+        title: 'Rina Pratama',
+        contactEmail: 'rina@example.com',
+        contactPhone: '+62 812 3456 7890',
+        contactCompany: 'Alunika',
+      });
+    });
+
     /** F03 §7: a reminder for a moment already gone can never fire. */
     it('refuses a reminder whose time has passed', async () => {
       await create({
@@ -138,14 +157,6 @@ describe('Items (e2e)', () => {
         title: 'lewat',
         dueAt: soon(-HOUR),
       }).expect(400);
-    });
-
-    it('accepts a note dated in the past', async () => {
-      await create({
-        kind: 'note',
-        title: 'catatan lama',
-        dueAt: soon(-DAY),
-      }).expect(201);
     });
 
     /** Same rule, recurring: move to the next occurrence instead of refusing. */
@@ -305,7 +316,7 @@ describe('Items (e2e)', () => {
       expect(response.body.message).toContain('trial');
     });
 
-    it('does not count tasks or notes against it', async () => {
+    it('does not count tasks against it', async () => {
       for (let index = 0; index < 12; index += 1) {
         await create({ kind: 'task', title: `t${index}` }).expect(201);
       }
@@ -508,8 +519,11 @@ describe('Items (e2e)', () => {
         .expect(200);
       expect(after.body.dueAt).toBe(dueAt);
     });
-    it('turns a note into a task without moving the row', async () => {
-      const { body } = await create({ kind: 'note', title: 'ide' });
+    it('turns a contact into a task without moving the row', async () => {
+      const { body } = await create({
+        kind: 'contact',
+        title: 'hubungi Rina',
+      });
 
       const updated = await api()
         .patch(`/api/v1/items/${body.id}`)

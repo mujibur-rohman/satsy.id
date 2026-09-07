@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import type {
   Memory,
   MemoryKind,
@@ -22,6 +23,7 @@ const FREE_PLAN_RETENTION_DAYS = 30;
 
 export interface SaveMemoryRequest {
   content: string;
+  summary?: string;
   kind: MemoryKind;
   importance: number;
   tags?: string[];
@@ -37,6 +39,13 @@ export interface SaveMemoryResult {
   merged: boolean;
 }
 
+export interface NoteMemoryInput {
+  title: string;
+  content: string;
+  importance?: number;
+  tags?: string[];
+}
+
 @Injectable()
 export class MemoriesService {
   private readonly logger = new Logger(MemoriesService.name);
@@ -48,6 +57,75 @@ export class MemoriesService {
 
   get isConfigured(): boolean {
     return this.embedder.isConfigured;
+  }
+
+  listNotes(
+    userId: string,
+    query?: string,
+    limit = 50,
+    offset = 0,
+  ): Promise<[Memory[], number]> {
+    return this.memories.listNotes(userId, { query, limit, offset });
+  }
+
+  findNote(userId: string, id: string): Promise<Memory> {
+    return this.memories.findOneOrFail(userId, { id });
+  }
+
+  async createNote(user: User, request: NoteMemoryInput): Promise<Memory> {
+    const title = this.noteTitle(request.title);
+    const content = this.noteContent(request.content);
+    const embedding = await this.embedder.embed(`${title}\n${content}`);
+    const memory = await this.memories.create(user.id, {
+      content,
+      summary: title,
+      kind: 'note',
+      importance: request.importance ?? 3,
+      tags: request.tags ?? [],
+      expiresAt: this.expiryFor(user),
+    });
+    await this.memories.setEmbedding(memory.id, embedding);
+    return this.findNote(user.id, memory.id);
+  }
+
+  async updateNote(
+    userId: string,
+    id: string,
+    request: Partial<NoteMemoryInput>,
+  ): Promise<Memory> {
+    const current = await this.findNote(userId, id);
+    const title =
+      request.title === undefined
+        ? (current.summary ?? current.content.slice(0, 80))
+        : this.noteTitle(request.title);
+    const content =
+      request.content === undefined
+        ? current.content
+        : this.noteContent(request.content);
+    const embedding =
+      request.title !== undefined || request.content !== undefined
+        ? await this.embedder.embed(`${title}\n${content}`)
+        : null;
+
+    await this.memories.update(
+      userId,
+      { id },
+      {
+        ...(request.title !== undefined && { summary: title }),
+        ...(request.content !== undefined && { content }),
+        ...(request.importance !== undefined && {
+          importance: request.importance,
+        }),
+        ...(request.tags !== undefined && { tags: request.tags }),
+      },
+    );
+    if (embedding) await this.memories.setEmbedding(id, embedding);
+    return this.findNote(userId, id);
+  }
+
+  async removeNote(userId: string, id: string): Promise<void> {
+    await this.findNote(userId, id);
+    await this.memories.softDelete(userId, { id });
   }
 
   async save(
@@ -66,7 +144,11 @@ export class MemoriesService {
       await this.memories.update(
         user.id,
         { id: duplicate.id },
-        { content: request.content, importance: request.importance },
+        {
+          content: request.content,
+          importance: request.importance,
+          ...(request.summary !== undefined && { summary: request.summary }),
+        },
       );
       await this.memories.setEmbedding(duplicate.id, embedding);
       this.logger.debug(`Merged into memory ${duplicate.id}`);
@@ -81,6 +163,7 @@ export class MemoriesService {
 
     const memory = await this.memories.create(user.id, {
       content: request.content,
+      summary: request.summary ?? null,
       kind: request.kind,
       importance: request.importance,
       tags: request.tags ?? [],
@@ -152,6 +235,16 @@ export class MemoriesService {
     return new Date(
       Date.now() + FREE_PLAN_RETENTION_DAYS * 24 * 60 * 60 * 1000,
     );
+  }
+
+  private noteTitle(value: string): string {
+    const title = value.trim();
+    if (!title) throw new BadRequestException(API_ERRORS.noteTitleRequired);
+    return title.slice(0, 500);
+  }
+
+  private noteContent(value: string): string {
+    return value.trim().slice(0, 20_000);
   }
 }
 

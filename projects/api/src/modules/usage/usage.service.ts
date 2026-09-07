@@ -33,7 +33,7 @@ export const USAGE_COPY = {
   fairUse:
     'Pemakaianmu sudah melewati 400 giliran bulan ini. Aku tetap bantu dengan model yang lebih hemat.',
   captureLimit:
-    'Kuota 20 capture bulan ini sudah habis. Pesan tetap disimpan sebagai catatan. Upgrade ke Pro untuk capture berikutnya.',
+    'Kuota 20 capture bulan ini sudah habis. Upgrade ke Pro untuk menambah item baru.',
 };
 /** Calendar months use UTC, so changing a timezone cannot reset a quota. */
 export function usagePeriod(now = new Date()): string {

@@ -3,13 +3,7 @@
  * ikut berubah — tidak ada pembangkitan otomatis untuk sekarang.
  */
 
-export const ITEM_KINDS = [
-  "reminder",
-  "task",
-  "note",
-  "event",
-  "contact",
-] as const
+export const ITEM_KINDS = ["reminder", "task", "event", "contact"] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
 
 export const ITEM_STATUSES = [
@@ -34,6 +28,9 @@ export interface Item {
   sortOrder: number
   title: string
   body: string | null
+  contactEmail: string | null
+  contactPhone: string | null
+  contactCompany: string | null
   dueAt: string | null
   endsAt: string | null
   allDay: boolean
@@ -76,6 +73,9 @@ export interface CreateItemInput {
   kind: ItemKind
   title: string
   body?: string | null
+  contactEmail?: string | null
+  contactPhone?: string | null
+  contactCompany?: string | null
   dueAt?: string | null
   endsAt?: string | null
   allDay?: boolean
@@ -85,6 +85,8 @@ export interface CreateItemInput {
   priority?: number | null
   sortOrder?: number
   tags?: string[]
+  targetContactId?: string | null
+  targetLabel?: string | null
 }
 
 export type UpdateItemInput = Partial<CreateItemInput> & {
@@ -245,7 +247,39 @@ export interface AttachmentUrl {
 
 /* ── Pencarian memori (F06, F10 §5) ────────────────────────────────────── */
 
-export type MemoryKind = "fact" | "preference" | "document_chunk" | "event_log"
+export type MemoryKind =
+  "fact" | "preference" | "document_chunk" | "event_log" | "note"
+
+export interface MemoryNote {
+  id: string
+  kind: MemoryKind
+  title: string
+  content: string
+  importance: number
+  tags: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MemoryNotePage {
+  notes: MemoryNote[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface MemoryNotesQuery {
+  q?: string
+  limit?: number
+  offset?: number
+}
+
+export interface MemoryNoteInput {
+  title: string
+  content: string
+  importance?: number
+  tags?: string[]
+}
 
 export interface MemoryHit {
   id: string

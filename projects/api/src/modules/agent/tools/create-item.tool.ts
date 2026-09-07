@@ -6,8 +6,8 @@ import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
 
 /**
- * 04-desain-ai-agent.md §5. One tool for all five kinds, with `kind` as a
- * parameter, mirroring the single `items` table.
+ * Actionable and scheduled records live in items. Notes live in memories and
+ * are created with save_memory.
  *
  * It calls ItemsService, so the free-plan quota, the refusal of a reminder in
  * the past and the recurrence handling are the same rules the REST API
@@ -24,7 +24,8 @@ export class CreateItemTool implements AgentTool {
     type: 'function',
     name: 'create_item',
     description:
-      'Buat item baru: pengingat, tugas, catatan, acara, atau kontak. ' +
+      'Buat item baru: pengingat, tugas, acara, atau kontak. Untuk catatan ' +
+      'gunakan save_memory dengan kind note. ' +
       'Panggil ini segera ketika pengguna menyebutkan sesuatu yang perlu ' +
       'diingat atau dikerjakan — jangan menunggu konfirmasi.',
     strict: true,
@@ -35,6 +36,11 @@ export class CreateItemTool implements AgentTool {
         'kind',
         'title',
         'body',
+        'contact_email',
+        'contact_phone',
+        'contact_company',
+        'target_contact_id',
+        'target_label',
         'due_at',
         'recurrence',
         'recurrence_until',
@@ -43,12 +49,33 @@ export class CreateItemTool implements AgentTool {
         'tags',
       ],
       properties: {
-        kind: { type: 'string', enum: [...ITEM_KINDS] },
+        kind: { type: 'string', enum: ITEM_KINDS },
         title: {
           type: 'string',
           description: 'Ringkas, seperti yang diucapkan pengguna',
         },
         body: { type: ['string', 'null'] },
+        contact_email: {
+          type: ['string', 'null'],
+          description: 'Email ketika kind contact; selain itu null',
+        },
+        contact_phone: {
+          type: ['string', 'null'],
+          description: 'Nomor telepon ketika kind contact; selain itu null',
+        },
+        contact_company: {
+          type: ['string', 'null'],
+          description: 'Perusahaan atau organisasi kontak; selain itu null',
+        },
+        target_contact_id: {
+          type: ['string', 'null'],
+          description:
+            'Id dari search_items ketika pengingat terkait kontak; selain itu null',
+        },
+        target_label: {
+          type: ['string', 'null'],
+          description: 'Nama kontak terkait, atau null jika tidak ada',
+        },
         due_at: {
           type: ['string', 'null'],
           description:
@@ -97,7 +124,7 @@ export class CreateItemTool implements AgentTool {
     args: Record<string, unknown>,
     context: ToolContext,
   ): Promise<string> {
-    const kind = String(args.kind ?? 'note');
+    const kind = String(args.kind ?? 'task');
     const title = String(args.title ?? '').trim();
 
     if (!title) {
@@ -109,6 +136,11 @@ export class CreateItemTool implements AgentTool {
         kind: kind as (typeof ITEM_KINDS)[number],
         title,
         body: optionalString(args.body),
+        contactEmail: optionalString(args.contact_email),
+        contactPhone: optionalString(args.contact_phone),
+        contactCompany: optionalString(args.contact_company),
+        targetContactId: optionalString(args.target_contact_id),
+        targetLabel: optionalString(args.target_label),
         dueAt: optionalString(args.due_at),
         recurrence: optionalString(args.recurrence),
         recurrenceUntil: optionalString(args.recurrence_until),
@@ -120,13 +152,14 @@ export class CreateItemTool implements AgentTool {
 
       return JSON.stringify({
         ok: true,
-        ...(item.kind !== kind && {
-          warning:
-            'Kuota capture habis; disimpan sebagai catatan tanpa pengingat. Tawarkan upgrade ke Pro.',
-        }),
         id: item.id,
         kind: item.kind,
         title: item.title,
+        contact_email: item.contactEmail,
+        contact_phone: item.contactPhone,
+        contact_company: item.contactCompany,
+        target_contact_id: item.targetContactId,
+        target_label: item.targetLabel,
         // What was stored, not what was asked for. The two differ whenever a
         // rule moves the first occurrence, and the confirmation has to say so.
         due_at: item.dueAt

@@ -70,13 +70,7 @@ export class ItemsService {
   private async createCaptured(user: User, dto: CreateItemDto): Promise<Item> {
     const accepted = await this.usage.consumeCapture(user);
     if (!accepted) {
-      return this.items.create(user.id, {
-        kind: 'note',
-        title: dto.title,
-        body: dto.body ?? null,
-        tags: dto.tags ?? [],
-        sourceMessageId: dto.sourceMessageId ?? null,
-      });
+      throw new ForbiddenException(API_ERRORS.freeCaptureLimit);
     }
     const recurrence = this.validateRecurrence(dto.recurrence);
     const dueAt = this.resolveDueAt(
@@ -97,6 +91,12 @@ export class ItemsService {
       sortOrder: dto.sortOrder ?? 0,
       title: dto.title,
       body: dto.body ?? null,
+      contactEmail:
+        dto.kind === 'contact' ? dto.contactEmail?.trim() || null : null,
+      contactPhone:
+        dto.kind === 'contact' ? dto.contactPhone?.trim() || null : null,
+      contactCompany:
+        dto.kind === 'contact' ? dto.contactCompany?.trim() || null : null,
       dueAt,
       endsAt,
       allDay: dto.allDay ?? false,
@@ -158,10 +158,24 @@ export class ItemsService {
       dto.kind !== undefined ||
       dto.recurrence !== undefined ||
       dto.recurrenceUntil !== undefined;
+    const touchesContactDetails =
+      dto.contactEmail !== undefined ||
+      dto.contactPhone !== undefined ||
+      dto.contactCompany !== undefined;
     const current =
-      touchesSchedule || dto.status !== undefined
+      touchesSchedule || touchesContactDetails || dto.status !== undefined
         ? await this.findOne(userId, id)
         : null;
+    if (
+      touchesContactDetails &&
+      (dto.kind ?? current?.kind) !== 'contact'
+    ) {
+      throw new BadRequestException(API_ERRORS.contactDetailsOnly);
+    }
+    const leavesContact =
+      current?.kind === 'contact' &&
+      dto.kind !== undefined &&
+      dto.kind !== 'contact';
     const recurrence =
       dto.recurrence !== undefined
         ? this.validateRecurrence(dto.recurrence)
@@ -206,6 +220,20 @@ export class ItemsService {
         ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.body !== undefined && { body: dto.body }),
+        ...(dto.contactEmail !== undefined && {
+          contactEmail: dto.contactEmail?.trim() || null,
+        }),
+        ...(dto.contactPhone !== undefined && {
+          contactPhone: dto.contactPhone?.trim() || null,
+        }),
+        ...(dto.contactCompany !== undefined && {
+          contactCompany: dto.contactCompany?.trim() || null,
+        }),
+        ...(leavesContact && {
+          contactEmail: null,
+          contactPhone: null,
+          contactCompany: null,
+        }),
         ...(dueAt !== undefined && { dueAt }),
         ...(dto.endsAt !== undefined && {
           endsAt: this.parseDate(dto.endsAt),
@@ -279,6 +307,9 @@ export class ItemsService {
       kind: item.kind,
       title: item.title,
       body: item.body,
+      contactEmail: item.contactEmail,
+      contactPhone: item.contactPhone,
+      contactCompany: item.contactCompany,
       dueAt: item.dueAt,
       priority: item.priority,
       tags: item.tags,
@@ -481,7 +512,7 @@ export class ItemsService {
     return value > 0 ? value : null;
   }
 
-  /** Events always describe a real interval; incomplete intervals are notes. */
+  /** Events always describe a real interval. */
   private validateEventSchedule(
     kind: Item['kind'],
     startsAt: Date | null,

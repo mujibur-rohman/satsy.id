@@ -7,7 +7,11 @@ import { channelsApi } from "@/lib/api/channels"
 import { itemsApi } from "@/lib/api/items"
 import { memoriesApi } from "@/lib/api/memories"
 import { onboardingApi } from "@/lib/api/onboarding"
-import type { AttachmentsQuery, ItemsQuery } from "@/lib/api/types"
+import type {
+  AttachmentsQuery,
+  ItemsQuery,
+  MemoryNotesQuery,
+} from "@/lib/api/types"
 import { queryKeys } from "./keys"
 
 /**
@@ -68,6 +72,12 @@ export const memorySearchQuery = (q: string) =>
     queryFn: () => memoriesApi.search(q),
     enabled: q.trim().length > 0,
     staleTime: 60 * 1000,
+  })
+
+export const memoryNotesQuery = (query: MemoryNotesQuery = {}) =>
+  queryOptions({
+    queryKey: queryKeys.memories.noteList(query),
+    queryFn: () => memoriesApi.listNotes(query),
   })
 
 export const billingQuery = () =>

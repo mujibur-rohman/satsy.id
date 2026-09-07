@@ -148,6 +148,42 @@ describe('Memories (e2e)', () => {
     });
   });
 
+  describe('notes page', () => {
+    it('lists existing memories of every kind', async () => {
+      const fact = await remember('password wifi kantor adalah rahasia123');
+      const note = await memories.createNote(user, {
+        title: 'Ide kampanye',
+        content: 'Coba format video pendek.',
+      });
+
+      const [rows, total] = await memories.listNotes(user.id);
+
+      expect(total).toBe(2);
+      expect(rows.map((row) => row.id)).toEqual(
+        expect.arrayContaining([fact.memory.id, note.id]),
+      );
+      expect(rows.map((row) => row.kind)).toEqual(
+        expect.arrayContaining(['fact', 'note']),
+      );
+    });
+
+    it('can update and remove an existing non-note memory', async () => {
+      const { memory } = await remember('nama kucingku Moka');
+
+      const updated = await memories.updateNote(user.id, memory.id, {
+        title: 'Tentang Moka',
+        content: 'Nama kucingku Moka dan dia suka tidur.',
+      });
+      expect(updated).toMatchObject({
+        kind: 'fact',
+        summary: 'Tentang Moka',
+      });
+
+      await memories.removeNote(user.id, memory.id);
+      await expect(memories.findNote(user.id, memory.id)).rejects.toThrow();
+    });
+  });
+
   describe('hybrid search', () => {
     beforeEach(async () => {
       await remember('password wifi kantor adalah rahasia123');

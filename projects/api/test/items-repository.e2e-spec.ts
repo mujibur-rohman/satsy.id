@@ -76,7 +76,7 @@ describe('ItemsRepository (scoped)', () => {
 
   it('stamps the owner from the argument, not from the payload', async () => {
     const smuggled = await items.create(rina.id, {
-      kind: 'note',
+      kind: 'task',
       title: 'nota',
       // Callers cannot write this in TypeScript; the cast proves the runtime
       // does not trust it either.

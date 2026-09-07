@@ -47,7 +47,6 @@ export function AgendaRow({
                 reminder: "Pengingat",
                 task: "Tugas",
                 event: "Acara",
-                note: "Catatan",
                 contact: "Kontak",
               }[item.kind]
             }

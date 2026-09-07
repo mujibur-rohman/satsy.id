@@ -35,6 +35,12 @@ export interface SimilarHit {
   similarity: number;
 }
 
+export interface ListNotesOptions {
+  query?: string;
+  limit: number;
+  offset: number;
+}
+
 @Injectable()
 export class MemoriesRepository extends ScopedRepository<Memory> {
   constructor(@InjectRepository(Memory) repository: Repository<Memory>) {
@@ -43,6 +49,28 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
 
   protected override get resourceLabel(): string {
     return 'Memori';
+  }
+
+  listNotes(
+    userId: string,
+    options: ListNotesOptions,
+  ): Promise<[Memory[], number]> {
+    const builder = this.scopedQueryBuilder(userId, 'memory')
+      .andWhere('memory.deletedAt IS NULL')
+      .andWhere('(memory.expiresAt IS NULL OR memory.expiresAt > now())')
+      .orderBy('memory.updatedAt', 'DESC')
+      .addOrderBy('memory.id', 'ASC')
+      .take(options.limit)
+      .skip(options.offset);
+
+    if (options.query) {
+      builder.andWhere(
+        '(memory.summary ILIKE :noteQuery OR memory.content ILIKE :noteQuery)',
+        { noteQuery: `%${options.query}%` },
+      );
+    }
+
+    return builder.getManyAndCount();
   }
 
   /**

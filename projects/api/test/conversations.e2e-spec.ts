@@ -263,7 +263,7 @@ describe('Durable conversations (e2e)', () => {
 
   it('retries delivery from the saved reply without executing tools again', async () => {
     respond.mockImplementation(async (request) => {
-      await items.create(request.user, { kind: 'note', title: 'satu catatan' });
+      await items.create(request.user, { kind: 'task', title: 'satu tugas' });
       return reply('Tersimpan.');
     });
     const turn = await accept('simpan');

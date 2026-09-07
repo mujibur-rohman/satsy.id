@@ -12,6 +12,9 @@ export class ItemDto {
   sortOrder: number;
   title: string;
   body: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  contactCompany: string | null;
   dueAt: string | null;
   endsAt: string | null;
   allDay: boolean;
@@ -45,6 +48,9 @@ export function toItemDto(item: Item): ItemDto {
     sortOrder: item.sortOrder,
     title: item.title,
     body: item.body,
+    contactEmail: item.contactEmail,
+    contactPhone: item.contactPhone,
+    contactCompany: item.contactCompany,
     dueAt: item.dueAt?.toISOString() ?? null,
     endsAt: item.endsAt?.toISOString() ?? null,
     allDay: item.allDay,

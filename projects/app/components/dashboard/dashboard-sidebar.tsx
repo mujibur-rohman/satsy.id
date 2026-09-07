@@ -42,10 +42,10 @@ const WORK: NavItem[] = [
   { label: "Hari Ini", icon: CalendarCheckIcon, href: ROUTES.dashboard },
   { label: "Pengingat", icon: BellIcon, href: ROUTES.reminders },
   { label: "Manajemen Tugas", icon: ListTodoIcon, href: ROUTES.tasks },
-  { label: "Catatan", icon: NotebookPenIcon },
+  { label: "Catatan", icon: NotebookPenIcon, href: ROUTES.notes },
   { label: "Acara", icon: CalendarDaysIcon, href: ROUTES.events },
   { label: "Manajemen File", icon: PaperclipIcon, href: ROUTES.files },
-  { label: "Kontak", icon: ContactRoundIcon },
+  { label: "Kontak", icon: ContactRoundIcon, href: ROUTES.contacts },
 ]
 
 const ACCOUNT: NavItem[] = [

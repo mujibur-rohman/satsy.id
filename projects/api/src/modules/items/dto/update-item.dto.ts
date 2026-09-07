@@ -8,13 +8,16 @@ import { CreateItemDto } from './create-item.dto.js';
 
 /**
  * `kind` is editable: 03-model-data.md keeps one table precisely so that
- * "turn this note into a task" is an UPDATE and not a data move.
+ * Changing one actionable item kind into another remains an UPDATE.
  */
 export class UpdateItemDto extends PartialType(
   PickType(CreateItemDto, [
     'kind',
     'title',
     'body',
+    'contactEmail',
+    'contactPhone',
+    'contactCompany',
     'dueAt',
     'endsAt',
     'allDay',

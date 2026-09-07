@@ -13,13 +13,7 @@ import {
 import { Message } from './message.entity.js';
 import { User } from './user.entity.js';
 
-export const ITEM_KINDS = [
-  'reminder',
-  'task',
-  'note',
-  'event',
-  'contact',
-] as const;
+export const ITEM_KINDS = ['reminder', 'task', 'event', 'contact'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 export const ITEM_STATUSES = [
@@ -36,10 +30,9 @@ export const ITEM_CREATORS = ['ai', 'user', 'system'] as const;
 export type ItemCreator = (typeof ITEM_CREATORS)[number];
 
 /**
- * 03-model-data.md §items. One table for reminders, tasks, notes, events and
- * contacts: they share most columns and change shape often ("turn this note
- * into a task"), which four tables would turn into a data move instead of one
- * UPDATE.
+ * Actionable records live here: reminders, tasks, events and contacts.
+ * Free-form notes live in `memories`, where the agent can retrieve them as
+ * context as well as the dashboard can edit them.
  */
 @Entity('items')
 // The three indexes that carry the scheduler. Declared here as well as in the
@@ -90,6 +83,16 @@ export class Item {
 
   @Column({ type: 'text', nullable: true })
   body: string | null;
+
+  /** Structured contact details; populated only when `kind` is `contact`. */
+  @Column({ type: 'text', nullable: true })
+  contactEmail: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  contactPhone: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  contactCompany: string | null;
 
   /** UTC, always. The user's timezone only applies when displaying and scheduling. */
   @Column({ type: 'timestamptz', nullable: true })

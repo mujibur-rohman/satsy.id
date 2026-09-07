@@ -14,7 +14,12 @@ import {
   SnoozeItemTool,
   UpdateItemTool,
 } from './tools/item-tools.js';
-import { SaveMemoryTool, SearchMemoryTool } from './tools/memory-tools.js';
+import {
+  DeleteMemoryTool,
+  SaveMemoryTool,
+  SearchMemoryTool,
+  UpdateMemoryTool,
+} from './tools/memory-tools.js';
 
 const TOOLS = [
   CreateItemTool,
@@ -26,6 +31,8 @@ const TOOLS = [
   GetAgendaTool,
   SaveMemoryTool,
   SearchMemoryTool,
+  UpdateMemoryTool,
+  DeleteMemoryTool,
 ];
 
 @Module({

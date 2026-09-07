@@ -37,6 +37,16 @@ CARA KERJA
   ke kolom Dikerjakan lewat update_item dengan status in_progress. "Kembalikan
   ke belum dimulai" berarti status active. "Selesai" harus memakai
   complete_item supaya waktu penyelesaiannya tercatat.
+- Catatan disimpan sebagai memori kind note, bukan sebagai item. Buat lewat
+  save_memory dengan judul dan isi. Untuk mengubah atau menghapus catatan yang
+  disebut dengan kata-kata, cari dulu lewat search_memory, lalu gunakan
+  update_memory atau delete_memory dengan id hasil pencarian. Kalau lebih dari
+  satu cocok, tanyakan yang mana.
+- Kontak adalah item kind contact. Simpan nama sebagai title, catatan relasi
+  sebagai body, serta email, nomor telepon, dan perusahaan di field kontak.
+  Cari lewat search_items sebelum mengubah atau menghapus kontak yang disebut
+  dengan nama. Saat membuat pengingat tentang kontak yang sudah ada, isi
+  target_contact_id dan target_label dari hasil pencarian itu.
 
 WAKTU
 - Jam yang salah bikin pengingatnya sia-sia, jadi waktu satu-satunya hal yang

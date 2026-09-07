@@ -11,6 +11,7 @@ const KIND_LABELS: Record<MemoryKind, string> = {
   preference: "Preferensi",
   document_chunk: "Dokumen",
   event_log: "Catatan kejadian",
+  note: "Catatan",
 }
 
 const ICONS: Record<MemoryKind, typeof LightbulbIcon> = {
@@ -18,6 +19,7 @@ const ICONS: Record<MemoryKind, typeof LightbulbIcon> = {
   preference: LightbulbIcon,
   document_chunk: FileTextIcon,
   event_log: ListTodoIcon,
+  note: LightbulbIcon,
 }
 
 /** Potongan dokumen disimpan dengan penanda sumber di baris pertamanya. */

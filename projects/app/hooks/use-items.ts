@@ -179,7 +179,6 @@ function labelFor(kind: Item["kind"]): string {
   return {
     reminder: "Pengingat",
     task: "Tugas",
-    note: "Catatan",
     event: "Acara",
     contact: "Kontak",
   }[kind]

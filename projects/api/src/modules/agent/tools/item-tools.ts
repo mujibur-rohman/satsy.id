@@ -23,6 +23,11 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     kind: item.kind,
     status: item.status,
     title: item.title,
+    contact_email: item.contactEmail,
+    contact_phone: item.contactPhone,
+    contact_company: item.contactCompany,
+    target_contact_id: item.targetContactId,
+    target_label: item.targetLabel,
     due_at: item.dueAt ? toOffsetIso(item.dueAt, timezone) : null,
     recurrence: item.recurrence,
     recurrence_until: item.recurrenceUntil
@@ -287,6 +292,11 @@ export class UpdateItemTool implements AgentTool {
         'id',
         'title',
         'body',
+        'contact_email',
+        'contact_phone',
+        'contact_company',
+        'target_contact_id',
+        'target_label',
         'due_at',
         'recurrence',
         'recurrence_until',
@@ -299,6 +309,28 @@ export class UpdateItemTool implements AgentTool {
         id: ID_PARAM,
         title: { type: ['string', 'null'] },
         body: { type: ['string', 'null'] },
+        contact_email: {
+          type: ['string', 'null'],
+          description: 'Email kontak baru; null jika tidak berubah',
+        },
+        contact_phone: {
+          type: ['string', 'null'],
+          description: 'Nomor telepon kontak baru; null jika tidak berubah',
+        },
+        contact_company: {
+          type: ['string', 'null'],
+          description: 'Perusahaan kontak baru; null jika tidak berubah',
+        },
+        target_contact_id: {
+          type: ['string', 'null'],
+          description:
+            'Id kontak terkait; string "none" untuk melepas, null jika tidak berubah',
+        },
+        target_label: {
+          type: ['string', 'null'],
+          description:
+            'Nama kontak terkait; string "none" untuk melepas, null jika tidak berubah',
+        },
         due_at: {
           type: ['string', 'null'],
           description: 'ISO 8601 dengan offset zona waktu pengguna',
@@ -349,6 +381,21 @@ export class UpdateItemTool implements AgentTool {
       const item = await this.items.update(context.user.id, id, {
         ...(typeof args.title === 'string' && { title: args.title }),
         ...(typeof args.body === 'string' && { body: args.body }),
+        ...(typeof args.contact_email === 'string' && {
+          contactEmail: clearableString(args.contact_email),
+        }),
+        ...(typeof args.contact_phone === 'string' && {
+          contactPhone: clearableString(args.contact_phone),
+        }),
+        ...(typeof args.contact_company === 'string' && {
+          contactCompany: clearableString(args.contact_company),
+        }),
+        ...(typeof args.target_contact_id === 'string' && {
+          targetContactId: clearableString(args.target_contact_id),
+        }),
+        ...(typeof args.target_label === 'string' && {
+          targetLabel: clearableString(args.target_label),
+        }),
         ...(typeof args.due_at === 'string' && { dueAt: args.due_at }),
         ...(typeof args.recurrence === 'string' && {
           recurrence: args.recurrence === 'none' ? null : args.recurrence,
@@ -375,6 +422,11 @@ export class UpdateItemTool implements AgentTool {
       return failure(error, this.logger, 'update_item');
     }
   }
+}
+
+function clearableString(value: string): string | null {
+  const cleaned = value.trim();
+  return cleaned && cleaned !== 'none' ? cleaned : null;
 }
 
 /** Soft delete: `deleted_at` is the only undo a chat user has (03 §prinsip 3). */
