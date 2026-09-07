@@ -329,9 +329,9 @@ acara internal satsy.
 | FIL-22 | P1 | Kirim 3 URL dalam satu pesan | Hanya batas yang didukung diproses dan pengguna tidak disesatkan | Maksimum dua URL dibuka |
 | FIL-23 | P1 | Kirim URL sama dua kali | Tidak dibaca ganda | Satu attachment/metadata logis |
 | FIL-24 | P0 | Akun Gratis kirim foto atau voice note | Ditolak dengan menyebut jenis inputnya dan menawarkan upgrade | Media tidak diunduh dari Telegram, tidak ada panggilan STT/vision, tidak ada object storage |
-| FIL-26 | P0 | Akun Gratis kirim teks panjang dengan satu foto | Teks tetap diproses, foto saja yang ditolak | Tidak ada isi teks yang hilang |
-| FIL-27 | P1 | Akun Gratis kirim foto tiga kali dalam sehari | Penolakan dijelaskan sekali, dua berikutnya ditolak tanpa mengulang tawaran upgrade | Tidak spam ajakan upgrade |
-| FIL-28 | P0 | Akun Max turun ke Pro dengan pemakaian 30 GB | Unduhan file lama tetap jalan, unggahan baru ditolak dengan daftar file terbesar | Tidak ada file yang dihapus |
+| FIL-31 | P0 | Akun Gratis kirim teks panjang dengan satu foto | Teks tetap diproses, foto saja yang ditolak | Tidak ada isi teks yang hilang |
+| FIL-32 | P0 | Akun Max turun ke Pro dengan pemakaian 30 GB | Unduhan file lama tetap jalan, unggahan baru ditolak dengan daftar file terbesar | Tidak ada file yang dihapus |
+| FIL-33 | P0 | Voice note melewati kuota menit paket | Ditolak dengan menyebut kuota, bukan kegagalan teknis | Detik dipotong sebelum transkripsi, bukan sesudah |
 | FIL-25 | P0 | Storage Pro hampir penuh lalu upload melebihi batas | Menjelaskan storage penuh sebelum menagih; isi boleh diproses sesuai aturan | Tidak melewati kuota byte |
 | FIL-26 | P0 | Buka halaman File | Terurut terbaru, status sukses/gagal jelas | Tidak menampilkan file akun E |
 | FIL-27 | P1 | Filter jenis dan urut ukuran | Hasil dan total konsisten | Filter tidak bocor antarjenis |
@@ -378,12 +378,19 @@ Gunakan gateway pembayaran sandbox.
 | BIL-06 | P1 | QRIS kedaluwarsa | Status jelas dan bisa membuat checkout baru | Payment lama tidak diaktifkan |
 | BIL-07 | P0 | Trial habis tetapi masih dalam grace 3 hari | Hak Pro sesuai rancangan tetap ada | Tanggal grace ditampilkan konsisten |
 | BIL-08 | P0 | Lewat grace | Turun ke Gratis; data tidak dihapus | Batas harian reminder/tugas kembali aktif, WhatsApp dinonaktifkan |
-| BIL-09 | P0 | Giliran AI Gratis ke-61 dalam bulan | Pesan tetap disimpan sebagai catatan bila kuota catatan ada, batas dijelaskan | Counter tidak bertambah pada kegagalan |
+| BIL-09 | P0 | Giliran AI Gratis ke-61 dalam bulan | Pesan tetap tersimpan di riwayat, batas dijelaskan | Tidak ada giliran AI yang dibelanjakan untuk menolak |
 | BIL-14 | P0 | Akun Gratis membuat acara ke-4 pada 28 September, lalu satu lagi pada 1 Oktober | Yang keempat ditolak, yang 1 Oktober berhasil | Kuota acara pulih di awal bulan kalender, bukan 30 hari berjalan |
 | BIL-15 | P0 | Akun Pro membuat tugas ke-16 dalam sehari | Ditolak dengan batas 15/hari dan tawaran Max | Tidak membuat row ke-16 |
-| BIL-16 | P0 | Akun Pro naik ke Max di tengah periode | Sisa periode jadi potongan, hanya selisihnya ditagih, tanggal berakhir diganti | Tidak ada dua langganan aktif bersamaan |
-| BIL-17 | P0 | Akun Pro menambahkan bot ke grup | Bot menjelaskan grup hanya di Max lalu keluar | Akun Max melakukan hal sama tetap dilayani |
+| BIL-16 | P0 | Akun Pro naik ke Max di tengah periode | Fase 1: periode baru mulai saat pembayaran dengan harga penuh, `users.plan` jadi `max` | Tidak ada dua langganan aktif bersamaan. Potongan proporsional **belum dibangun** ([F11 §8](features/F11-langganan-dan-pembayaran.md#8-edge-case)) |
+| BIL-17 | — | Akun Pro menambahkan bot ke grup | **Diblokir: dukungan grup belum dibangun.** Pesan grup sekarang tidak cocok dengan akun mana pun dan diabaikan diam-diam | Jangan dijalankan sampai fitur grup Max ada; sampai itu, "Max bisa masuk grup" belum boleh dipromosikan |
 | BIL-18 | P1 | Akun Max melewati fair-use 700 giliran | Diberi tahu sekali, layanan lanjut dengan kebijakan hemat | Tidak spam pemberitahuan |
+| BIL-19 | P0 | Giliran pertama akun Gratis | Dilayani dengan routing hemat sejak giliran pertama, bukan setelah ambang | Ini syarat kelayakan biaya, bukan optimasi ([05 §6](05-unit-economics.md#6-biaya-pengguna-gratis)) |
+| BIL-20 | P0 | Kuota harian di akun WITA saat pergantian hari | Pulih tengah malam waktu pengguna, bukan 08.00 | Periode counter dihitung dari `users.timezone`, bukan UTC |
+| BIL-21 | P1 | Akun dengan zona waktu tak dikenal | Tetap dilayani, batas hari jatuh ke UTC | Zona waktu rusak tidak boleh memblokir produk |
+| BIL-22 | P0 | Catatan ke-6 di akun Gratis | Ditolak dengan tawaran mengganti salah satu | Kelima catatan lama tidak dihapus dan tidak kedaluwarsa |
+| BIL-23 | P0 | Akun Gratis penuh catatan mengoreksi fakta yang sudah ada | Penggabungan berhasil | Merge bukan penyimpanan baru, jadi kuota tidak menghalangi koreksi |
+| BIL-24 | P0 | Unggah PDF 30 halaman saat kuota catatan penuh | Potongan dokumen tetap tersimpan dan bisa dicari | `document_chunk` tidak dihitung ke kuota catatan |
+| BIL-25 | P0 | Hapus satu kontak saat kuota kontak penuh | Slot langsung terbuka | Stok dihitung langsung dari tabel, bukan dari counter |
 | BIL-10 | P1 | Turn AI gagal setelah reservasi usage | Kuota dikembalikan | Pengguna tidak membayar kegagalan sistem |
 | BIL-11 | P1 | Pengguna Pro melewati fair-use | Diberi tahu sekali dan layanan memakai kebijakan hemat | Tidak spam pemberitahuan setiap turn |
 | BIL-12 | P0 | Buka halaman Langganan | Paket, expiry, dan penggunaan sesuai server | Tidak mengandalkan hitungan klien |

@@ -293,7 +293,7 @@ Metrik cache disebut khusus karena kegagalan caching prompt tidak memunculkan er
 | Sesi WhatsApp putus | [F12](features/F12-ketahanan-kanal-whatsapp.md) — failover, lalu beri tahu pengguna lewat Telegram |
 | STT gagal | Balas "Suaranya kurang jelas, boleh diketik?" — jangan diam |
 | Pengiriman pesan gagal | Retry dengan `idempotencyKey`; setelah 3× gagal, masuk dead-letter dan kirim lewat kanal cadangan |
-| Pengguna melebihi kuota | Balas dengan penjelasan dan tautan upgrade; jangan abaikan pesannya. Pemeriksaan terjadi sebelum giliran AI dimulai, sehingga penolakan tidak berbiaya ([F11 §7](features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)) |
+| Pengguna melebihi kuota | Balas dengan penjelasan dan tautan upgrade; jangan abaikan pesannya. Anggaran giliran AI diperiksa sebelum model dipanggil; kuota per jenis ditegakkan di `ItemsService`, satu tempat untuk REST maupun tool ([F11 §7](features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)) |
 | Giliran AI gagal setelah kuota dipotong | Kembalikan kuotanya. Pengguna tidak boleh membayar kegagalan sistem, dan counter yang hanya naik akan menghanguskan kuota orang secara diam-diam |
 
 Aturan yang berlaku umum: **satsy tidak pernah diam.** Pesan yang tidak dibalas lebih merusak kepercayaan daripada balasan yang mengakui kegagalan.

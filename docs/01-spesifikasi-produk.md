@@ -125,7 +125,7 @@ Ringkasannya di sini; perhitungan lengkap ada di [05-unit-economics.md](05-unit-
 | Kontak | 3 | tanpa batas | tanpa batas |
 | File | — | 15 GB | 35 GB |
 | Voice note | — | ✓ | ✓ |
-| satsy di grup | — | — | ✓ |
+| satsy di grup | — | — | segera |
 | Giliran AI/bulan (batas wajar) | 60 | 400 | 700 |
 
 **Trial Pro** Rp0 selama 7 hari, sekali per akun Google, batas 150 giliran AI. Tidak berlanjut otomatis — QRIS tidak bisa menagih sendiri. **Promo peluncuran** Rp149.000/tahun untuk 500 pengguna pertama, harga dikunci selamanya. Rincian dan alasan tiap angka ada di [F11](features/F11-langganan-dan-pembayaran.md#2-paket).

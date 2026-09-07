@@ -23,7 +23,9 @@ Penolakan harus terjadi **sebelum unduhan media dari kanal**, bukan sesudah. Men
 
 Batas unggahan per file mengikuti F02 (20 MB untuk dokumen). Penyimpanan memakai object storage privat dengan deduplikasi hash per pengguna. Hapus akun membersihkan objek file akun tersebut.
 
-Saat kuota penyimpanan penuh — termasuk setelah turun dari Max ke Pro dengan pemakaian di atas 15 GB — file lama **tetap bisa diunduh**; yang berhenti adalah unggahan baru. satsy menyebutkan file terbesar supaya pengguna bisa memilih apa yang dihapus, bukan sekadar mengumumkan angka.
+Saat kuota penyimpanan penuh — termasuk setelah turun dari Max ke Pro dengan pemakaian di atas 15 GB — file lama **tetap bisa diunduh**; yang berhenti adalah unggahan baru. Penolakannya terjadi sebelum isinya dibaca, jadi kuota baca file tidak ikut terpotong untuk file yang memang tidak akan disimpan.
+
+Balasannya sekarang mengarahkan pengguna ke daftar file di dashboard, diurutkan menurut ukuran. Menyebutkan nama file terbesar langsung di chat akan lebih menolong dan **belum dibangun** — sampai itu ada, dashboard adalah tempat keputusan "hapus yang mana" bisa diambil.
 
 ## Migrasi dari fitur lama
 

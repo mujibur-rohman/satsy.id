@@ -83,10 +83,10 @@ Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](
 │ • Telegram saja       │  │ • Telegram + WhatsApp │  │ • Semua isi Pro       │
 │ • 3 pengingat/hari    │  │ • Pengingat unlimited │  │ • Semuanya unlimited  │
 │ • 3 tugas/hari        │  │ • 15 tugas/hari       │  │ • File 35 GB          │
-│ • 3 acara/bulan       │  │ • 10 acara/bulan      │  │ • satsy bisa masuk    │
-│ • 5 catatan, permanen │  │ • 50 catatan          │  │   grup WA & Telegram  │
-│ • Tanpa file & voice  │  │ • Voice, file 15 GB   │  │ • PDF tools (segera)  │
-│                       │  │ • Sync Google Calendar│  │                       │
+│ • 3 acara/bulan       │  │ • 10 acara/bulan      │  │ • Catatan unlimited   │
+│ • 5 catatan, permanen │  │ • 50 catatan          │  │ • Masuk grup WA &     │
+│ • Tanpa file & voice  │  │ • Voice, file 15 GB   │  │   Telegram (segera)   │
+│                       │  │ • Sync Google Calendar│  │ • PDF tools (segera)  │
 │ [ Mulai gratis ]      │  │ [ Coba 7 hari ]       │  │ [ Pilih Max ]         │
 └───────────────────────┘  └───────────────────────┘  └───────────────────────┘
 
@@ -94,6 +94,8 @@ Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](
 ```
 
 **Trial hanya ada di Pro, bukan Max.** Menawarkan trial di kolom termahal membuat orang memilihnya karena gratis, bukan karena butuh — lalu turun ke Gratis di hari ke-8 setelah terbiasa dengan batas yang tidak akan mereka bayar. Pro adalah paket yang trial-nya ingin dikonversi, jadi Pro yang di-trial-kan.
+
+Dua barisnya bertanda "segera", dan itu masalah yang harus dilihat apa adanya: setelah keduanya dikeluarkan, yang tersisa sebagai pembeda Max hanyalah hilangnya batas dan penyimpanan 35 GB. Itu cukup untuk pengguna yang benar-benar membentur batas Pro, dan tidak cukup untuk siapa pun di hari pertama — alasan lain kolom ini tidak ditargetkan untuk dijual di layar onboarding.
 
 **Max ditampilkan sejak onboarding meski hampir tidak akan dipilih di sini.** Fungsinya bukan menjual di hari pertama — orang yang belum pernah memakai produknya tidak tahu apakah dia butuh tanpa batas. Fungsinya adalah membuat Rp29.000 terbaca sebagai pilihan tengah, dan menanam bahwa ada tempat untuk pindah nanti. Konversi Max yang sebenarnya terjadi saat pengguna Pro membentur batasnya ([F11 §9](F11-langganan-dan-pembayaran.md#9-metrik)).
 
@@ -396,7 +398,7 @@ Keduanya nullable — survei bisa dilewati.
 | Akun Telegram sudah tertaut ke akun satsy lain | Tolak dengan penjelasan; jangan pindahkan diam-diam |
 | `/start` dikirim berulang oleh akun tak dikenal | Balas maksimum sekali per jam per akun Telegram; sisanya diabaikan tanpa balasan |
 | Trial habis saat WhatsApp sedang aktif | Kanal WhatsApp dinonaktifkan, pengguna diberi tahu lewat Telegram, data percakapan tetap utuh |
-| Pengguna paket gratis mengirim lampiran atau voice note | Tolak sebelum media diunduh, sebut jenis inputnya, tawarkan trial. Sekali per jenis per hari, bukan setiap kali ([F02](F02-smart-capture.md#ketersediaan-per-paket)) |
+| Pengguna paket gratis mengirim lampiran atau voice note | Tolak sebelum media diunduh, sebut jenis inputnya, tawarkan trial ([F02](F02-smart-capture.md#ketersediaan-per-paket)) |
 | Pengguna memilih WhatsApp saja lalu nomornya terblokir | Pemberitahuan lewat email terverifikasi dan status di dashboard, berisi nomor baru dan ajakan mengirim pesan duluan. Tidak pernah dengan menghubungi dari nomor pool lain. |
 | Pengguna trial memilih dua kanal tapi berhenti sebelum menautkan WhatsApp | Telegram sudah aktif, produk tetap jalan. Tawaran WhatsApp muncul lagi sekali setelah 3 hari. |
 | Trial habis untuk pengguna WhatsApp-saja | Turun ke gratis berarti kehilangan satu-satunya kanal. Peringatan H-3 di WhatsApp dan email, dengan tawaran menautkan Telegram supaya akun tetap terpakai. |

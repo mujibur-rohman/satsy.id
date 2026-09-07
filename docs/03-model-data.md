@@ -64,10 +64,12 @@ CREATE TABLE user_preferences (
 
 ### items
 
-Tabel inti. Menyimpan pengingat, tugas, catatan, dan acara.
+Tabel inti. Menyimpan pengingat, tugas, acara, dan kontak.
+
+**Catatan tidak ada di sini.** Ia pindah ke `memories` dengan `kind = 'note'`, karena catatan tidak punya status, tenggat, atau jadwal — yang membedakan `items` dari `memories` persis itu: hal yang harus dikerjakan versus hal yang harus diingat ([F06 §2](features/F06-memori-dan-pencarian.md#2-dua-jenis-ingatan)). Menyimpannya di `items` berarti setiap kueri item harus mengecualikan satu jenis yang tidak pernah punya status.
 
 ```sql
-CREATE TYPE item_kind   AS ENUM ('reminder', 'task', 'note', 'event', 'contact');
+CREATE TYPE item_kind   AS ENUM ('reminder', 'task', 'event', 'contact');
 CREATE TYPE item_status AS ENUM ('active', 'done', 'snoozed', 'cancelled', 'archived');
 
 CREATE TABLE items (
@@ -301,15 +303,18 @@ CREATE TABLE usage_counters (
   reminders_created INTEGER NOT NULL DEFAULT 0,   -- day
   tasks_created     INTEGER NOT NULL DEFAULT 0,   -- day
   events_created    INTEGER NOT NULL DEFAULT 0,   -- month, bulan kalender
-  captures          INTEGER NOT NULL DEFAULT 0,
-  stt_seconds       INTEGER NOT NULL DEFAULT 0,
+  stt_seconds       INTEGER NOT NULL DEFAULT 0,   -- month
+  file_reads        INTEGER NOT NULL DEFAULT 0,   -- month
+  captures          INTEGER NOT NULL DEFAULT 0,   -- month, analitik saja
   PRIMARY KEY (user_id, period_kind, period)
 );
 ```
 
 `period_kind` ada karena paketnya punya dua ritme: pengingat dan tugas dibatasi per hari, acara dan giliran AI per bulan ([F11](features/F11-langganan-dan-pembayaran.md#2-paket)). Menyimpannya di satu tabel dengan penanda periode lebih sederhana daripada dua tabel yang hampir identik, dan membuat penambahan kuota berperiode lain tidak menuntut migrasi tabel baru.
 
-Batas periode dihitung di **zona waktu pengguna** (`users.timezone`), bukan UTC. Pengguna di WIB yang kuotanya pulih pukul 07.00 pagi akan menganggapnya rusak, dan dia benar.
+Batas periode dihitung di **zona waktu pengguna** (`users.timezone`), bukan UTC. Pengguna di WIB yang kuotanya pulih pukul 07.00 pagi akan menganggapnya rusak, dan dia benar. Zona waktu yang tidak dikenali jatuh ke UTC alih-alih melempar error — setelan yang rusak boleh membuat batas harinya meleset, tidak boleh membuat produknya berhenti.
+
+`captures` tidak lagi menegakkan apa pun. Ia bertahan sebagai angka analitik; yang membatasi pembuatan sekarang adalah kuota per jenis di atas.
 
 **Yang tidak ditaruh di sini: kuota berbentuk stok** — jumlah catatan, kontak, dan pemakaian penyimpanan. Ketiganya dihitung langsung dari tabel asalnya, karena counter untuk stok akan meleset setiap kali ada penghapusan. Pengguna yang menghapus catatan lalu tetap ditolak akan melaporkannya sebagai bug, dengan benar.
 

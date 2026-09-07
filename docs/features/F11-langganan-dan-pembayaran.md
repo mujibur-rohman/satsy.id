@@ -24,7 +24,7 @@ Tiga tingkat, satu trial. Yang terlihat pengguna ada di tabel; yang menjaga biay
 | Kontak | 3 | tanpa batas | tanpa batas |
 | File | — tidak bisa mengirim maupun mengakses | 15 GB | 35 GB |
 | Voice note | — | ✓ | ✓ |
-| satsy di grup WhatsApp/Telegram | — | — | ✓ |
+| satsy di grup WhatsApp/Telegram | — | — | segera |
 | PDF tools | — | — | segera ([F14](F14-pdf-tools.md)) |
 
 | Paket khusus | Harga | Isi |
@@ -56,6 +56,16 @@ Batas di tabel membatasi apa yang dibuat, bukan berapa kali satsy berpikir — d
 | Trial | 150 | ~21/hari selama 7 hari | Trial berhenti, ditawari berlangganan |
 | Pro | 400 | ~13/hari | Tetap dilayani dengan model yang lebih hemat, diberi tahu sekali |
 | Max | 700 | ~23/hari | Sama seperti Pro |
+
+Voice note dan pembacaan file punya anggaran sendiri, karena biayanya tidak lewat giliran AI: satu transkripsi dibayar per detik dan satu foto per panggilan model, apakah percakapannya berlanjut atau tidak.
+
+| Paket | Voice note | Foto & dokumen dibaca |
+|-------|-----------|-----------------------|
+| Gratis | — tidak diterima sama sekali | — tidak diterima sama sekali |
+| Trial · Pro | 60 menit/bulan | 300/bulan |
+| Max | 120 menit/bulan | 900/bulan |
+
+Angka-angka ini **belum diverifikasi terhadap biaya nyata** ([05 §9](../05-unit-economics.md#9-yang-harus-diverifikasi-sebelum-angka-ini-dipakai-untuk-keputusan)). Keduanya ditaruh di atas pemakaian wajar yang diperkirakan dan di bawah titik satu orang menghabiskan harga langganannya sendiri; ukur di beta tertutup sebelum diperlakukan sebagai janji produk. Karena belum pasti, keduanya tidak dicantumkan di halaman harga — yang dijanjikan di sana adalah "voice note bisa", bukan sebuah angka.
 
 Angka Pro dan Max berada tepat di bawah titik impas masing-masing — ~402 dan ~715 giliran ([05](../05-unit-economics.md#titik-impas)). Ini bukan kebetulan: batas wajar pakai adalah tempat harga bertemu biaya, dan menaruhnya di atas titik impas berarti menjual kerugian.
 
@@ -223,8 +233,9 @@ Skenario: Batas harian paket gratis tercapai
 Skenario: Anggaran giliran AI paket gratis habis
   Diberikan pengguna gratis sudah memakai 60 giliran AI bulan ini
   Ketika dia mengirim pesan berikutnya
-  Maka pesannya tetap disimpan sebagai catatan
+  Maka pesannya tetap tersimpan di riwayat percakapan
   Dan satsy menjelaskan batasnya dan menawarkan upgrade
+  Dan tidak ada giliran AI yang dibelanjakan untuk menolaknya
 
 Skenario: Batas acara dihitung per bulan kalender, bukan per 30 hari
   Diberikan pengguna gratis membuat 3 acara pada 28 September
@@ -245,6 +256,8 @@ Skenario: Max bisa dimasukkan ke grup, Pro tidak
   Dan pengguna paket Max yang melakukan hal sama tetap dilayani
 ```
 
+> **Belum dibangun: dukungan grup.** Skenario terakhir menggambarkan tujuannya, bukan keadaan sekarang. Kanal belum mengenali percakapan grup sama sekali — pesan dari grup datang dengan id obrolan yang tidak cocok dengan akun mana pun, lalu diabaikan. Sampai itu dibangun, **"satsy bisa masuk grup" tidak boleh dipakai untuk menjual Max**; barisnya di tabel paket harus dibaca sebagai rencana, sama seperti PDF tools, atau dicabut.
+
 ## 6. Data
 
 `subscriptions`, `payments`, `usage_counters`, `users.plan`, `users.plan_expires_at`. Lihat [03](../03-model-data.md#subscriptions--payments).
@@ -264,7 +277,13 @@ Ada dua bentuk kuota, dan keduanya butuh perlakuan berbeda:
 | **Laju** — pulih dengan sendirinya | Pengingat/hari, tugas/hari, acara/bulan kalender, giliran AI/bulan | Counter berperiode di `usage_counters`. Periodenya harus disimpan eksplisit, karena periode harian mengikuti zona waktu pengguna sementara periode bulanan mengikuti bulan kalender di zona waktu itu juga |
 | **Stok** — jumlah yang ada sekarang | Catatan & memori, kontak, penyimpanan file | Hitungan langsung dari tabelnya dengan indeks parsial, bukan counter. Counter untuk stok akan meleset setiap kali ada penghapusan, dan pengguna yang menghapus catatan lalu tetap ditolak akan menganggapnya bug — dengan benar |
 
-Batas laju ditegakkan di service sebelum giliran AI dimulai, bukan di dalam tool. Menegakkannya di dalam tool berarti sudah membayar giliran AI untuk permintaan yang akan ditolak.
+**Dua kuota ditegakkan di dua tempat yang berbeda, dan itu bukan kelalaian.**
+
+Anggaran giliran AI diperiksa **sebelum model dipanggil**: kalau habis, tidak ada yang perlu ditanyakan ke model, dan penolakannya berbiaya nol.
+
+Kuota per jenis tidak bisa diperiksa sedini itu, karena sebelum model menjawab tidak ada yang tahu bahwa pesan "besok jam 9 meeting" akan jadi sebuah pengingat. Penegakannya karena itu ada di `ItemsService` — satu implementasi yang dipakai REST API maupun tool agent, sehingga aturannya tidak bisa berbeda antara dashboard dan chat. Penolakannya kembali sebagai hasil tool, dan model meneruskannya sebagai kalimat.
+
+Yang menutup celah biayanya bukan urutan pemeriksaan, melainkan prompt: **batas paket ikut di blok profil pengguna** ([04 §3](../04-desain-ai-agent.md#susunan-yang-benar)), supaya model menyebut batasnya lebih dulu alih-alih memanggil tool yang sudah pasti ditolak. Yang masuk ke prompt adalah batasnya, bukan sisa kuotanya — sisa kuota bergerak di tengah sesi dan akan menghapus cache prefix setiap kali.
 
 ## 8. Edge case
 
@@ -276,11 +295,15 @@ Batas laju ditegakkan di service sebelum giliran AI dimulai, bukan di dalam tool
 | Langganan aktif tapi akun dihapus | Batalkan langganan berulang, catat, proses refund pro rata secara manual |
 | Pembayaran berhasil saat pengguna sudah Pro | Perpanjang periode, jangan buat langganan kedua |
 | Perubahan harga daftar | Hanya berlaku untuk langganan baru |
-| Pengguna Pro naik ke Max di tengah periode | Hitung sisa nilai periode berjalan sebagai potongan, tagih selisihnya, ganti tanggal berakhir. Jangan jalankan dua langganan bersamaan |
+| Pengguna Pro naik ke Max di tengah periode | **Fase 1: periode baru dimulai saat pembayaran, dengan harga penuh.** Sisa hari paket lama hangus, dan itu adalah utang yang harus dibayar — lihat catatan di bawah tabel. Tidak pernah ada dua langganan aktif bersamaan |
 | Pengguna Max turun ke Pro | Berlaku di akhir periode berjalan, bukan seketika. Tidak ada refund pro rata di fase 1; nyatakan ini sebelum pembayaran, bukan sesudah |
 | Pengguna Max turun ke Pro dengan file 30 GB | File tetap ada dan bisa diunduh; unggahan baru ditolak sampai di bawah 15 GB. Beri tahu di muka, dengan daftar file terbesar |
 | Pengguna Max keluar dari Max sementara satsy masih di beberapa grup | satsy pamit dari grup dengan penjelasan, item grup tetap ada di akun pemilik |
 | Zona waktu pengguna berubah di tengah hari | Kuota harian mengikuti zona waktu baru mulai periode berikutnya; jangan mengembalikan atau menghanguskan kuota hari berjalan |
+
+**Utang yang diketahui: proporsi harga saat naik paket.** Pengguna Pro yang naik ke Max di hari ke-3 kehilangan 27 hari yang sudah dia bayar. Untuk selisih Rp20.000 sebulan, kerugiannya bisa lebih besar daripada tambahan yang dia bayarkan — dan orang yang menghitung akan menunggu sampai periodenya habis, yang berarti upgrade tertunda sebulan tanpa alasan produk.
+
+Ini dipilih sadar untuk fase 1 karena potongan proporsional menuntut keputusan yang belum diambil: dihitung dari harga daftar atau dari `price_idr` terkunci milik pengguna, dan bagaimana perlakuannya saat naik dari tahunan. Sampai itu diputuskan, **naik paket di tengah periode tidak boleh dipromosikan** — tawarkan saat periode hampir berakhir, atau selesaikan potongannya lebih dulu.
 
 ## 9. Metrik
 

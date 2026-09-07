@@ -27,10 +27,14 @@ Batas paket — 5 di Gratis, 50 di Pro, tanpa batas di Max ([F11](F11-langganan-
 
 | Yang dihitung | Yang tidak dihitung |
 |---------------|---------------------|
-| `items` berjenis `note` | `memories` berjenis `document_chunk` — dibatasi kuota penyimpanan file, bukan kuota catatan |
+| `memories` berjenis `note` | `memories` berjenis `document_chunk` — dibatasi kuota penyimpanan file, bukan kuota catatan |
 | `memories` berjenis `fact` dan `preference` | `memories` berjenis `event_log` — jejak internal, bukan milik pengguna |
 
 Pembedaan ini penting dan harus ditegakkan di kode, bukan diserahkan ke tafsiran. Satu PDF 30 halaman menghasilkan puluhan potongan; kalau potongan ikut dihitung, pengguna Pro akan kehabisan kuota "50 catatan" dari satu unggahan, dan angkanya jadi omong kosong. Yang membatasi dokumen adalah kuota penyimpanan ([F07](F07-manajemen-file.md)).
+
+**Penggabungan tidak dihitung sebagai penyimpanan baru.** Saat satsy menemukan memori yang hampir sama (§5), yang terjadi adalah pembaruan baris yang sudah ada, dan pemeriksaan kuota dilewati. Kalau tidak, pengguna yang kuotanya penuh akan terkunci dari hal yang justru paling ingin dia lakukan: membetulkan fakta yang salah diingat.
+
+Kuota dihitung **langsung dari tabelnya**, bukan dari counter. Counter untuk sesuatu yang bisa dihapus akan meleset di setiap penghapusan, dan "aku sudah hapus catatan tapi masih ditolak" adalah laporan bug yang benar.
 
 Konsekuensi kedua: **memori permanen di semua paket, termasuk Gratis.** Rancangan sebelumnya memberi pengguna gratis memori tanpa batas yang kedaluwarsa dalam 30 hari; itu dibalik. Produk yang dijual sebagai ingatan kedua tidak boleh lupa — batas jumlah bisa dijelaskan, penghapusan otomatis tidak.
 

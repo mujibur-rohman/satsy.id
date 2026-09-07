@@ -121,7 +121,9 @@ Sisa kuota sengaja tidak ikut. Blok ini berada tepat sebelum cache breakpoint, j
 
 Harga juga tidak ikut, dengan alasan berbeda: ia akan basi diam-diam setiap kali daftar harga berubah, dan model akan menyebutkan angka lama dengan percaya diri penuh. **Penawaran upgrade dikirim sebagai template dari service, bukan dikarang model.**
 
-**Penegakan kuota terjadi sebelum giliran dimulai, bukan di dalam tool** ([F11 §7](features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)). Membiarkan model memanggil `create_item` lalu menolaknya di dalam tool berarti sudah membayar giliran AI untuk permintaan yang sudah pasti gagal. Yang masuk ke prompt adalah sisa kuotanya, supaya model bisa menawarkan jalan lain — menyimpan sebagai catatan, atau mengganti item yang ada — alih-alih mencoba lalu gagal.
+**Batas paket ada di prompt supaya model tidak perlu mencoba dulu.** Anggaran giliran AI sudah diperiksa sebelum model dipanggil, tapi kuota per jenis tidak bisa: sebelum model menjawab, tidak ada yang tahu bahwa "besok jam 9 meeting" akan jadi sebuah pengingat. Penegakannya ada di `ItemsService`, dan penolakannya kembali sebagai hasil tool ([F11 §7](features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)).
+
+Yang mengurangi panggilan tool sia-sia adalah blok batas di atas: model yang tahu paket ini hanya boleh 3 pengingat sehari bisa mengatakannya lebih dulu, atau menawarkan jalan lain — menyimpan sebagai catatan, mengganti item yang ada — alih-alih memanggil `create_item` dan melaporkan kegagalan.
 
 ### Kesalahan yang harus dihindari
 

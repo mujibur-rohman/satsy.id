@@ -255,6 +255,7 @@ Perhatikan bahwa mengganti provider AI tidak menggeser kesimpulan ini sedikit pu
 10. **Anggaran pesan per nomor WhatsApp.** Batas 500/hari dan 40/jam adalah angka konservatif dari laporan praktisi, bukan angka resmi.
 11. **Distribusi intensitas pengguna Max.** Seluruh tingkat Max bertumpu pada asumsi bahwa pembeli Max tidak otomatis jadi pengguna berat. Kalau salah, marginnya 13% dan bukan 57%. Ukur ini sebelum Max dipromosikan lebih agresif daripada Pro.
 12. **Rata-rata penyimpanan terpakai pengguna Max.** 3 GB dari kuota 35 GB adalah tebakan. Terpakai penuh, penyimpanan sendirian memakan 21% harga paket.
+12b. **Plafon voice note.** Batas 60 menit (Pro) dan 120 menit (Max) per bulan di [F11](features/F11-langganan-dan-pembayaran.md#batas-wajar-pakai) diturunkan dari perkiraan pemakaian, bukan dari margin. Pada asumsi Rp1.500 per ~10 menit di §4, seorang pengguna Max yang benar-benar memakai 120 menit berbiaya ~Rp18.000 hanya untuk transkripsi — sepertiga harga paketnya. Ukur biaya STT nyata sebelum plafon ini dianggap aman.
 13. **Apakah batas paket gratis menahan atau mengusir.** Anggaran 60 giliran membuat pengguna paling rajin mentok sekitar hari ke-10. Yang harus diukur bukan berapa orang mentok, melainkan berapa persen dari mereka yang berlangganan setelahnya.
 14. **Rata-rata pesan keluar per pengguna per hari.** 7,2 diturunkan dari komposisi 60/30/10 yang juga masih tebakan, ditambah asumsi **1 pengingat terkirim per pengguna per hari** — asumsi baru sejak pesan proaktif dihapus, dan belum diukur sama sekali.
 

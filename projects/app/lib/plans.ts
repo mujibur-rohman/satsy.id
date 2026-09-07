@@ -62,7 +62,7 @@ export const MAX_PLAN: PlanCopy = {
     "Pengingat, tugas, dan acara tanpa batas",
     "Catatan tanpa batas",
     "File 35 GB",
-    "Satsy bisa dimasukkan ke grup WhatsApp dan Telegram",
+    "Satsy bisa dimasukkan ke grup WhatsApp dan Telegram (segera)",
     "PDF tools (segera)",
   ],
 }
@@ -110,7 +110,7 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
       "Unlimited reminders, tasks, and events",
       "Unlimited notes",
       "35 GB of files",
-      "Satsy can join your WhatsApp and Telegram groups",
+      "Satsy can join your WhatsApp and Telegram groups (soon)",
       "PDF tools (soon)",
     ],
   },
