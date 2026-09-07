@@ -4,6 +4,7 @@ import {
   type UserPreference,
 } from '../../database/entities/index.js';
 import { supportedLocale } from '../../common/types/locale.type.js';
+import { planLimits } from '../users/plan.js';
 import type { DeveloperInput, MessageInput } from './responses-client.js';
 import { toHumanLocal, toOffsetIso } from './local-time.js';
 import {
@@ -235,6 +236,50 @@ export function developerInstructions(locale = 'id-ID'): DeveloperInput {
  * `input[1]`: stable for the length of a session, and the last thing before
  * the cache breakpoint. Everything that changes per turn belongs after it.
  */
+/**
+ * What this plan allows, as limits rather than as a running balance.
+ *
+ * The remaining count is deliberately not here. This block sits immediately
+ * before the cache breakpoint, so anything that moves during a session
+ * rewrites the prefix and costs the conversation history its cache read —
+ * several times an hour for someone actually creating things
+ * (04-desain-ai-agent.md §3).
+ *
+ * Limits are enough for the model to warn before trying. The exact "you have
+ * one left" arrives where it is already known: the refusal a tool returns.
+ *
+ * Prices are not here either. They would go stale silently the next time the
+ * price list moves, and the model would state the old number with complete
+ * confidence — upgrade offers are sent as templates by the service.
+ */
+function planLines(user: User, english: boolean): string[] {
+  const limits = planLimits(user);
+  const none = english ? 'not on this plan' : 'tidak ada di paket ini';
+  const uncapped = english ? 'unlimited' : 'tanpa batas';
+  const per = (value: number | null, unit: 'day' | 'month'): string =>
+    value === null
+      ? uncapped
+      : english
+        ? `${value} per ${unit}`
+        : `${value} per ${unit === 'day' ? 'hari' : 'bulan'}`;
+
+  return [
+    `${english ? 'Reminders' : 'Pengingat'}: ${per(limits.remindersPerDay, 'day')}`,
+    `${english ? 'Tasks' : 'Tugas'}: ${per(limits.tasksPerDay, 'day')}`,
+    `${english ? 'Events' : 'Acara'}: ${per(limits.eventsPerMonth, 'month')}`,
+    `${english ? 'Saved notes' : 'Catatan tersimpan'}: ${limits.notes === null ? uncapped : limits.notes}`,
+    `${english ? 'Contacts' : 'Kontak'}: ${limits.contacts === null ? uncapped : limits.contacts}`,
+    `${english ? 'Voice notes' : 'Voice note'}: ${limits.voice ? (english ? 'available' : 'bisa') : none}`,
+    `${english ? 'Files' : 'File'}: ${limits.files ? (english ? 'available' : 'bisa') : none}`,
+    english
+      ? '- Say the limit before attempting something it forbids, rather than trying and reporting a failure.'
+      : '- Sebutkan batasnya sebelum mencoba hal yang dilarangnya, jangan mencoba lalu melaporkan kegagalan.',
+    english
+      ? '- Never quote a price. Offer an upgrade in words and let the app show the numbers.'
+      : '- Jangan pernah menyebut harga. Tawarkan upgrade dengan kata-kata, biarkan aplikasi yang menampilkan angkanya.',
+  ];
+}
+
 export function userProfile(
   user: User,
   preference: UserPreference | null,
@@ -255,6 +300,9 @@ export function userProfile(
     `${english ? 'Plan' : 'Paket'}: ${user.plan}`,
     `Locale: ${locale}`,
     `Persona: ${persona} (${role})`,
+    '',
+    english ? 'PLAN LIMITS' : 'BATAS PAKET',
+    ...planLines(user, english),
     '',
     english ? 'SELECTED SPEAKING STYLE' : 'CARA BICARA YANG DIPILIH',
     ...instructions.map((line) => `- ${line}`),

@@ -10,7 +10,11 @@ import {
 import type { Channel } from '../../common/types/channel.type.js';
 import type { UserPreference } from './user-preference.entity.js';
 
-export const USER_PLANS = ['free', 'trial', 'pro'] as const;
+/**
+ * What the account is paying for. `trial` is a state, not a tier — it carries
+ * the Pro feature set and resolves to it in `planTier` (F11 §2).
+ */
+export const USER_PLANS = ['free', 'trial', 'pro', 'max'] as const;
 export type UserPlan = (typeof USER_PLANS)[number];
 
 /** The onboarding screens of F01 §4, in order. */

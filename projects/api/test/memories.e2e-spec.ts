@@ -11,6 +11,7 @@ import {
 } from '../src/database/entities/index.js';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { Embedder } from '../src/modules/memories/embedder.js';
+import { PLAN_LIMITS } from '../src/modules/users/plan.js';
 import { MemoriesModule } from '../src/modules/memories/memories.module.js';
 import { MemoriesService } from '../src/modules/memories/memories.service.js';
 
@@ -134,17 +135,47 @@ describe('Memories (e2e)', () => {
       ).toBe(2);
     });
 
-    /** 03 §retensi: the free plan keeps memories for 30 days. */
-    it('expires a free-plan memory and leaves a Pro one alone', async () => {
+    /**
+     * F06 §2. The plan caps how many memories exist, not how long they live —
+     * the inverse of the earlier design, where a free account kept unlimited
+     * memories for thirty days and then lost them.
+     */
+    it('keeps every memory permanently, on every plan', async () => {
       const free = await remember('catatan pengguna gratis');
-      expect(free.memory.expiresAt).not.toBeNull();
+      expect(free.memory.expiresAt).toBeNull();
+    });
 
-      await dataSource.getRepository(User).update(user.id, { plan: 'pro' });
-      const pro = await memories.save(
-        { ...user, plan: 'pro' },
-        { content: 'catatan pengguna pro', kind: 'fact', importance: 3 },
+    it('stops a free account at its note allowance', async () => {
+      for (let index = 0; index < PLAN_LIMITS.free.notes!; index += 1)
+        await remember(`catatan nomor ${index} yang berbeda satu sama lain`);
+
+      await expect(remember('satu lagi yang tidak muat')).rejects.toThrow(
+        /5 catatan/,
       );
-      expect(pro.memory.expiresAt).toBeNull();
+    });
+
+    it('lets a full account keep correcting what it already knows', async () => {
+      for (let index = 0; index < PLAN_LIMITS.free.notes!; index += 1)
+        await remember(`catatan nomor ${index} yang berbeda satu sama lain`);
+
+      // A merge into an existing memory is not a new one, so the quota must
+      // not stand between someone and fixing a fact satsy has wrong.
+      const merged = await remember('catatan nomor 0 yang berbeda satu sama lain');
+      expect(merged.merged).toBe(true);
+    });
+
+    it('does not count document chunks against the note allowance', async () => {
+      for (let index = 0; index < PLAN_LIMITS.free.notes!; index += 1)
+        await remember(`catatan nomor ${index} yang berbeda satu sama lain`);
+
+      // One 30-page PDF makes dozens of chunks; counting them would let a
+      // single upload exhaust the allowance and make the number meaningless.
+      const chunk = await memories.save(user, {
+        content: 'potongan dokumen dari PDF kontrak vendor',
+        kind: 'document_chunk',
+        importance: 3,
+      });
+      expect(chunk.memory.id).toBeTruthy();
     });
   });
 
@@ -186,6 +217,14 @@ describe('Memories (e2e)', () => {
 
   describe('hybrid search', () => {
     beforeEach(async () => {
+      // These tests are about ranking and truncation, not about the quota, so
+      // the fixture user gets a plan that does not cap how many it may hold.
+      await dataSource
+        .getRepository(User)
+        .update(user.id, { plan: 'max', planExpiresAt: new Date(Date.now() + 30 * 86_400_000) });
+      user.plan = 'max';
+      user.planExpiresAt = new Date(Date.now() + 30 * 86_400_000);
+
       await remember('password wifi kantor adalah rahasia123');
       await remember(
         'klien A lebih suka dihubungi lewat email daripada telepon',

@@ -58,7 +58,7 @@ Rancangan sebelumnya memakai kode enam digit yang dikirim lewat chat. Itu digant
 | **Pencarian** | Pencarian hybrid yang sama dengan [F06](F06-memori-dan-pencarian.md), dengan tampilan hasil yang lebih kaya |
 | **File** | Semua lampiran, bisa diurutkan berdasarkan ukuran dan tanggal, dengan pratinjau |
 | **Pengaturan** | Persona, zona waktu, kanal tertaut |
-| **Langganan** | Paket, riwayat pembayaran, pemakaian bulan ini terhadap batas wajar |
+| **Langganan** | Paket, riwayat pembayaran, pemakaian terhadap setiap batas paket: kuota harian pengingat dan tugas, kuota bulanan acara dan giliran AI, jumlah catatan dan kontak, penyimpanan terpakai ([F11](F11-langganan-dan-pembayaran.md#2-paket)) |
 | **Data & Privasi** | Ekspor, hapus akun, daftar subprosesor, riwayat persetujuan |
 
 Halaman **Item** dengan aksi massal adalah alasan utama dashboard ini ada. Membereskan 40 tugas lewat chat adalah pekerjaan yang menyakitkan; lewat daftar dengan kotak centang, lima menit.
@@ -159,7 +159,7 @@ Tabel `web_login_codes` dari rancangan sebelumnya dihapus.
 
 | Metrik | Target |
 |--------|--------|
-| Pengguna Pro yang pernah membuka dashboard | ≥ 40% |
+| Pengguna Pro dan Max yang pernah membuka dashboard | ≥ 40% |
 | Frekuensi pemakaian | Rendah dan itu wajar — chat harus mendominasi |
 | Aksi massal per sesi dashboard | ≥ 5 — menandakan halaman Item benar-benar berguna |
 | Permintaan ekspor yang berhasil | 100% |

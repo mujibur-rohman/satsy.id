@@ -1,6 +1,6 @@
 # F03 — Pengingat
 
-Fase 1 · Versi 0.2 · 2026-09-04
+Fase 1 · Versi 0.3 · 2026-09-07
 
 ## 1. Masalah
 
@@ -21,6 +21,17 @@ Pengingat adalah pekerjaan yang paling sering dilakukan pengguna dan paling tida
 **Termasuk:** pengingat sekali jalan dan berulang, snooze, penyelesaian, pembatalan, daftar pengingat, pengingat dengan pra-notifikasi, pengingat yang melibatkan orang lain (§4.5).
 
 **Tidak termasuk:** pengingat berbasis lokasi, pengiriman langsung ke orang yang bukan pengguna satsy (§4.5), integrasi alarm sistem operasi.
+
+### Kuota per paket
+
+| Paket | Pengingat baru |
+|-------|----------------|
+| Gratis | 3 per hari |
+| Trial · Pro · Max | tanpa batas |
+
+Kuota gratis dihitung per **hari kalender di zona waktu pengguna** dan hanya menghitung **pembuatan**, bukan pengingat aktif. Pengingat berulang dihitung sekali saat dibuat, bukan setiap kali ia berbunyi — kalau tidak, satu pengingat harian akan menghabiskan sepertiga kuota setiap hari tanpa pengguna melakukan apa pun.
+
+Snooze juga tidak menghitung kuota. Menunda pengingat adalah cara pengguna mengelola apa yang sudah ada; menagihnya kuota akan mengajari orang untuk tidak menunda, yang justru berarti pengingatnya diabaikan.
 
 ## 4. Perilaku
 
@@ -215,7 +226,8 @@ Indeks `idx_items_due` menopang seluruh fitur ini.
 | Pengingat berulang dengan tanggal 31 di bulan Februari | Ikuti perilaku RRULE standar: kemunculan yang tidak valid dilewati |
 | Ribuan pengingat aktif satu pengguna | Batas wajar: 500 pengingat aktif. Di atas itu, tawarkan pembersihan. |
 | Pengguna menghapus akun dengan pengingat terjadwal | Semua delayed job dibatalkan |
-| Pengguna downgrade ke paket gratis dengan 50 pengingat aktif | Pengingat yang ada tetap jalan; pembuatan baru dibatasi kuota |
+| Pengguna downgrade ke paket gratis dengan 50 pengingat aktif | Pengingat yang ada tetap jalan, termasuk yang berulang; hanya pembuatan baru yang dibatasi 3/hari |
+| Pengguna gratis memakai 3 kuota lalu mengirim capture keempat | Pesannya tetap disimpan sebagai catatan kalau kuota catatan masih ada; satsy menjelaskan kuota pengingat pulih tengah malam |
 | Dua perangkat menekan "Selesai" bersamaan | Idempoten; penyelesaian kedua tidak berefek |
 | Pengguna mengira Budi sudah diterima pengingatnya | Dicegah di konfirmasi pembuatan, yang wajib menyatakan satsy mengingatkan pengguna. Ini kegagalan kepercayaan terburuk di fitur ini. |
 | Nama yang disebut cocok dengan beberapa kontak | Tanyakan sekali dengan daftar pilihan; jangan menebak |

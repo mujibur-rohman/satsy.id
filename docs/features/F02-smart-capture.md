@@ -1,6 +1,6 @@
 # F02 — Smart Capture
 
-Fase 1 · Versi 0.1 · 2026-09-04
+Fase 1 · Versi 0.2 · 2026-09-07
 
 **Ini pintu masuk produknya.** Kalau fitur ini terasa ajaib di menit pertama, pengguna bertahan. Kalau salah klasifikasi dua kali berturut-turut, pengguna pergi dan tidak kembali.
 
@@ -36,6 +36,23 @@ Smart Capture membalik arahnya. Pengguna mengirim apa yang ada di kepalanya, den
 | PDF | Document block → Agent | Lampiran + memori berpotongan |
 | Link | Ambil metadata → Agent | Catatan + memori |
 | Kartu nama (foto) | Vision → Agent | Kontak |
+
+### Ketersediaan per paket
+
+Tidak semua jalur di tabel itu terbuka di semua paket ([F11](F11-langganan-dan-pembayaran.md#2-paket)):
+
+| Jenis input | Gratis | Pro · Max |
+|-------------|--------|-----------|
+| Teks | ✓ | ✓ |
+| Link | ✓ | ✓ |
+| Voice note | — | ✓ |
+| Foto, PDF, dokumen | — | ✓ |
+
+Paket gratis hanya menerima teks dan link, dan **penolakan terjadi sebelum media diunduh dari kanal** — bukan setelah. Setiap jalur non-teks membawa biaya yang tidak dibayar siapa pun di paket gratis: STT untuk voice, giliran model multimodal untuk foto dan PDF, ditambah penyimpanan dan embedding ([F07](F07-manajemen-file.md#penyimpanan)).
+
+Penolakan harus menyebut **apa yang barusan dikirim**, bukan menampilkan aturan umum. "Voice note cuma ada di Pro" bekerja; "fitur ini tidak tersedia di paket Anda" adalah cara memberi tahu orang bahwa produknya tidak peduli. Dan penolakan itu terjadi **sekali per jenis input per hari**, tidak setiap kali — pengguna yang sudah tahu tidak perlu diberi tahu lagi.
+
+Kuota kontak juga mengikat di paket gratis: 3 kontak, dibandingkan tanpa batas di Pro dan Max. Kontak keempat ditolak dengan tawaran mengganti salah satu yang ada. Ini tidak memblokir pengingat — pengingat yang menyebut nama tetap dibuat dengan `target_label`, hanya tanpa tombol kirim ([F03 §4.5](F03-pengingat.md#45-pengingat-yang-melibatkan-orang-lain)).
 
 ## 5. Aturan klasifikasi
 
@@ -180,6 +197,8 @@ Menulis ke `items`, `attachments`, `memories`, `messages`. Kolom `items.confiden
 | Gambar tanpa teks apa pun (foto pemandangan) | Simpan sebagai catatan dengan deskripsi visual; jangan paksa jadi tugas |
 | PDF terenkripsi atau rusak | Simpan filenya, beri tahu bahwa isinya tidak bisa dibaca |
 | Voice note dengan latar sangat berisik | Kalau STT gagal, minta diketik ulang. Jangan menebak. |
+| Pengguna gratis mengirim voice note atau foto | Tolak sebelum media diunduh, sebut jenis inputnya, tawarkan upgrade sekali per jenis per hari |
+| Pesan campuran: teks panjang dengan satu foto di paket gratis | Proses teksnya seperti biasa, tolak fotonya saja. Membuang seluruh pesan karena satu lampiran adalah kehilangan data yang tidak perlu |
 | Bahasa daerah atau campur kode berat | Coba tetap proses; kalau gagal, minta klarifikasi |
 | Pengguna melebihi kuota capture paket gratis | Beri tahu dengan jelas, tampilkan sisa kuota, tawarkan upgrade. Pesan tetap disimpan sebagai catatan. |
 | Link ke situs yang memblokir crawler | Simpan URL dan judul yang bisa didapat, jangan gagal total |

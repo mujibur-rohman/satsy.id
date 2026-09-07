@@ -14,6 +14,7 @@ import { useBilling } from "@/hooks/use-billing"
 import { useSession } from "@/hooks/use-session"
 import type { UserPlan } from "@/lib/api/types"
 import { formatDate, formatRupiah } from "@/lib/format"
+import { planName } from "@/lib/plans"
 import { useI18n } from "@/components/locale-provider"
 
 export function SubscriptionSummary() {
@@ -44,13 +45,7 @@ export function SubscriptionSummary() {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center gap-3">
-            <CardTitle className="text-h2">
-              {plan === "free"
-                ? t("Gratis", "Free")
-                : plan === "trial"
-                  ? t("Masa coba Pro", "Pro trial")
-                  : "Pro"}
-            </CardTitle>
+            <CardTitle className="text-h2">{planName(plan, locale)}</CardTitle>
             {billing.subscription?.status === "past_due" ? (
               <Badge variant="destructive">
                 {t("Perlu diperpanjang", "Renewal needed")}
@@ -60,15 +55,20 @@ export function SubscriptionSummary() {
           <CardDescription>
             {plan === "free"
               ? t(
-                  `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: WhatsApp, tanpa batas pengingat, dan kuota yang jauh lebih longgar.`,
-                  `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} per month: WhatsApp, unlimited reminders, and much higher limits.`
+                  `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: WhatsApp, pengingat tanpa batas, voice note, dan file. Max ${formatRupiah(billing.prices.max_monthly)} melepas semua sisa batasnya.`,
+                  `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} a month: WhatsApp, unlimited reminders, voice notes, and files. Max ${formatRupiah(billing.prices.max_monthly, locale)} removes every remaining cap.`
                 )
-              : until
+              : plan === "pro"
                 ? t(
-                    `Berlaku sampai ${formatDate(until, user?.timezone)}.`,
-                    `Valid until ${formatDate(until, user?.timezone, locale)}.`
+                    `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} melepas batas tugas, acara, dan catatan.`,
+                    `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} removes the task, event, and note caps.`
                   )
-                : t("Aktif.", "Active.")}
+                : until
+                  ? t(
+                      `Berlaku sampai ${formatDate(until, user?.timezone)}.`,
+                      `Valid until ${formatDate(until, user?.timezone, locale)}.`
+                    )
+                  : t("Aktif.", "Active.")}
           </CardDescription>
         </CardHeader>
 
@@ -87,12 +87,12 @@ export function SubscriptionSummary() {
       <Card>
         <CardHeader>
           <CardTitle className="text-h3">
-            {t("Pemakaian bulan ini", "Usage this month")}
+            {t("Pemakaian", "Usage")}
           </CardTitle>
           <CardDescription>
             {t(
-              "Terhitung sejak awal bulan berjalan. Kalau ada yang mentok, Satsy memberi tahu di chat sebelum menolak.",
-              "Measured from the start of the month. Satsy warns you in chat before a limit blocks anything."
+              "Pengingat dan tugas dihitung per hari; sisanya per bulan berjalan di zona waktumu. Kalau ada yang mentok, Satsy memberi tahu di chat sebelum menolak.",
+              "Reminders and tasks are counted per day; everything else per calendar month in your timezone. Satsy warns you in chat before a limit blocks anything."
             )}
           </CardDescription>
         </CardHeader>

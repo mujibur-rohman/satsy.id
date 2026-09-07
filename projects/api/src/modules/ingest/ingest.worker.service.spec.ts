@@ -12,7 +12,7 @@ import type { MessagesRepository } from '../messages/messages.repository.js';
 import type { UsageService } from '../usage/usage.service.js';
 import type { UsersRepository } from '../users/users.repository.js';
 import type { MemoriesService } from '../memories/memories.service.js';
-import { PRO_STORAGE_BYTES } from '../users/plan.js';
+import { PLAN_LIMITS } from '../users/plan.js';
 import { IngestWorker } from './ingest.worker.service.js';
 import type { LinkPreview, LinkReader } from './link-reader.js';
 import type { Transcriber } from './transcriber.js';
@@ -622,34 +622,58 @@ describe('Voice note ingestion', () => {
 });
 
 /**
- * F07 §5 — what is kept, and for whom. The reading of the file is unchanged on
- * every plan; the retention of its bytes is what the plan buys.
+ * F07 §"Penyimpanan" — who may send a file at all, and how much room they
+ * have for it. The free plan is turned away before the download; the paid
+ * tiers differ only in the size of the quota.
  */
-describe('attachment storage (F07 §5)', () => {
+describe('attachment storage (F07)', () => {
   const photo = () =>
     message({
       mediaRefs: [{ id: 'file-1', kind: 'image', sizeBytes: IMAGE.byteLength }],
     });
 
-  it("reads a free user's photo but keeps no object for it", async () => {
-    const { worker, attachments, messages, fetchMedia, put, save } = setup({
-      user: freeUser,
-    });
+  it("refuses a free user's photo before a byte is downloaded", async () => {
+    const {
+      worker,
+      attachments,
+      messages,
+      fetchMedia,
+      put,
+      save,
+      consumeFileRead,
+    } = setup({ user: freeUser });
     messages.findOne.mockResolvedValue(photo());
     fetchMedia.mockResolvedValue(IMAGE);
 
     await worker.run(job);
 
-    expect(put).not.toHaveBeenCalled();
     expect(attachments.rows[0]).toMatchObject({
-      storageKey: null,
-      extractionStatus: 'done',
-      extractedText: EXTRACTED,
+      extractionStatus: 'skipped',
+      extractionError: 'plan',
     });
-    // The point of the trade: nothing to download later, but the bill is still
-    // remembered and still searchable.
-    expect(save).toHaveBeenCalled();
-    expect(messages.update).toHaveBeenCalled();
+    // The whole point of checking first: no download, no model call, no
+    // object, no quota spent on work that was never going to happen.
+    expect(fetchMedia).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    expect(consumeFileRead).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("refuses a free user's voice note the same way", async () => {
+    const { worker, attachments, messages, fetchMedia, consumeSpeech } = setup({
+      user: freeUser,
+    });
+    messages.findOne.mockResolvedValue(message({}));
+    fetchMedia.mockResolvedValue(AUDIO);
+
+    await worker.run(job);
+
+    expect(attachments.rows[0]).toMatchObject({
+      extractionStatus: 'skipped',
+      extractionError: 'plan',
+    });
+    expect(fetchMedia).not.toHaveBeenCalled();
+    expect(consumeSpeech).not.toHaveBeenCalled();
   });
 
   it('refuses a Pro upload that would go over the limit, before charging for it', async () => {
@@ -658,7 +682,7 @@ describe('attachment storage (F07 §5)', () => {
     messages.findOne.mockResolvedValue(photo());
     fetchMedia.mockResolvedValue(IMAGE);
     vi.spyOn(attachments, 'storageUsedBytes').mockResolvedValue(
-      PRO_STORAGE_BYTES,
+      PLAN_LIMITS.pro.storageBytes,
     );
 
     await worker.run(job);

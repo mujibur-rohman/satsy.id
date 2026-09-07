@@ -18,7 +18,7 @@ import {
   type ItemStatus,
   type User,
 } from '../../database/entities/index.js';
-import { activeReminderLimit } from '../users/plan.js';
+import { contactLimit } from '../users/plan.js';
 import type {
   BulkItemsDto,
   QueryItemsDto,
@@ -68,10 +68,6 @@ export class ItemsService {
   }
 
   private async createCaptured(user: User, dto: CreateItemDto): Promise<Item> {
-    const accepted = await this.usage.consumeCapture(user);
-    if (!accepted) {
-      throw new ForbiddenException(API_ERRORS.freeCaptureLimit);
-    }
     const recurrence = this.validateRecurrence(dto.recurrence);
     const dueAt = this.resolveDueAt(
       dto.dueAt ?? null,
@@ -82,9 +78,11 @@ export class ItemsService {
     const endsAt = this.parseDate(dto.endsAt);
     this.validateEventSchedule(dto.kind, dueAt, endsAt);
 
-    if (dto.kind === 'reminder') {
-      await this.assertReminderQuota(user);
-    }
+    // Quota last among the validations, so a request that was going to be
+    // rejected anyway does not spend somebody's daily allowance on the way to
+    // being rejected.
+    await this.assertKindQuota(user, dto.kind);
+    await this.usage.recordCapture(user);
 
     const created = await this.items.create(user.id, {
       kind: dto.kind,
@@ -585,20 +583,44 @@ export class ItemsService {
     return first;
   }
 
-  private async assertReminderQuota(user: User): Promise<void> {
-    const limit = activeReminderLimit(user);
+  /**
+   * The per-kind quotas of F11 §2, charged at creation.
+   *
+   * Two shapes, and the difference is the point. Reminders, tasks and events
+   * are *rate* limits: they refill, so what is counted is how many were
+   * created in this period, and a user who drops to the free plan keeps every
+   * reminder they already have. Contacts are a *stock* limit: what is counted
+   * is how many exist right now, so deleting one frees the slot immediately.
+   *
+   * Counting stock from a counter instead would drift on every delete, and
+   * "I deleted a contact and it still says I'm full" is a bug report, filed
+   * correctly.
+   */
+  private async assertKindQuota(user: User, kind: Item['kind']): Promise<void> {
+    if (kind === 'contact') {
+      const limit = contactLimit(user);
+      if (limit === null) return;
 
-    if (limit === null) {
+      const saved = await this.items.count(user.id, { kind: 'contact' });
+      if (saved >= limit) {
+        throw new ForbiddenException(API_ERRORS.contactLimit(limit));
+      }
       return;
     }
 
-    const active = await this.items.count(user.id, {
-      kind: 'reminder',
-      status: In(OPEN_STATUSES),
-    });
+    const outcome =
+      kind === 'reminder'
+        ? await this.usage.consumeReminder(user)
+        : kind === 'task'
+          ? await this.usage.consumeTask(user)
+          : await this.usage.consumeEvent(user);
 
-    if (active >= limit) {
-      throw new ForbiddenException(API_ERRORS.freeReminderLimit(limit));
+    if (!outcome.allowed) {
+      throw new ForbiddenException(
+        kind === 'event'
+          ? API_ERRORS.eventQuota(outcome.limit ?? 0)
+          : API_ERRORS.dailyQuota(kind, outcome.limit ?? 0),
+      );
     }
   }
 }

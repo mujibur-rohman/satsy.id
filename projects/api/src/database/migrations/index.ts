@@ -1,4 +1,5 @@
 import { RemoveDocumentVault1758800000000 } from './1758800000000-RemoveDocumentVault.js';
+import { PlanTiers1758900000000 } from './1758900000000-PlanTiers.js';
 import { FileReads1758000000000 } from './1758000000000-FileReads.js';
 import { RemoveProactive1758100000000 } from './1758100000000-RemoveProactive.js';
 import { ReminderLeadTime1758200000000 } from './1758200000000-ReminderLeadTime.js';
@@ -42,4 +43,5 @@ export const migrations = [
   ContactDetails1758600000000,
   DocumentVault1758700000000,
   RemoveDocumentVault1758800000000,
+  PlanTiers1758900000000,
 ];

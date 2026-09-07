@@ -23,7 +23,7 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
   return (
     <OnboardingShell
       step="plan"
-      title={t("Mulai ringan, atau sekalian Pro?", "Start simple, or go Pro?")}
+      title={t("Mulai ringan, atau sekalian penuh?", "Start simple, or go all in?")}
       description={t(
         "Pilih ruang yang pas buat harimu. Paketnya bisa diganti kapan aja.",
         "Choose the space that fits your day. You can change plans at any time."
@@ -31,7 +31,7 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
       actions={null}
     >
       <div className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <PlanCard
             name={plans.free.name}
             price={plans.free.price}
@@ -85,12 +85,44 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
               )
             }
           />
+
+          {/*
+            Max tidak punya trial, dan itu disengaja (F01 §4.3): menawarkan
+            masa coba di kolom termahal membuat orang memilihnya karena gratis,
+            bukan karena butuh. Kartunya ada di sini untuk menempatkan harga
+            Pro sebagai pilihan tengah — pembeliannya terjadi nanti, dari
+            halaman langganan, setelah orangnya tahu batas mana yang mengganggu.
+          */}
+          <PlanCard
+            name={plans.max.name}
+            price={plans.max.price}
+            priceNote={plans.max.priceNote}
+            features={plans.max.features}
+            action={
+              <div className="flex flex-col gap-2">
+                <Button
+                  variant="outline"
+                  className="min-h-12 w-full"
+                  onClick={() => choose.mutate("free")}
+                  disabled={choose.isPending}
+                >
+                  {t("Nanti aja", "Maybe later")}
+                </Button>
+                <p className="text-caption text-muted-foreground">
+                  {t(
+                    "Bisa diambil kapan aja dari halaman Langganan.",
+                    "Available any time from the Subscription page."
+                  )}
+                </p>
+              </div>
+            }
+          />
         </div>
 
         <p className="text-caption text-muted-foreground">
           {t(
-            "Coba Pro tanpa pembayaran di awal. Tidak otomatis berlangganan.",
-            "Try Pro with no upfront payment. It won't turn into a paid subscription automatically."
+            "Coba Pro tanpa pembayaran di awal. Tidak otomatis berlangganan, dan paketnya bisa diganti kapan aja.",
+            "Try Pro with no upfront payment. It won't turn into a paid subscription automatically, and you can change plans at any time."
           )}
         </p>
       </div>

@@ -30,10 +30,10 @@ Terakhir diperbarui: 2026-09-07
 | F07 | Manajemen File | 2 | [F07](features/F07-manajemen-file.md) · penyimpanan, pencarian, dan pengiriman file asli |
 | F09 | Persona & Preferensi | 2 | [F09](features/F09-persona-dan-preferensi.md) · agent, copy backend, dan dashboard bilingual Indonesia–English |
 | F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · halaman dashboard berjalan dan mengikuti locale akun, termasuk File, Pengaturan, dan Data & Privasi |
-| F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) |
+| F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) · tiga tingkat: Gratis, Pro Rp29.000, Max Rp49.000 |
 | F12 | Kanal WhatsApp (WAHA) & Ketahanannya | 1 | [F12](features/F12-ketahanan-kanal-whatsapp.md) |
-| F13 | Grup & Paket Bareng | 2 | [F13](features/F13-grup-dan-paket-bareng.md) |
-| F14 | PDF Tools lewat Chat | 2–3 (usulan) | [F14](features/F14-pdf-tools.md) · 17 fitur: operasi halaman, konversi, kompresi, OCR, tabel, formulir, paket dokumen, serta integrasi memori dan pengingat; belum diimplementasikan |
+| F13 | Grup & Paket Bareng | 2 | [F13](features/F13-grup-dan-paket-bareng.md) · **ditunda** — kemampuan grup pindah ke paket Max ([F11](features/F11-langganan-dan-pembayaran.md#2-paket)); rancangan privasi grupnya tetap dipakai |
+| F14 | PDF Tools lewat Chat | 2–3 (usulan) | [F14](features/F14-pdf-tools.md) · 17 fitur: operasi halaman, konversi, kompresi, OCR, tabel, formulir, paket dokumen, serta integrasi memori dan pengingat; belum diimplementasikan; eksklusif paket Max, ditandai "segera" di halaman harga |
 
 ## Kode
 

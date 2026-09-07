@@ -1,5 +1,6 @@
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { UsageService, usageCopy } from '../usage/usage.service.js';
+import { PLAN_LIMITS } from '../users/plan.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { AgentTurn, Message } from '../../database/entities/index.js';
@@ -200,7 +201,17 @@ export class ConversationWorker {
                 : !text
                   ? plainReply(copy.textOnly)
                   : quota && !quota.allowed
-                    ? plainReply(usageMessages.trialLimit)
+                    ? // Two ways to run out, and the way out differs: a spent
+                      // trial wants a subscription, a spent free budget wants
+                      // next month or an upgrade. F11 §5 keeps the message
+                      // itself either way — the text is still stored.
+                      plainReply(
+                        user.plan === 'trial'
+                          ? usageMessages.trialLimit
+                          : usageMessages.freeTurnLimit(
+                              PLAN_LIMITS.free.aiTurnsPerMonth,
+                            ),
+                      )
                     : await this.agent.respond({
                         cheapModel: quota?.cheap,
                         user,
@@ -214,7 +225,10 @@ export class ConversationWorker {
                         // Relative dates stay anchored to acceptance, even on retry.
                         now: leader.createdAt,
                       });
-            if (quota?.notify) reply.text += `\n\n${usageMessages.fairUse}`;
+            if (quota?.notify)
+              reply.text += `\n\n${usageMessages.fairUse(
+                PLAN_LIMITS[quota.tier].aiTurnsPerMonth,
+              )}`;
             await this.turns.update(
               current.userId,
               { id: current.id },

@@ -31,6 +31,10 @@ export const SKIP_REASONS = [
   'too_long',
   'too_large',
   'quota',
+  // The free plan, which takes no media at all rather than a smaller quota of
+  // it (F02 §4). Distinct from `quota` because nothing refills: the way out is
+  // an upgrade, not next month.
+  'plan',
   // Different from `quota`, and the difference is what the user can do about
   // it: `quota` is a monthly allowance that comes back next month, while this
   // one is F07 §5's 15 GB and only goes away when something is deleted.

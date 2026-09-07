@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { Item, User } from '../src/database/entities/index.js';
+import { PLAN_LIMITS } from '../src/modules/users/plan.js';
 import {
   SESSION_COOKIE,
   SessionService,
@@ -298,9 +299,9 @@ describe('Items (e2e)', () => {
     });
   });
 
-  describe('the free plan reminder limit', () => {
-    it('stops at ten active reminders and points at the trial', async () => {
-      for (let index = 0; index < 10; index += 1) {
+  describe('plan quotas (F11 §2)', () => {
+    it('stops at the daily reminder allowance and says when it returns', async () => {
+      for (let index = 0; index < PLAN_LIMITS.free.remindersPerDay!; index += 1) {
         await create({
           kind: 'reminder',
           title: `r${index}`,
@@ -310,17 +311,97 @@ describe('Items (e2e)', () => {
 
       const response = await create({
         kind: 'reminder',
-        title: 'r10',
+        title: 'satu lagi',
         dueAt: soon(),
       }).expect(403);
-      expect(response.body.message).toContain('trial');
+      expect(response.body.message).toContain('3 pengingat');
     });
 
-    it('does not count tasks against it', async () => {
-      for (let index = 0; index < 12; index += 1) {
+    it('counts tasks on their own allowance, not the reminders one', async () => {
+      for (let index = 0; index < PLAN_LIMITS.free.remindersPerDay!; index += 1) {
+        await create({
+          kind: 'reminder',
+          title: `r${index}`,
+          dueAt: soon(),
+        }).expect(201);
+      }
+
+      // Running out of reminders must not cost the day's tasks.
+      await create({ kind: 'task', title: 'tugas' }).expect(201);
+    });
+
+    it('caps tasks per day too, and events per calendar month', async () => {
+      for (let index = 0; index < PLAN_LIMITS.free.tasksPerDay!; index += 1) {
         await create({ kind: 'task', title: `t${index}` }).expect(201);
       }
-    }, 20_000);
+      await create({ kind: 'task', title: 'satu lagi' }).expect(403);
+
+      for (let index = 0; index < PLAN_LIMITS.free.eventsPerMonth!; index += 1) {
+        await create({
+          kind: 'event',
+          title: `e${index}`,
+          dueAt: soon(),
+          endsAt: new Date(Date.now() + 2 * HOUR).toISOString(),
+        }).expect(201);
+      }
+      const response = await create({
+        kind: 'event',
+        title: 'satu lagi',
+        dueAt: soon(),
+        endsAt: new Date(Date.now() + 2 * HOUR).toISOString(),
+      }).expect(403);
+      expect(response.body.message).toContain('acara');
+    });
+
+    it('counts contacts as a stock, so deleting one frees the slot', async () => {
+      const ids: string[] = [];
+      for (let index = 0; index < PLAN_LIMITS.free.contacts!; index += 1) {
+        const created = await create({
+          kind: 'contact',
+          title: `k${index}`,
+        }).expect(201);
+        ids.push(created.body.id);
+      }
+
+      await create({ kind: 'contact', title: 'satu lagi' }).expect(403);
+
+      await api().delete(`/api/v1/items/${ids[0]}`).set('Cookie', auth).expect(204);
+
+      await create({ kind: 'contact', title: 'satu lagi' }).expect(201);
+    });
+
+    it('keeps what a lapsed plan already created, and only stops new ones', async () => {
+      const lapsed = await newUser('lapsed', {
+        plan: 'trial',
+        planExpiresAt: new Date(Date.now() + 7 * DAY),
+      });
+      const lapsedAuth = `${SESSION_COOKIE}=${sessions.mintToken(lapsed.id)}`;
+
+      for (let index = 0; index < 6; index += 1) {
+        await create(
+          { kind: 'reminder', title: `r${index}`, dueAt: soon() },
+          lapsedAuth,
+        ).expect(201);
+      }
+
+      await dataSource
+        .getRepository(User)
+        .update(lapsed.id, { plan: 'free', planExpiresAt: null });
+
+      const listed = await api()
+        .get('/api/v1/items?kind=reminder')
+        .set('Cookie', lapsedAuth)
+        .expect(200);
+      // Six reminders created on the trial survive the drop to free; only
+      // creating a seventh is refused, and the daily counter is already spent.
+      expect(listed.body.items).toHaveLength(6);
+      await create(
+        { kind: 'reminder', title: 'satu lagi', dueAt: soon() },
+        lapsedAuth,
+      ).expect(403);
+
+      await dataSource.getRepository(User).delete(lapsed.id);
+    });
 
     it('does not cap a trial', async () => {
       const pro = await newUser('pro', {

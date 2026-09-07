@@ -14,7 +14,7 @@ import { ChannelRegistry } from '../gateway/channel-registry.js';
 import { MemoriesService } from '../memories/memories.service.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
 import { UsageService } from '../usage/usage.service.js';
-import { storageLimitBytes } from '../users/plan.js';
+import { canSendMedia, canUseVoice, storageLimitBytes } from '../users/plan.js';
 import { UsersRepository } from '../users/users.repository.js';
 import type { IngestJob } from './ingest-job.js';
 import {
@@ -216,6 +216,16 @@ export class IngestWorker {
       return;
     }
 
+    // The free plan takes no media at all (F02 §4), and this is the first
+    // thing checked so the bytes never leave the channel. Refusing after the
+    // download would already have paid the bandwidth and the worker time for
+    // work that was never going to happen.
+    if (!canSendMedia(user) || (ref.kind === 'audio' && !canUseVoice(user))) {
+      await refuse('plan');
+
+      return;
+    }
+
     // Every cap that can be checked before the download is checked before the
     // download: refusing a file costs nothing if the bytes never move.
     if (ref.kind === 'image' && !isSupportedImage(mimeType)) {
@@ -299,16 +309,9 @@ export class IngestWorker {
       return;
     }
 
-    // `null` on the free plan: the bytes are read in this process and never
-    // uploaded, so the text survives and the object does not (F07 §5). The row
-    // is still written — it is what the file list shows, and what says the
-    // capture happened.
-    const key =
-      retain === 'yes' ? attachmentKey(user.id, sha256, extension) : null;
+    const key = attachmentKey(user.id, sha256, extension);
 
-    if (key) {
-      await this.storage.put(key, bytes, mimeType);
-    }
+    await this.storage.put(key, bytes, mimeType);
 
     const row = await record({
       sha256,
@@ -357,20 +360,17 @@ export class IngestWorker {
   }
 
   /**
-   * Whether this file's bytes are kept, and if not, why.
+   * Whether there is room for this file's bytes.
    *
-   * `no` is the free plan, where nothing is retained and nothing is refused.
-   * `full` is a Pro account that has used its 15 GB, which is a refusal the
-   * user can act on by deleting something.
+   * `full` is a paid account that has used its 15 GB (Pro) or 35 GB (Max) —
+   * a refusal the user can act on by deleting something, which is why F07
+   * names the largest files rather than only stating the number.
+   *
+   * There is no free-plan branch any more: a free account is turned away
+   * before the download, so nothing reaches here with a zero quota.
    */
-  private async canRetain(
-    user: User,
-    bytes: number,
-  ): Promise<'yes' | 'no' | 'full'> {
+  private async canRetain(user: User, bytes: number): Promise<'yes' | 'full'> {
     const limit = storageLimitBytes(user);
-
-    if (limit === 0) return 'no';
-
     const used = await this.attachments.storageUsedBytes(user.id);
 
     return used + bytes > limit ? 'full' : 'yes';

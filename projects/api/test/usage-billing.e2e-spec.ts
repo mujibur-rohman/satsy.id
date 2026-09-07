@@ -15,11 +15,15 @@ import {
 } from '../src/modules/billing/payment-gateway.js';
 import { UsageModule } from '../src/modules/usage/usage.module.js';
 import {
-  PRO_AI_TURNS,
   TRIAL_AI_TURNS,
   UsageService,
   usagePeriod,
 } from '../src/modules/usage/usage.service.js';
+import { PLAN_LIMITS } from '../src/modules/users/plan.js';
+
+/** Every counter row in these tests belongs to the user's own timezone. */
+const monthOf = (user: User) => usagePeriod('month', user.timezone);
+const dayOf = (user: User) => usagePeriod('day', user.timezone);
 
 class FakeTripay extends PaymentGateway {
   readonly configured = true;
@@ -104,7 +108,8 @@ describe('Usage and billing (e2e)', () => {
     await source.getRepository(User).save(user);
     await source.getRepository(UsageCounter).save({
       userId: user.id,
-      period: usagePeriod(),
+      periodKind: 'month',
+      period: monthOf(user),
       aiTurns: TRIAL_AI_TURNS - 1,
       trialAiTurns: TRIAL_AI_TURNS - 1,
       captures: 0,
@@ -118,8 +123,8 @@ describe('Usage and billing (e2e)', () => {
     await source
       .getRepository(UsageCounter)
       .update(
-        { userId: user.id, period: usagePeriod() },
-        { aiTurns: PRO_AI_TURNS },
+        { userId: user.id, periodKind: 'month', period: monthOf(user) },
+        { aiTurns: PLAN_LIMITS.pro.aiTurnsPerMonth },
       );
     expect(await usage.consumeTurn(user)).toMatchObject({
       allowed: true,
@@ -129,7 +134,11 @@ describe('Usage and billing (e2e)', () => {
     expect((await usage.consumeTurn(user)).notify).toBe(false);
   });
 
-  it('rolls usage back with a failed turn and enforces capture quota', async () => {
+  it('rolls usage back with a failed turn', async () => {
+    user.plan = 'free';
+    user.planExpiresAt = null;
+    await source.getRepository(User).save(user);
+
     await expect(
       inTransaction(source, async () => {
         await usage.consumeTurn(user);
@@ -137,21 +146,73 @@ describe('Usage and billing (e2e)', () => {
       }),
     ).rejects.toThrow('reply was not persisted');
     expect((await usage.summary(user)).aiTurns).toBe(0);
+  });
 
+  it('stops a free account at its monthly turn budget', async () => {
+    user.plan = 'free';
+    user.planExpiresAt = null;
+    await source.getRepository(User).save(user);
     await source.getRepository(UsageCounter).save({
       userId: user.id,
-      period: usagePeriod(),
-      aiTurns: 0,
+      periodKind: 'month',
+      period: monthOf(user),
+      aiTurns: PLAN_LIMITS.free.aiTurnsPerMonth - 1,
       trialAiTurns: 0,
-      captures: 20,
-      sttSeconds: 0,
     });
-    expect(await usage.consumeCapture(user)).toBe(false);
 
-    user.plan = 'pro';
+    // The last turn of the budget still runs, and already runs cheap: free
+    // traffic is on economy routing from the first turn, not past a line.
+    expect(await usage.consumeTurn(user)).toMatchObject({
+      allowed: true,
+      cheap: true,
+    });
+    expect((await usage.consumeTurn(user)).allowed).toBe(false);
+  });
+
+  it('caps reminders and tasks per day, and events per calendar month', async () => {
+    user.plan = 'free';
+    user.planExpiresAt = null;
+    await source.getRepository(User).save(user);
+
+    for (let i = 0; i < PLAN_LIMITS.free.remindersPerDay!; i++)
+      expect((await usage.consumeReminder(user)).allowed).toBe(true);
+    expect(await usage.consumeReminder(user)).toMatchObject({
+      allowed: false,
+      limit: 3,
+    });
+
+    // A different quota, counted separately: running out of reminders must not
+    // cost the day's tasks.
+    expect((await usage.consumeTask(user)).allowed).toBe(true);
+
+    for (let i = 0; i < PLAN_LIMITS.free.eventsPerMonth!; i++)
+      await usage.consumeEvent(user);
+    expect((await usage.consumeEvent(user)).allowed).toBe(false);
+
+    // Tomorrow's row is a different key, so the daily quota comes back on its
+    // own rather than needing a job to reset it.
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    expect((await usage.consumeReminder(user, tomorrow)).allowed).toBe(true);
+    // The monthly one does not.
+    expect((await usage.consumeEvent(user, tomorrow)).allowed).toBe(false);
+  });
+
+  it('lifts the caps Max removes', async () => {
+    user.plan = 'max';
     user.planExpiresAt = new Date(Date.now() + 86_400_000);
     await source.getRepository(User).save(user);
-    expect(await usage.consumeCapture(user)).toBe(true);
+    await source.getRepository(UsageCounter).save({
+      userId: user.id,
+      periodKind: 'day',
+      period: dayOf(user),
+      tasksCreated: 500,
+    });
+
+    expect(await usage.consumeTask(user)).toMatchObject({
+      allowed: true,
+      limit: null,
+    });
+    expect((await usage.consumeEvent(user)).limit).toBeNull();
   });
 
   it('creates one checkout and activates one period for duplicate updates', async () => {

@@ -115,6 +115,14 @@ GPT-5.6 mendukung dua mode: **implisit**, yang menaruh breakpoint otomatis di ba
 
 Pakai `prompt_cache_key` per pengguna supaya permintaan pengguna yang sama diarahkan ke node cache yang sama.
 
+**Yang ditaruh di blok paket, dan yang tidak.** `input[1]` memuat nama paket dan **batas-batasnya** — bukan sisa kuota, dan bukan harga.
+
+Sisa kuota sengaja tidak ikut. Blok ini berada tepat sebelum cache breakpoint, jadi apa pun yang bergerak selama satu sesi menulis ulang prefix dan membuat riwayat percakapan kehilangan cache read-nya — beberapa kali sejam untuk pengguna yang memang sedang membuat banyak hal. Batasnya sendiri sudah cukup bagi model untuk memperingatkan sebelum mencoba; angka "tinggal satu" muncul di tempat yang memang sudah mengetahuinya, yaitu pesan penolakan yang dikembalikan tool.
+
+Harga juga tidak ikut, dengan alasan berbeda: ia akan basi diam-diam setiap kali daftar harga berubah, dan model akan menyebutkan angka lama dengan percaya diri penuh. **Penawaran upgrade dikirim sebagai template dari service, bukan dikarang model.**
+
+**Penegakan kuota terjadi sebelum giliran dimulai, bukan di dalam tool** ([F11 §7](features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)). Membiarkan model memanggil `create_item` lalu menolaknya di dalam tool berarti sudah membayar giliran AI untuk permintaan yang sudah pasti gagal. Yang masuk ke prompt adalah sisa kuotanya, supaya model bisa menawarkan jalan lain — menyimpan sebagai catatan, atau mengganti item yang ada — alih-alih mencoba lalu gagal.
+
 ### Kesalahan yang harus dihindari
 
 | Anti-pola | Akibat |

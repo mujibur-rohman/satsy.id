@@ -11,7 +11,19 @@ Pengguna mengirim foto atau dokumen, lalu dapat meminta file aslinya kembali lew
 
 ## Penyimpanan
 
-Pro dan trial mendapat kuota 15 GB. Paket gratis membaca dan mengindeks isi, tetapi tidak menyimpan file aslinya untuk diunduh kembali. Batas unggahan mengikuti F02 (20 MB untuk dokumen). Penyimpanan memakai object storage privat dengan deduplikasi hash per pengguna. Hapus akun membersihkan objek file akun tersebut.
+| Paket | Kuota | Perilaku |
+|-------|-------|----------|
+| Gratis | — | File tidak diterima sama sekali. Lampiran ditolak dengan penjelasan dan tawaran upgrade; tidak ada objek yang ditulis, tidak ada ekstraksi, tidak ada embedding |
+| Trial · Pro | 15 GB | Penuh |
+| Max | 35 GB | Penuh, plus PDF tools ([F14](F14-pdf-tools.md)) saat tersedia |
+
+Perubahan dari rancangan sebelumnya: **paket gratis dulu tetap membaca dan mengindeks isi file tanpa menyimpan aslinya; sekarang tidak menerima file sama sekali.** Membaca isi adalah bagian yang mahal, bukan menyimpannya — ekstraksi, embedding, dan giliran AI multimodal terjadi lebih dulu, dan menahan hanya objek S3-nya menghemat komponen yang paling murah. Setengah fitur juga lebih sulit dijelaskan daripada tidak ada fitur: "filenya bisa dibaca tapi tidak bisa diambil lagi" adalah kalimat yang membuat orang mengira produknya rusak.
+
+Penolakan harus terjadi **sebelum unduhan media dari kanal**, bukan sesudah. Mengunduh lampiran dari Telegram lalu membuangnya berarti sudah membayar bandwidth dan waktu worker untuk pekerjaan yang dibatalkan.
+
+Batas unggahan per file mengikuti F02 (20 MB untuk dokumen). Penyimpanan memakai object storage privat dengan deduplikasi hash per pengguna. Hapus akun membersihkan objek file akun tersebut.
+
+Saat kuota penyimpanan penuh — termasuk setelah turun dari Max ke Pro dengan pemakaian di atas 15 GB — file lama **tetap bisa diunduh**; yang berhenti adalah unggahan baru. satsy menyebutkan file terbesar supaya pengguna bisa memilih apa yang dihapus, bukan sekadar mengumumkan angka.
 
 ## Migrasi dari fitur lama
 

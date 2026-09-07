@@ -1,6 +1,12 @@
 # F13 — Grup & Paket Bareng
 
-Fase 2 · Versi 0.1 · 2026-09-04
+Fase 2 · Versi 0.2 · 2026-09-07 · **Status: ditunda**
+
+> **Paket Bareng ditunda ke fase berikutnya.** Kemampuan yang jadi alasan utamanya — satsy sebagai anggota grup — sekarang jadi pembeda paket **Max** (Rp49.000/bulan, [F11](F11-langganan-dan-pembayaran.md#2-paket)), untuk satu pelanggan yang boleh memasukkan satsy ke grup WhatsApp maupun Telegram. Menjual dua paket yang sama-sama menjanjikan "satsy di grup" hanya membuat halaman harga sulit dibaca.
+>
+> Dokumen ini **tidak dihapus**. Rancangan privasi grup di §4, model kuota grup di §4.5, dan temuan bahwa biaya AI tidak punya skala ekonomi per kepala tetap berlaku — dan yang pertama justru **wajib dipakai sekarang**, karena Max membawa satsy ke grup dengan persoalan persetujuan orang ketiga yang persis sama. Yang ditunda adalah **paket multi-pengguna Rp79.000-nya**, bukan rancangan grupnya.
+>
+> Harga, margin, dan angka kuota di dokumen ini belum direkonsiliasi dengan struktur harga baru dan tidak boleh dipakai untuk keputusan sampai paket ini dihidupkan lagi.
 
 ## 1. Masalah
 

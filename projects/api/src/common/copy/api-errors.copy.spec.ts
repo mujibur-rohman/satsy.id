@@ -15,8 +15,20 @@ describe('localized API errors', () => {
     expect(translateApiMessage(API_ERRORS.invalidTimezone, 'en-US')).toBe(
       API_ERRORS_EN.invalidTimezone,
     );
-    expect(translateApiMessage(API_ERRORS.freeReminderLimit(10), 'en-US')).toBe(
-      API_ERRORS_EN.freeReminderLimit(10),
+    expect(
+      translateApiMessage(API_ERRORS.dailyQuota('reminder', 3), 'en-US'),
+    ).toBe(API_ERRORS_EN.dailyQuota('reminder', 3));
+    expect(translateApiMessage(API_ERRORS.dailyQuota('task', 15), 'en-US')).toBe(
+      API_ERRORS_EN.dailyQuota('task', 15),
+    );
+    expect(translateApiMessage(API_ERRORS.eventQuota(10), 'en-US')).toBe(
+      API_ERRORS_EN.eventQuota(10),
+    );
+    expect(translateApiMessage(API_ERRORS.contactLimit(3), 'en-US')).toBe(
+      API_ERRORS_EN.contactLimit(3),
+    );
+    expect(translateApiMessage(API_ERRORS.noteLimit(50), 'en-US')).toBe(
+      API_ERRORS_EN.noteLimit(50),
     );
     expect(translateApiMessage(API_ERRORS.notFound('Berkas'), 'en-US')).toBe(
       'File was not found.',

@@ -29,13 +29,26 @@ export const API_ERRORS = {
     'Ancang-ancangnya harus antara 1 menit dan 7 hari sebelum waktunya.',
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',
   noteTitleRequired: 'Catatan perlu judul.',
-  freeCaptureLimit:
-    'Kuota 20 capture bulan ini sudah habis. Upgrade ke Pro untuk menambah item baru.',
-  freeReminderLimit: (limit: number): string =>
-    `Paket gratis cuma bisa ${limit} pengingat aktif. Selesaikan satu dulu, atau mulai trial 7 hari.`,
+  dailyQuota: (kind: 'reminder' | 'task', limit: number): string =>
+    kind === 'reminder'
+      ? `Jatah ${limit} pengingat hari ini sudah kepakai. Besok pagi penuh lagi, atau upgrade biar nggak dibatasi.`
+      : `Jatah ${limit} tugas hari ini sudah kepakai. Besok pagi penuh lagi, atau upgrade biar nggak dibatasi.`,
+  eventQuota: (limit: number): string =>
+    `Jatah ${limit} acara bulan ini sudah kepakai. Tanggal 1 penuh lagi, atau upgrade biar nggak dibatasi.`,
+  contactLimit: (limit: number): string =>
+    `Paketmu nyimpen ${limit} kontak. Hapus salah satu dulu, atau upgrade buat kontak tanpa batas.`,
+  noteLimit: (limit: number): string =>
+    `Paketmu nyimpen ${limit} catatan, dan semuanya permanen. Ganti salah satu, atau upgrade buat nambah.`,
 
   // Channels — F01, F12
-  whatsappNeedsPro: 'WhatsApp cuma ada di paket Pro dan selama trial.',
+  whatsappNeedsPro: 'WhatsApp cuma ada di paket Pro, Max, dan selama trial.',
+  mediaNeedsPro:
+    'Paket gratis belum bisa nerima file. Ketik aja isinya, atau upgrade ke Pro buat kirim foto dan dokumen.',
+  voiceNeedsPro:
+    'Voice note cuma ada di paket Pro dan Max. Ketik aja, aku tetap catat.',
+  calendarSyncNeedsPro: 'Sinkron Google Calendar ada di paket Pro dan Max.',
+  groupsNeedMax:
+    'Aku baru bisa masuk grup di paket Max. Di chat pribadi tetap jalan seperti biasa.',
   telegramNotConfigured: 'Penautan Telegram belum disiapkan di server ini.',
   noWhatsappNumber:
     'Belum ada nomor WhatsApp yang siap. Coba lagi sebentar lagi.',
@@ -89,11 +102,24 @@ export const API_ERRORS_EN: ApiErrors = {
   invalidLeadMinutes: 'An advance warning must be between 1 minute and 7 days.',
   recurrenceExhausted: 'That recurrence has no future occurrences.',
   noteTitleRequired: 'A note needs a title.',
-  freeCaptureLimit:
-    'You have used all 20 captures this month. Upgrade to Pro to add more items.',
-  freeReminderLimit: (limit: number): string =>
-    `The free plan allows ${limit} active reminders. Complete one first or start the 7-day trial.`,
-  whatsappNeedsPro: 'WhatsApp is available on Pro and during the trial.',
+  dailyQuota: (kind: 'reminder' | 'task', limit: number): string =>
+    kind === 'reminder'
+      ? `You have used today's ${limit} reminders. They refill tomorrow morning, or upgrade to remove the cap.`
+      : `You have used today's ${limit} tasks. They refill tomorrow morning, or upgrade to remove the cap.`,
+  eventQuota: (limit: number): string =>
+    `You have used this month's ${limit} events. They refill on the 1st, or upgrade to remove the cap.`,
+  contactLimit: (limit: number): string =>
+    `Your plan holds ${limit} contacts. Delete one first, or upgrade for unlimited contacts.`,
+  noteLimit: (limit: number): string =>
+    `Your plan holds ${limit} notes, and they are permanent. Replace one, or upgrade for more.`,
+  whatsappNeedsPro: 'WhatsApp is available on Pro, Max, and during the trial.',
+  mediaNeedsPro:
+    'The free plan cannot take files. Type it out instead, or upgrade to Pro to send photos and documents.',
+  voiceNeedsPro:
+    'Voice notes are on Pro and Max. Type it instead — I will still write it down.',
+  calendarSyncNeedsPro: 'Google Calendar sync is on Pro and Max.',
+  groupsNeedMax:
+    'I can only join groups on Max. Private chat keeps working as usual.',
   telegramNotConfigured: 'Telegram linking is not configured on this server.',
   noWhatsappNumber:
     'No WhatsApp number is available right now. Try again shortly.',
@@ -159,11 +185,23 @@ export function translateApiMessage(
   const missing = /^(.+) tidak ditemukan\.$/.exec(message);
   if (missing) return API_ERRORS_EN.notFound(englishResource(missing[1]));
 
-  const reminderLimit = /^Paket gratis cuma bisa (\d+) pengingat aktif\./.exec(
+  const daily = /^Jatah (\d+) (pengingat|tugas) hari ini sudah kepakai\./.exec(
     message,
   );
-  if (reminderLimit)
-    return API_ERRORS_EN.freeReminderLimit(Number(reminderLimit[1]));
+  if (daily)
+    return API_ERRORS_EN.dailyQuota(
+      daily[2] === 'pengingat' ? 'reminder' : 'task',
+      Number(daily[1]),
+    );
+
+  const events = /^Jatah (\d+) acara bulan ini sudah kepakai\./.exec(message);
+  if (events) return API_ERRORS_EN.eventQuota(Number(events[1]));
+
+  const contacts = /^Paketmu nyimpen (\d+) kontak\./.exec(message);
+  if (contacts) return API_ERRORS_EN.contactLimit(Number(contacts[1]));
+
+  const notes = /^Paketmu nyimpen (\d+) catatan,/.exec(message);
+  if (notes) return API_ERRORS_EN.noteLimit(Number(notes[1]));
 
   const linked = /^Akun (.+) ini sudah tertaut ke akun satsy yang lain\.$/.exec(
     message,

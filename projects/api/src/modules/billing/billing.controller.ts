@@ -13,13 +13,17 @@ import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { ApiCookieAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsUUID } from 'class-validator';
-import type { BillingPlan, User } from '../../database/entities/index.js';
+import {
+  BILLING_PLANS,
+  type BillingPlan,
+  type User,
+} from '../../database/entities/index.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Public } from '../auth/decorators/public.decorator.js';
 import { BillingService } from './billing.service.js';
 class CheckoutDto {
-  @ApiProperty({ enum: ['pro_monthly', 'pro_yearly'] })
-  @IsIn(['pro_monthly', 'pro_yearly'])
+  @ApiProperty({ enum: BILLING_PLANS })
+  @IsIn(BILLING_PLANS)
   plan: BillingPlan;
   @ApiProperty({ format: 'uuid' }) @IsUUID() requestKey: string;
 }

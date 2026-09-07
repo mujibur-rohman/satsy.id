@@ -11,22 +11,34 @@ import { DataSource } from 'typeorm';
 import {
   Payment,
   Subscription,
+  tierOfBillingPlan,
   type BillingPlan,
   type User,
 } from '../../database/entities/index.js';
 import { UsageService } from '../usage/usage.service.js';
-import { isProActive } from '../users/plan.js';
+import { planTier } from '../users/plan.js';
 import { PaymentGateway, type GatewayStatus } from './payment-gateway.js';
+/**
+ * F11 §2. The yearly prices are the monthly ones less roughly 28%, which is
+ * the discount the plans have always advertised — Rp249.000 against
+ * Rp348.000, and Rp419.000 against Rp588.000.
+ *
+ * These are list prices only. What a subscriber actually renews at is
+ * `subscriptions.price_idr`, written when they first paid, which is what
+ * makes "price locked forever" (F11 §5) a promise the code can keep.
+ */
 export const BILLING_PRICES = {
   pro_monthly: 29000,
   pro_yearly: 249000,
+  max_monthly: 49000,
+  max_yearly: 419000,
 } as const;
 /** Clamp Jan 31 -> Feb 28 rather than overflowing into March. */
 export function extendPeriod(from: Date, plan: BillingPlan): Date {
   const next = new Date(from);
   const day = next.getUTCDate();
   next.setUTCDate(1);
-  next.setUTCMonth(next.getUTCMonth() + (plan === 'pro_yearly' ? 12 : 1));
+  next.setUTCMonth(next.getUTCMonth() + (plan.endsWith('_yearly') ? 12 : 1));
   const last = new Date(
     Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0),
   ).getUTCDate();
@@ -209,10 +221,14 @@ export class BillingService {
         const subscriptions = manager.getRepository(Subscription);
         const old = await subscriptions.findOneBy({ userId: user.id });
         const now = new Date();
+        const tier = tierOfBillingPlan(current.plan);
+        const active = planTier(user, now);
+
+        // A renewal of what they already have extends the period they are in.
+        // A move to a different tier starts now instead: paying for Max and
+        // being told it begins in three weeks is not what anyone bought.
         const start =
-          user.plan === 'pro' && user.planExpiresAt && isProActive(user, now)
-            ? user.planExpiresAt
-            : now;
+          user.planExpiresAt && active === tier ? user.planExpiresAt : now;
         const end = extendPeriod(start, current.plan);
         const subscription = old ?? subscriptions.create();
         Object.assign(subscription, {
@@ -227,7 +243,7 @@ export class BillingService {
         await manager.update(
           'users',
           { id: user.id },
-          { plan: 'pro', planExpiresAt: end },
+          { plan: tier, planExpiresAt: end },
         );
         current.subscriptionId = sub.id;
         current.status = 'paid';

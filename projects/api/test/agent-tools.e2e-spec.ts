@@ -12,6 +12,7 @@ import {
   type AgentTool,
 } from '../src/modules/agent/tools/agent-tool.js';
 import { ItemsService } from '../src/modules/items/items.service.js';
+import { PLAN_LIMITS } from '../src/modules/users/plan.js';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -75,6 +76,17 @@ describe('Agent tools (e2e)', () => {
       }),
     );
   });
+
+  /**
+   * Lifts every creation cap for a test that is about something else. Written
+   * as a helper rather than a different fixture user so the tests that *are*
+   * about the quota keep the default free account.
+   */
+  const asMax = async () => {
+    user.plan = 'max';
+    user.planExpiresAt = new Date(Date.now() + 30 * 86_400_000);
+    await dataSource.getRepository(User).save(user);
+  };
 
   afterEach(async () => {
     await dataSource.getRepository(User).delete(user.id);
@@ -260,14 +272,15 @@ describe('Agent tools (e2e)', () => {
 
     /** §5: a refused tool explains itself instead of throwing. */
     it('explains the free-plan limit rather than failing the turn', async () => {
-      for (let index = 0; index < 10; index += 1) {
-        await run('create_item', {
-          kind: 'reminder',
-          title: `r${index}`,
-          due_at: soon(),
-          tags: [],
-        });
-      }
+      for (let index = 0; index < PLAN_LIMITS.free.remindersPerDay!; index += 1)
+        expect(
+          await run('create_item', {
+            kind: 'reminder',
+            title: `r${index}`,
+            due_at: soon(),
+            tags: [],
+          }),
+        ).toMatchObject({ ok: true });
 
       const result = await run('create_item', {
         kind: 'reminder',
@@ -276,8 +289,44 @@ describe('Agent tools (e2e)', () => {
         tags: [],
       });
 
+      // A refusal the model can pass on as a sentence, not an exception it has
+      // to guess at: the limit and when it comes back are both in the text.
       expect(result).toMatchObject({ ok: false });
-      expect(String(result.reason)).toContain('trial');
+      expect(String(result.reason)).toContain('3 pengingat');
+      expect(String(result.reason)).toContain('Besok');
+    });
+
+    it('counts tasks separately from reminders', async () => {
+      for (let index = 0; index < PLAN_LIMITS.free.remindersPerDay!; index += 1)
+        await run('create_item', {
+          kind: 'reminder',
+          title: `r${index}`,
+          due_at: soon(),
+          tags: [],
+        });
+
+      // Running out of reminders must not cost the day's tasks.
+      expect(
+        await run('create_item', { kind: 'task', title: 'tugas', tags: [] }),
+      ).toMatchObject({ ok: true });
+    });
+
+    it('counts contacts as a stock, so deleting one frees the slot', async () => {
+      const created = [];
+      for (let index = 0; index < PLAN_LIMITS.free.contacts!; index += 1)
+        created.push(
+          await items.create(user, { kind: 'contact', title: `k${index}` }),
+        );
+
+      expect(
+        await run('create_item', { kind: 'contact', title: 'satu lagi', tags: [] }),
+      ).toMatchObject({ ok: false });
+
+      await items.remove(user.id, created[0].id);
+
+      expect(
+        await run('create_item', { kind: 'contact', title: 'satu lagi', tags: [] }),
+      ).toMatchObject({ ok: true });
     });
 
     it('explains a time already gone', async () => {
@@ -442,6 +491,10 @@ describe('Agent tools (e2e)', () => {
     });
 
     it('caps the list at seven and says it was cut', async () => {
+      // Ten tasks is over the free plan's daily allowance, and the cap under
+      // test here is the reply length rather than the quota.
+      await asMax();
+
       for (let index = 0; index < 10; index += 1) {
         await items.create(user, { kind: 'task', title: `tugas ${index}` });
       }

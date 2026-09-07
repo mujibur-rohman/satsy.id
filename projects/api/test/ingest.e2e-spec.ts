@@ -361,7 +361,11 @@ describe('Voice note capture (e2e)', () => {
 
     const counter = await source
       .getRepository(UsageCounter)
-      .findOneByOrFail({ userId: user.id, period: usagePeriod() });
+      .findOneByOrFail({
+        userId: user.id,
+        periodKind: 'month',
+        period: usagePeriod('month', user.timezone),
+      });
     expect(counter.sttSeconds).toBe(DURATION);
   });
 
@@ -429,7 +433,8 @@ describe('Voice note capture (e2e)', () => {
   it('stops listening once the month is spent, and says so', async () => {
     await source.getRepository(UsageCounter).save({
       userId: user.id,
-      period: usagePeriod(),
+      periodKind: 'month',
+      period: usagePeriod('month', user.timezone),
       sttSeconds: PRO_STT_SECONDS,
     });
 
@@ -450,7 +455,11 @@ describe('Voice note capture (e2e)', () => {
 
     const counter = await source
       .getRepository(UsageCounter)
-      .findOneByOrFail({ userId: user.id, period: usagePeriod() });
+      .findOneByOrFail({
+        userId: user.id,
+        periodKind: 'month',
+        period: usagePeriod('month', user.timezone),
+      });
     expect(counter.sttSeconds).toBe(DURATION);
   });
 
@@ -492,7 +501,11 @@ describe('Voice note capture (e2e)', () => {
 
       const counter = await source
         .getRepository(UsageCounter)
-        .findOneByOrFail({ userId: user.id, period: usagePeriod() });
+        .findOneByOrFail({
+        userId: user.id,
+        periodKind: 'month',
+        period: usagePeriod('month', user.timezone),
+      });
       expect(counter.fileReads).toBe(1);
       expect(counter.sttSeconds).toBe(0);
     });
@@ -525,7 +538,8 @@ describe('Voice note capture (e2e)', () => {
     it('stops reading photos once the month is spent, and says so', async () => {
       await source.getRepository(UsageCounter).save({
         userId: user.id,
-        period: usagePeriod(),
+        periodKind: 'month',
+      period: usagePeriod('month', user.timezone),
         fileReads: PRO_FILE_READS,
       });
 

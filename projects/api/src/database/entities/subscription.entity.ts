@@ -8,7 +8,18 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { User } from './user.entity.js';
-export type BillingPlan = 'pro_monthly' | 'pro_yearly';
+export const BILLING_PLANS = [
+  'pro_monthly',
+  'pro_yearly',
+  'max_monthly',
+  'max_yearly',
+] as const;
+export type BillingPlan = (typeof BILLING_PLANS)[number];
+
+/** The tier a paid plan grants. Written to `users.plan` when a payment lands. */
+export function tierOfBillingPlan(plan: BillingPlan): 'pro' | 'max' {
+  return plan.startsWith('max_') ? 'max' : 'pro';
+}
 @Entity('subscriptions')
 export class Subscription {
   @PrimaryGeneratedColumn('uuid') id: string;

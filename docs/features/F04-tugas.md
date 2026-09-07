@@ -1,6 +1,6 @@
 # F04 — Tugas
 
-Fase 1 · Versi 0.1 · 2026-09-04
+Fase 1 · Versi 0.2 · 2026-09-07
 
 ## 1. Masalah
 
@@ -23,6 +23,18 @@ Di satsy, tugas yang mandek tetap punya nilai sebagai sinyal: umurnya disebut se
 **Tidak termasuk:** subtugas, ketergantungan antar tugas, assign ke orang lain, papan Kanban, estimasi waktu.
 
 Subtugas sengaja dibuang. Setiap aplikasi to-do menambahkannya, dan setiap kali hasilnya adalah struktur yang harus dikelola. Untuk asisten berbasis chat, tugas dengan `body` panjang sudah cukup.
+
+### Kuota per paket
+
+| Paket | Tugas baru |
+|-------|-----------|
+| Gratis | 3 per hari |
+| Trial · Pro | 15 per hari |
+| Max | tanpa batas |
+
+Dihitung per **hari kalender di zona waktu pengguna**, dan hanya untuk pembuatan. Menyelesaikan, menunda, mengubah prioritas, dan memberi tag tidak menghitung kuota — itu semua adalah mengelola apa yang sudah ada.
+
+15 tugas/hari di Pro adalah batas yang sengaja longgar untuk pemakaian normal dan mengikat untuk satu pola tertentu: memindahkan seluruh backlog dari aplikasi lain dalam satu duduk. Pola itu adalah pemakaian yang wajar, dan orang yang melakukannya adalah kandidat Max — bukan orang yang harus ditolak, melainkan orang yang harus diberi tahu ada tempat yang lebih cocok.
 
 ## 4. Perilaku
 
@@ -124,6 +136,8 @@ Indeks `idx_items_stale` menopang deteksi tugas mandek.
 | Tugas selesai lalu dibatalkan | `status` kembali ke `active`, `completed_at` dikosongkan |
 | Tugas berubah jadi pengingat ("ini kerjain besok jam 9") | `UPDATE` pada baris yang sama: `kind` menjadi `reminder`, `due_at` terisi. Ini alasan `items` satu tabel. |
 | Semua tugas mandek sekaligus (pengguna cuti seminggu) | Daftar tetap dibatasi 7 item; jangan tumpahkan semuanya sekaligus |
+| Pengguna memasukkan 20 tugas dari satu pesan panjang di paket Pro | Buat 15, sebutkan lima sisanya secara utuh supaya tidak hilang, tawarkan menyimpannya sebagai catatan atau melanjutkan besok |
+| Pengguna Max turun ke Pro dengan 60 tugas aktif | Semua tugas tetap ada dan tetap muncul di daftar; hanya pembuatan baru yang dibatasi 15/hari |
 
 ## 8. Metrik
 

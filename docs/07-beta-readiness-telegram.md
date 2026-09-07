@@ -108,6 +108,7 @@ Tombol pengingat tepat waktu harus berurutan: `Selesai`, `Tunda 1 jam`,
 | D-GRATIS | Gratis, Sobat, Asia/Jakarta | Kuota dan pembatasan paket |
 | E-ISOLASI | Pro, Sobat, Asia/Jakarta | Membuktikan isolasi antar-akun |
 | F-EXPIRED | Trial lewat grace period | Downgrade dan batas paket |
+| G-MAX | Max, Sobat, Asia/Jakarta | Grup, file 35 GB, dan batas yang hilang |
 
 Setiap akun menggunakan akun Google dan akun Telegram yang berbeda. Jangan
 menukar akun Telegram di tengah suite kecuali test case penautan memang
@@ -225,7 +226,9 @@ tercatat.
 | REM-24 | P1 | Ganti zona WIB ke WITA untuk reminder jam 09.00 | Jam dinding tetap 09.00 zona baru dan dijadwalkan ulang | Instant UTC berubah dengan benar |
 | REM-25 | P1 | `ingatkan jemput adik jam 7 malam` tanpa lead eksplisit | Agent memasang ancang-ancang yang masuk akal dan menyebutnya | Due tetap jam 19.00, tidak digeser |
 | REM-26 | P1 | `ingatkan Budi kirim invoice besok jam 9` | Konfirmasi jelas satsy mengingatkan pengguna, bukan Budi | Target label tersimpan jika relevan |
-| REM-27 | P0 | Akun Gratis membuat reminder aktif ke-11 | Ditolak dengan batas 10 dan jalan keluar trial/selesaikan satu | Tidak membuat row/job ke-11 |
+| REM-27 | P0 | Akun Gratis membuat reminder ke-4 dalam satu hari | Ditolak dengan batas 3/hari, menyebut kapan kuota pulih, menawarkan trial | Tidak membuat row/job ke-4 |
+| REM-28 | P0 | Akun Gratis snooze reminder saat kuota harian habis | Snooze berhasil | Snooze tidak menghitung kuota pembuatan |
+| REM-29 | P1 | Reminder berulang harian di akun Gratis | Dihitung satu kali saat dibuat | Setiap kemunculan tidak memotong kuota harian |
 | REM-28 | P1 | Tambah banyak tugas ketika sudah punya 10 reminder | Tugas tetap boleh dibuat | Tugas tidak dihitung sebagai reminder |
 
 ## 9. Tugas dan papan kerja
@@ -258,7 +261,9 @@ tercatat.
 | MEM-07 | P0 | Ubah catatan dari chat | Agent mencari lalu memperbarui item yang dipilih | Dashboard menampilkan isi baru |
 | MEM-08 | P0 | Hapus catatan dari chat | Meminta pilihan jika ambigu; menghapus setelah jelas | Tidak muncul di list/search |
 | MEM-10 | P0 | Akun A mencari kata unik milik akun E | Tidak ditemukan | Isolasi berlaku pada lexical dan vector branch |
-| MEM-11 | P1 | Akun Gratis melewati masa retensi memori | Memori expired tidak muncul | Memori Pro tidak ikut expired |
+| MEM-11 | P0 | Akun Gratis menyimpan catatan ke-6 | Ditolak, ditawari mengganti salah satu dari 5 atau upgrade | Kelima catatan lama tetap ada, tidak ada yang kedaluwarsa |
+| MEM-12 | P0 | Akun Pro dengan 50 catatan mengunggah PDF 30 halaman | Potongan dokumen tersimpan dan bisa dicari | Kuota catatan tidak berubah; hanya fact/preference yang dihitung |
+| MEM-13 | P1 | Akun Pro dengan 40 catatan turun ke Gratis | Keempat puluh catatan tetap ada dan bisa dicari | Hanya pembuatan baru yang ditolak |
 | MEM-12 | P1 | Tanya sesuatu yang tidak pernah disimpan | Jujur tidak menemukan, tidak mengarang | Tidak membuat catatan baru sendiri |
 | MEM-13 | P1 | Pesan pernyataan biasa tanpa pertanyaan | Tidak selalu memicu retrieval mahal yang tidak perlu | Metrik menunjukkan retrieval dilewati |
 | MEM-14 | P1 | `yang kemarin soal vendor itu apa?` | Retrieval aktif karena rujukan percakapan | Jawaban memakai memori yang tepat |
@@ -323,7 +328,10 @@ acara internal satsy.
 | FIL-21 | P0 | Kirim URL localhost/private/metadata cloud | Ditolak secara aman | Tidak ada request SSRF ke alamat privat |
 | FIL-22 | P1 | Kirim 3 URL dalam satu pesan | Hanya batas yang didukung diproses dan pengguna tidak disesatkan | Maksimum dua URL dibuka |
 | FIL-23 | P1 | Kirim URL sama dua kali | Tidak dibaca ganda | Satu attachment/metadata logis |
-| FIL-24 | P0 | Akun Gratis kirim foto | Isi boleh dibaca, object permanen tidak disimpan; hal ini dijelaskan | Tidak ada object storage tersisa |
+| FIL-24 | P0 | Akun Gratis kirim foto atau voice note | Ditolak dengan menyebut jenis inputnya dan menawarkan upgrade | Media tidak diunduh dari Telegram, tidak ada panggilan STT/vision, tidak ada object storage |
+| FIL-26 | P0 | Akun Gratis kirim teks panjang dengan satu foto | Teks tetap diproses, foto saja yang ditolak | Tidak ada isi teks yang hilang |
+| FIL-27 | P1 | Akun Gratis kirim foto tiga kali dalam sehari | Penolakan dijelaskan sekali, dua berikutnya ditolak tanpa mengulang tawaran upgrade | Tidak spam ajakan upgrade |
+| FIL-28 | P0 | Akun Max turun ke Pro dengan pemakaian 30 GB | Unduhan file lama tetap jalan, unggahan baru ditolak dengan daftar file terbesar | Tidak ada file yang dihapus |
 | FIL-25 | P0 | Storage Pro hampir penuh lalu upload melebihi batas | Menjelaskan storage penuh sebelum menagih; isi boleh diproses sesuai aturan | Tidak melewati kuota byte |
 | FIL-26 | P0 | Buka halaman File | Terurut terbaru, status sukses/gagal jelas | Tidak menampilkan file akun E |
 | FIL-27 | P1 | Filter jenis dan urut ukuran | Hasil dan total konsisten | Filter tidak bocor antarjenis |
@@ -369,8 +377,13 @@ Gunakan gateway pembayaran sandbox.
 | BIL-05 | P0 | Callback signature salah | Ditolak | Paket tidak berubah |
 | BIL-06 | P1 | QRIS kedaluwarsa | Status jelas dan bisa membuat checkout baru | Payment lama tidak diaktifkan |
 | BIL-07 | P0 | Trial habis tetapi masih dalam grace 3 hari | Hak Pro sesuai rancangan tetap ada | Tanggal grace ditampilkan konsisten |
-| BIL-08 | P0 | Lewat grace | Turun ke Gratis; data tidak dihapus | Batas reminder/capture kembali aktif |
-| BIL-09 | P0 | Capture Gratis ke-21 dalam bulan | Ditolak dengan ajakan upgrade | Counter tidak bertambah pada kegagalan |
+| BIL-08 | P0 | Lewat grace | Turun ke Gratis; data tidak dihapus | Batas harian reminder/tugas kembali aktif, WhatsApp dinonaktifkan |
+| BIL-09 | P0 | Giliran AI Gratis ke-61 dalam bulan | Pesan tetap disimpan sebagai catatan bila kuota catatan ada, batas dijelaskan | Counter tidak bertambah pada kegagalan |
+| BIL-14 | P0 | Akun Gratis membuat acara ke-4 pada 28 September, lalu satu lagi pada 1 Oktober | Yang keempat ditolak, yang 1 Oktober berhasil | Kuota acara pulih di awal bulan kalender, bukan 30 hari berjalan |
+| BIL-15 | P0 | Akun Pro membuat tugas ke-16 dalam sehari | Ditolak dengan batas 15/hari dan tawaran Max | Tidak membuat row ke-16 |
+| BIL-16 | P0 | Akun Pro naik ke Max di tengah periode | Sisa periode jadi potongan, hanya selisihnya ditagih, tanggal berakhir diganti | Tidak ada dua langganan aktif bersamaan |
+| BIL-17 | P0 | Akun Pro menambahkan bot ke grup | Bot menjelaskan grup hanya di Max lalu keluar | Akun Max melakukan hal sama tetap dilayani |
+| BIL-18 | P1 | Akun Max melewati fair-use 700 giliran | Diberi tahu sekali, layanan lanjut dengan kebijakan hemat | Tidak spam pemberitahuan |
 | BIL-10 | P1 | Turn AI gagal setelah reservasi usage | Kuota dikembalikan | Pengguna tidak membayar kegagalan sistem |
 | BIL-11 | P1 | Pengguna Pro melewati fair-use | Diberi tahu sekali dan layanan memakai kebijakan hemat | Tidak spam pemberitahuan setiap turn |
 | BIL-12 | P0 | Buka halaman Langganan | Paket, expiry, dan penggunaan sesuai server | Tidak mengandalkan hitungan klien |

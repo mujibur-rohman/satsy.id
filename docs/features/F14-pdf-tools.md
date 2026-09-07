@@ -1,6 +1,10 @@
 # F14 — PDF Tools lewat Chat
 
-Fase 2–3 · Versi 0.1 · 2026-09-07 · Status: spesifikasi usulan, belum diimplementasikan
+Fase 2–3 · Versi 0.2 · 2026-09-07 · Status: spesifikasi usulan, belum diimplementasikan
+
+> **Ketersediaan paket: eksklusif Max**, ditandai "segera" di halaman harga sampai diimplementasikan ([F11](F11-langganan-dan-pembayaran.md#2-paket)). Alasannya dua. Pertama, seluruh fitur di dokumen ini berangkat dari file yang tersimpan, dan paket Gratis tidak menyimpan file sama sekali. Kedua, OCR dan konversi adalah operasi berat yang biayanya tidak bergantung pada giliran AI, sehingga tidak tertangkap oleh batas wajar pakai mana pun — menaruhnya di tingkat tertinggi menjaga biaya itu di tempat yang harganya menanggungnya.
+>
+> Menandainya "segera" adalah janji, dan janji di halaman harga harus ditepati atau dihapus. Kalau fitur ini tidak masuk fase 3, barisnya dicabut dari tabel paket — bukan dibiarkan menua di sana.
 
 ## 1. Tujuan
 

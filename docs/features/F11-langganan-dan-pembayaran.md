@@ -1,6 +1,6 @@
 # F11 — Langganan & Pembayaran
 
-Fase 1 · Versi 0.1 · 2026-09-04
+Fase 1 · Versi 0.2 · 2026-09-07
 
 ## 1. Masalah
 
@@ -10,18 +10,56 @@ Pada saat yang sama, pembayaran adalah tempat friksi paling mahal: setiap langka
 
 ## 2. Paket
 
-| Paket | Harga | Isi |
-|-------|-------|-----|
-| **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, memori 30 hari, tanpa lampiran |
-| **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro Bulanan, tanpa pembayaran di muka. Sekali per akun Google. Batas 150 giliran AI. |
-| **Pro Bulanan** | Rp29.000 | Telegram + WhatsApp, capture wajar tanpa batas, pengingat tanpa batas, voice note 1 jam/bulan, memori permanen, lampiran 15 GB |
-| **Pro Tahunan** | Rp249.000 | Sama, hemat 28% |
-| **Bareng** | Rp79.000/bln | Isi Pro untuk 3 pengguna + satsy di maks 3 grup Telegram, kuota grup 150 giliran/bulan. Pemilik yang membayar dan mengundang; tiap anggota tetap masuk lewat akun Google sendiri. Lihat [F13](F13-grup-dan-paket-bareng.md) |
-| **Promo peluncuran** | Rp149.000/tahun | 500 pengguna pertama, harga terkunci selamanya |
+Tiga tingkat, satu trial. Yang terlihat pengguna ada di tabel; yang menjaga biaya ada di bawahnya.
 
-Batas wajar pakai Pro: **400 giliran AI/bulan** (~13/hari). Di atas itu satsy tetap melayani dengan model yang lebih murah, dan pengguna diberi tahu.
+| | **Gratis** | **Pro** | **Max** |
+|---|---|---|---|
+| Harga | Rp0 | **Rp29.000/bln** · Rp249.000/thn | **Rp49.000/bln** · Rp419.000/thn |
+| Kanal | Telegram | Telegram + WhatsApp | Telegram + WhatsApp |
+| Pengingat | 3/hari | tanpa batas | tanpa batas |
+| Tugas | 3/hari | 15/hari | tanpa batas |
+| Acara | 3 per bulan kalender | 10 per bulan kalender | tanpa batas |
+| Sinkron Google Calendar | — | ✓ | ✓ |
+| Catatan & memori | 5, permanen | 50, permanen | tanpa batas, permanen |
+| Kontak | 3 | tanpa batas | tanpa batas |
+| File | — tidak bisa mengirim maupun mengakses | 15 GB | 35 GB |
+| Voice note | — | ✓ | ✓ |
+| satsy di grup WhatsApp/Telegram | — | — | ✓ |
+| PDF tools | — | — | segera ([F14](F14-pdf-tools.md)) |
 
-Angka ini berada dekat titik impas konservatif ~394 giliran ([05](../05-unit-economics.md#titik-impas)). Setelah giliran ke-400, satsy berpindah ke model yang lebih hemat dan tetap melayani pengguna.
+| Paket khusus | Harga | Isi |
+|--------------|-------|-----|
+| **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro, tanpa pembayaran di muka. Sekali per akun Google. Batas 150 giliran AI. |
+| **Promo peluncuran** | Rp149.000/tahun | Pro tahunan untuk 500 pengguna pertama, harga terkunci selamanya |
+
+Paket **Bareng** (Rp79.000/bln untuk 3 pengguna) **ditunda ke fase berikutnya**. Kemampuan grup yang dulu jadi alasan utamanya sekarang ada di Max, dan menjual dua paket yang sama-sama menjanjikan "satsy di grup" hanya membingungkan orang di halaman harga. Analisis dan rancangannya tetap disimpan di [F13](F13-grup-dan-paket-bareng.md) untuk dipakai lagi kalau permintaan multi-pengguna benar-benar muncul.
+
+### Kenapa batasnya seperti ini
+
+**Gratis dibatasi per hari, bukan per bulan.** Kuota bulanan habis di tanggal 9 dan menyisakan tiga minggu tanpa produk — cara tercepat kehilangan pengguna yang belum sempat terbiasa. Batas harian membuat satsy tetap ada setiap hari, hanya dalam ukuran kecil. Kebiasaan harian adalah satu-satunya hal yang membuat orang bertahan cukup lama untuk membayar.
+
+**Memori gratis permanen, tapi hanya 5.** Ini kebalikan dari rancangan sebelumnya, yang memberi memori tanpa batas selama 30 hari. Menghapus catatan orang setelah sebulan adalah pengkhianatan kecil yang mahal: produk yang dijual sebagai "ingatan kedua" tidak boleh lupa. Membatasi jumlahnya jujur dan bisa dipahami — "kamu punya 5 slot" adalah kalimat yang masuk akal, "catatanmu hilang bulan depan" tidak.
+
+**File dimatikan total di Gratis, bukan dikecilkan.** Kuota kecil berarti tetap membayar penyimpanan, ekstraksi, dan embedding untuk pengguna yang tidak membayar apa pun — dan itu komponen biaya yang tidak ikut turun dengan skala. Pengguna gratis yang mengirim lampiran diberi tahu, bukan dibiarkan gagal diam-diam.
+
+**Pro membatasi tugas dan acara, Max tidak.** Pembeda Pro–Max harus terasa oleh orang yang benar-benar memerlukannya, bukan sekadar angka di halaman harga. Yang membentur 15 tugas/hari atau 10 acara/bulan adalah pengguna yang memang memakai satsy sebagai sistem utamanya — persis orang yang selisih Rp20.000-nya paling kecil artinya.
+
+**Grup hanya di Max.** Grup adalah tempat biaya AI paling sulit diramalkan: satu percakapan ramai bisa memakai giliran sebanyak seorang pengguna berat, dan yang memakainya belum tentu membayar. Menaruhnya di tingkat tertinggi menjaga kejutan biaya tetap di tempat yang harganya menanggungnya. Batas dan degradasi kuota grup mengikuti [F13 §4.5](F13-grup-dan-paket-bareng.md#45-kuota-dan-degradasi).
+
+### Batas wajar pakai
+
+Batas di tabel membatasi apa yang dibuat, bukan berapa kali satsy berpikir — dan yang berbiaya adalah yang kedua. Setiap paket karena itu punya anggaran giliran AI:
+
+| Paket | Giliran AI/bulan | Setara | Setelah batas |
+|-------|------------------|--------|---------------|
+| Gratis | 60 | ~2/hari | Routing hemat wajib sejak giliran pertama; di atas 60 satsy tetap menyimpan pesannya sebagai catatan dan menjelaskan batasnya |
+| Trial | 150 | ~21/hari selama 7 hari | Trial berhenti, ditawari berlangganan |
+| Pro | 400 | ~13/hari | Tetap dilayani dengan model yang lebih hemat, diberi tahu sekali |
+| Max | 700 | ~23/hari | Sama seperti Pro |
+
+Angka Pro dan Max berada tepat di bawah titik impas masing-masing — ~402 dan ~715 giliran ([05](../05-unit-economics.md#titik-impas)). Ini bukan kebetulan: batas wajar pakai adalah tempat harga bertemu biaya, dan menaruhnya di atas titik impas berarti menjual kerugian.
+
+Anggaran 60 giliran untuk paket gratis lebih ketat daripada batas hariannya menyiratkan. Pengguna yang benar-benar memakai 3 pengingat + 3 tugas setiap hari akan membentur anggaran bulanan di sekitar hari ke-10. Itu disengaja, dan alasannya aritmetika: setiap pengguna gratis berbiaya nyata, dan pada konversi 8% setiap pembayar menanggung 12,5 di antaranya ([05 §6](../05-unit-economics.md#6-biaya-pengguna-gratis)). Batas harian menjaga kebiasaan; anggaran bulanan menjaga bisnisnya tetap hidup. Keduanya harus dinyatakan di muka, bukan ditemukan pengguna saat mentok.
 
 ### Trial 7 hari
 
@@ -41,7 +79,7 @@ Penjagaan terhadap penyalahgunaan, karena tidak ada gesekan pembayaran di depan:
 
 WhatsApp aktif selama trial. Menahannya menghapus alasan utama orang mencoba Pro.
 
-Batasan paket gratis bukan angka arbitrer. Setiap pengguna gratis berbiaya ~Rp2.770/bulan, dan pada konversi 8% setiap pembayar "membawa" 12,5 pengguna gratis. Batas yang longgar mengubah paket gratis dari alat akuisisi menjadi lubang biaya.
+Batasan paket gratis bukan angka arbitrer. Pada anggaran 60 giliran dengan routing hemat, setiap pengguna gratis berbiaya ~Rp2.600/bulan, dan pada konversi 8% setiap pembayar "membawa" 12,5 pengguna gratis ([05 §6](../05-unit-economics.md#6-biaya-pengguna-gratis)). Batas yang longgar mengubah paket gratis dari alat akuisisi menjadi lubang biaya.
 
 ## 3. Alur pembayaran
 
@@ -50,13 +88,24 @@ Seluruh alur dimulai dan berakhir di chat. Dashboard adalah alternatif, bukan ke
 ```
 Pengguna: upgrade
 
-satsy: Pro Rp29.000/bulan. Yang kamu dapat:
+satsy: Dua pilihan.
+
+       Pro — Rp29.000/bulan
        • WhatsApp, bukan cuma Telegram
-       • Capture dan pengingat tanpa batas
-       • Memori permanen — sekarang kamu kehilangan catatan setelah 30 hari
+       • Pengingat tanpa batas, 15 tugas/hari
+       • 50 catatan — sekarang kamu cuma punya 5
+       • Voice note, file 15 GB, sinkron Google Calendar
 
-       Atau Rp249.000/tahun (hemat 28%).
+       Max — Rp49.000/bulan
+       • Semuanya tanpa batas
+       • File 35 GB
+       • satsy bisa dimasukkan ke grup WhatsApp/Telegram
 
+       [ Pro ]  [ Max ]
+
+[Pengguna memilih Pro]
+
+satsy: Bulanan Rp29.000, atau Rp249.000/tahun (hemat 28%).
        [ Bulanan ]  [ Tahunan ]
 
 [Pengguna memilih Bulanan]
@@ -75,8 +124,10 @@ satsy: Beres. Pro kamu aktif sampai 4 Oktober.
 ```
 
 Poin desain:
-- **QRIS sebagai default.** Kanal QRIS Tripay mengenakan Rp750 + 0,7% (sekitar Rp953 dari Rp29.000), tetap lebih masuk akal untuk paket bulanan daripada Virtual Account dengan biaya tetap sekitar Rp4.250.
-- **Manfaat dinyatakan dengan kerugian konkret pengguna saat ini** ("sekarang kamu kehilangan catatan setelah 30 hari"), bukan daftar fitur generik.
+- **QRIS sebagai default.** Kanal QRIS Tripay mengenakan Rp750 + 0,7% — sekitar Rp953 dari Rp29.000 dan Rp1.093 dari Rp49.000. Tetap lebih masuk akal untuk paket bulanan daripada Virtual Account dengan biaya tetap sekitar Rp4.250.
+- **Dua pilihan, bukan tiga.** Paket gratis tidak ikut ditampilkan di layar upgrade — pengguna sudah memakainya. Menampilkannya hanya menambah kolom yang harus dibaca sebelum memutuskan.
+- **Manfaat dinyatakan dengan batas yang sedang pengguna rasakan** ("sekarang kamu cuma punya 5"), bukan daftar fitur generik. Angkanya diambil dari kuota pengguna itu sendiri, bukan ditulis tetap.
+- **Max dinyatakan lewat satu hal yang Pro tidak punya**, bukan lewat pengulangan seluruh daftar Pro. Yang membedakan Max adalah hilangnya semua batas dan akses grup; sisanya sama.
 - **Aktivasi langsung mengalir ke langkah berikutnya** — penautan WhatsApp adalah momen nilai berikutnya, bukan ucapan terima kasih.
 
 ## 4. Perpanjangan dan kegagalan
@@ -91,10 +142,13 @@ Alur ini berlaku sama untuk akhir trial dan akhir periode berlangganan — kedua
 | H-0 | Pengingat kedua |
 | H+1 sampai H+3 | Masa tenggang. Layanan penuh tetap jalan. |
 | H+4 | Turun ke paket gratis. Data tidak dihapus. |
-| H+4 sampai H+34 | Data Pro dipertahankan penuh; upgrade mengembalikannya seketika |
-| H+35 | Memori di atas batas gratis mulai kedaluwarsa, dengan pemberitahuan sebelumnya |
+| H+4 dan seterusnya | Seluruh data dipertahankan penuh; upgrade mengembalikan aksesnya seketika |
 
 **Data tidak pernah dihapus karena tidak membayar.** Pengguna yang berhenti sebulan lalu kembali harus menemukan semuanya utuh. Menghapus data pengguna yang berhenti membayar adalah cara memastikan mereka tidak pernah kembali.
+
+Karena itu penurunan paket bekerja sebagai **kelebihan yang jadi baca-saja, bukan yang dihapus.** Pengguna Pro dengan 40 catatan yang turun ke Gratis tetap punya 40 catatan, semuanya tetap bisa dicari dan dibaca; yang berhenti adalah pembuatan catatan baru sampai jumlahnya kembali di bawah 5. Hal yang sama berlaku untuk kontak dan file: file lama tetap bisa diunduh selama masih dalam kuota penyimpanan, kontak lama tetap terpakai untuk pengingat yang sudah ada.
+
+Satu pengecualian yang harus dinyatakan jujur: **WhatsApp mati saat turun ke Gratis.** Ini bukan pilihan produk melainkan biaya nyata — nomor pool dan lisensi WAHA dibayar per pengguna aktif ([05 §4](../05-unit-economics.md#4-biaya-lain-per-pengguna-pro-per-bulan)). Pengguna WhatsApp-saja diperingatkan sejak H-3, dengan tawaran menautkan Telegram supaya akunnya tidak kehilangan seluruh kanal sekaligus ([F01](F01-onboarding-dan-kanal.md#8-edge-case)).
 
 ## 5. Kriteria penerimaan
 
@@ -147,10 +201,10 @@ Skenario: Masa tenggang menjaga layanan
   Dan satsy mengingatkan sekali, tidak setiap pesan
 
 Skenario: Penurunan paket tidak menghapus data
-  Diberikan pengguna Pro dengan 500 memori turun ke paket gratis
+  Diberikan pengguna Pro dengan 40 catatan turun ke paket gratis
   Ketika penurunan diterapkan
-  Maka seluruh memori tetap ada dan bisa dicari
-  Dan hanya pembuatan baru yang dibatasi kuota
+  Maka keempat puluh catatan tetap ada dan bisa dicari
+  Dan hanya pembuatan baru yang ditolak sampai jumlahnya di bawah 5
 
 Skenario: Batas wajar pakai diberitahukan, bukan diblokir diam-diam
   Diberikan pengguna Pro mencapai 400 giliran AI bulan ini
@@ -159,11 +213,36 @@ Skenario: Batas wajar pakai diberitahukan, bukan diblokir diam-diam
   Dan memberi tahu sekali bahwa dia sedang di atas batas wajar
   Dan tidak mengulang pemberitahuan itu di setiap pesan
 
-Skenario: Kuota paket gratis habis
-  Diberikan pengguna gratis sudah memakai 20 capture bulan ini
-  Ketika dia mengirim capture ke-21
+Skenario: Batas harian paket gratis tercapai
+  Diberikan pengguna gratis sudah membuat 3 pengingat hari ini
+  Ketika dia meminta pengingat keempat
+  Maka satsy menolak membuatnya dan menjelaskan batas harian
+  Dan menyebut kapan kuotanya pulih
+  Dan menawarkan upgrade tanpa mengulang tawaran itu di setiap penolakan
+
+Skenario: Anggaran giliran AI paket gratis habis
+  Diberikan pengguna gratis sudah memakai 60 giliran AI bulan ini
+  Ketika dia mengirim pesan berikutnya
   Maka pesannya tetap disimpan sebagai catatan
   Dan satsy menjelaskan batasnya dan menawarkan upgrade
+
+Skenario: Batas acara dihitung per bulan kalender, bukan per 30 hari
+  Diberikan pengguna gratis membuat 3 acara pada 28 September
+  Ketika dia membuat acara pada 1 Oktober
+  Maka acara itu berhasil dibuat
+  Karena kuota acara pulih di awal bulan kalender
+
+Skenario: Pengguna gratis mengirim file
+  Diberikan pengguna paket gratis mengirim PDF
+  Ketika lampiran itu diterima
+  Maka satsy tidak menyimpannya dan menjelaskan bahwa file hanya ada di Pro dan Max
+  Dan tidak ada objek yang ditulis ke penyimpanan
+
+Skenario: Max bisa dimasukkan ke grup, Pro tidak
+  Diberikan pengguna paket Pro menambahkan satsy ke grup WhatsApp
+  Ketika satsy bergabung
+  Maka satsy menjelaskan bahwa grup hanya ada di Max lalu keluar
+  Dan pengguna paket Max yang melakukan hal sama tetap dilayani
 ```
 
 ## 6. Data
@@ -178,6 +257,15 @@ Kuota diperiksa dari `usage_counters`, bukan dihitung ulang dari `messages` seti
 
 Penambah counter dijalankan dalam transaksi yang sama dengan pencatatan pesan, supaya tidak bisa terjadi pemakaian yang tidak terhitung.
 
+Ada dua bentuk kuota, dan keduanya butuh perlakuan berbeda:
+
+| Bentuk | Contoh | Cara diperiksa |
+|--------|--------|----------------|
+| **Laju** — pulih dengan sendirinya | Pengingat/hari, tugas/hari, acara/bulan kalender, giliran AI/bulan | Counter berperiode di `usage_counters`. Periodenya harus disimpan eksplisit, karena periode harian mengikuti zona waktu pengguna sementara periode bulanan mengikuti bulan kalender di zona waktu itu juga |
+| **Stok** — jumlah yang ada sekarang | Catatan & memori, kontak, penyimpanan file | Hitungan langsung dari tabelnya dengan indeks parsial, bukan counter. Counter untuk stok akan meleset setiap kali ada penghapusan, dan pengguna yang menghapus catatan lalu tetap ditolak akan menganggapnya bug — dengan benar |
+
+Batas laju ditegakkan di service sebelum giliran AI dimulai, bukan di dalam tool. Menegakkannya di dalam tool berarti sudah membayar giliran AI untuk permintaan yang akan ditolak.
+
 ## 8. Edge case
 
 | Kasus | Penanganan |
@@ -188,6 +276,11 @@ Penambah counter dijalankan dalam transaksi yang sama dengan pencatatan pesan, s
 | Langganan aktif tapi akun dihapus | Batalkan langganan berulang, catat, proses refund pro rata secara manual |
 | Pembayaran berhasil saat pengguna sudah Pro | Perpanjang periode, jangan buat langganan kedua |
 | Perubahan harga daftar | Hanya berlaku untuk langganan baru |
+| Pengguna Pro naik ke Max di tengah periode | Hitung sisa nilai periode berjalan sebagai potongan, tagih selisihnya, ganti tanggal berakhir. Jangan jalankan dua langganan bersamaan |
+| Pengguna Max turun ke Pro | Berlaku di akhir periode berjalan, bukan seketika. Tidak ada refund pro rata di fase 1; nyatakan ini sebelum pembayaran, bukan sesudah |
+| Pengguna Max turun ke Pro dengan file 30 GB | File tetap ada dan bisa diunduh; unggahan baru ditolak sampai di bawah 15 GB. Beri tahu di muka, dengan daftar file terbesar |
+| Pengguna Max keluar dari Max sementara satsy masih di beberapa grup | satsy pamit dari grup dengan penjelasan, item grup tetap ada di akun pemilik |
+| Zona waktu pengguna berubah di tengah hari | Kuota harian mengikuti zona waktu baru mulai periode berikutnya; jangan mengembalikan atau menghanguskan kuota hari berjalan |
 
 ## 9. Metrik
 
@@ -198,6 +291,8 @@ Penambah counter dijalankan dalam transaksi yang sama dengan pencatatan pesan, s
 | Perpanjangan bulan pertama | ≥ 80% |
 | Churn bulanan | ≤ 8% |
 | Rasio pilihan tahunan | ≥ 30% — memperbaiki arus kas dan menekan churn |
+| Rasio Max dari seluruh pelanggan | ≥ 15% — di bawah itu, selisih Rp20.000 tidak membeli apa pun yang cukup diinginkan |
+| Upgrade Pro → Max dalam 90 hari pertama | ≥ 10% — menguji apakah batas Pro terasa mengikat pada orang yang tepat |
 
 ## 10. Ketergantungan
 

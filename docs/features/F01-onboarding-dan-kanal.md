@@ -1,6 +1,6 @@
 # F01 — Onboarding & Penautan Kanal
 
-Fase 1 · Versi 0.2 · 2026-09-04
+Fase 1 · Versi 0.3 · 2026-09-07
 
 ## 1. Masalah
 
@@ -76,22 +76,26 @@ Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](
 ### 4.3 Pemilihan paket
 
 ```
-┌─────────────────────────┐   ┌─────────────────────────┐
-│ Gratis                  │   │ Pro — coba 7 hari       │
-│ Rp0                     │   │ gratis, lalu Rp29.000   │
-│                         │   │                         │
-│ • Telegram saja         │   │ • Telegram + WhatsApp   │
-│ • 20 capture/bulan      │   │ • Capture tanpa batas   │
-│ • 10 pengingat aktif    │   │ • Pengingat tanpa batas │
-│                         │   │ • Voice note 1 jam/bln  │
-│ • Memori 30 hari        │   │ • Memori permanen       │
-│ • Tanpa lampiran        │   │ • Lampiran 15 GB        │
-│                         │   │                         │
-│ [ Mulai gratis ]        │   │ [ Coba 7 hari ]         │
-└─────────────────────────┘   └─────────────────────────┘
+┌───────────────────────┐  ┌───────────────────────┐  ┌───────────────────────┐
+│ Gratis                │  │ Pro — coba 7 hari     │  │ Max                   │
+│ Rp0                   │  │ gratis, lalu Rp29.000 │  │ Rp49.000/bulan        │
+│                       │  │                       │  │                       │
+│ • Telegram saja       │  │ • Telegram + WhatsApp │  │ • Semua isi Pro       │
+│ • 3 pengingat/hari    │  │ • Pengingat unlimited │  │ • Semuanya unlimited  │
+│ • 3 tugas/hari        │  │ • 15 tugas/hari       │  │ • File 35 GB          │
+│ • 3 acara/bulan       │  │ • 10 acara/bulan      │  │ • satsy bisa masuk    │
+│ • 5 catatan, permanen │  │ • 50 catatan          │  │   grup WA & Telegram  │
+│ • Tanpa file & voice  │  │ • Voice, file 15 GB   │  │ • PDF tools (segera)  │
+│                       │  │ • Sync Google Calendar│  │                       │
+│ [ Mulai gratis ]      │  │ [ Coba 7 hari ]       │  │ [ Pilih Max ]         │
+└───────────────────────┘  └───────────────────────┘  └───────────────────────┘
 
-        Nggak perlu masukin pembayaran sekarang.
+        Nggak perlu masukin pembayaran sekarang buat nyoba Pro.
 ```
+
+**Trial hanya ada di Pro, bukan Max.** Menawarkan trial di kolom termahal membuat orang memilihnya karena gratis, bukan karena butuh — lalu turun ke Gratis di hari ke-8 setelah terbiasa dengan batas yang tidak akan mereka bayar. Pro adalah paket yang trial-nya ingin dikonversi, jadi Pro yang di-trial-kan.
+
+**Max ditampilkan sejak onboarding meski hampir tidak akan dipilih di sini.** Fungsinya bukan menjual di hari pertama — orang yang belum pernah memakai produknya tidak tahu apakah dia butuh tanpa batas. Fungsinya adalah membuat Rp29.000 terbaca sebagai pilihan tengah, dan menanam bahwa ada tempat untuk pindah nanti. Konversi Max yang sebenarnya terjadi saat pengguna Pro membentur batasnya ([F11 §9](F11-langganan-dan-pembayaran.md#9-metrik)).
 
 **Trial tidak meminta pembayaran di muka.** Konsekuensinya harus dipahami: QRIS adalah *push payment* — pengguna yang menarik uangnya sendiri — sehingga tidak ada mekanisme menagih otomatis di hari ke-8. Trial ini karena itu **tidak** berubah jadi langganan dengan sendirinya. Di hari ke-7 pengguna diminta membayar manual; kalau tidak, akun turun ke Gratis tanpa kehilangan data.
 
@@ -109,7 +113,7 @@ Karena tidak ada pembayaran di depan, trial harus dijaga dari penyalahgunaan:
 
 Langkah terakhir onboarding. Pengguna memilih sendiri mau memakai satsy di mana — pilihan yang tersedia bergantung paket.
 
-**Trial dan Pro** — boleh salah satu, boleh dua-duanya:
+**Trial, Pro, dan Max** — boleh salah satu, boleh dua-duanya:
 
 ```
 Terakhir — mau pakai satsy di mana?
@@ -131,7 +135,7 @@ Terakhir — mau pakai satsy di mana?
 
 ┌────────────────────────────┐  ┌────────────────────────────┐
 │ [✓] Telegram               │  │ 🔒  WhatsApp               │
-│     Langsung nyambung      │  │     Cuma di Pro            │
+│     Langsung nyambung      │  │     Cuma di Pro & Max      │
 │                            │  │     [ Coba gratis 7 hari ] │
 └────────────────────────────┘  └────────────────────────────┘
 
@@ -183,7 +187,7 @@ Bot **tidak** membuat akun, tidak menyimpan pesan, dan tidak memproses apa pun d
 
 ### 4.8 Penautan WhatsApp
 
-WhatsApp tersedia untuk Pro dan selama trial. Bisa dimulai dari tiga tempat, semuanya bermuara ke alur yang sama:
+WhatsApp tersedia untuk Pro, Max, dan selama trial. Bisa dimulai dari tiga tempat, semuanya bermuara ke alur yang sama:
 
 - **Saat onboarding** — kalau dipilih di layar pemilihan kanal (§4.5)
 - **Dari web** — Pengaturan → Kanal → "Hubungkan WhatsApp"
@@ -322,7 +326,7 @@ Skenario: Paket gratis tidak bisa menautkan WhatsApp
   Maka permintaan ditolak dengan tawaran memulai trial
 
 Skenario: Penautan WhatsApp dimulai oleh pengguna
-  Diberikan pengguna Pro atau trial meminta penautan WhatsApp
+  Diberikan pengguna Pro, Max, atau trial meminta penautan WhatsApp
   Ketika satsy memberikan nomor dan kode tautan
   Maka satsy tidak mengirim pesan apa pun ke nomor pengguna sebelum pengguna mengirim lebih dulu
 
@@ -392,7 +396,7 @@ Keduanya nullable — survei bisa dilewati.
 | Akun Telegram sudah tertaut ke akun satsy lain | Tolak dengan penjelasan; jangan pindahkan diam-diam |
 | `/start` dikirim berulang oleh akun tak dikenal | Balas maksimum sekali per jam per akun Telegram; sisanya diabaikan tanpa balasan |
 | Trial habis saat WhatsApp sedang aktif | Kanal WhatsApp dinonaktifkan, pengguna diberi tahu lewat Telegram, data percakapan tetap utuh |
-| Pengguna paket gratis mengirim lampiran | Tolak dengan penjelasan dan tawaran trial |
+| Pengguna paket gratis mengirim lampiran atau voice note | Tolak sebelum media diunduh, sebut jenis inputnya, tawarkan trial. Sekali per jenis per hari, bukan setiap kali ([F02](F02-smart-capture.md#ketersediaan-per-paket)) |
 | Pengguna memilih WhatsApp saja lalu nomornya terblokir | Pemberitahuan lewat email terverifikasi dan status di dashboard, berisi nomor baru dan ajakan mengirim pesan duluan. Tidak pernah dengan menghubungi dari nomor pool lain. |
 | Pengguna trial memilih dua kanal tapi berhenti sebelum menautkan WhatsApp | Telegram sudah aktif, produk tetap jalan. Tawaran WhatsApp muncul lagi sekali setelah 3 hari. |
 | Trial habis untuk pengguna WhatsApp-saja | Turun ke gratis berarti kehilangan satu-satunya kanal. Peringatan H-3 di WhatsApp dan email, dengan tawaran menautkan Telegram supaya akun tetap terpakai. |
@@ -406,6 +410,7 @@ Keduanya nullable — survei bisa dilewati.
 | Akun dibuat → onboarding selesai | ≥ 80% |
 | Survei dijawab (tidak dilewati) | ≥ 60% |
 | Memilih trial dibanding gratis | ≥ 40% |
+| Memilih Max langsung di onboarding | tidak ditargetkan — Max ada di layar ini untuk menempatkan harga Pro, bukan untuk dijual di hari pertama |
 | Onboarding selesai → minimal satu kanal tertaut | ≥ 85% |
 | Pengguna trial menautkan dua kanal | ≥ 50% |
 | Waktu kanal pertama tertaut → capture pertama berhasil | p50 < 60 detik |

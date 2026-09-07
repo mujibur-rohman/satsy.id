@@ -113,17 +113,30 @@ Gerbang paling penting adalah **1c**. Kalau D7 retention di bawah 25%, yang gugu
 
 Ringkasannya di sini; perhitungan lengkap ada di [05-unit-economics.md](05-unit-economics.md).
 
-| Paket | Harga | Isi |
-|-------|-------|-----|
-| **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, memori 30 hari, tanpa lampiran |
-| **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro, tanpa pembayaran di muka. Sekali per akun Google, batas 150 giliran AI. Tidak berlanjut otomatis — QRIS tidak bisa menagih sendiri. |
-| **Pro** | **Rp29.000/bln** atau **Rp249.000/thn** | Telegram + WhatsApp. Capture wajar tanpa batas, pengingat tanpa batas, voice note 1 jam/bulan, memori permanen, lampiran 15 GB |
-| **Bareng** | **Rp79.000/bln** | Seluruh isi Pro untuk 3 pengguna + satsy di maksimum 3 grup Telegram. Rp26.333/orang. Dijual sebagai satu tagihan dan ruang bersama, bukan paket hemat — biaya AI melekat per kepala ([F13](features/F13-grup-dan-paket-bareng.md)) |
-| **Pro Tahunan promo peluncuran** | **Rp149.000/thn** untuk 500 pengguna pertama, harga dikunci selamanya | Alat akuisisi awal |
+| | **Gratis** | **Pro** | **Max** |
+|---|---|---|---|
+| Harga | Rp0 | **Rp29.000/bln** · Rp249.000/thn | **Rp49.000/bln** · Rp419.000/thn |
+| Kanal | Telegram | Telegram + WhatsApp | Telegram + WhatsApp |
+| Pengingat | 3/hari | tanpa batas | tanpa batas |
+| Tugas | 3/hari | 15/hari | tanpa batas |
+| Acara | 3/bulan kalender | 10/bulan kalender | tanpa batas |
+| Sinkron Google Calendar | — | ✓ | ✓ |
+| Catatan & memori | 5, permanen | 50, permanen | tanpa batas |
+| Kontak | 3 | tanpa batas | tanpa batas |
+| File | — | 15 GB | 35 GB |
+| Voice note | — | ✓ | ✓ |
+| satsy di grup | — | — | ✓ |
+| Giliran AI/bulan (batas wajar) | 60 | 400 | 700 |
+
+**Trial Pro** Rp0 selama 7 hari, sekali per akun Google, batas 150 giliran AI. Tidak berlanjut otomatis — QRIS tidak bisa menagih sendiri. **Promo peluncuran** Rp149.000/tahun untuk 500 pengguna pertama, harga dikunci selamanya. Rincian dan alasan tiap angka ada di [F11](features/F11-langganan-dan-pembayaran.md#2-paket).
+
+Paket **Bareng** (Rp79.000/bln untuk 3 pengguna) ditunda ke fase berikutnya; kemampuan grup yang jadi alasan utamanya sekarang ada di Max ([F13](features/F13-grup-dan-paket-bareng.md)).
 
 Alasan Rp29.000, bukan Rp19.000: Memoris memakai Rp19.000 sebagai promo peluncuran, bukan harga permanen. Bertarung di harga terhadap pesaing yang belum menemukan harganya sendiri adalah pertarungan yang tidak perlu. Rp29.000 masih di bawah ambang pertimbangan untuk persona sasaran, dan memberi ruang margin yang [05](05-unit-economics.md) tunjukkan memang dibutuhkan.
 
-Batas wajar pakai Pro: 400 giliran AI per bulan (~13/hari). Di atas itu satsy tetap melayani tapi memakai model yang lebih murah, dan pengguna diberi tahu. Routing hemat setelah ambang menjaga biaya ketika pemakaian melewati titik impas konservatif ~394 giliran ([05](05-unit-economics.md#titik-impas)).
+Alasan ada tingkat ketiga: batas Pro yang mengikat — 15 tugas/hari, 10 acara/bulan, 50 catatan — hanya terasa oleh pengguna yang sudah menjadikan satsy sistem utamanya. Untuk orang itu, Rp20.000 tambahan adalah harga menghilangkan seluruh sisa gesekan, dan mereka adalah pelanggan dengan churn paling rendah. Max menaikkan ARPU tanpa menyentuh harga masuk yang menentukan konversi.
+
+Batas wajar pakai bukan pagar pemasaran melainkan titik impas: 400 giliran/bulan untuk Pro dan 700 untuk Max berada tepat di bawah ~402 dan ~715 giliran tempat margin menyentuh nol ([05](05-unit-economics.md#titik-impas)). Di atas batas, satsy tetap melayani dengan model yang lebih hemat dan memberi tahu pengguna sekali.
 
 ## 10. Metrik keberhasilan
 

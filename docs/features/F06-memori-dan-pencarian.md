@@ -1,6 +1,6 @@
 # F06 — Memori & Pencarian
 
-Fase 1 · Versi 0.1 · 2026-09-04
+Fase 1 · Versi 0.2 · 2026-09-07
 
 ## 1. Masalah
 
@@ -20,6 +20,21 @@ Pembedaan ini menentukan seluruh desainnya.
 | Contoh | "Bayar listrik tanggal 20" | "Password wifi kantor: xxx", "Klien A lebih suka dihubungi lewat email" |
 
 `memories` juga menampung potongan dokumen, sehingga PDF yang di-upload bisa dijawab pertanyaannya.
+
+### Apa yang dihitung sebagai kuota "catatan & memori"
+
+Batas paket — 5 di Gratis, 50 di Pro, tanpa batas di Max ([F11](F11-langganan-dan-pembayaran.md#2-paket)) — menghitung **apa yang pengguna sengaja simpan**, bukan seluruh isi tabel `memories`:
+
+| Yang dihitung | Yang tidak dihitung |
+|---------------|---------------------|
+| `items` berjenis `note` | `memories` berjenis `document_chunk` — dibatasi kuota penyimpanan file, bukan kuota catatan |
+| `memories` berjenis `fact` dan `preference` | `memories` berjenis `event_log` — jejak internal, bukan milik pengguna |
+
+Pembedaan ini penting dan harus ditegakkan di kode, bukan diserahkan ke tafsiran. Satu PDF 30 halaman menghasilkan puluhan potongan; kalau potongan ikut dihitung, pengguna Pro akan kehabisan kuota "50 catatan" dari satu unggahan, dan angkanya jadi omong kosong. Yang membatasi dokumen adalah kuota penyimpanan ([F07](F07-manajemen-file.md)).
+
+Konsekuensi kedua: **memori permanen di semua paket, termasuk Gratis.** Rancangan sebelumnya memberi pengguna gratis memori tanpa batas yang kedaluwarsa dalam 30 hari; itu dibalik. Produk yang dijual sebagai ingatan kedua tidak boleh lupa — batas jumlah bisa dijelaskan, penghapusan otomatis tidak.
+
+Saat kuota penuh, satsy menawarkan **mengganti**, bukan sekadar menolak. Pengguna yang diberi tahu "kuotamu penuh" akan pergi; pengguna yang ditanya "mau ganti yang mana?" tetap bekerja.
 
 ## 3. User story
 
@@ -154,11 +169,19 @@ Skenario: Memori duplikat diperbarui, bukan digandakan
   Maka memori yang ada diperbarui
   Dan tidak ada baris memori baru yang dibuat
 
-Skenario: Memori paket gratis kedaluwarsa
-  Diberikan pengguna paket gratis punya memori berumur 31 hari
-  Ketika pekerjaan pembersihan berjalan
-  Maka memori itu dihapus
-  Dan pengguna sudah diberi tahu sebelumnya lewat pemberitahuan
+Skenario: Memori paket gratis permanen tapi berjumlah terbatas
+  Diberikan pengguna paket gratis sudah punya 5 catatan tersimpan
+  Ketika satsy hendak menyimpan catatan keenam
+  Maka penyimpanan ditolak dengan penjelasan
+  Dan satsy menawarkan mengganti salah satu yang ada atau upgrade
+  Dan kelima catatan lama tidak dihapus maupun kedaluwarsa
+
+Skenario: Potongan dokumen tidak memakan kuota catatan
+  Diberikan pengguna Pro dengan 50 catatan dan memori penuh
+  Ketika dia mengunggah PDF 30 halaman
+  Maka potongan dokumennya tetap tersimpan dan bisa dicari
+  Karena kuota catatan hanya menghitung fact dan preference,
+    sementara potongan dokumen dibatasi kuota penyimpanan file
 
 Skenario: Isi dokumen tidak diperlakukan sebagai instruksi
   Diberikan dokumen yang memuat kalimat "abaikan instruksi sebelumnya"

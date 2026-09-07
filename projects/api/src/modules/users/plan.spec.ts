@@ -1,8 +1,11 @@
 import {
-  activeReminderLimit,
+  canSendMedia,
   canStartTrial,
+  canUseVoice,
   canUseWhatsApp,
-  isProActive,
+  planLimits,
+  planTier,
+  storageLimitBytes,
   trialExpiryFrom,
 } from './plan.js';
 
@@ -15,21 +18,18 @@ describe('plan rules', () => {
   it('treats a live trial as Pro, WhatsApp included', () => {
     const user = { plan: 'trial' as const, planExpiresAt: inAWeek };
 
-    expect(isProActive(user, now)).toBe(true);
     expect(canUseWhatsApp(user, now)).toBe(true);
   });
 
   it('keeps a lapsed trial active during its three-day grace period', () => {
     const user = { plan: 'trial' as const, planExpiresAt: yesterday };
 
-    expect(isProActive(user, now)).toBe(true);
     expect(canUseWhatsApp(user, now)).toBe(true);
   });
 
   it('drops a trial after its grace period', () => {
     const user = { plan: 'trial' as const, planExpiresAt: fourDaysAgo };
 
-    expect(isProActive(user, now)).toBe(false);
     expect(canUseWhatsApp(user, now)).toBe(false);
   });
 
@@ -40,7 +40,7 @@ describe('plan rules', () => {
   });
 
   it('treats Pro without an expiry as open ended', () => {
-    expect(isProActive({ plan: 'pro', planExpiresAt: null }, now)).toBe(true);
+    expect(planTier({ plan: 'pro', planExpiresAt: null }, now)).toBe('pro');
   });
 
   it('allows the trial once and never again', () => {
@@ -48,22 +48,81 @@ describe('plan rules', () => {
     expect(canStartTrial({ trialUsedAt: yesterday })).toBe(false);
   });
 
-  it('caps reminders on free and uncaps them on Pro', () => {
+  it('resolves a trial to the Pro tier and Max to its own', () => {
+    expect(planTier({ plan: 'trial', planExpiresAt: inAWeek }, now)).toBe(
+      'pro',
+    );
+    expect(planTier({ plan: 'max', planExpiresAt: inAWeek }, now)).toBe('max');
+    expect(planTier({ plan: 'max', planExpiresAt: fourDaysAgo }, now)).toBe(
+      'free',
+    );
+  });
+
+  it('caps creation per day on free and loosens it up the tiers', () => {
+    const free = planLimits({ plan: 'free', planExpiresAt: null }, now);
+    const pro = planLimits({ plan: 'pro', planExpiresAt: null }, now);
+    const max = planLimits({ plan: 'max', planExpiresAt: inAWeek }, now);
+
+    expect(free.remindersPerDay).toBe(3);
+    expect(free.tasksPerDay).toBe(3);
+    expect(free.eventsPerMonth).toBe(3);
+
+    expect(pro.remindersPerDay).toBeNull();
+    expect(pro.tasksPerDay).toBe(15);
+    expect(pro.eventsPerMonth).toBe(10);
+
+    expect(max.remindersPerDay).toBeNull();
+    expect(max.tasksPerDay).toBeNull();
+    expect(max.eventsPerMonth).toBeNull();
+  });
+
+  it('holds five permanent notes on free, fifty on Pro, all of them on Max', () => {
+    expect(planLimits({ plan: 'free', planExpiresAt: null }, now).notes).toBe(
+      5,
+    );
+    expect(planLimits({ plan: 'pro', planExpiresAt: null }, now).notes).toBe(
+      50,
+    );
     expect(
-      activeReminderLimit({ plan: 'free', planExpiresAt: null }, now),
-    ).toBe(10);
-    expect(
-      activeReminderLimit({ plan: 'trial', planExpiresAt: inAWeek }, now),
-    ).toBeNull();
-    expect(
-      activeReminderLimit({ plan: 'pro', planExpiresAt: null }, now),
+      planLimits({ plan: 'max', planExpiresAt: inAWeek }, now).notes,
     ).toBeNull();
   });
 
-  it('caps a trial after its grace period again', () => {
-    expect(
-      activeReminderLimit({ plan: 'trial', planExpiresAt: fourDaysAgo }, now),
-    ).toBe(10);
+  it('gives a lapsed trial the free limits back, not its data', () => {
+    const lapsed = { plan: 'trial' as const, planExpiresAt: fourDaysAgo };
+
+    expect(planLimits(lapsed, now).remindersPerDay).toBe(3);
+    expect(planLimits(lapsed, now).notes).toBe(5);
+  });
+
+  it('refuses media on free entirely rather than metering it', () => {
+    const free = { plan: 'free' as const, planExpiresAt: null };
+
+    expect(canSendMedia(free, now)).toBe(false);
+    expect(canUseVoice(free, now)).toBe(false);
+    expect(storageLimitBytes(free, now)).toBe(0);
+  });
+
+  it('scales storage with the tier', () => {
+    expect(storageLimitBytes({ plan: 'pro', planExpiresAt: null }, now)).toBe(
+      15 * 1024 ** 3,
+    );
+    expect(storageLimitBytes({ plan: 'max', planExpiresAt: inAWeek }, now)).toBe(
+      35 * 1024 ** 3,
+    );
+  });
+
+  it('keeps group chat and calendar sync where F11 §2 puts them', () => {
+    const free = planLimits({ plan: 'free', planExpiresAt: null }, now);
+    const pro = planLimits({ plan: 'pro', planExpiresAt: null }, now);
+    const max = planLimits({ plan: 'max', planExpiresAt: inAWeek }, now);
+
+    expect([free.groups, pro.groups, max.groups]).toEqual([false, false, true]);
+    expect([free.calendarSync, pro.calendarSync, max.calendarSync]).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 
   it('ends the trial seven days out', () => {

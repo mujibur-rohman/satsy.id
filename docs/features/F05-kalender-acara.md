@@ -1,6 +1,6 @@
 # F05 — Kalender & Acara
 
-Fase 2 · Versi 0.1 · 2026-09-04
+Fase 2 · Versi 0.2 · 2026-09-07
 
 ## 1. Masalah
 
@@ -19,6 +19,20 @@ Ini alasan fitur ini ada di fase 2 dan bukan fase 3: jawaban tentang agenda hany
 **Termasuk:** pembuatan acara lewat chat, sinkronisasi dua arah dengan Google Calendar, deteksi bentrok, pengingat sebelum acara.
 
 **Tidak termasuk:** undangan ke peserta eksternal, pemesanan ruang, Outlook/Microsoft 365 (kecuali permintaan pengguna banyak), penjadwalan otomatis.
+
+### Ketersediaan per paket
+
+| Paket | Acara baru | Sinkron Google Calendar |
+|-------|-----------|-------------------------|
+| Gratis | 3 per bulan kalender | — |
+| Trial · Pro | 10 per bulan kalender | ✓ |
+| Max | tanpa batas | ✓ |
+
+Kuota dihitung per **bulan kalender di zona waktu pengguna**, bukan per 30 hari berjalan. Bedanya terasa: kuota yang pulih "tanggal 1" bisa dijelaskan dalam satu kalimat, kuota yang pulih 30 hari setelah acara pertama tidak bisa dijelaskan sama sekali.
+
+Yang dihitung adalah **acara yang dibuat pengguna**, bukan acara yang ditarik dari Google Calendar. Pengguna Pro dengan 200 acara Google tidak boleh dianggap melewati kuota 10 — ia tidak membuat 200 acara, ia menghubungkan kalendernya. Menghitungnya akan membuat sinkronisasi, yang justru fitur berbayar, langsung menghanguskan kuota berbayar.
+
+Sinkron Google Calendar dimatikan di paket gratis. Batas 3 acara/bulan membuat sinkronisasi hampir tidak berguna di sana, dan biaya polling serta webhook per akun tetap berjalan apakah akunnya membayar atau tidak.
 
 Memoris mengiklankan "online meeting tanpa batas dengan undangan otomatis". Fitur itu sengaja tidak ditiru — ia mengarah ke wilayah kolaborasi tim yang sudah dinyatakan di luar cakupan ([01](../01-spesifikasi-produk.md#7-cakupan-fitur)).
 
@@ -110,12 +124,14 @@ Skenario: Pencabutan izin ditangani
 | Token OAuth kedaluwarsa | Refresh otomatis; kalau gagal, minta hubungkan ulang sekali |
 | Zona waktu acara berbeda dari pengguna | Tampilkan dalam waktu pengguna, sebutkan zona aslinya kalau berbeda |
 | Ratusan acara per hari (kalender bersama) | Batasi tampilan agenda; jangan tarik kalender bersama secara default |
+| Pengguna gratis mencapai 3 acara di tanggal 4 | Tolak pembuatan keempat, sebutkan bahwa kuota pulih tanggal 1, tawarkan upgrade sekali — bukan di setiap penolakan berikutnya |
+| Pengguna Pro turun ke gratis dengan 40 acara mendatang | Seluruh acara tetap ada dan tetap mengirim pengingat; hanya pembuatan baru yang dibatasi. Sinkron Google dihentikan, dan acara yang sudah tertarik tidak dihapus |
 
 ## 8. Metrik
 
 | Metrik | Target |
 |--------|--------|
-| Pengguna Pro yang menghubungkan Google Calendar | ≥ 40% |
+| Pengguna Pro dan Max yang menghubungkan Google Calendar | ≥ 40% |
 | Kegagalan sinkronisasi | < 1% |
 | Keterlambatan sinkronisasi | p95 < 5 menit |
 | Kelengkapan agenda (acara yang seharusnya muncul dan muncul) | ≥ 98% |

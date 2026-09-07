@@ -107,7 +107,7 @@ export interface TaskBoardMove {
 }
 
 /** Sama persis dengan `USER_PLANS` di API — "plus" tidak pernah ada di sana. */
-export type UserPlan = "free" | "trial" | "pro"
+export type UserPlan = "free" | "trial" | "pro" | "max"
 
 export interface CurrentUser {
   id: string
@@ -316,24 +316,40 @@ export interface MemorySearch {
 /* ── Pemakaian dan langganan (F11) ─────────────────────────────────────── */
 
 export interface Usage {
-  /** Bulan berjalan, UTC, format YYYY-MM-01. */
+  /** Tingkat yang berlaku sekarang; trial ikut ke `pro`. */
+  tier: "free" | "pro" | "max"
+  /** Bulan berjalan di zona waktu pengguna, format YYYY-MM-01. */
   period: string
+  /** Hari berjalan di zona waktu pengguna, format YYYY-MM-DD. */
+  day: string
   aiTurns: number
   captures: number
   trialAiTurns: number
   sttSeconds: number
   fileReads: number
+  eventsCreated: number
+  remindersCreated: number
+  tasksCreated: number
   limits: {
     /** Null berarti tanpa batas. */
-    captures: number | null
     trialAiTurns: number
-    proAiTurns: number
+    aiTurns: number
+    remindersPerDay: number | null
+    tasksPerDay: number | null
+    eventsPerMonth: number | null
+    notes: number | null
+    contacts: number | null
+    storageBytes: number
     sttSeconds: number
     fileReads: number
   }
 }
 
-export type BillingPlan = "pro_monthly" | "pro_yearly"
+export type BillingPlan =
+  | "pro_monthly"
+  | "pro_yearly"
+  | "max_monthly"
+  | "max_yearly"
 export type SubscriptionStatus = "active" | "past_due" | "expired"
 
 export interface Subscription {

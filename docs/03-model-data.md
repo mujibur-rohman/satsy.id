@@ -21,7 +21,7 @@ CREATE TABLE users (
   display_name      TEXT,
   timezone          TEXT NOT NULL DEFAULT 'Asia/Jakarta',  -- IANA, dari browser saat daftar
   locale            TEXT NOT NULL DEFAULT 'id-ID',
-  plan              TEXT NOT NULL DEFAULT 'free',          -- free | trial | pro
+  plan              TEXT NOT NULL DEFAULT 'free',          -- free | trial | pro | max
   plan_expires_at   TIMESTAMPTZ,
   trial_used_at     TIMESTAMPTZ,                           -- null = belum pernah trial
   primary_channel   TEXT NOT NULL DEFAULT 'telegram',      -- telegram | whatsapp
@@ -192,7 +192,9 @@ CREATE TABLE memories (
   last_accessed_at  TIMESTAMPTZ,
   access_count      INTEGER NOT NULL DEFAULT 0,
 
-  expires_at        TIMESTAMPTZ,            -- diisi untuk paket gratis (30 hari)
+  expires_at        TIMESTAMPTZ,            -- tidak dipakai untuk kuota paket; memori
+                                            -- permanen di semua paket. Disisakan untuk
+                                            -- memori yang memang berumur (mis. event_log)
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at        TIMESTAMPTZ
 );
@@ -253,6 +255,7 @@ CREATE TABLE subscriptions (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id           UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   plan              TEXT NOT NULL,          -- pro_monthly | pro_yearly
+                                            -- | max_monthly | max_yearly
   status            TEXT NOT NULL,          -- active | past_due | expired
   price_idr         INTEGER NOT NULL,       -- harga terkunci saat berlangganan
   current_period_start TIMESTAMPTZ NOT NULL,
@@ -290,14 +293,27 @@ Menegakkan kuota paket dan batas wajar pakai tanpa menghitung ulang dari `messag
 ```sql
 CREATE TABLE usage_counters (
   user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  period            DATE NOT NULL,          -- awal bulan
-  ai_turns          INTEGER NOT NULL DEFAULT 0,
-  trial_ai_turns    INTEGER NOT NULL DEFAULT 0,
+  period_kind       TEXT NOT NULL,          -- day | month
+  period            DATE NOT NULL,          -- awal periode di zona waktu pengguna:
+                                            -- tanggal untuk day, tanggal 1 untuk month
+  ai_turns          INTEGER NOT NULL DEFAULT 0,   -- month
+  trial_ai_turns    INTEGER NOT NULL DEFAULT 0,   -- month
+  reminders_created INTEGER NOT NULL DEFAULT 0,   -- day
+  tasks_created     INTEGER NOT NULL DEFAULT 0,   -- day
+  events_created    INTEGER NOT NULL DEFAULT 0,   -- month, bulan kalender
   captures          INTEGER NOT NULL DEFAULT 0,
   stt_seconds       INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (user_id, period)
+  PRIMARY KEY (user_id, period_kind, period)
 );
 ```
+
+`period_kind` ada karena paketnya punya dua ritme: pengingat dan tugas dibatasi per hari, acara dan giliran AI per bulan ([F11](features/F11-langganan-dan-pembayaran.md#2-paket)). Menyimpannya di satu tabel dengan penanda periode lebih sederhana daripada dua tabel yang hampir identik, dan membuat penambahan kuota berperiode lain tidak menuntut migrasi tabel baru.
+
+Batas periode dihitung di **zona waktu pengguna** (`users.timezone`), bukan UTC. Pengguna di WIB yang kuotanya pulih pukul 07.00 pagi akan menganggapnya rusak, dan dia benar.
+
+**Yang tidak ditaruh di sini: kuota berbentuk stok** — jumlah catatan, kontak, dan pemakaian penyimpanan. Ketiganya dihitung langsung dari tabel asalnya, karena counter untuk stok akan meleset setiap kali ada penghapusan. Pengguna yang menghapus catatan lalu tetap ditolak akan melaporkannya sebagai bug, dengan benar.
+
+Tidak ada indeks baru yang diperlukan untuk itu: `idx_items_user_kind` dan `idx_memories_user` sama-sama sudah berbentuk `(user_id, kind) WHERE deleted_at IS NULL`, yang persis kueri hitungnya.
 
 ### wa_numbers
 
@@ -359,6 +375,6 @@ users ─┬─< channel_links >── wa_numbers
 ## Migrasi & retensi
 
 - Migrasi dijalankan dengan alat berversi (Drizzle, Prisma Migrate, atau SQL polos berurutan). Tidak ada perubahan skema manual di produksi.
-- Paket gratis: `memories.expires_at` diisi 30 hari sejak dibuat. Pekerjaan harian menghapusnya secara halus.
+- **Tidak ada memori yang kedaluwarsa karena paket.** Batas paket adalah jumlah, bukan umur ([F06](features/F06-memori-dan-pencarian.md#apa-yang-dihitung-sebagai-kuota-catatan--memori)) — pengguna gratis punya 5 catatan permanen, bukan catatan tanpa batas yang hilang dalam 30 hari. Tidak ada pekerjaan pembersihan berkala untuk memori pengguna.
 - `messages` dipangkas setelah 12 bulan kecuali yang jadi asal-usul item atau memori yang masih hidup.
 - Penghapusan akun mengeksekusi `ON DELETE CASCADE` penuh plus penghapusan objek S3, dicatat di `audit_log`.

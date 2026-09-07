@@ -25,7 +25,11 @@ export const INGEST_COPY = {
     'Kuota baca foto kamu bulan ini udah habis. Ketik aja dulu isinya — atau upgrade ke Pro.',
   imageUnavailable: 'Aku lagi belum bisa baca foto. Ketik aja dulu isinya ya.',
   storageFull:
-    'Penyimpanan filemu udah penuh. Aku masih bisa baca isinya, tapi filenya nggak kesimpen. Hapus beberapa file paling besar di dashboard dulu ya.',
+    'Penyimpanan filemu udah penuh. Hapus beberapa file paling besar di dashboard dulu, baru kirim lagi ya.',
+  voiceNeedsPro:
+    'Voice note ada di paket Pro dan Max. Ketik aja isinya, aku tetap catat kok.',
+  fileNeedsPro:
+    'Kirim file ada di paket Pro dan Max. Ketik aja poin pentingnya, atau upgrade biar aku bisa baca dan simpen filenya.',
 } as const;
 
 export type IngestCopy = { [Key in keyof typeof INGEST_COPY]: string };
@@ -53,7 +57,11 @@ export const INGEST_COPY_EN: IngestCopy = {
   imageUnavailable:
     "I can't read images right now. Please type its contents for now.",
   storageFull:
-    "Your file storage is full. I can still read this file, but I can't keep the original. Delete some of your largest files from the dashboard first.",
+    'Your file storage is full. Delete some of your largest files from the dashboard, then send this again.',
+  voiceNeedsPro:
+    'Voice notes are on Pro and Max. Type it out instead — I will still write it down.',
+  fileNeedsPro:
+    'Sending files is on Pro and Max. Type the key points, or upgrade so I can read and keep the file.',
 };
 
 export function ingestCopy(locale: string | undefined): IngestCopy {

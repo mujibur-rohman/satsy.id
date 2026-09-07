@@ -1,6 +1,6 @@
 # Unit Economics
 
-Versi 0.2 · 2026-09-04
+Versi 0.3 · 2026-09-07
 
 ## Asumsi
 
@@ -84,10 +84,10 @@ Angka-angka ini mengasumsikan caching prompt bekerja. Kalau caching rusak — da
 | Infrastruktur (VPS, Redis, Postgres) | Rp1.500 | ~$90/bulan dibagi 1.000 pengguna |
 | Lisensi WAHA Plus | Rp314 | $19/bulan untuk seluruh sistem, dibagi 1.000 pengguna. Turun terus seiring pertumbuhan karena harganya tetap, bukan per sesi. |
 | HP & SIM pool WhatsApp | Rp750 | ~50 pengguna per nomor, 2 nomor per HP. Hampir linear terhadap jumlah pengguna, jadi tidak membaik dengan skala. **Konservatif:** tanpa pesan proaktif, modelnya memberi ruang sampai ~69 pengguna per nomor, tapi rasio 50 sengaja dipertahankan sampai ada data pemblokiran nyata. Rincian di [F12](features/F12-ketahanan-kanal-whatsapp.md#13-fondasi-fisik-perangkat--sim) |
-| Payment gateway — QRIS Tripay | Rp953 | Rp750 + MDR 0,7% dari Rp29.000 |
+| Payment gateway — QRIS Tripay | Rp953 (Pro) · Rp1.093 (Max) | Rp750 + MDR 0,7% dari harga paket |
 | Payment gateway — Virtual Account Tripay | Rp4.250 | Biaya tetap per transaksi |
 
-**Virtual Account menghabiskan hampir 15% dari harga langganan bulanan.** Untuk paket Rp29.000, arahkan pembayaran ke QRIS. VA baru lebih masuk akal untuk paket tahunan Rp249.000.
+**Virtual Account menghabiskan hampir 15% dari harga langganan bulanan.** Untuk paket Rp29.000 dan Rp49.000, arahkan pembayaran ke QRIS. VA baru lebih masuk akal untuk paket tahunan Rp249.000 dan Rp419.000.
 
 ## 5. Laba rugi per pengguna Pro
 
@@ -121,6 +121,8 @@ Pada Rp59/giliran, itu berarti:
 
 **Setiap pengguna di atas ~402 giliran/bulan merugi dengan routing dasar.** Setelah batas wajar, routing harus berpindah ke model yang lebih hemat agar layanan tetap berjalan tanpa menambah kerugian.
 
+Inilah asal batas wajar pakai 400 giliran/bulan di [F11](features/F11-langganan-dan-pembayaran.md#batas-wajar-pakai) — bukan angka pemasaran, melainkan titik impas dikurangi margin keamanan tipis.
+
 ### Portofolio campuran
 
 Dengan komposisi 60% ringan / 30% sedang / 10% berat:
@@ -149,23 +151,57 @@ Portofolio campuran: biaya Rp32.981, **margin -14%**. Harga impas di margin 50% 
 
 Sedikit lebih baik daripada Opus 5 di rencana lama (-19%), tapi kesimpulannya sama: model kelas atas di semua giliran menuntut posisi produk yang berbeda.
 
+## 5b. Laba rugi per pengguna Max
+
+Skenario: **Rp49.000/bulan, routing 4o mini + Sol, pembayaran QRIS.** Biaya non-AI lebih tinggi daripada Pro karena Max menghapus batas yang selama ini menahannya — voice note, memori, dan penyimpanan.
+
+| Komponen | Pro | Max | Alasan selisih |
+|----------|-----|-----|----------------|
+| Speech-to-text | Rp1.500 | Rp2.000 | Voice tanpa batas pemakaian wajar; asumsi ~40 voice note/bulan |
+| Embedding | Rp100 | Rp250 | Catatan dan memori tanpa batas |
+| Penyimpanan S3 | Rp150 | Rp900 | Kuota 35 GB; asumsi terpakai rata-rata ~3 GB, bukan 35 |
+| Infrastruktur | Rp1.500 | Rp1.500 | Sama |
+| Lisensi WAHA Plus | Rp314 | Rp314 | Sama |
+| HP & SIM pool | Rp750 | Rp750 | Sama |
+| Payment gateway | Rp953 | Rp1.093 | MDR 0,7% dari harga yang lebih tinggi |
+| **Total non-AI** | **Rp5.267** | **Rp6.807** | |
+
+| | Sedang (240) | Berat (600) | Sangat berat (900) |
+|---|---|---|---|
+| Pendapatan | Rp49.000 | Rp49.000 | Rp49.000 |
+| AI percakapan | (14.251) | (35.628) | (53.442) |
+| Biaya non-AI | (6.807) | (6.807) | (6.807) |
+| **Total biaya** | **(21.058)** | **(42.435)** | **(60.249)** |
+| **Laba kotor** | **Rp27.942** | **Rp6.565** | **(Rp11.249)** |
+| **Margin** | **57%** | **13%** | **-23%** |
+
+Titik impas Max: anggaran AI-nya Rp49.000 − Rp6.807 = **Rp42.193**, yang pada Rp59/giliran berarti **~715 giliran/bulan**. Batas wajar pakai 700 di [F11](features/F11-langganan-dan-pembayaran.md#batas-wajar-pakai) diturunkan langsung dari angka itu.
+
+**Yang perlu diperhatikan: Max tidak otomatis lebih untung daripada Pro.** Ia lebih untung per pengguna hanya selama pemakaian tidak ikut naik sebanding harganya. Tambahan Rp20.000 membeli sekitar 313 giliran ekstra — dan orang yang membeli Max justru orang yang paling mungkin memakainya. Kalau pengguna Max rata-rata ternyata berada di intensitas berat, marginnya 13%, jauh di bawah Pro pada intensitas sedang. Ini asumsi paling rapuh di seluruh tingkat Max dan masuk ke daftar §9.
+
+Penyimpanan adalah risiko kedua yang bentuknya berbeda: 35 GB terpakai penuh berbiaya sekitar Rp10.500/bulan pada asumsi harga yang sama, yang sendirian memakan 21% dari harga paket. Rata-rata 3 GB adalah tebakan, dan tebakan ini harus diganti dengan pengukuran sebelum kuota 35 GB dijanjikan ke banyak orang.
+
 ## 6. Biaya pengguna gratis
 
-Paket gratis: Telegram saja, 20 capture/bulan (~40 giliran).
+Paket gratis: Telegram saja, batas harian 3 pengingat dan 3 tugas, dan **anggaran 60 giliran AI/bulan dengan routing hemat wajib** ([F11](features/F11-langganan-dan-pembayaran.md#2-paket)).
 
 | Komponen | Biaya |
 |----------|-------|
-| AI percakapan (40 × Rp59) | Rp2.375 |
+| AI percakapan (60 × Rp35, routing 4o mini + Terra) | Rp2.100 |
 | Infrastruktur | Rp500 |
-| **Total** | **Rp2.875/bulan** |
+| **Total** | **Rp2.600/bulan** |
 
-Pada konversi 8%, setiap pengguna berbayar "membawa" 12,5 pengguna gratis. Biaya akuisisi tidak langsung lewat paket gratis: **~Rp35.900 per pengguna berbayar** — sebelum biaya pemasaran apa pun.
+Pada konversi 8%, setiap pengguna berbayar "membawa" 12,5 pengguna gratis. Biaya akuisisi tidak langsung lewat paket gratis: **~Rp32.500 per pengguna berbayar** — sebelum biaya pemasaran apa pun.
 
-Angka ini penting. Paket gratis bukan gratis, dan kalau konversi turun ke 4%, biayanya berlipat jadi Rp71.900 per pembayar dan langsung menekan LTV/CAC ke bawah ambang sehat. Batas paket gratis harus ditegakkan ketat, dan konversi adalah metrik yang harus dipantau mingguan sejak beta.
+**Dua batas paket gratis mengerjakan pekerjaan yang berbeda, dan keduanya diperlukan.** Batas harian (3 pengingat, 3 tugas) menjaga kebiasaan: satsy tetap ada setiap hari, hanya kecil. Anggaran bulanan 60 giliran menjaga biaya: tanpanya, pengguna yang benar-benar memakai jatah hariannya setiap hari akan menghasilkan ~180 giliran/bulan, yaitu **Rp6.800/bulan** dan Rp85.000 per pembayar — di atas CAC maksimum Rp53.900 di §7. Paket gratis akan berubah dari alat akuisisi jadi kebocoran.
 
-Kalau giliran kompleks dipindah ke Terra, biaya pengguna gratis turun ke ~Rp2.000/bulan dan beban akuisisi tidak langsung turun ke ~Rp25.000 — perbaikan yang sama besarnya dengan efeknya pada margin.
+Konsekuensinya harus diakui apa adanya: pengguna gratis yang paling rajin akan membentur anggaran bulanan di sekitar hari ke-10. Itu pilihan sadar, dan yang menentukan apakah pilihan ini benar adalah konversi — kalau pengguna yang mentok di hari ke-10 berlangganan, batasnya bekerja; kalau mereka pergi, batasnya terlalu ketat dan angkanya harus dikaji ulang dengan data beta, bukan dengan intuisi.
+
+Kalau giliran kompleks tetap harus dilayani Sol, biaya pengguna gratis naik ke ~Rp4.040/bulan dan beban akuisisi tidak langsung ke ~Rp50.500 — hampir seluruh anggaran CAC. Karena itu **routing hemat untuk paket gratis bukan optimasi, melainkan syarat kelayakan.**
 
 ## 7. LTV dan CAC
+
+Angka di bawah memakai ARPU Pro murni. Dengan target 15% pelanggan Max ([F11 §9](features/F11-langganan-dan-pembayaran.md#9-metrik)), ARPU campuran naik ke **Rp32.000/bulan** dan LTV ikut naik sekitar 10% — perbaikan nyata, tapi tidak cukup besar untuk mengubah kesimpulan mana pun di bawah, jadi angka konservatif yang dipakai.
 
 | Metrik | Nilai |
 |--------|-------|
@@ -177,7 +213,7 @@ Kalau giliran kompleks dipindah ke Terra, biaya pengguna gratis turun ke ~Rp2.00
 | **LTV** | **~Rp161.700** |
 | **CAC maksimum (LTV/CAC = 3)** | **~Rp53.900** |
 
-Dikurangi biaya paket gratis Rp37.100, sisa anggaran untuk pemasaran berbayar hanya **~Rp16.800 per pengguna berbayar** — lebih sempit daripada Rp22.800 di rencana Claude. Ini menegaskan bahwa akuisisi harus bertumpu pada saluran organik dan referral, dan menaikkan taruhan pada uji Terra.
+Dikurangi biaya paket gratis Rp32.500, sisa anggaran untuk pemasaran berbayar hanya **~Rp21.400 per pengguna berbayar** — masih sempit, meski anggaran giliran paket gratis memperbaikinya dari Rp16.800 di versi sebelumnya. Ini menegaskan bahwa akuisisi harus bertumpu pada saluran organik dan referral, dan menaikkan taruhan pada uji Terra.
 
 **Sensitivitas terhadap churn** — ini variabel paling menentukan:
 
@@ -209,7 +245,7 @@ Perhatikan bahwa mengganti provider AI tidak menggeser kesimpulan ini sedikit pu
 1. **Jumlah token penalaran.** 60 (CRUD) dan 250 (kompleks) adalah tebakan, dan ditagih sebagai token output — di Sol itu $20/1M. Tebakan yang meleset 2× menggeser margin portofolio beberapa poin. Ini asumsi baru yang tidak ada di model Claude, dan yang paling rapuh.
 2. **Kualitas `gpt-5.6-terra` untuk giliran kompleks.** Menentukan apakah margin 45% atau 60%. Uji dengan paling bernilai.
 3. **Biaya STT.** Rp1.500 adalah estimasi kasar. Ukur dengan voice note bahasa Indonesia yang sebenarnya.
-3b. **Biaya baca foto.** Belum masuk hitungan sama sekali. Satu foto struk lewat `gpt-4o-mini` berbiaya token gambar plus token teks yang keluar; sampai diukur, batas 30 foto/bulan di paket gratis adalah tebakan pengaman, bukan angka yang dihitung dari margin.
+3b. **Biaya baca foto.** Belum masuk hitungan sama sekali. Satu foto struk lewat `gpt-4o-mini` berbiaya token gambar plus token teks yang keluar. Paket gratis tidak lagi menerima foto sama sekali ([F07](features/F07-manajemen-file.md#penyimpanan)), jadi risikonya berpindah seluruhnya ke Pro dan Max — di mana ia tidak dibatasi apa pun selain batas wajar pakai giliran AI. Ukur sebelum mengandalkan itu.
 4. **Rasio CRUD vs kompleks.** 85/15 adalah tebakan. Ukur dari lalu lintas beta. Sensitivitasnya naik dibanding rencana Claude karena jurang biaya antara model murah dan mahal jauh lebih lebar (Rp5 vs Rp365, rasio 73×).
 5. **Distribusi intensitas.** Komposisi 60/30/10 adalah tebakan. Bisa jadi ekornya jauh lebih berat.
 6. **Tingkat cache hit yang nyata.** Model biaya ini runtuh kalau caching tidak bekerja seperti dirancang. TTL 30 menit seharusnya membuat cache hit lebih tinggi daripada asumsi Claude 5 menit — kalau terbukti, ada ruang perbaikan yang belum dihitung di sini.
@@ -217,9 +253,14 @@ Perhatikan bahwa mengganti provider AI tidak menggeser kesimpulan ini sedikit pu
 8. **Harga Sol setelah 21 November 2026.** Promosi. Kalau naik, hitung ulang seluruh dokumen.
 9. **Churn.** Semua angka LTV bergantung pada ini, dan tidak ada yang tahu sebelum ada 3 bulan data.
 10. **Anggaran pesan per nomor WhatsApp.** Batas 500/hari dan 40/jam adalah angka konservatif dari laporan praktisi, bukan angka resmi.
-11. **Rata-rata pesan keluar per pengguna per hari.** 7,2 diturunkan dari komposisi 60/30/10 yang juga masih tebakan, ditambah asumsi **1 pengingat terkirim per pengguna per hari** — asumsi baru sejak pesan proaktif dihapus, dan belum diukur sama sekali.
+11. **Distribusi intensitas pengguna Max.** Seluruh tingkat Max bertumpu pada asumsi bahwa pembeli Max tidak otomatis jadi pengguna berat. Kalau salah, marginnya 13% dan bukan 57%. Ukur ini sebelum Max dipromosikan lebih agresif daripada Pro.
+12. **Rata-rata penyimpanan terpakai pengguna Max.** 3 GB dari kuota 35 GB adalah tebakan. Terpakai penuh, penyimpanan sendirian memakan 21% harga paket.
+13. **Apakah batas paket gratis menahan atau mengusir.** Anggaran 60 giliran membuat pengguna paling rajin mentok sekitar hari ke-10. Yang harus diukur bukan berapa orang mentok, melainkan berapa persen dari mereka yang berlangganan setelahnya.
+14. **Rata-rata pesan keluar per pengguna per hari.** 7,2 diturunkan dari komposisi 60/30/10 yang juga masih tebakan, ditambah asumsi **1 pengingat terkirim per pengguna per hari** — asumsi baru sejak pesan proaktif dihapus, dan belum diukur sama sekali.
 
-## 10. Paket bareng
+## 10. Paket bareng — ditunda
+
+> **Status: ditunda ke fase berikutnya.** Kemampuan grup yang jadi alasan utama paket ini sekarang ada di **Max** (Rp49.000/bulan, [F11](features/F11-langganan-dan-pembayaran.md#2-paket)). Analisis di bawah tidak dihapus karena tetap berlaku kalau permintaan multi-pengguna muncul — dan karena temuan intinya, bahwa biaya AI tidak punya skala ekonomi per kepala, berlaku untuk paket multi-pengguna apa pun yang dirancang nanti. Angka-angkanya belum diperbarui ke struktur harga baru dan **tidak boleh dipakai untuk keputusan** sampai direkonsiliasi (lihat §11.0).
 
 Paket **Bareng**: Rp79.000/bulan untuk 3 pengguna, plus satsy di maksimum 3 grup Telegram ([F13](features/F13-grup-dan-paket-bareng.md)).
 
