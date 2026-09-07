@@ -29,6 +29,11 @@ export const queryKeys = {
     list: () => [...queryKeys.channels.all, "list"] as const,
   },
 
+  preferences: {
+    all: ["preferences"] as const,
+    current: () => [...queryKeys.preferences.all, "current"] as const,
+  },
+
   attachments: {
     all: ["attachments"] as const,
     lists: () => [...queryKeys.attachments.all, "list"] as const,

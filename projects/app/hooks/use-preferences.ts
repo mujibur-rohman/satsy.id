@@ -1,0 +1,40 @@
+"use client"
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+
+import { messageForUser } from "@/lib/api/error"
+import { preferencesApi } from "@/lib/api/preferences"
+import type { CurrentUser } from "@/lib/api/types"
+import { queryKeys } from "@/lib/query/keys"
+import { preferencesQuery } from "@/lib/query/options"
+
+export function usePreferences() {
+  return useQuery(preferencesQuery())
+}
+
+export function useUpdatePreferences() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: preferencesApi.update,
+    onSuccess: (preferences) => {
+      queryClient.setQueryData(queryKeys.preferences.current(), preferences)
+      queryClient.setQueryData<CurrentUser | null>(
+        queryKeys.session.me(),
+        (user) =>
+          user
+            ? {
+                ...user,
+                timezone: preferences.timezone,
+                locale: preferences.locale,
+                primaryChannel: preferences.primaryChannel,
+              }
+            : user
+      )
+      queryClient.invalidateQueries({ queryKey: queryKeys.items.all })
+      toast.success("Pengaturan tersimpan")
+    },
+    onError: (error) => toast.error(messageForUser(error)),
+  })
+}

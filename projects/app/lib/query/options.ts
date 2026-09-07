@@ -7,6 +7,7 @@ import { channelsApi } from "@/lib/api/channels"
 import { itemsApi } from "@/lib/api/items"
 import { memoriesApi } from "@/lib/api/memories"
 import { onboardingApi } from "@/lib/api/onboarding"
+import { preferencesApi } from "@/lib/api/preferences"
 import type {
   AttachmentsQuery,
   ItemsQuery,
@@ -54,6 +55,12 @@ export const channelsQuery = () =>
   queryOptions({
     queryKey: queryKeys.channels.list(),
     queryFn: () => channelsApi.list(),
+  })
+
+export const preferencesQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.preferences.current(),
+    queryFn: () => preferencesApi.get(),
   })
 
 export const attachmentsQuery = (query: AttachmentsQuery = {}) =>

@@ -49,7 +49,7 @@ const WORK: NavItem[] = [
 ]
 
 const ACCOUNT: NavItem[] = [
-  { label: "Pengaturan", icon: SettingsIcon },
+  { label: "Pengaturan", icon: SettingsIcon, href: ROUTES.settings },
   { label: "Langganan", icon: CreditCardIcon, href: ROUTES.subscription },
   { label: "Data & Privasi", icon: ShieldCheckIcon },
 ]

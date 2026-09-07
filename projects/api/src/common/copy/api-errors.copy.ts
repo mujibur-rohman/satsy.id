@@ -47,6 +47,8 @@ export const API_ERRORS = {
   trialAlreadyUsed: 'Trial 7 hari sudah pernah dipakai di akun ini.',
   pickAtLeastOneChannel:
     'Pilih minimal satu kanal — satsy hidupnya di dalam chat.',
+  invalidTimezone: 'Zona waktunya tidak dikenali.',
+  primaryChannelNotLinked: 'Kanal utama harus sudah tertaut dan aktif.',
 
   // Auth — F01, F10
   signInRequired: 'Masuk dulu ya.',

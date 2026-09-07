@@ -11,6 +11,7 @@ export const AUDIT_ACTIONS = [
   'data_delete',
   'admin_read',
   'consent_change',
+  'preference_change',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

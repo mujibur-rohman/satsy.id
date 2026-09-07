@@ -123,6 +123,20 @@ export interface CurrentUser {
   onboardedAt: string | null
 }
 
+export const USER_PERSONAS = ["ringkas", "ramah", "tegas"] as const
+export type UserPersona = (typeof USER_PERSONAS)[number]
+
+export type SupportedLocale = "id-ID"
+
+export interface UserPreferences {
+  persona: UserPersona
+  timezone: string
+  locale: SupportedLocale
+  primaryChannel: Channel
+}
+
+export type UpdateUserPreferencesInput = Partial<UserPreferences>
+
 /* ---------------------------------------------------------------------------
    Onboarding (F01 §4) — tiga layar berurutan: survei, paket, kanal.
 --------------------------------------------------------------------------- */
