@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { translateApiMessage } from '../copy/api-errors.copy.js';
 
 export interface ErrorEnvelope {
   statusCode: number;
@@ -43,6 +44,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private toEnvelope(exception: unknown, request: Request): ErrorEnvelope {
+    const locale = requestLocale(request);
     const base = {
       path: request.url,
       requestId: request.headers['x-request-id'] as string | undefined,
@@ -58,7 +60,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ...base,
           statusCode: status,
           error: exception.name,
-          message: payload,
+          message: translateApiMessage(payload, locale),
         };
       }
 
@@ -68,7 +70,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ...base,
         statusCode: status,
         error: body.error ?? exception.name,
-        message: body.message ?? exception.message,
+        message: localizeMessage(body.message ?? exception.message, locale),
       };
     }
 
@@ -79,4 +81,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message: 'An unexpected error occurred on the server',
     };
   }
+}
+
+function requestLocale(request: Request): string | undefined {
+  const userLocale = (request as Request & { user?: { locale?: string } }).user
+    ?.locale;
+  if (userLocale) return userLocale;
+
+  const accepted = request.headers['accept-language'];
+  return typeof accepted === 'string' && accepted.toLowerCase().startsWith('en')
+    ? 'en-US'
+    : 'id-ID';
+}
+
+function localizeMessage(
+  message: string | string[],
+  locale: string | undefined,
+): string | string[] {
+  return Array.isArray(message)
+    ? message.map((entry) => translateApiMessage(entry, locale))
+    : translateApiMessage(message, locale);
 }

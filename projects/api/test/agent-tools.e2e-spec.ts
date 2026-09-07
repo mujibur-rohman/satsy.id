@@ -145,6 +145,38 @@ describe('Agent tools (e2e)', () => {
       ).resolves.toMatchObject({ persona: 'tegas' });
     });
 
+    it('switches to English through the same tool used by natural language', async () => {
+      const tool = moduleRef
+        .get<AgentTool[]>(AGENT_TOOLS)
+        .find(
+          (candidate) => candidate.definition.name === 'update_preferences',
+        );
+      expect(tool).toBeDefined();
+      const localeSchema = (
+        tool!.definition.parameters as {
+          properties: { locale: { enum: unknown[] } };
+        }
+      ).properties.locale;
+
+      expect(localeSchema.enum).toContain('en-US');
+
+      const result = await run('update_preferences', {
+        persona: null,
+        timezone: null,
+        locale: 'en-US',
+        primary_channel: null,
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        preferences: { locale: 'en-US' },
+        effects: { localeChanged: true },
+      });
+      await expect(
+        dataSource.getRepository(User).findOneByOrFail({ id: user.id }),
+      ).resolves.toMatchObject({ locale: 'en-US' });
+    });
+
     it('returns a useful failure when no preference was selected', async () => {
       const result = await run('update_preferences', {
         persona: null,

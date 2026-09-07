@@ -25,6 +25,7 @@ import {
   useUpdateVaultEntry,
 } from "@/hooks/use-vault"
 import type { VaultEntry } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 /**
  * Menyunting isi brankas berarti membukanya dulu — dan itu satu-satunya alasan
@@ -38,6 +39,7 @@ export function VaultEditor({
   entry?: VaultEntry
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const create = useCreateVaultEntry()
   const update = useUpdateVaultEntry()
   const open = useOpenVaultEntry()
@@ -88,11 +90,15 @@ export function VaultEditor({
       >
         <DialogHeader>
           <DialogTitle>
-            {entry ? "Edit isi brankas" : "Simpan ke brankas"}
+            {entry
+              ? t("Edit isi brankas", "Edit vault entry")
+              : t("Simpan ke brankas", "Save to vault")}
           </DialogTitle>
           <DialogDescription>
-            Buat data yang kamu sembunyikan dari orang lain: nomor rekening,
-            NIK, kode akses, hasil pemeriksaan.
+            {t(
+              "Buat data yang kamu sembunyikan dari orang lain: nomor rekening, NIK, kode akses, hasil pemeriksaan.",
+              "Store data you keep private: account numbers, identity numbers, access codes, or medical results."
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -104,7 +110,9 @@ export function VaultEditor({
           <form onSubmit={submit} className="flex flex-col gap-6">
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="vault-title">Judul</FieldLabel>
+                <FieldLabel htmlFor="vault-title">
+                  {t("Judul", "Title")}
+                </FieldLabel>
                 <Input
                   id="vault-title"
                   autoFocus
@@ -112,22 +120,32 @@ export function VaultEditor({
                   maxLength={500}
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder="Misalnya, Rekening BCA"
+                  placeholder={t(
+                    "Misalnya, Rekening BCA",
+                    "For example, BCA account"
+                  )}
                 />
                 <FieldDescription>
-                  Judul tampil di daftar tanpa membuka isinya — jadi jangan
-                  taruh rahasianya di sini.
+                  {t(
+                    "Judul tampil di daftar tanpa membuka isinya — jadi jangan taruh rahasianya di sini.",
+                    "The title is visible without opening the entry, so do not put the secret here."
+                  )}
                 </FieldDescription>
               </Field>
               <Field>
-                <FieldLabel htmlFor="vault-body">Isi</FieldLabel>
+                <FieldLabel htmlFor="vault-body">
+                  {t("Isi", "Content")}
+                </FieldLabel>
                 <Textarea
                   id="vault-body"
                   required
                   maxLength={20000}
                   value={content}
                   onChange={(event) => setContent(event.target.value)}
-                  placeholder="Nomor, kode, atau catatan yang mau disimpan…"
+                  placeholder={t(
+                    "Nomor, kode, atau catatan yang mau disimpan…",
+                    "A number, code, or note to store…"
+                  )}
                   className="min-h-48 resize-y leading-relaxed sm:min-h-64"
                 />
               </Field>
@@ -140,7 +158,7 @@ export function VaultEditor({
                 disabled={busy}
                 onClick={onClose}
               >
-                Batal
+                {t("Batal", "Cancel")}
               </Button>
               <Button
                 type="submit"
@@ -148,7 +166,7 @@ export function VaultEditor({
                 disabled={busy || !title.trim() || !content.trim()}
               >
                 {busy && <Spinner />}
-                Simpan
+                {t("Simpan", "Save")}
               </Button>
             </div>
           </form>

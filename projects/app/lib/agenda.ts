@@ -43,8 +43,8 @@ export function agendaGroup(item: Item, now: Date, zone: string) {
   return day < today ? "overdue" : day === today ? "today" : "upcoming"
 }
 
-export function displayTime(value: string, zone: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+export function displayTime(value: string, zone: string, locale = "id-ID") {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: zone,
     day: "numeric",
     month: "short",
@@ -148,21 +148,33 @@ export function parseRecurrence(rule: string | null): Repeat {
 }
 
 /** How the repetition reads in a list, in the words the user would use. */
-export function describeRecurrence(rule: string | null): string | null {
+export function describeRecurrence(
+  rule: string | null,
+  locale = "id-ID"
+): string | null {
+  const en = locale === "en-US"
   const repeat = parseRecurrence(rule)
   switch (repeat.freq) {
     case "none":
       return null
     case "daily":
-      return "Setiap hari"
+      return en ? "Every day" : "Setiap hari"
     case "weekly":
       return repeat.days.length
-        ? `Setiap ${repeat.days.map((day) => WEEKDAY_LABELS[day]).join(", ")}`
-        : "Setiap minggu"
+        ? `${en ? "Every" : "Setiap"} ${repeat.days.map((day) => (en ? ({ MO: "Monday", TU: "Tuesday", WE: "Wednesday", TH: "Thursday", FR: "Friday", SA: "Saturday", SU: "Sunday" } as Record<Weekday, string>)[day] : WEEKDAY_LABELS[day])).join(", ")}`
+        : en
+          ? "Every week"
+          : "Setiap minggu"
     case "monthly":
-      return repeat.day ? `Setiap tanggal ${repeat.day}` : "Setiap bulan"
+      return repeat.day
+        ? en
+          ? `Every month on day ${repeat.day}`
+          : `Setiap tanggal ${repeat.day}`
+        : en
+          ? "Every month"
+          : "Setiap bulan"
     case "custom":
-      return "Berulang"
+      return en ? "Repeating" : "Berulang"
   }
 }
 
@@ -188,8 +200,18 @@ export const LEAD_OPTIONS = [
   { value: 1440, label: "1 hari" },
 ] as const
 
-export function describeLead(minutes: number | null): string | null {
+export function describeLead(
+  minutes: number | null,
+  locale = "id-ID"
+): string | null {
   if (!minutes) return null
+  if (locale === "en-US") {
+    if (minutes % 1440 === 0)
+      return `${minutes / 1440} day${minutes === 1440 ? "" : "s"} before`
+    if (minutes % 60 === 0)
+      return `${minutes / 60} hour${minutes === 60 ? "" : "s"} before`
+    return `${minutes} minutes before`
+  }
   const option = LEAD_OPTIONS.find((entry) => entry.value === minutes)
   if (option) return `${option.label} sebelumnya`
   if (minutes % 1440 === 0) return `${minutes / 1440} hari sebelumnya`

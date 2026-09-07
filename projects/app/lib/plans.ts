@@ -4,6 +4,8 @@
  * berbeda (F11 §2).
  */
 
+import { translate, type SupportedLocale } from "@/lib/i18n"
+
 export interface PlanCopy {
   name: string
   price: string
@@ -36,4 +38,43 @@ export const PRO_PLAN: PlanCopy = {
     "Memori permanen",
     "Lampiran 2 GB",
   ],
+}
+
+export function plansFor(locale: SupportedLocale): {
+  free: PlanCopy
+  pro: PlanCopy
+} {
+  if (locale === "id-ID") return { free: FREE_PLAN, pro: PRO_PLAN }
+
+  return {
+    free: {
+      name: translate(locale, "Gratis", "Free"),
+      price: "Rp0",
+      priceNote: translate(
+        locale,
+        "Buat mulai merapikan hari",
+        "To start organizing your day"
+      ),
+      features: [
+        "Telegram only",
+        "20 notes per month",
+        "10 active reminders",
+        "30-day memory",
+        "No attachments",
+      ],
+    },
+    pro: {
+      name: "Pro",
+      price: "Rp29,000",
+      priceNote: "per month if you continue your subscription",
+      features: [
+        "Telegram and WhatsApp",
+        "Unlimited notes",
+        "Unlimited reminders",
+        "1 hour of voice notes per month",
+        "Permanent memory",
+        "2 GB of attachments",
+      ],
+    },
+  }
 }

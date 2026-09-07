@@ -1,4 +1,4 @@
-import { UsageService, USAGE_COPY } from '../usage/usage.service.js';
+import { UsageService, usageCopy } from '../usage/usage.service.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { AgentTurn, Message } from '../../database/entities/index.js';
@@ -7,7 +7,7 @@ import { AgentService, type AgentReply } from '../agent/agent.service.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import { ChannelRegistry } from '../gateway/channel-registry.js';
 import { IngestService } from '../ingest/ingest.service.js';
-import { GATEWAY_COPY } from '../gateway/gateway.copy.js';
+import { gatewayCopy } from '../gateway/gateway.copy.js';
 import { ItemsService } from '../items/items.service.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
@@ -131,7 +131,14 @@ export class ConversationWorker {
         const inbound = await this.messages.findOneOrFail(turn.userId, {
           id: turn.inboundMessageId,
         });
-        const media = await this.ingest.prepare(inbound, turn.createdAt);
+        const copy = gatewayCopy(user.locale);
+        const usageMessages = usageCopy(user.locale);
+        const media = await this.ingest.prepare(
+          inbound,
+          turn.createdAt,
+          undefined,
+          user.locale,
+        );
 
         if (media.state === 'waiting') {
           await this.hint(turn);
@@ -189,9 +196,9 @@ export class ConversationWorker {
               : mediaFailure
                 ? plainReply(mediaFailure)
                 : !text
-                  ? plainReply(GATEWAY_COPY.textOnly)
+                  ? plainReply(copy.textOnly)
                   : quota && !quota.allowed
-                    ? plainReply(USAGE_COPY.trialLimit)
+                    ? plainReply(usageMessages.trialLimit)
                     : await this.agent.respond({
                         cheapModel: quota?.cheap,
                         user,
@@ -204,7 +211,7 @@ export class ConversationWorker {
                         // Relative dates stay anchored to acceptance, even on retry.
                         now: leader.createdAt,
                       });
-            if (quota?.notify) reply.text += `\n\n${USAGE_COPY.fairUse}`;
+            if (quota?.notify) reply.text += `\n\n${usageMessages.fairUse}`;
             await this.turns.update(
               current.userId,
               { id: current.id },
@@ -237,7 +244,7 @@ export class ConversationWorker {
           await this.turns.update(
             leader.userId,
             { id: answered.id },
-            { reply: plainReply(GATEWAY_COPY.agentUnavailable) },
+            { reply: plainReply(copy.agentUnavailable) },
           );
 
           for (const entry of silent) {
@@ -400,10 +407,12 @@ export class ConversationWorker {
   ): Promise<string> {
     const persona =
       (await this.preferences.find(turn.userId))?.persona ?? 'ramah';
+    const user = await this.users.findById(turn.userId);
+    const copy = gatewayCopy(user?.locale);
     try {
       if (verb === 'done') {
         await this.items.complete(turn.userId, itemId);
-        return GATEWAY_COPY.actionDone(persona);
+        return copy.actionDone(persona);
       }
       const hours = verb === 'snooze1h' ? 1 : 24;
       const until = new Date(turn.createdAt.getTime() + hours * 3_600_000);
@@ -413,17 +422,18 @@ export class ConversationWorker {
 
       // The new time, not "satu jam lagi": the answer is read later than it is
       // sent, and by then a relative phrase no longer points anywhere.
-      const timezone =
-        (await this.users.findById(turn.userId))?.timezone ?? 'Asia/Jakarta';
-      const clock = toShortClock(until, timezone);
+      const timezone = user?.timezone ?? 'Asia/Jakarta';
+      const clock = toShortClock(until, timezone, user?.locale);
 
-      return GATEWAY_COPY.actionSnoozed(
-        hours === 1 ? clock : `besok ${clock}`,
+      return copy.actionSnoozed(
+        hours === 1
+          ? clock
+          : `${user?.locale === 'en-US' ? 'tomorrow' : 'besok'} ${clock}`,
         persona,
       );
     } catch (error) {
       if (error instanceof HttpException && error.getStatus() === 404)
-        return GATEWAY_COPY.actionGone(persona);
+        return copy.actionGone(persona);
       throw error;
     }
   }

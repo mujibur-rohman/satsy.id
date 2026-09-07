@@ -24,6 +24,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import { inputToUtc, localInput } from "@/lib/agenda"
 import type { Item } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 export function EventEditor({
   item,
@@ -36,6 +37,7 @@ export function EventEditor({
   zone: string
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const create = useCreateItem()
   const update = useUpdateItem()
   const startValue = item?.dueAt
@@ -65,12 +67,20 @@ export function EventEditor({
       toast.error(
         error instanceof Error
           ? error.message
-          : "Periksa tanggal dan jam acara."
+          : t(
+              "Periksa tanggal dan jam acara.",
+              "Check the event date and time."
+            )
       )
       return
     }
     if (Date.parse(endsAt) <= Date.parse(dueAt)) {
-      toast.error("Waktu selesai harus setelah waktu mulai.")
+      toast.error(
+        t(
+          "Waktu selesai harus setelah waktu mulai.",
+          "The end time must be after the start time."
+        )
+      )
       return
     }
     try {
@@ -95,15 +105,24 @@ export function EventEditor({
         showCloseButton={false}
       >
         <DialogHeader>
-          <DialogTitle>{item ? "Edit acara" : "Acara baru"}</DialogTitle>
+          <DialogTitle>
+            {item
+              ? t("Edit acara", "Edit event")
+              : t("Acara baru", "New event")}
+          </DialogTitle>
           <DialogDescription>
-            Atur waktunya, detail lain bisa ditambahkan nanti.
+            {t(
+              "Atur waktunya, detail lain bisa ditambahkan nanti.",
+              "Set the time; other details can be added later."
+            )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-6">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="event-title">Nama acara</FieldLabel>
+              <FieldLabel htmlFor="event-title">
+                {t("Nama acara", "Event name")}
+              </FieldLabel>
               <Input
                 id="event-title"
                 autoFocus
@@ -111,11 +130,14 @@ export function EventEditor({
                 maxLength={500}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Misalnya, presentasi proyek"
+                placeholder={t(
+                  "Misalnya, presentasi proyek",
+                  "For example, project presentation"
+                )}
               />
             </Field>
             <Field>
-              <FieldLabel>Durasi acara</FieldLabel>
+              <FieldLabel>{t("Durasi acara", "Event duration")}</FieldLabel>
               <ToggleGroup
                 variant="outline"
                 value={[allDay ? "all-day" : "timed"]}
@@ -125,16 +147,18 @@ export function EventEditor({
                 className="w-full"
               >
                 <ToggleGroupItem value="timed" className="min-h-12 flex-1">
-                  Pakai jam
+                  {t("Pakai jam", "Specific time")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="all-day" className="min-h-12 flex-1">
-                  Sepanjang hari
+                  {t("Sepanjang hari", "All day")}
                 </ToggleGroupItem>
               </ToggleGroup>
             </Field>
             {allDay ? (
               <Field>
-                <FieldLabel htmlFor="event-day">Tanggal</FieldLabel>
+                <FieldLabel htmlFor="event-day">
+                  {t("Tanggal", "Date")}
+                </FieldLabel>
                 <Input
                   id="event-day"
                   type="date"
@@ -146,7 +170,9 @@ export function EventEditor({
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="event-start">Mulai</FieldLabel>
+                  <FieldLabel htmlFor="event-start">
+                    {t("Mulai", "Starts")}
+                  </FieldLabel>
                   <Input
                     id="event-start"
                     type="datetime-local"
@@ -156,7 +182,9 @@ export function EventEditor({
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="event-end">Selesai</FieldLabel>
+                  <FieldLabel htmlFor="event-end">
+                    {t("Selesai", "Ends")}
+                  </FieldLabel>
                   <Input
                     id="event-end"
                     type="datetime-local"
@@ -167,15 +195,22 @@ export function EventEditor({
                 </Field>
               </div>
             )}
-            <FieldDescription>Zona waktu: {zone}</FieldDescription>
+            <FieldDescription>
+              {t("Zona waktu", "Timezone")}: {zone}
+            </FieldDescription>
             <Field>
-              <FieldLabel htmlFor="event-notes">Catatan (opsional)</FieldLabel>
+              <FieldLabel htmlFor="event-notes">
+                {t("Catatan (opsional)", "Notes (optional)")}
+              </FieldLabel>
               <Textarea
                 id="event-notes"
                 maxLength={20000}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
-                placeholder="Lokasi, tautan rapat, atau hal yang perlu disiapkan"
+                placeholder={t(
+                  "Lokasi, tautan rapat, atau hal yang perlu disiapkan",
+                  "Location, meeting link, or anything to prepare"
+                )}
               />
             </Field>
           </FieldGroup>
@@ -187,14 +222,15 @@ export function EventEditor({
               disabled={busy}
               onClick={onClose}
             >
-              Batal
+              {t("Batal", "Cancel")}
             </Button>
             <Button
               type="submit"
               className="min-h-12"
               disabled={busy || !title.trim()}
             >
-              {busy && <Spinner />}Simpan acara
+              {busy && <Spinner />}
+              {t("Simpan acara", "Save event")}
             </Button>
           </div>
         </form>

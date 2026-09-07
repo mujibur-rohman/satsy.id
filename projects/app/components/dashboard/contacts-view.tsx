@@ -23,20 +23,22 @@ import { useItems } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
 import { ContactCard } from "./contact-card"
 import { ContactEditor } from "./contact-editor"
+import { useI18n } from "@/components/locale-provider"
 
 export function ContactsView() {
+  const { locale, t } = useI18n()
   const result = useItems({
     kind: ["contact"],
     status: ["active"],
     limit: 200,
   })
   const [search, setSearch] = useState("")
-  const query = useDeferredValue(search.trim().toLocaleLowerCase("id-ID"))
+  const query = useDeferredValue(search.trim().toLocaleLowerCase(locale))
   const [editing, setEditing] = useState<Item | "new" | null>(null)
   const contacts = useMemo(
     () =>
       [...(result.data?.items ?? [])]
-        .sort((a, b) => a.title.localeCompare(b.title, "id-ID"))
+        .sort((a, b) => a.title.localeCompare(b.title, locale))
         .filter((contact) => {
           if (!query) return true
           return [
@@ -49,20 +51,22 @@ export function ContactsView() {
           ]
             .filter(Boolean)
             .join(" ")
-            .toLocaleLowerCase("id-ID")
+            .toLocaleLowerCase(locale)
             .includes(query)
         }),
-    [query, result.data?.items]
+    [locale, query, result.data?.items]
   )
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-h1">Kontak</h1>
+          <h1 className="text-h1">{t("Kontak", "Contacts")}</h1>
           <p className="max-w-[65ch] text-muted-foreground">
-            Simpan orang penting agar pengingat dan tugas punya konteks yang
-            jelas.
+            {t(
+              "Simpan orang penting agar pengingat dan tugas punya konteks yang jelas.",
+              "Keep important people so reminders and tasks have clear context."
+            )}
           </p>
         </div>
         <Button
@@ -70,7 +74,7 @@ export function ContactsView() {
           onClick={() => setEditing("new")}
         >
           <PlusIcon data-icon="inline-start" />
-          Tambah kontak
+          {t("Tambah kontak", "Add contact")}
         </Button>
       </header>
 
@@ -80,8 +84,11 @@ export function ContactsView() {
             <SearchIcon />
           </InputGroupAddon>
           <InputGroupInput
-            aria-label="Cari kontak"
-            placeholder="Cari nama, perusahaan, email…"
+            aria-label={t("Cari kontak", "Search contacts")}
+            placeholder={t(
+              "Cari nama, perusahaan, email…",
+              "Search names, companies, or email…"
+            )}
             maxLength={200}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -89,8 +96,14 @@ export function ContactsView() {
         </InputGroup>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {query
-            ? `${contacts.length} kontak ditemukan`
-            : `${result.data?.total ?? 0} kontak`}
+            ? t(
+                `${contacts.length} kontak ditemukan`,
+                `${contacts.length} contacts found`
+              )
+            : t(
+                `${result.data?.total ?? 0} kontak`,
+                `${result.data?.total ?? 0} contacts`
+              )}
         </p>
       </div>
 
@@ -103,20 +116,23 @@ export function ContactsView() {
       ) : result.isError ? (
         <div className="rounded-2xl border border-border bg-card p-8 text-center">
           <p className="text-destructive-text">
-            Kontak belum bisa dimuat. Coba lagi sebentar.
+            {t(
+              "Kontak belum bisa dimuat. Coba lagi sebentar.",
+              "Contacts could not be loaded. Try again shortly."
+            )}
           </p>
           <Button
             variant="outline"
             className="mt-4 min-h-11"
             onClick={() => void result.refetch()}
           >
-            Coba lagi
+            {t("Coba lagi", "Try again")}
           </Button>
         </div>
       ) : contacts.length ? (
         <section
           className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
-          aria-label="Daftar kontak"
+          aria-label={t("Daftar kontak", "Contact list")}
         >
           {contacts.map((contact) => (
             <ContactCard
@@ -132,14 +148,19 @@ export function ContactsView() {
             <EmptyMedia variant="icon">
               <SearchIcon />
             </EmptyMedia>
-            <EmptyTitle>Kontak tidak ditemukan</EmptyTitle>
+            <EmptyTitle>
+              {t("Kontak tidak ditemukan", "No contacts found")}
+            </EmptyTitle>
             <EmptyDescription>
-              Coba cari dengan nama, perusahaan, email, atau nomor telepon.
+              {t(
+                "Coba cari dengan nama, perusahaan, email, atau nomor telepon.",
+                "Try a name, company, email address, or phone number."
+              )}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button variant="outline" onClick={() => setSearch("")}>
-              Hapus pencarian
+              {t("Hapus pencarian", "Clear search")}
             </Button>
           </EmptyContent>
         </Empty>
@@ -149,15 +170,18 @@ export function ContactsView() {
             <EmptyMedia>
               <Mascot pose="chatting" size={112} />
             </EmptyMedia>
-            <EmptyTitle>Belum ada kontak</EmptyTitle>
+            <EmptyTitle>{t("Belum ada kontak", "No contacts yet")}</EmptyTitle>
             <EmptyDescription>
-              Tambahkan orang yang sering muncul di tugas dan pengingatmu.
+              {t(
+                "Tambahkan orang yang sering muncul di tugas dan pengingatmu.",
+                "Add people who often appear in your tasks and reminders."
+              )}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button className="min-h-11" onClick={() => setEditing("new")}>
               <ContactRoundIcon data-icon="inline-start" />
-              Buat kontak pertama
+              {t("Buat kontak pertama", "Create your first contact")}
             </Button>
           </EmptyContent>
         </Empty>

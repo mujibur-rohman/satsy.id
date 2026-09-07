@@ -6,7 +6,7 @@
  * lost — every request would change byte one of the prefix
  * (04-desain-ai-agent.md §3).
  */
-const MONTHS = [
+const MONTHS_ID = [
   'Januari',
   'Februari',
   'Maret',
@@ -21,7 +21,38 @@ const MONTHS = [
   'Desember',
 ];
 
-const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const DAYS_ID = [
+  'Minggu',
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+];
+const MONTHS_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const DAYS_EN = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 interface LocalParts {
   year: number;
@@ -96,20 +127,36 @@ export function toOffsetIso(date: Date, timeZone: string): string {
 }
 
 /** `Sabtu, 5 September 2026, 20:15` — the day name is what makes "besok" resolvable. */
-export function toHumanLocal(date: Date, timeZone: string): string {
+export function toHumanLocal(
+  date: Date,
+  timeZone: string,
+  locale: 'id-ID' | 'en-US' = 'id-ID',
+): string {
   const local = partsIn(date, timeZone);
   const pad = (value: number): string => String(value).padStart(2, '0');
+  const days = locale === 'en-US' ? DAYS_EN : DAYS_ID;
+  const months = locale === 'en-US' ? MONTHS_EN : MONTHS_ID;
 
   return (
-    `${DAYS[local.weekday]}, ${local.day} ${MONTHS[local.month - 1]} ${local.year}, ` +
+    `${days[local.weekday]}, ${local.day} ${months[local.month - 1]} ${local.year}, ` +
     `${pad(local.hour)}:${pad(local.minute)}`
   );
 }
 
-/** `09.00` — the way Asisten writes a clock time (F09-usulan §3.1). */
-export function toShortClock(date: Date, timeZone: string): string {
+/** A compact clock time in the user's locale. */
+export function toShortClock(
+  date: Date,
+  timeZone: string,
+  locale: string | undefined = 'id-ID',
+): string {
   const local = partsIn(date, timeZone);
   const pad = (value: number): string => String(value).padStart(2, '0');
+
+  if (locale === 'en-US') {
+    const hour = local.hour % 12 || 12;
+    const period = local.hour < 12 ? 'AM' : 'PM';
+    return `${hour}:${pad(local.minute)} ${period}`;
+  }
 
   return `${pad(local.hour)}.${pad(local.minute)}`;
 }

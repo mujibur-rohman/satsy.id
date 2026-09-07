@@ -12,6 +12,7 @@ import { googleSignInUrl } from "@/lib/api/auth"
 import { ApiError, messageForUser } from "@/lib/api/error"
 import type { ChannelSelection } from "@/lib/api/types"
 import { ROUTES } from "@/lib/routes"
+import { useI18n } from "@/components/locale-provider"
 import { ChannelHandoff } from "./channel-handoff"
 import { StepChannels } from "./step-channels"
 import { StepPlan } from "./step-plan"
@@ -76,13 +77,16 @@ function OnboardingSkeleton() {
 }
 
 function OnboardingError({ error }: { error: Error }) {
+  const { locale, t } = useI18n()
   const needsSignIn = error instanceof ApiError && error.isUnauthorized
 
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-center gap-4 px-6 py-12 text-center">
       <Mascot pose="confused" size={112} decorative />
       <h1 className="text-h2 text-foreground">
-        {needsSignIn ? "Masuk dulu ya" : "Yuk, coba buka lagi."}
+        {needsSignIn
+          ? t("Masuk dulu ya", "Please sign in first")
+          : t("Yuk, coba buka lagi.", "Let's try that again.")}
       </h1>
       <p className="max-w-[70ch] text-body text-muted-foreground">
         {messageForUser(error)}
@@ -91,9 +95,9 @@ function OnboardingError({ error }: { error: Error }) {
         <Button
           nativeButton={false}
           className="w-fit"
-          render={<a href={googleSignInUrl()} />}
+          render={<a href={googleSignInUrl(undefined, locale)} />}
         >
-          Lanjutkan dengan Google
+          {t("Lanjutkan dengan Google", "Continue with Google")}
         </Button>
       ) : null}
     </div>
@@ -101,10 +105,14 @@ function OnboardingError({ error }: { error: Error }) {
 }
 
 function Redirecting() {
+  const { t } = useI18n()
+
   return (
     <div className="flex min-h-svh items-center justify-center">
       <Spinner />
-      <span className="sr-only">Membuka dashboard</span>
+      <span className="sr-only">
+        {t("Membuka dashboard", "Opening dashboard")}
+      </span>
     </div>
   )
 }

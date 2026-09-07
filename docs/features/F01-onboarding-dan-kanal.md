@@ -39,13 +39,19 @@ Google adalah **satu-satunya** cara masuk. Tidak ada kata sandi di mana pun di s
 satsy.id → [ Lanjutkan dengan Google ]
 ```
 
-Satu tombol. Tidak ada form. Setelah OAuth kembali, akun dibuat dan zona waktu langsung disimpan dari browser:
+Satu tombol. Tidak ada form. Setelah OAuth kembali, akun dibuat dan zona waktu
+langsung disimpan dari browser:
 
 ```js
 Intl.DateTimeFormat().resolvedOptions().timeZone   // → "Asia/Jakarta"
 ```
 
-Ini memisahkan WIB / WITA / WIT dengan benar tanpa satu pun pertanyaan. Nilainya disimpan sebagai IANA timezone, bukan singkatan, karena hanya bentuk itu yang menangani perubahan aturan waktu di masa depan.
+Ini memisahkan WIB / WITA / WIT dengan benar tanpa satu pun pertanyaan. Nilainya
+disimpan sebagai IANA timezone, bukan singkatan, karena hanya bentuk itu yang
+menangani perubahan aturan waktu di masa depan. Locale publik (`id-ID` atau
+`en-US`) ikut dibawa dalam OAuth `state` yang ditandatangani dan menjadi locale
+awal akun baru. Login ulang tidak menimpa locale atau zona waktu yang sudah
+dipilih pengguna.
 
 ### 4.2 Survei onboarding
 

@@ -1,23 +1,34 @@
 import { Mascot } from "@/components/mascot"
 import { SignInCta } from "@/components/landing/sign-in-cta"
+import { translate, type SupportedLocale } from "@/lib/i18n"
 
-export function LandingHero() {
+export function LandingHero({ locale }: { locale: SupportedLocale }) {
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-12 sm:py-16">
       <div className="flex flex-col-reverse items-start gap-8 sm:flex-row sm:items-center sm:gap-12">
         <div className="flex flex-1 flex-col items-start gap-6">
           <p className="text-caption text-primary-text">
-            Asisten pribadi di WhatsApp dan Telegram
+            {translate(
+              locale,
+              "Asisten pribadi di WhatsApp dan Telegram",
+              "Your personal assistant on WhatsApp and Telegram"
+            )}
           </p>
 
           <h1 className="text-display text-balance text-foreground">
-            Titip apa aja, Satsy yang inget
+            {translate(
+              locale,
+              "Titip apa aja, Satsy yang inget",
+              "Tell Satsy anything. It won't forget."
+            )}
           </h1>
 
           <p className="max-w-[52ch] text-body-lg text-pretty text-muted-foreground">
-            Kirim pesan seperti biasa. Satsy merapikannya jadi pengingat, tugas,
-            jadwal, dan catatan — lalu menegur kamu tepat waktu, di chat yang
-            sama.
+            {translate(
+              locale,
+              "Kirim pesan seperti biasa. Satsy merapikannya jadi pengingat, tugas, jadwal, dan catatan — lalu menegur kamu tepat waktu, di chat yang sama.",
+              "Send a message as usual. Satsy turns it into a reminder, task, event, or note—then follows up at the right time in the same chat."
+            )}
           </p>
 
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
@@ -26,12 +37,16 @@ export function LandingHero() {
               href="#cara-kerja"
               className="text-label text-primary-text underline-offset-4 hover:underline"
             >
-              Lihat cara kerjanya
+              {translate(locale, "Lihat cara kerjanya", "See how it works")}
             </a>
           </div>
 
           <p className="text-caption text-muted-foreground">
-            Gratis buat mulai · tanpa aplikasi baru · tanpa kata sandi
+            {translate(
+              locale,
+              "Gratis buat mulai · tanpa aplikasi baru · tanpa kata sandi",
+              "Free to start · no new app · no password"
+            )}
           </p>
         </div>
 

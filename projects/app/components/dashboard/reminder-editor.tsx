@@ -43,6 +43,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useI18n } from "@/components/locale-provider"
 
 /**
  * The four shapes worth a button. A rule the agent wrote that none of them can
@@ -51,10 +52,10 @@ import {
  * its schedule.
  */
 const frequencies = [
-  { value: "none", label: "Sekali" },
-  { value: "daily", label: "Tiap hari" },
-  { value: "weekly", label: "Tiap minggu" },
-  { value: "monthly", label: "Tiap bulan" },
+  { value: "none", label: ["Sekali", "Once"] },
+  { value: "daily", label: ["Tiap hari", "Daily"] },
+  { value: "weekly", label: ["Tiap minggu", "Weekly"] },
+  { value: "monthly", label: ["Tiap bulan", "Monthly"] },
 ] as const
 
 export function ReminderEditor({
@@ -66,6 +67,7 @@ export function ReminderEditor({
   zone: string
   onClose: () => void
 }) {
+  const { locale, t } = useI18n()
   const create = useCreateItem()
   const update = useUpdateItem()
   const contacts = useItems({
@@ -126,18 +128,30 @@ export function ReminderEditor({
           : null
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Periksa tanggal dan jam."
+        error instanceof Error
+          ? error.message
+          : t("Periksa tanggal dan jam.", "Check the date and time.")
       )
       return
     }
     const changedTime =
       !existingTime || localInput(new Date(existingTime), zone) !== due
     if (changedTime && Date.parse(dueAt) <= Date.now()) {
-      toast.error("Pilih waktu pengingat yang belum lewat.")
+      toast.error(
+        t(
+          "Pilih waktu pengingat yang belum lewat.",
+          "Choose a reminder time in the future."
+        )
+      )
       return
     }
     if (recurrenceUntil && Date.parse(recurrenceUntil) < Date.parse(dueAt)) {
-      toast.error("Tanggal berakhirnya lebih awal dari jadwal pertama.")
+      toast.error(
+        t(
+          "Tanggal berakhirnya lebih awal dari jadwal pertama.",
+          "The end date is earlier than the first occurrence."
+        )
+      )
       return
     }
     const leadMinutes = lead > 0 ? lead : null
@@ -178,7 +192,12 @@ export function ReminderEditor({
       // The rule decides the real start date, so show where it landed rather
       // than leaving the form's date as the last thing the user saw.
       if (saved.dueAt && saved.dueAt !== dueAt)
-        toast.info(`Jadwal pertama: ${displayTime(saved.dueAt, zone)}.`)
+        toast.info(
+          t(
+            `Jadwal pertama: ${displayTime(saved.dueAt, zone)}.`,
+            `First occurrence: ${displayTime(saved.dueAt, zone, locale)}.`
+          )
+        )
       onClose()
     } catch {
       /* Mutation hook presents the API error; keep the draft open. */
@@ -197,17 +216,22 @@ export function ReminderEditor({
       >
         <DialogHeader>
           <DialogTitle>
-            {item ? "Edit pengingat" : "Pengingat baru"}
+            {item
+              ? t("Edit pengingat", "Edit reminder")
+              : t("Pengingat baru", "New reminder")}
           </DialogTitle>
           <DialogDescription>
-            Simpan waktunya, lanjutkan harimu.
+            {t(
+              "Simpan waktunya, lanjutkan harimu.",
+              "Save the time and get on with your day."
+            )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-6">
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="reminder-title">
-                Ingatkan tentang apa?
+                {t("Ingatkan tentang apa?", "What should I remind you about?")}
               </FieldLabel>
               <Input
                 id="reminder-title"
@@ -216,12 +240,15 @@ export function ReminderEditor({
                 maxLength={500}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Misalnya, bayar tagihan internet"
+                placeholder={t(
+                  "Misalnya, bayar tagihan internet",
+                  "For example, pay the internet bill"
+                )}
               />
             </Field>
             <Field>
               <FieldLabel htmlFor="reminder-contact">
-                Orang terkait (opsional)
+                {t("Orang terkait (opsional)", "Related person (optional)")}
               </FieldLabel>
               <Select
                 value={targetContactId ?? "none"}
@@ -229,13 +256,20 @@ export function ReminderEditor({
                   setTargetContactId(value === "none" ? null : String(value))
                 }
               >
-                <SelectTrigger id="reminder-contact" className="min-h-12 w-full">
-                  <SelectValue placeholder="Pilih kontak" />
+                <SelectTrigger
+                  id="reminder-contact"
+                  className="min-h-12 w-full"
+                >
+                  <SelectValue
+                    placeholder={t("Pilih kontak", "Choose a contact")}
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Tanpa kontak</SelectItem>
+                  <SelectItem value="none">
+                    {t("Tanpa kontak", "No contact")}
+                  </SelectItem>
                   {[...(contacts.data?.items ?? [])]
-                    .sort((a, b) => a.title.localeCompare(b.title, "id-ID"))
+                    .sort((a, b) => a.title.localeCompare(b.title, locale))
                     .map((contact) => (
                       <SelectItem key={contact.id} value={contact.id}>
                         {contact.title}
@@ -244,11 +278,16 @@ export function ReminderEditor({
                 </SelectContent>
               </Select>
               <FieldDescription>
-                Membantu Satsy mengenali siapa yang dimaksud saat mengingatkan.
+                {t(
+                  "Membantu Satsy mengenali siapa yang dimaksud saat mengingatkan.",
+                  "Helps Satsy know who you mean when reminding you."
+                )}
               </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="reminder-time">Tanggal dan jam</FieldLabel>
+              <FieldLabel htmlFor="reminder-time">
+                {t("Tanggal dan jam", "Date and time")}
+              </FieldLabel>
               <Input
                 id="reminder-time"
                 type="datetime-local"
@@ -257,15 +296,18 @@ export function ReminderEditor({
                 onChange={(e) => setDue(e.target.value)}
               />
               <FieldDescription>
-                Zona waktu: {zone}.
+                {t("Zona waktu", "Timezone")}: {zone}.
                 {item?.status === "snoozed"
-                  ? " Mengubah jam akan menggantikan waktu tunda sebelumnya."
+                  ? t(
+                      " Mengubah jam akan menggantikan waktu tunda sebelumnya.",
+                      " Changing the time replaces the previous snooze."
+                    )
                   : ""}
               </FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="reminder-lead">
-                Ingatkan lebih awal
+                {t("Ingatkan lebih awal", "Remind me early")}
               </FieldLabel>
               <ToggleGroup
                 id="reminder-lead"
@@ -282,28 +324,49 @@ export function ReminderEditor({
                     value={String(option.value)}
                     className="min-h-10"
                   >
-                    {option.label}
+                    {locale === "en-US"
+                      ? (
+                          {
+                            0: "On time",
+                            10: "10 minutes",
+                            15: "15 minutes",
+                            30: "30 minutes",
+                            60: "1 hour",
+                            1440: "1 day",
+                          } as Record<number, string>
+                        )[option.value]
+                      : option.label}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
               <FieldDescription>
                 {lead > 0
-                  ? "Kamu dapat dua pesan: satu ancang-ancang, satu tepat di jamnya."
-                  : "Satu pesan, tepat di jam yang kamu pilih."}
+                  ? t(
+                      "Kamu dapat dua pesan: satu ancang-ancang, satu tepat di jamnya.",
+                      "You’ll get two messages: one heads-up and one on time."
+                    )
+                  : t(
+                      "Satu pesan, tepat di jam yang kamu pilih.",
+                      "One message at the time you chose."
+                    )}
               </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="reminder-repeat">Pengulangan</FieldLabel>
+              <FieldLabel htmlFor="reminder-repeat">
+                {t("Pengulangan", "Repeat")}
+              </FieldLabel>
               {repeat.freq === "custom" ? (
                 <FieldDescription>
-                  Pengingat ini pakai aturan khusus dari chat (
-                  {describeRecurrence(repeat.rule)}) dan tetap dipakai.{" "}
+                  {t(
+                    `Pengingat ini pakai aturan khusus dari chat (${describeRecurrence(repeat.rule)}) dan tetap dipakai. `,
+                    `This reminder uses a custom rule from chat (${describeRecurrence(repeat.rule, locale)}) and will keep using it. `
+                  )}
                   <button
                     type="button"
                     className="underline underline-offset-2"
                     onClick={() => setRepeat({ freq: "none" })}
                   >
-                    Ganti jadi sekali saja
+                    {t("Ganti jadi sekali saja", "Change to one time")}
                   </button>
                   .
                 </FieldDescription>
@@ -324,7 +387,7 @@ export function ReminderEditor({
                         value={option.value}
                         className="min-h-10"
                       >
-                        {option.label}
+                        {t(option.label[0], option.label[1])}
                       </ToggleGroupItem>
                     ))}
                   </ToggleGroup>
@@ -332,7 +395,7 @@ export function ReminderEditor({
                     <ToggleGroup
                       multiple
                       variant="outline"
-                      aria-label="Hari pengulangan"
+                      aria-label={t("Hari pengulangan", "Repeat days")}
                       className="mt-2 flex-wrap"
                       value={repeat.days}
                       onValueChange={(days) =>
@@ -358,13 +421,18 @@ export function ReminderEditor({
                   )}
                   {repeat.freq === "monthly" && (
                     <FieldDescription>
-                      Diulang setiap tanggal {defaults.monthday}. Bulan yang
-                      tidak punya tanggal itu dilewati.
+                      {t(
+                        `Diulang setiap tanggal ${defaults.monthday}. Bulan yang tidak punya tanggal itu dilewati.`,
+                        `Repeats on day ${defaults.monthday}. Months without that date are skipped.`
+                      )}
                     </FieldDescription>
                   )}
                   {shiftsStart && (
                     <FieldDescription>
-                      Tanggal mulainya digeser ke hari pertama yang cocok.
+                      {t(
+                        "Tanggal mulainya digeser ke hari pertama yang cocok.",
+                        "The start date moves to the first matching day."
+                      )}
                     </FieldDescription>
                   )}
                 </>
@@ -373,7 +441,7 @@ export function ReminderEditor({
             {repeat.freq !== "none" && (
               <Field>
                 <FieldLabel htmlFor="reminder-until">
-                  Berhenti setelah (opsional)
+                  {t("Berhenti setelah (opsional)", "Stop after (optional)")}
                 </FieldLabel>
                 <Input
                   id="reminder-until"
@@ -383,20 +451,29 @@ export function ReminderEditor({
                   onChange={(e) => setUntil(e.target.value)}
                 />
                 <FieldDescription>
-                  Kosongkan kalau mau jalan terus.
+                  {t(
+                    "Kosongkan kalau mau jalan terus.",
+                    "Leave empty to keep it running."
+                  )}
                 </FieldDescription>
               </Field>
             )}
             <Field>
               <FieldLabel htmlFor="reminder-body">
-                Detail tambahan (opsional)
+                {t(
+                  "Detail tambahan (opsional)",
+                  "Additional details (optional)"
+                )}
               </FieldLabel>
               <Textarea
                 id="reminder-body"
                 maxLength={20000}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
-                placeholder="Nomor tagihan, tautan, atau hal yang perlu disiapkan"
+                placeholder={t(
+                  "Nomor tagihan, tautan, atau hal yang perlu disiapkan",
+                  "Account number, link, or anything to prepare"
+                )}
               />
             </Field>
           </FieldGroup>
@@ -408,14 +485,15 @@ export function ReminderEditor({
               onClick={onClose}
               className="min-h-11"
             >
-              Batal
+              {t("Batal", "Cancel")}
             </Button>
             <Button
               type="submit"
               disabled={busy || !title.trim()}
               className="min-h-11"
             >
-              {busy && <Spinner />}Simpan pengingat
+              {busy && <Spinner />}
+              {t("Simpan pengingat", "Save reminder")}
             </Button>
           </div>
         </form>

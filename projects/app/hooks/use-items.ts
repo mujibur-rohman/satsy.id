@@ -15,6 +15,7 @@ import type {
 } from "@/lib/api/types"
 import { queryKeys } from "@/lib/query/keys"
 import { itemQuery, itemsQuery } from "@/lib/query/options"
+import { useI18n } from "@/components/locale-provider"
 
 export function useItems(query: ItemsQuery = {}) {
   return useQuery(itemsQuery(query))
@@ -25,19 +26,26 @@ export function useItem(id: string) {
 }
 
 export function useCreateItem() {
+  const { locale, t } = useI18n()
   const invalidateLists = useInvalidateLists()
 
   return useMutation({
     mutationFn: (input: CreateItemInput) => itemsApi.create(input),
     onSuccess: (item) => {
       invalidateLists()
-      toast.success(`${labelFor(item.kind)} tersimpan`)
+      toast.success(
+        t(
+          `${labelFor(item.kind)} tersimpan`,
+          `${labelFor(item.kind, locale)} saved`
+        )
+      )
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
 }
 
 export function useUpdateItem() {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   const invalidateLists = useInvalidateLists()
 
@@ -47,7 +55,7 @@ export function useUpdateItem() {
     onSuccess: (item) => {
       queryClient.setQueryData(queryKeys.items.detail(item.id), item)
       invalidateLists()
-      toast.success("Perubahan tersimpan")
+      toast.success(t("Perubahan tersimpan", "Changes saved"))
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
@@ -104,6 +112,7 @@ export function useCompleteItem() {
 }
 
 export function useSnoozeItem() {
+  const { t } = useI18n()
   const invalidateLists = useInvalidateLists()
 
   return useMutation({
@@ -111,33 +120,35 @@ export function useSnoozeItem() {
       itemsApi.snooze(id, until),
     onSuccess: () => {
       invalidateLists()
-      toast.success("Pengingat ditunda")
+      toast.success(t("Pengingat ditunda", "Reminder snoozed"))
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
 }
 
 export function useDeleteItem() {
+  const { t } = useI18n()
   const invalidateLists = useInvalidateLists()
 
   return useMutation({
     mutationFn: (id: string) => itemsApi.remove(id),
     onSuccess: () => {
       invalidateLists()
-      toast.success("Item dihapus")
+      toast.success(t("Item dihapus", "Item deleted"))
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
 }
 
 export function useRestoreItem() {
+  const { t } = useI18n()
   const invalidateLists = useInvalidateLists()
 
   return useMutation({
     mutationFn: (id: string) => itemsApi.restore(id),
     onSuccess: () => {
       invalidateLists()
-      toast.success("Item dikembalikan")
+      toast.success(t("Item dikembalikan", "Item restored"))
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
@@ -145,13 +156,19 @@ export function useRestoreItem() {
 
 /** Aksi massal adalah alasan utama dashboard ini ada (F10 §5). */
 export function useBulkItems() {
+  const { locale, t } = useI18n()
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (input: BulkItemsInput) => itemsApi.bulk(input),
     onSuccess: ({ affected }, { action }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.items.all })
-      toast.success(`${affected} item ${bulkLabel(action)}`)
+      toast.success(
+        t(
+          `${affected} item ${bulkLabel(action)}`,
+          `${affected} items ${bulkLabel(action, locale)}`
+        )
+      )
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
@@ -175,7 +192,14 @@ function useInvalidateLists() {
     queryClient.invalidateQueries({ queryKey: queryKeys.items.lists() })
 }
 
-function labelFor(kind: Item["kind"]): string {
+function labelFor(kind: Item["kind"], locale = "id-ID"): string {
+  if (locale === "en-US")
+    return {
+      reminder: "Reminder",
+      task: "Task",
+      event: "Event",
+      contact: "Contact",
+    }[kind]
   return {
     reminder: "Pengingat",
     task: "Tugas",
@@ -184,7 +208,13 @@ function labelFor(kind: Item["kind"]): string {
   }[kind]
 }
 
-function bulkLabel(action: BulkItemsInput["action"]): string {
+function bulkLabel(action: BulkItemsInput["action"], locale = "id-ID"): string {
+  if (locale === "en-US")
+    return {
+      complete: "marked done",
+      delete: "deleted",
+      priority: "reprioritized",
+    }[action]
   return {
     complete: "ditandai selesai",
     delete: "dihapus",

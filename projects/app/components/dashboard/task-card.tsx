@@ -34,6 +34,7 @@ import { useDeleteItem } from "@/hooks/use-items"
 import { displayTime } from "@/lib/agenda"
 import type { Item, TaskBoardStatus } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
+import { useI18n } from "@/components/locale-provider"
 
 const destinations: { status: TaskBoardStatus; label: string }[] = [
   { status: "active", label: "Belum dimulai" },
@@ -60,6 +61,7 @@ export function TaskCard({
   onMove: (id: string, status: TaskBoardStatus) => void
   onEdit: (item: Item) => void
 }) {
+  const { locale, t } = useI18n()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const remove = useDeleteItem()
   return (
@@ -73,7 +75,10 @@ export function TaskCard({
       >
         <div className="flex items-start gap-2">
           <button
-            aria-label={`Seret tugas: ${item.title}`}
+            aria-label={t(
+              `Seret tugas: ${item.title}`,
+              `Drag task: ${item.title}`
+            )}
             className="-ml-2 flex size-11 shrink-0 touch-none items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             onPointerDown={(event) => onPointerStart(event, item.id)}
             onPointerMove={(event) => onPointerMove(event, item.id)}
@@ -97,7 +102,10 @@ export function TaskCard({
                   variant="ghost"
                   size="icon"
                   className="size-11 shrink-0"
-                  aria-label={`Aksi: ${item.title}`}
+                  aria-label={t(
+                    `Aksi: ${item.title}`,
+                    `Actions: ${item.title}`
+                  )}
                 />
               }
             >
@@ -113,12 +121,14 @@ export function TaskCard({
                   onClick={() => onEdit(item)}
                 >
                   <PencilIcon />
-                  Edit tugas
+                  {t("Edit tugas", "Edit task")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Pindahkan ke</DropdownMenuLabel>
+                <DropdownMenuLabel>
+                  {t("Pindahkan ke", "Move to")}
+                </DropdownMenuLabel>
                 {destinations
                   .filter((entry) => entry.status !== item.status)
                   .map((entry) => (
@@ -127,7 +137,11 @@ export function TaskCard({
                       className="min-h-12 px-3"
                       onClick={() => onMove(item.id, entry.status)}
                     >
-                      {entry.label}
+                      {entry.status === "active"
+                        ? t("Belum dimulai", "Not started")
+                        : entry.status === "in_progress"
+                          ? t("Dikerjakan", "In progress")
+                          : t("Selesai", "Done")}
                     </DropdownMenuItem>
                   ))}
               </DropdownMenuGroup>
@@ -139,7 +153,7 @@ export function TaskCard({
                   onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2Icon />
-                  Hapus tugas
+                  {t("Hapus tugas", "Delete task")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
@@ -152,7 +166,7 @@ export function TaskCard({
           {item.dueAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClockIcon className="size-3" />
-              {displayTime(item.dueAt, zone)}
+              {displayTime(item.dueAt, zone, locale)}
             </span>
           )}
         </div>
@@ -160,17 +174,22 @@ export function TaskCard({
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus tugas?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("Hapus tugas?", "Delete task?")}
+            </AlertDialogTitle>
             <AlertDialogDescription className="break-words">
               {item.title}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm text-muted-foreground">
-            Tugas akan dihapus dari papan.
+            {t(
+              "Tugas akan dihapus dari papan.",
+              "The task will be removed from the board."
+            )}
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-12" disabled={remove.isPending}>
-              Batal
+              {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -182,7 +201,7 @@ export function TaskCard({
                 })
               }
             >
-              Hapus tugas
+              {t("Hapus tugas", "Delete task")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

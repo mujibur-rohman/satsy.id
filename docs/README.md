@@ -28,8 +28,8 @@ Terakhir diperbarui: 2026-09-07
 | F05 | Kalender & Acara | 2 | [F05](features/F05-kalender-acara.md) |
 | F06 | Memori & Pencarian | 1 | [F06](features/F06-memori-dan-pencarian.md) · pencarian hybrid dan potongan dokumen jalan; pemangkasan memori belum |
 | F07 | Brankas Dokumen & Data Penting | 2 | [F07](features/F07-brankas-dokumen.md) · jalan ujung ke ujung: enkripsi kolom, isolasi dari pencarian rutin, deteksi otomatis, halaman Brankas, dan kuota penyimpanan |
-| F09 | Persona & Preferensi | 2 | [F09](features/F09-persona-dan-preferensi.md) |
-| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · sebelas halaman jalan, termasuk Brankas, Pengaturan, dan Data & Privasi |
+| F09 | Persona & Preferensi | 2 | [F09](features/F09-persona-dan-preferensi.md) · agent, copy backend, dan dashboard bilingual Indonesia–English |
+| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · sebelas halaman berjalan dan mengikuti locale akun, termasuk Brankas, Pengaturan, dan Data & Privasi |
 | F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) |
 | F12 | Kanal WhatsApp (WAHA) & Ketahanannya | 1 | [F12](features/F12-ketahanan-kanal-whatsapp.md) |
 | F13 | Grup & Paket Bareng | 2 | [F13](features/F13-grup-dan-paket-bareng.md) |

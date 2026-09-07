@@ -16,6 +16,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 export function ContactEditor({
   contact,
@@ -24,6 +25,7 @@ export function ContactEditor({
   contact?: Item
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const create = useCreateItem()
   const update = useUpdateItem()
   const [name, setName] = useState(contact?.title ?? "")
@@ -64,15 +66,24 @@ export function ContactEditor({
         showCloseButton={false}
       >
         <DialogHeader>
-          <DialogTitle>{contact ? "Edit kontak" : "Kontak baru"}</DialogTitle>
+          <DialogTitle>
+            {contact
+              ? t("Edit kontak", "Edit contact")
+              : t("Kontak baru", "New contact")}
+          </DialogTitle>
           <DialogDescription>
-            Simpan detail yang membantu Satsy mengenali orang ini.
+            {t(
+              "Simpan detail yang membantu Satsy mengenali orang ini.",
+              "Save details that help Satsy recognize this person."
+            )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-6">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="contact-name">Nama</FieldLabel>
+              <FieldLabel htmlFor="contact-name">
+                {t("Nama", "Name")}
+              </FieldLabel>
               <Input
                 id="contact-name"
                 autoFocus
@@ -80,24 +91,29 @@ export function ContactEditor({
                 maxLength={500}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Misalnya, Rina Pratama"
+                placeholder={t(
+                  "Misalnya, Rina Pratama",
+                  "For example, Rina Pratama"
+                )}
               />
             </Field>
             <Field>
               <FieldLabel htmlFor="contact-company">
-                Perusahaan atau organisasi
+                {t("Perusahaan atau organisasi", "Company or organization")}
               </FieldLabel>
               <Input
                 id="contact-company"
                 maxLength={200}
                 value={company}
                 onChange={(event) => setCompany(event.target.value)}
-                placeholder="Opsional"
+                placeholder={t("Opsional", "Optional")}
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="contact-phone">Nomor telepon</FieldLabel>
+                <FieldLabel htmlFor="contact-phone">
+                  {t("Nomor telepon", "Phone number")}
+                </FieldLabel>
                 <Input
                   id="contact-phone"
                   type="tel"
@@ -121,13 +137,18 @@ export function ContactEditor({
               </Field>
             </div>
             <Field>
-              <FieldLabel htmlFor="contact-notes">Catatan</FieldLabel>
+              <FieldLabel htmlFor="contact-notes">
+                {t("Catatan", "Notes")}
+              </FieldLabel>
               <Textarea
                 id="contact-notes"
                 maxLength={20000}
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Peran, konteks hubungan, atau hal penting lainnya"
+                placeholder={t(
+                  "Peran, konteks hubungan, atau hal penting lainnya",
+                  "Role, relationship context, or other important details"
+                )}
                 className="min-h-28 resize-y"
               />
             </Field>
@@ -140,7 +161,7 @@ export function ContactEditor({
               disabled={busy}
               onClick={onClose}
             >
-              Batal
+              {t("Batal", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -148,7 +169,7 @@ export function ContactEditor({
               disabled={busy || !name.trim()}
             >
               {busy && <Spinner />}
-              Simpan kontak
+              {t("Simpan kontak", "Save contact")}
             </Button>
           </div>
         </form>

@@ -6,6 +6,7 @@ import {
   User,
   type OnboardingStep,
 } from '../../database/entities/index.js';
+import type { SupportedLocale } from '../../common/types/locale.type.js';
 
 export interface GoogleProfile {
   googleSub: string;
@@ -37,9 +38,13 @@ export class UsersRepository {
     return this.repository.findOne({ where: { googleSub }, withDeleted: true });
   }
 
-  create(profile: GoogleProfile, timezone: string): Promise<User> {
+  create(
+    profile: GoogleProfile,
+    timezone: string,
+    locale: SupportedLocale,
+  ): Promise<User> {
     return this.repository.save(
-      this.repository.create({ ...profile, timezone }),
+      this.repository.create({ ...profile, timezone, locale }),
     );
   }
 

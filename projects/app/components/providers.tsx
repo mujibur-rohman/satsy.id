@@ -3,6 +3,7 @@
 import * as React from "react"
 import { QueryClientProvider } from "@tanstack/react-query"
 
+import { LocaleProvider } from "@/components/locale-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -14,24 +15,32 @@ const ReactQueryDevtools = React.lazy(() =>
   }))
 )
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  locale,
+}: {
+  children: React.ReactNode
+  locale: string
+}) {
   // Bukan useState: `getQueryClient` sudah memberi singleton di browser dan
   // klien baru per permintaan di server.
   const queryClient = getQueryClient()
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <TooltipProvider>
-          {children}
-          <Toaster />
-        </TooltipProvider>
-      </ThemeProvider>
-      {process.env.NODE_ENV === "development" ? (
-        <React.Suspense fallback={null}>
-          <ReactQueryDevtools initialIsOpen={false} />
-        </React.Suspense>
-      ) : null}
-    </QueryClientProvider>
+    <LocaleProvider locale={locale} syncDocumentLanguage={false}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <TooltipProvider>
+            {children}
+            <Toaster />
+          </TooltipProvider>
+        </ThemeProvider>
+        {process.env.NODE_ENV === "development" ? (
+          <React.Suspense fallback={null}>
+            <ReactQueryDevtools initialIsOpen={false} />
+          </React.Suspense>
+        ) : null}
+      </QueryClientProvider>
+    </LocaleProvider>
   )
 }

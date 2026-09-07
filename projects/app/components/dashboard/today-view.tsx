@@ -23,8 +23,10 @@ import { LinkedChannels } from "./linked-channels"
 import { ReminderEditor } from "./reminder-editor"
 import { AgendaRow } from "./agenda-row"
 import { AgendaLoading, AgendaError, AgendaEmpty } from "./agenda-feedback"
+import { useI18n } from "@/components/locale-provider"
 
 export function TodayView() {
+  const { locale, t } = useI18n()
   const { user } = useSession()
   const zone = user?.timezone ?? "Asia/Jakarta"
   const [now, setNow] = useState<Date | null>(null)
@@ -46,18 +48,27 @@ export function TodayView() {
   const groups = [
     {
       key: "overdue",
-      title: "Perlu ditindaklanjuti",
-      description: "Jadwal sebelumnya yang belum selesai.",
+      title: t("Perlu ditindaklanjuti", "Needs follow-up"),
+      description: t(
+        "Jadwal sebelumnya yang belum selesai.",
+        "Earlier items that are still open."
+      ),
     },
     {
       key: "today",
-      title: "Agenda hari ini",
-      description: "Satu per satu, sesuai waktunya.",
+      title: t("Agenda hari ini", "Today's agenda"),
+      description: t(
+        "Satu per satu, sesuai waktunya.",
+        "One at a time, right on schedule."
+      ),
     },
     {
       key: "unscheduled",
-      title: "Tugas tanpa jadwal",
-      description: "Pilih yang ingin kamu kerjakan berikutnya.",
+      title: t("Tugas tanpa jadwal", "Unscheduled tasks"),
+      description: t(
+        "Pilih yang ingin kamu kerjakan berikutnya.",
+        "Choose what you want to work on next."
+      ),
     },
   ].map((group) => ({
     ...group,
@@ -81,41 +92,53 @@ export function TodayView() {
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
             {now
-              ? new Intl.DateTimeFormat("id-ID", {
+              ? new Intl.DateTimeFormat(locale, {
                   timeZone: zone,
                   weekday: "long",
                   day: "numeric",
                   month: "long",
                   year: "numeric",
                 }).format(now)
-              : "Agenda harian"}
+              : t("Agenda harian", "Daily agenda")}
           </p>
-          <h1 className="text-h1">Hari Ini</h1>
+          <h1 className="text-h1">{t("Hari Ini", "Today")}</h1>
           <p className="text-muted-foreground">
-            {user?.displayName ? `${user.displayName.split(" ")[0]}, ` : ""}yuk
-            beri ruang untuk yang penting.
+            {user?.displayName ? `${user.displayName.split(" ")[0]}, ` : ""}
+            {t(
+              "yuk beri ruang untuk yang penting.",
+              "make room for what matters."
+            )}
           </p>
         </div>
         <Button onClick={() => setEditing("new")} className="min-h-11">
           <PlusIcon data-icon="inline-start" />
-          Tambah pengingat
+          {t("Tambah pengingat", "Add reminder")}
         </Button>
       </header>
       <section
         className="flex flex-wrap items-center gap-6 rounded-2xl bg-secondary p-6 sm:p-8"
-        aria-label="Ringkasan hari ini"
+        aria-label={t("Ringkasan hari ini", "Today's summary")}
       >
         <SunIcon className="size-10 text-primary-text" aria-hidden="true" />
         <div className="flex-1">
           <p className="text-h2">
             {ready
-              ? `${todayCount} agenda untuk hari ini`
-              : "Rencanakan hari dengan tenang"}
+              ? t(
+                  `${todayCount} agenda untuk hari ini`,
+                  `${todayCount} items today`
+                )
+              : t("Rencanakan hari dengan tenang", "Plan your day calmly")}
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
             {ready && groups[0].items.length
-              ? `${groups[0].items.length} agenda sebelumnya masih perlu perhatian.`
-              : "Pengingat, tugas, dan acara dalam satu tempat."}
+              ? t(
+                  `${groups[0].items.length} agenda sebelumnya masih perlu perhatian.`,
+                  `${groups[0].items.length} earlier items still need attention.`
+                )
+              : t(
+                  "Pengingat, tugas, dan acara dalam satu tempat.",
+                  "Reminders, tasks, and events in one place."
+                )}
           </p>
         </div>
         <Button
@@ -124,7 +147,7 @@ export function TodayView() {
           render={<Link href={ROUTES.reminders} />}
           className="min-h-11"
         >
-          Semua pengingat
+          {t("Semua pengingat", "All reminders")}
           <ArrowUpRightIcon data-icon="inline-end" />
         </Button>
       </section>
@@ -169,9 +192,14 @@ export function TodayView() {
         <aside className="flex flex-col gap-6">
           <Card>
             <CardHeader>
-              <CardTitle>Tempat Satsy mengingatkan</CardTitle>
+              <CardTitle>
+                {t("Tempat Satsy mengingatkan", "Where Satsy reminds you")}
+              </CardTitle>
               <CardDescription>
-                Hubungkan kanal agar pengingat sampai ke kamu.
+                {t(
+                  "Hubungkan kanal agar pengingat sampai ke kamu.",
+                  "Connect a channel so reminders can reach you."
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -180,11 +208,13 @@ export function TodayView() {
           </Card>
           <div className="px-2 text-sm leading-relaxed text-muted-foreground">
             <p className="font-medium text-foreground">
-              Ritme kamu, waktu kamu
+              {t("Ritme kamu, waktu kamu", "Your rhythm, your time")}
             </p>
             <p className="mt-2">
-              Semua agenda mengikuti zona waktu {zone}. Pengingat yang ditunda
-              muncul kembali sesuai jadwal barunya.
+              {t(
+                `Semua agenda mengikuti zona waktu ${zone}. Pengingat yang ditunda muncul kembali sesuai jadwal barunya.`,
+                `All agenda items follow ${zone}. Snoozed reminders return on their new schedule.`
+              )}
             </p>
           </div>
         </aside>

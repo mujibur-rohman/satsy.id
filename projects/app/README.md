@@ -27,6 +27,28 @@ cd ../api && npm run db:up && npm run start:dev
 | `npm run typecheck` | `tsc --noEmit`      |
 | `npm run lint`      | ESLint              |
 | `npm run format`    | Prettier            |
+| `npm run test:i18n` | Uji helper locale   |
+
+## Bahasa Indonesia dan English
+
+Web mendukung `id-ID` dan `en-US` tanpa menambah prefix URL. Sebelum login,
+`lib/i18n-server.ts` memilih bahasa dari cookie `satsy_locale`, lalu header
+`Accept-Language`, dan akhirnya fallback ke Indonesia. Pilihan ID/EN di landing,
+onboarding, dan 404 menyimpan cookie selama satu tahun. Jika pengguna sudah
+masuk, pilihan itu sekaligus disimpan lewat endpoint preferensi agar dashboard,
+agent, dan pengingat memakai bahasa yang sama.
+
+Root layout menghasilkan metadata dan atribut `<html lang>` sesuai request.
+Rute dashboard dibungkus `AccountLocaleProvider`, sehingga locale akun selalu
+menang setelah sesi tersedia. Teks client memakai `useI18n()`; Server Component
+memakai `translate(locale, indonesia, english)` agar tidak diubah menjadi Client
+Component hanya untuk terjemahan.
+
+Metadata setiap route dashboard memakai `localizedAccountMetadata()` sehingga
+judul tab sudah sesuai locale akun pada HTML pertama, bukan baru dikoreksi
+setelah hydration. `npm run test:i18n` juga menginventarisasi seluruh route dalam
+grup `(app)`; penambahan route baru akan gagal di CI sampai pasangan judul ID/EN
+ikut didaftarkan.
 
 ## Susunan berkas
 

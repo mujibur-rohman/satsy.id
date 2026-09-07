@@ -42,13 +42,15 @@ import type { Attachment, VaultEntry } from "@/lib/api/types"
 import { formatBytes, formatDate } from "@/lib/format"
 import { VaultEditor } from "./vault-editor"
 import { VaultEntryCard } from "./vault-entry-card"
+import { useI18n } from "@/components/locale-provider"
 
 export function VaultView() {
+  const { locale, t } = useI18n()
   const entries = useVault({ limit: 200 })
   const files = useVaultFiles()
   const storage = useVaultStorage()
   const [search, setSearch] = useState("")
-  const query = useDeferredValue(search.trim().toLocaleLowerCase("id-ID"))
+  const query = useDeferredValue(search.trim().toLocaleLowerCase(locale))
   const [editing, setEditing] = useState<VaultEntry | "new" | null>(null)
 
   const visible = useMemo(
@@ -57,20 +59,22 @@ export function VaultView() {
         (entry) =>
           !query ||
           `${entry.title} ${entry.tags.join(" ")}`
-            .toLocaleLowerCase("id-ID")
+            .toLocaleLowerCase(locale)
             .includes(query)
       ),
-    [query, entries.data?.entries]
+    [locale, query, entries.data?.entries]
   )
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-h1">Brankas</h1>
+          <h1 className="text-h1">{t("Brankas", "Vault")}</h1>
           <p className="max-w-[70ch] text-muted-foreground">
-            Data yang kamu sembunyikan dari orang lain — disimpan terpisah dan
-            tidak ikut terbaca waktu Satsy mencari hal lain.
+            {t(
+              "Data yang kamu sembunyikan dari orang lain — disimpan terpisah dan tidak ikut terbaca waktu Satsy mencari hal lain.",
+              "Data you keep private — stored separately and excluded when Satsy searches for anything else."
+            )}
           </p>
         </div>
         <Button
@@ -78,7 +82,7 @@ export function VaultView() {
           onClick={() => setEditing("new")}
         >
           <PlusIcon data-icon="inline-start" />
-          Simpan ke brankas
+          {t("Simpan ke brankas", "Save to vault")}
         </Button>
       </header>
 
@@ -89,24 +93,25 @@ export function VaultView() {
       */}
       <Alert>
         <ShieldIcon />
-        <AlertTitle>Sejauh mana ini aman</AlertTitle>
+        <AlertTitle>
+          {t("Sejauh mana ini aman", "How secure is this?")}
+        </AlertTitle>
         <AlertDescription>
-          Isinya dienkripsi terpisah, tidak pernah muncul di pengingat, dan
-          tidak ikut terambil waktu Satsy mencari hal lain. Tapi ini bukan
-          enkripsi ujung ke ujung: kuncinya ada di Satsy, dan waktu kamu
-          menanyakan isinya, isinya diproses untuk menjawab. Setiap pembukaan
-          tercatat.
+          {t(
+            "Isinya dienkripsi terpisah, tidak pernah muncul di pengingat, dan tidak ikut terambil waktu Satsy mencari hal lain. Tapi ini bukan enkripsi ujung ke ujung: kuncinya ada di Satsy, dan waktu kamu menanyakan isinya, isinya diproses untuk menjawab. Setiap pembukaan tercatat.",
+            "Content is encrypted separately, never appears in reminders, and is excluded from ordinary searches. This is not end-to-end encryption: Satsy holds the key and processes content when you ask for it. Every opening is logged."
+          )}
         </AlertDescription>
       </Alert>
 
       <Tabs defaultValue="entries">
         <TabsList>
           <TabsTrigger value="entries">
-            Catatan rahasia
+            {t("Catatan rahasia", "Secret notes")}
             {entries.data ? ` (${entries.data.total})` : ""}
           </TabsTrigger>
           <TabsTrigger value="files">
-            Berkas
+            {t("Berkas", "Files")}
             {files.data ? ` (${files.data.total})` : ""}
           </TabsTrigger>
         </TabsList>
@@ -118,8 +123,11 @@ export function VaultView() {
                 <SearchIcon />
               </InputGroupAddon>
               <InputGroupInput
-                aria-label="Cari di brankas"
-                placeholder="Cari judul atau tag…"
+                aria-label={t("Cari di brankas", "Search the vault")}
+                placeholder={t(
+                  "Cari judul atau tag…",
+                  "Search titles or tags…"
+                )}
                 maxLength={200}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -128,7 +136,10 @@ export function VaultView() {
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {/* Pencarian hanya menyentuh judul dan tag — isinya memang tidak
                   ada di sisi ini untuk dicari. */}
-              Pencarian cuma menyentuh judul dan tag
+              {t(
+                "Pencarian cuma menyentuh judul dan tag",
+                "Search only checks titles and tags"
+              )}
             </p>
           </div>
 
@@ -141,12 +152,20 @@ export function VaultView() {
                   <LockIcon />
                 </EmptyMedia>
                 <EmptyTitle>
-                  {query ? "Nggak ada yang cocok" : "Brankasmu masih kosong"}
+                  {query
+                    ? t("Nggak ada yang cocok", "No matches")
+                    : t("Brankasmu masih kosong", "Your vault is empty")}
                 </EmptyTitle>
                 <EmptyDescription>
                   {query
-                    ? "Coba kata kunci lain — pencarian di sini hanya melihat judul dan tag."
-                    : "Kirim saja ke Satsy di chat: “simpen nomor rekening BCA aku, ini rahasia ya”."}
+                    ? t(
+                        "Coba kata kunci lain — pencarian di sini hanya melihat judul dan tag.",
+                        "Try another keyword — vault search only checks titles and tags."
+                      )
+                    : t(
+                        "Kirim saja ke Satsy di chat: “simpen nomor rekening BCA aku, ini rahasia ya”.",
+                        "Tell Satsy in chat: “save my bank account number, this is private”."
+                      )}
                 </EmptyDescription>
               </EmptyHeader>
               {!query && (
@@ -157,7 +176,7 @@ export function VaultView() {
                     onClick={() => setEditing("new")}
                   >
                     <PlusIcon data-icon="inline-start" />
-                    Simpan yang pertama
+                    {t("Simpan yang pertama", "Save your first entry")}
                   </Button>
                 </EmptyContent>
               )}
@@ -186,10 +205,14 @@ export function VaultView() {
                 <EmptyMedia variant="icon">
                   <LockIcon />
                 </EmptyMedia>
-                <EmptyTitle>Belum ada berkas di brankas</EmptyTitle>
+                <EmptyTitle>
+                  {t("Belum ada berkas di brankas", "No files in the vault")}
+                </EmptyTitle>
                 <EmptyDescription>
-                  Foto KTP, salinan kontrak, atau dokumen lain yang Satsy
-                  anggap sensitif akan muncul di sini.
+                  {t(
+                    "Foto KTP, salinan kontrak, atau dokumen lain yang Satsy anggap sensitif akan muncul di sini.",
+                    "Identity documents, contract copies, and other files Satsy considers sensitive will appear here."
+                  )}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -218,17 +241,25 @@ function StorageMeter({
 }: {
   storage: { usedBytes: number; limitBytes: number; fileCount: number }
 }) {
+  const { t } = useI18n()
   // Paket gratis tidak menyimpan berkas sama sekali (F07 §5), jadi meter
   // pemakaian tidak punya arti di sana — yang berguna adalah alasannya.
   if (storage.limitBytes === 0) {
     return (
       <Alert>
         <LockOpenIcon />
-        <AlertTitle>Berkas tidak disimpan di paket gratis</AlertTitle>
+        <AlertTitle>
+          {t(
+            "Berkas tidak disimpan di paket gratis",
+            "Files are not stored on the free plan"
+          )}
+        </AlertTitle>
         <AlertDescription>
-          Isinya tetap dibaca dan diingat, tapi filenya sendiri tidak disimpan
-          — jadi tidak ada yang bisa diunduh lagi nanti. Upgrade ke Pro untuk
-          menyimpan sampai {formatBytes(15 * 1024 ** 3)}.
+          {t(
+            "Isinya tetap dibaca dan diingat, tapi filenya sendiri tidak disimpan — jadi tidak ada yang bisa diunduh lagi nanti. Upgrade ke Pro untuk menyimpan sampai",
+            "Content is still read and remembered, but the file itself is not stored. Upgrade to Pro to store up to"
+          )}{" "}
+          {formatBytes(15 * 1024 ** 3)}.
         </AlertDescription>
       </Alert>
     )
@@ -242,18 +273,25 @@ function StorageMeter({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-label text-foreground">Penyimpanan berkas</span>
+        <span className="text-label text-foreground">
+          {t("Penyimpanan berkas", "File storage")}
+        </span>
         <span className="text-caption text-muted-foreground">
-          {formatBytes(storage.usedBytes)} dari{" "}
-          {formatBytes(storage.limitBytes)} · {storage.fileCount} berkas
+          {formatBytes(storage.usedBytes)} {t("dari", "of")}{" "}
+          {formatBytes(storage.limitBytes)} · {storage.fileCount}{" "}
+          {t("berkas", "files")}
         </span>
       </div>
-      <Progress value={percent} aria-label="Penyimpanan berkas" />
+      <Progress
+        value={percent}
+        aria-label={t("Penyimpanan berkas", "File storage")}
+      />
     </div>
   )
 }
 
 function VaultFileRow({ file }: { file: Attachment }) {
+  const { t } = useI18n()
   const open = useOpenVaultFile()
   const setVault = useSetFileVault()
 
@@ -288,10 +326,10 @@ function VaultFileRow({ file }: { file: Attachment }) {
             ) : (
               <ExternalLinkIcon data-icon="inline-start" />
             )}
-            Buka
+            {t("Buka", "Open")}
           </Button>
         ) : (
-          <Badge variant="outline">Tidak tersimpan</Badge>
+          <Badge variant="outline">{t("Tidak tersimpan", "Not stored")}</Badge>
         )}
         {/* Undo untuk penandaan otomatis yang meleset (F07 §8). */}
         <Button
@@ -301,7 +339,7 @@ function VaultFileRow({ file }: { file: Attachment }) {
           onClick={() => setVault.mutate({ id: file.id, isVault: false })}
         >
           <LockOpenIcon data-icon="inline-start" />
-          Keluarkan
+          {t("Keluarkan", "Remove")}
         </Button>
       </div>
     </li>

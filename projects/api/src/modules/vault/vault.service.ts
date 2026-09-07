@@ -5,7 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
+import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import type {
   Attachment,
   Memory,
@@ -17,7 +17,7 @@ import { AuditLogService } from '../audit/audit-log.service.js';
 import { Embedder } from '../memories/embedder.js';
 import { MemoriesRepository } from '../memories/memories.repository.js';
 import { isProActive, storageLimitBytes } from '../users/plan.js';
-import { VAULT_COPY } from './vault.copy.js';
+import { vaultCopy } from './vault.copy.js';
 import { detectSensitive, type SensitiveMatch } from './sensitive.js';
 import {
   VaultCipher,
@@ -93,13 +93,15 @@ export class VaultService {
   }
 
   async create(user: User, input: VaultEntryInput): Promise<Memory> {
-    this.requireKey();
+    const copy = vaultCopy(user.locale);
+    const errors = apiErrors(user.locale);
+    this.requireKey(user.locale);
 
     const title = input.title.trim();
     const content = input.content.trim();
 
-    if (!title) throw new BadRequestException(API_ERRORS.noteTitleRequired);
-    if (!content) throw new BadRequestException(VAULT_COPY.contentRequired);
+    if (!title) throw new BadRequestException(errors.noteTitleRequired);
+    if (!content) throw new BadRequestException(copy.contentRequired);
 
     const memory = await this.memories.create(user.id, {
       // Empty, not the content. The constraint in the migration rejects the
@@ -135,15 +137,21 @@ export class VaultService {
     id: string,
     via: VaultActor = 'chat',
   ): Promise<OpenedVaultEntry> {
-    this.requireKey();
+    const copy = vaultCopy(user.locale);
+    const errors = apiErrors(user.locale);
+    this.requireKey(user.locale);
 
     const entry = await this.memories.findVaultEntry(user.id, id);
 
     if (!entry?.contentEncrypted) {
-      throw new NotFoundException(API_ERRORS.notFound('Isi brankas'));
+      throw new NotFoundException(
+        errors.notFound(
+          user.locale === 'en-US' ? 'Vault entry' : 'Isi brankas',
+        ),
+      );
     }
 
-    const content = this.decrypt(entry, user.id);
+    const content = this.decrypt(entry, user.id, user.locale);
 
     await this.audit.record({
       userId: user.id,
@@ -155,7 +163,7 @@ export class VaultService {
 
     return {
       id: entry.id,
-      title: entry.summary ?? 'Tanpa judul',
+      title: entry.summary ?? copy.untitled,
       content,
       tags: entry.tags,
       createdAt: entry.createdAt,
@@ -172,7 +180,7 @@ export class VaultService {
    * search to match on even for the instant between two writes.
    */
   async mark(user: User, id: string): Promise<Memory> {
-    this.requireKey();
+    this.requireKey(user.locale);
 
     const memory = await this.memories.findOneOrFail(user.id, { id });
 
@@ -212,10 +220,14 @@ export class VaultService {
     const entry = await this.memories.findVaultEntry(user.id, id);
 
     if (!entry?.contentEncrypted) {
-      throw new NotFoundException(API_ERRORS.notFound('Isi brankas'));
+      throw new NotFoundException(
+        apiErrors(user.locale).notFound(
+          user.locale === 'en-US' ? 'Vault entry' : 'Isi brankas',
+        ),
+      );
     }
 
-    const content = this.decrypt(entry, user.id);
+    const content = this.decrypt(entry, user.id, user.locale);
 
     await this.memories.update(
       user.id,
@@ -259,12 +271,16 @@ export class VaultService {
     id: string,
     input: Partial<VaultEntryInput>,
   ): Promise<Memory> {
-    this.requireKey();
+    this.requireKey(user.locale);
 
     const entry = await this.memories.findVaultEntry(user.id, id);
 
     if (!entry) {
-      throw new NotFoundException(API_ERRORS.notFound('Isi brankas'));
+      throw new NotFoundException(
+        apiErrors(user.locale).notFound(
+          user.locale === 'en-US' ? 'Vault entry' : 'Isi brankas',
+        ),
+      );
     }
 
     const content = input.content?.trim();
@@ -277,7 +293,10 @@ export class VaultService {
           summary: input.title.trim().slice(0, 500),
         }),
         ...(content !== undefined && {
-          contentEncrypted: this.cipher.encrypt(content.slice(0, 20_000), user.id),
+          contentEncrypted: this.cipher.encrypt(
+            content.slice(0, 20_000),
+            user.id,
+          ),
         }),
         ...(input.tags !== undefined && { tags: input.tags }),
         ...(input.importance !== undefined && { importance: input.importance }),
@@ -299,7 +318,11 @@ export class VaultService {
     const entry = await this.memories.findVaultEntry(user.id, id);
 
     if (!entry) {
-      throw new NotFoundException(API_ERRORS.notFound('Isi brankas'));
+      throw new NotFoundException(
+        apiErrors(user.locale).notFound(
+          user.locale === 'en-US' ? 'Vault entry' : 'Isi brankas',
+        ),
+      );
     }
 
     await this.memories.softDelete(user.id, { id });
@@ -374,7 +397,11 @@ export class VaultService {
     });
 
     if (!attachment.storageKey || !this.storage.isConfigured) {
-      throw new NotFoundException(API_ERRORS.notFound('Berkas'));
+      throw new NotFoundException(
+        apiErrors(user.locale).notFound(
+          user.locale === 'en-US' ? 'File' : 'Berkas',
+        ),
+      );
     }
 
     const url = await this.storage.signedUrl(
@@ -419,6 +446,7 @@ export class VaultService {
     entries: Memory[],
   ): Promise<Map<string, string>> {
     const opened = new Map<string, string>();
+    const copy = vaultCopy(user.locale);
 
     if (entries.length === 0) {
       return opened;
@@ -428,12 +456,15 @@ export class VaultService {
       if (!entry.contentEncrypted) continue;
 
       try {
-        opened.set(entry.id, this.cipher.decrypt(entry.contentEncrypted, user.id));
+        opened.set(
+          entry.id,
+          this.cipher.decrypt(entry.contentEncrypted, user.id),
+        );
       } catch (error) {
         this.logger.error(
           `Could not decrypt memory ${entry.id} for export: ${String(error)}`,
         );
-        opened.set(entry.id, VAULT_COPY.undecryptable);
+        opened.set(entry.id, copy.undecryptable);
       }
     }
 
@@ -448,14 +479,16 @@ export class VaultService {
     return opened;
   }
 
-  private decrypt(entry: Memory, userId: string): string {
+  private decrypt(entry: Memory, userId: string, locale?: string): string {
     try {
       return this.cipher.decrypt(entry.contentEncrypted!, userId);
     } catch (error) {
       if (error instanceof VaultDecryptionError) {
-        this.logger.error(`Vault entry ${entry.id} will not open: ${error.message}`);
+        this.logger.error(
+          `Vault entry ${entry.id} will not open: ${error.message}`,
+        );
 
-        throw new ServiceUnavailableException(VAULT_COPY.undecryptable);
+        throw new ServiceUnavailableException(vaultCopy(locale).undecryptable);
       }
 
       throw error;
@@ -467,9 +500,9 @@ export class VaultService {
    * to storing a bank number in the clear because encrypting it was
    * inconvenient — the user asked for the opposite of that.
    */
-  private requireKey(): void {
+  private requireKey(locale?: string): void {
     if (!this.cipher.isConfigured) {
-      throw new ServiceUnavailableException(VAULT_COPY.notConfigured);
+      throw new ServiceUnavailableException(vaultCopy(locale).notConfigured);
     }
   }
 

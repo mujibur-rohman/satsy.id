@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
-import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
+import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import {
   ChannelLink,
   Item,
@@ -38,8 +38,9 @@ export class UserPreferencesService {
     actor: User,
     patch: UpdateUserPreferencesDto,
   ): Promise<UserPreferencesDto> {
+    const errors = apiErrors(actor.locale);
     if (patch.timezone !== undefined && !isTimeZone(patch.timezone)) {
-      throw new BadRequestException(API_ERRORS.invalidTimezone);
+      throw new BadRequestException(errors.invalidTimezone);
     }
 
     const { result, changes } = await inTransaction(
@@ -64,7 +65,7 @@ export class UserPreferencesService {
             isActive: true,
           });
           if (!linked) {
-            throw new BadRequestException(API_ERRORS.primaryChannelNotLinked);
+            throw new BadRequestException(errors.primaryChannelNotLinked);
           }
         }
 

@@ -29,26 +29,32 @@ import type { Item, TaskBoardMove, TaskBoardStatus } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
 import { TaskCard } from "./task-card"
 import { TaskEditor } from "./task-editor"
+import { useI18n } from "@/components/locale-provider"
 
 const columns: {
   status: TaskBoardStatus
-  title: string
-  description: string
+  title: [string, string]
+  description: [string, string]
 }[] = [
   {
     status: "active",
-    title: "Belum dimulai",
-    description: "Siap dikerjakan berikutnya",
+    title: ["Belum dimulai", "Not started"],
+    description: ["Siap dikerjakan berikutnya", "Ready to work on next"],
   },
   {
     status: "in_progress",
-    title: "Dikerjakan",
-    description: "Sedang kamu fokuskan",
+    title: ["Dikerjakan", "In progress"],
+    description: ["Sedang kamu fokuskan", "Your current focus"],
   },
-  { status: "done", title: "Selesai", description: "Sudah dituntaskan" },
+  {
+    status: "done",
+    title: ["Selesai", "Done"],
+    description: ["Sudah dituntaskan", "Completed"],
+  },
 ]
 
 export function TasksView() {
+  const { locale, t } = useI18n()
   const { user } = useSession()
   const zone = user?.timezone ?? "Asia/Jakarta"
   const query = useItems({
@@ -83,7 +89,7 @@ export function TasksView() {
   const [announcement, setAnnouncement] = useState("")
   const [search, setSearch] = useState("")
   const deferredSearch = useDeferredValue(
-    search.trim().toLocaleLowerCase("id-ID")
+    search.trim().toLocaleLowerCase(locale)
   )
   const [editing, setEditing] = useState<Item | "new" | null>(null)
 
@@ -91,7 +97,7 @@ export function TasksView() {
     (item) =>
       !deferredSearch ||
       `${item.title} ${item.body ?? ""}`
-        .toLocaleLowerCase("id-ID")
+        .toLocaleLowerCase(locale)
         .includes(deferredSearch)
   )
 
@@ -117,7 +123,10 @@ export function TasksView() {
     const next = previewMove(id, status)
     const task = next.find((item) => item.id === id)
     setAnnouncement(
-      `${task?.title ?? "Tugas"} dipindahkan ke ${columns.find((column) => column.status === status)?.title}`
+      t(
+        `${task?.title ?? "Tugas"} dipindahkan`,
+        `${task?.title ?? "Task"} moved`
+      )
     )
     void persist(next, fallback)
   }
@@ -160,7 +169,10 @@ export function TasksView() {
     setDragging(null)
     setDropTarget(null)
     setAnnouncement(
-      `${task?.title ?? "Tugas"} dipindahkan ke ${columns.find((column) => column.status === task?.status)?.title}`
+      t(
+        `${task?.title ?? "Tugas"} dipindahkan`,
+        `${task?.title ?? "Task"} moved`
+      )
     )
     void persist(next, snapshotRef.current)
   }
@@ -169,9 +181,12 @@ export function TasksView() {
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-h1">Manajemen Tugas</h1>
+          <h1 className="text-h1">{t("Manajemen Tugas", "Tasks")}</h1>
           <p className="text-muted-foreground">
-            Geser tugas mengikuti alur kerjamu.
+            {t(
+              "Geser tugas mengikuti alur kerjamu.",
+              "Move tasks through your workflow."
+            )}
           </p>
         </div>
         <Button
@@ -179,7 +194,7 @@ export function TasksView() {
           onClick={() => setEditing("new")}
         >
           <PlusIcon data-icon="inline-start" />
-          Tambah tugas
+          {t("Tambah tugas", "Add task")}
         </Button>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -188,14 +203,17 @@ export function TasksView() {
             <SearchIcon />
           </InputGroupAddon>
           <InputGroupInput
-            aria-label="Cari tugas"
-            placeholder="Cari tugas…"
+            aria-label={t("Cari tugas", "Search tasks")}
+            placeholder={t("Cari tugas…", "Search tasks…")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </InputGroup>
         <p className="text-sm text-muted-foreground">
-          {query.data?.total ?? 0} tugas · Pegang ikon untuk menggeser
+          {t(
+            `${query.data?.total ?? 0} tugas · Pegang ikon untuk menggeser`,
+            `${query.data?.total ?? 0} tasks · Hold the icon to move`
+          )}
         </p>
       </div>
       <p className="sr-only" aria-live="polite">
@@ -210,14 +228,17 @@ export function TasksView() {
       ) : query.isError ? (
         <div className="rounded-2xl border border-border bg-card p-8 text-center">
           <p className="text-destructive-text">
-            Papan tugas belum bisa dimuat.
+            {t(
+              "Papan tugas belum bisa dimuat.",
+              "The task board could not be loaded."
+            )}
           </p>
           <Button
             variant="outline"
             className="mt-4 min-h-11"
             onClick={() => void query.refetch()}
           >
-            Coba lagi
+            {t("Coba lagi", "Try again")}
           </Button>
         </div>
       ) : (
@@ -251,10 +272,10 @@ export function TasksView() {
                       id={`column-${column.status}`}
                       className="font-heading font-semibold"
                     >
-                      {column.title}
+                      {t(...column.title)}
                     </h2>
                     <p className="text-xs text-muted-foreground">
-                      {column.description}
+                      {t(...column.description)}
                     </p>
                   </div>
                   <span className="rounded-full bg-background px-2 py-1 text-xs tabular-nums">
@@ -283,13 +304,13 @@ export function TasksView() {
                         </EmptyMedia>
                         <EmptyTitle>
                           {deferredSearch
-                            ? "Tidak ada yang cocok"
-                            : "Kolom masih kosong"}
+                            ? t("Tidak ada yang cocok", "No matches")
+                            : t("Kolom masih kosong", "This column is empty")}
                         </EmptyTitle>
                         <EmptyDescription>
                           {deferredSearch
-                            ? "Coba kata kunci lain."
-                            : "Geser tugas ke sini."}
+                            ? t("Coba kata kunci lain.", "Try another keyword.")
+                            : t("Geser tugas ke sini.", "Move tasks here.")}
                         </EmptyDescription>
                       </EmptyHeader>
                       {column.status === "active" && !deferredSearch && (
@@ -299,7 +320,7 @@ export function TasksView() {
                             className="min-h-11"
                             onClick={() => setEditing("new")}
                           >
-                            Tambah tugas
+                            {t("Tambah tugas", "Add task")}
                           </Button>
                         </EmptyContent>
                       )}

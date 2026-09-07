@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useDeleteNote } from "@/hooks/use-notes"
+import { useI18n } from "@/components/locale-provider"
 import type { MemoryNote } from "@/lib/api/types"
 import { formatDate } from "@/lib/format"
 
@@ -42,6 +43,7 @@ export function NoteCard({
   note: MemoryNote
   onEdit: (note: MemoryNote) => void
 }) {
+  const { locale, t } = useI18n()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const remove = useDeleteNote()
 
@@ -52,12 +54,25 @@ export function NoteCard({
           type="button"
           className="block w-full px-5 pt-5 pb-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           onClick={() => onEdit(note)}
-          aria-label={`Buka catatan: ${note.title}`}
+          aria-label={t(
+            `Buka catatan: ${note.title}`,
+            `Open note: ${note.title}`
+          )}
         >
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-h3 break-words">{note.title}</h2>
             <Badge variant="secondary" className="shrink-0">
-              {MEMORY_KIND_LABELS[note.kind]}
+              {locale === "en-US"
+                ? (
+                    {
+                      fact: "Fact",
+                      preference: "Preference",
+                      document_chunk: "Document",
+                      event_log: "History",
+                      note: "Note",
+                    } as Record<MemoryNote["kind"], string>
+                  )[note.kind]
+                : MEMORY_KIND_LABELS[note.kind]}
             </Badge>
           </div>
           {note.content && note.content.trim() !== note.title.trim() ? (
@@ -66,13 +81,17 @@ export function NoteCard({
             </p>
           ) : !note.content ? (
             <p className="mt-3 text-sm text-faint-foreground">
-              Catatan ini belum punya isi.
+              {t(
+                "Catatan ini belum punya isi.",
+                "This note has no content yet."
+              )}
             </p>
           ) : null}
         </button>
         <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-2">
           <p className="text-xs text-muted-foreground">
-            Diperbarui {formatDate(note.updatedAt)}
+            {t("Diperbarui", "Updated")}{" "}
+            {formatDate(note.updatedAt, undefined, locale)}
           </p>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -81,7 +100,10 @@ export function NoteCard({
                   variant="ghost"
                   size="icon"
                   className="size-11 shrink-0"
-                  aria-label={`Aksi: ${note.title}`}
+                  aria-label={t(
+                    `Aksi: ${note.title}`,
+                    `Actions: ${note.title}`
+                  )}
                 />
               }
             >
@@ -97,7 +119,7 @@ export function NoteCard({
                   onClick={() => onEdit(note)}
                 >
                   <PencilIcon />
-                  Edit catatan
+                  {t("Edit catatan", "Edit note")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
@@ -108,7 +130,7 @@ export function NoteCard({
                   onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2Icon />
-                  Hapus catatan
+                  {t("Hapus catatan", "Delete note")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
@@ -119,17 +141,22 @@ export function NoteCard({
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus catatan?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("Hapus catatan?", "Delete note?")}
+            </AlertDialogTitle>
             <AlertDialogDescription className="break-words">
               {note.title}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm text-muted-foreground">
-            Catatan akan dihapus dari daftar.
+            {t(
+              "Catatan akan dihapus dari daftar.",
+              "The note will be removed from the list."
+            )}
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-12" disabled={remove.isPending}>
-              Batal
+              {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -141,7 +168,7 @@ export function NoteCard({
                 })
               }
             >
-              Hapus catatan
+              {t("Hapus catatan", "Delete note")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

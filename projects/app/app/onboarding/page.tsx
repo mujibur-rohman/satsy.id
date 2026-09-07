@@ -1,16 +1,16 @@
-import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 
+import { AccountLocaleProvider } from "@/components/account-locale-provider"
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow"
 import { loadSession, redirectIfOnboarded } from "@/lib/auth/guard"
+import { localizedAccountMetadata } from "@/lib/metadata"
 import { getQueryClient } from "@/lib/query/client"
 import { onboardingQuery } from "@/lib/query/options"
 import { ROUTES } from "@/lib/routes"
 
-export const metadata: Metadata = {
-  title: "Onboarding",
-}
+export const generateMetadata = () =>
+  localizedAccountMetadata("Mulai menggunakan Satsy", "Get started with Satsy")
 
 export default async function Page() {
   const queryClient = getQueryClient()
@@ -34,7 +34,9 @@ export default async function Page() {
   return (
     <main>
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <OnboardingFlow />
+        <AccountLocaleProvider initialLocale={user.locale}>
+          <OnboardingFlow />
+        </AccountLocaleProvider>
       </HydrationBoundary>
     </main>
   )

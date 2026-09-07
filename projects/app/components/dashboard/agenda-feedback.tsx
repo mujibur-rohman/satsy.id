@@ -9,11 +9,13 @@ import {
   EmptyContent,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useI18n } from "@/components/locale-provider"
 
 export function AgendaLoading() {
+  const { t } = useI18n()
   return (
     <div role="status" className="flex flex-col gap-4 p-6">
-      <span className="sr-only">Memuat agenda</span>
+      <span className="sr-only">{t("Memuat agenda", "Loading agenda")}</span>
       {[0, 1, 2].map((i) => (
         <Skeleton key={i} className="h-20 w-full rounded-xl" />
       ))}
@@ -21,13 +23,19 @@ export function AgendaLoading() {
   )
 }
 export function AgendaError({ retry }: { retry: () => void }) {
+  const { t } = useI18n()
   return (
     <Alert variant="destructive">
-      <AlertTitle>Agenda belum bisa dimuat</AlertTitle>
+      <AlertTitle>
+        {t("Agenda belum bisa dimuat", "Agenda could not be loaded")}
+      </AlertTitle>
       <AlertDescription>
-        Periksa koneksi lalu coba lagi.
+        {t(
+          "Periksa koneksi lalu coba lagi.",
+          "Check your connection and try again."
+        )}
         <Button variant="outline" onClick={retry} className="mt-3 min-h-11">
-          Coba lagi
+          {t("Coba lagi", "Try again")}
         </Button>
       </AlertDescription>
     </Alert>
@@ -40,24 +48,31 @@ export function AgendaEmpty({
   filtered?: boolean
   onCreate: () => void
 }) {
+  const { t } = useI18n()
   return (
     <Empty className="py-12">
       <EmptyHeader>
         <Mascot pose="sleeping" size={100} decorative className="mx-auto" />
         <EmptyTitle>
           {filtered
-            ? "Tidak ada pengingat yang cocok"
-            : "Ada ruang untuk bernapas"}
+            ? t("Tidak ada pengingat yang cocok", "No matching reminders")
+            : t("Ada ruang untuk bernapas", "Room to breathe")}
         </EmptyTitle>
         <EmptyDescription>
           {filtered
-            ? "Coba kata kunci atau filter lain."
-            : "Belum ada yang perlu dikerjakan di sini. Tambahkan pengingat untuk hal berikutnya."}
+            ? t(
+                "Coba kata kunci atau filter lain.",
+                "Try another keyword or filter."
+              )
+            : t(
+                "Belum ada yang perlu dikerjakan di sini. Tambahkan pengingat untuk hal berikutnya.",
+                "Nothing needs your attention here. Add a reminder for what comes next."
+              )}
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button variant="outline" onClick={onCreate} className="min-h-11">
-          Tambah pengingat
+          {t("Tambah pengingat", "Add reminder")}
         </Button>
       </EmptyContent>
     </Empty>

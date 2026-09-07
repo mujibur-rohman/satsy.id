@@ -414,6 +414,18 @@ Gunakan gateway pembayaran sandbox.
 | WEB-10 | P1 | Error state API setiap halaman | Pesan manusiawi dan aksi retry | Tidak menampilkan stack trace |
 | WEB-11 | P1 | Tema terang/gelap dan zoom 200% | Kontras dan layout tetap dapat digunakan | Status tidak dibedakan hanya lewat warna |
 | WEB-12 | P0 | Masukkan teks HTML/script di semua field | Dirender sebagai teks | Tidak ada stored/reflected XSS |
+| WEB-13 | P0 | Browser baru dengan `Accept-Language: en-US` dan tanpa cookie | Landing, metadata, serta `<html lang="en">` tampil English sejak HTML pertama | Tidak ada kilatan copy Indonesia saat hydration |
+| WEB-14 | P0 | Browser baru dengan locale selain ID/EN | Landing memakai Indonesia dan `<html lang="id">` | Fallback deterministik, tidak crash |
+| WEB-15 | P0 | Pilih EN di landing lalu refresh dan selesaikan OAuth | Landing tetap English; error auth dan onboarding tersedia dalam English | Cookie bertahan dan tidak hilang saat redirect Google |
+| WEB-16 | P0 | Saat sudah masuk, ganti ID/EN dari onboarding atau Pengaturan | Copy saat ini berubah setelah reload dan preferensi akun ikut tersimpan | Dashboard, agent, pengingat, dan perangkat lain mengikuti locale akun |
+| WEB-17 | P1 | Buka landing, semua langkah onboarding, handoff kanal, dan 404 dalam kedua bahasa | Tidak ada copy UI dari bahasa lain kecuali nama produk/kanal dan contoh input campuran yang disengaja | Judul tab dan label aksesibilitas ikut benar |
+| WEB-18 | P1 | Ganti bahasa ketika request penyimpanan preferensi gagal/offline | Error manusiawi tampil; halaman tidak reload seolah berhasil | Preferensi akun tidak tampak berhasil palsu; retry tetap mungkin |
+| WEB-19 | P1 | Klik cepat ID–EN berulang saat penyimpanan berjalan | Kontrol terkunci selama mutasi; tidak ada request ganda atau state ambigu | Cookie dan preferensi akun berakhir pada locale yang sama |
+| WEB-20 | P1 | Uji ID/EN pada lebar 320 px, keyboard, dan screen reader | Pemilih bahasa tidak memotong CTA; pilihan aktif dan label “Pilih bahasa/Choose language” terbaca | Fokus terlihat dan bahasa dokumen membantu pelafalan screen reader |
+| WEB-21 | P0 | Buka setiap route dashboard langsung dengan akun `en-US`, tanpa navigasi client lebih dulu | Judul tab sudah English dari HTML server pertama | Tidak ada judul Indonesia sesaat sebelum hydration |
+| WEB-22 | P0 | Mulai OAuth dari landing EN lalu ubah nilai locale/state secara manual saat callback | State yang berubah ditolak; akun tidak dibuat dengan nilai tak tepercaya | Locale dan timezone hanya dibaca dari state bertanda tangan |
+| WEB-23 | P0 | Login ulang akun lama `id-ID` dari browser/cookie EN | Preferensi akun lama tetap `id-ID` | Locale browser hanya menjadi default akun baru, tidak menimpa akun lama |
+| WEB-24 | P1 | Ubah bahasa agent lewat Telegram, lalu buka dashboard dan kembali ke landing | Dashboard mengikuti locale akun; cookie publik diselaraskan saat dashboard dimuat | Kunjungan landing berikutnya memakai bahasa terbaru |
 
 ## 18. Privasi, keamanan, isolasi, dan penghapusan data
 

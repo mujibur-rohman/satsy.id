@@ -345,6 +345,23 @@ describe('Reminder scheduling (e2e)', () => {
       expect(after.notifiedAt).not.toBeNull();
     });
 
+    it('sends English copy and English buttons for an English account', async () => {
+      await dataSource.getRepository(User).update(user.id, { locale: 'en-US' });
+      user.locale = 'en-US';
+      const item = await items.create(user, {
+        kind: 'reminder',
+        title: 'pay electricity',
+        dueAt: soon(1000).toISOString(),
+      });
+
+      await runDueJob(item.id);
+
+      expect(telegram.texts).toEqual(['⏰ pay electricity — it’s time.']);
+      expect(
+        telegram.sent[0].message.buttons?.map((button) => button.label),
+      ).toEqual(['Done', 'Snooze 1 hour', 'Snooze until tomorrow']);
+    });
+
     /** The marker is what makes a restarted worker safe. */
     it('does not send twice when the job runs again', async () => {
       const item = await items.create(user, {

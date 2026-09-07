@@ -1,9 +1,15 @@
+"use client"
+
+import { useEffect } from "react"
+import { usePathname } from "next/navigation"
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
+import { useI18n } from "@/components/locale-provider"
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
+import { ROUTES } from "@/lib/routes"
 
 /**
  * Rangka semua halaman di grup `(app)`. Tanpa maskot: layar padat data bukan
@@ -11,6 +17,26 @@ import {
  * dalam halaman.
  */
 export function DashboardShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  const { t } = useI18n()
+
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      [ROUTES.dashboard]: t("Hari Ini", "Today"),
+      [ROUTES.reminders]: t("Pengingat", "Reminders"),
+      [ROUTES.tasks]: t("Manajemen Tugas", "Tasks"),
+      [ROUTES.notes]: t("Catatan", "Notes"),
+      [ROUTES.events]: t("Acara", "Events"),
+      [ROUTES.files]: t("File", "Files"),
+      [ROUTES.vault]: t("Brankas", "Vault"),
+      [ROUTES.contacts]: t("Kontak", "Contacts"),
+      [ROUTES.settings]: t("Pengaturan", "Settings"),
+      [ROUTES.subscription]: t("Langganan", "Subscription"),
+      [ROUTES.privacy]: t("Data & Privasi", "Data & Privacy"),
+    }
+    document.title = `${titles[pathname] ?? "Satsy"} · Satsy`
+  }, [pathname, t])
+
   return (
     <SidebarProvider>
       <DashboardSidebar />

@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMemorySearch } from "@/hooks/use-memory-search"
+import { useI18n } from "@/components/locale-provider"
 
 /** Cukup untuk menyelesaikan satu kata, tidak cukup untuk terasa lambat. */
 const DEBOUNCE_MS = 300
@@ -21,6 +22,7 @@ const DEBOUNCE_MS = 300
 const EXAMPLES = ["nomor invoice", "password wifi kantor", "jatuh tempo vendor"]
 
 export function MemorySearch() {
+  const { t } = useI18n()
   const [typed, setTyped] = useState("")
   const [query, setQuery] = useState("")
   const { data, isFetching, isError } = useMemorySearch(query)
@@ -44,8 +46,11 @@ export function MemorySearch() {
           type="search"
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          placeholder="Cari apa pun yang pernah kamu simpan"
-          aria-label="Cari memori"
+          placeholder={t(
+            "Cari apa pun yang pernah kamu simpan",
+            "Search anything you have saved"
+          )}
+          aria-label={t("Cari memori", "Search memory")}
           className="h-14 pl-12 text-body-lg"
           autoFocus
         />
@@ -60,16 +65,23 @@ export function MemorySearch() {
               decorative
               className="h-28 w-auto"
             />
-            <EmptyTitle>Cari yang kamu titipkan</EmptyTitle>
+            <EmptyTitle>
+              {t("Cari yang kamu titipkan", "Find what you entrusted to Satsy")}
+            </EmptyTitle>
             <EmptyDescription>
-              Isi dokumen, catatan, dan apa pun yang Satsy simpan dari obrolan
-              kalian. Coba: {EXAMPLES.join(", ")}.
+              {t(
+                `Isi dokumen, catatan, dan apa pun yang Satsy simpan dari obrolan kalian. Coba: ${EXAMPLES.join(", ")}.`,
+                "Documents, notes, and anything Satsy kept from your chats. Try: invoice number, office Wi-Fi password, vendor due date."
+              )}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : isError ? (
         <p className="text-body text-destructive-text">
-          Pencariannya lagi bermasalah. Coba lagi sebentar.
+          {t(
+            "Pencariannya lagi bermasalah. Coba lagi sebentar.",
+            "Search is having trouble. Try again shortly."
+          )}
         </p>
       ) : isFetching && !data ? (
         <ul className="flex flex-col gap-3" aria-busy="true">
@@ -88,17 +100,22 @@ export function MemorySearch() {
               decorative
               className="h-28 w-auto"
             />
-            <EmptyTitle>Nggak ada yang cocok</EmptyTitle>
+            <EmptyTitle>{t("Nggak ada yang cocok", "No matches")}</EmptyTitle>
             <EmptyDescription>
-              Coba kata lain, atau sebutkan sesuatu yang ada di dalam isinya —
-              nomor, nama, tanggal.
+              {t(
+                "Coba kata lain, atau sebutkan sesuatu yang ada di dalam isinya — nomor, nama, tanggal.",
+                "Try another term, or mention something inside it — a number, name, or date."
+              )}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <>
           <p className="text-caption text-muted-foreground" aria-live="polite">
-            {data.hits.length} hasil untuk “{data.query}”
+            {t(
+              `${data.hits.length} hasil untuk “${data.query}”`,
+              `${data.hits.length} results for “${data.query}”`
+            )}
           </p>
           <ul className="flex flex-col gap-3">
             {data.hits.map((hit) => (

@@ -1,54 +1,61 @@
+import { isEnglishLocale } from '../../common/types/locale.type.js';
 import { MAX_AUDIO_SECONDS } from './media.js';
 
-/**
- * What satsy says when a voice note does not become text. Indonesian, like
- * every other line a user reads.
- *
- * F02 §11 sets the rule these follow: when speech-to-text fails, ask for it to
- * be typed — never guess at what was said. And each one says what to do next,
- * because a message that only reports a failure leaves the capture lost, which
- * is the one number F02 §12 wants at zero.
- */
+const maximumMinutes = Math.round(MAX_AUDIO_SECONDS / 60);
+
 export const INGEST_COPY = {
   transcriptionFailed:
     'Suaranya nggak kedengeran jelas di aku. Boleh ketik aja isinya?',
-
   timedOut:
     'Voice note kamu kelamaan aku prosesnya. Coba kirim ulang, atau ketik aja isinya ya.',
-
-  tooLong: `Voice note-nya kepanjangan buat aku dengerin (maksimal ${Math.round(
-    MAX_AUDIO_SECONDS / 60,
-  )} menit). Boleh dipecah jadi beberapa, atau ketik poin-poinnya?`,
-
+  tooLong: `Voice note-nya kepanjangan buat aku dengerin (maksimal ${maximumMinutes} menit). Boleh dipecah jadi beberapa, atau ketik poin-poinnya?`,
   tooLarge:
     'File suaranya kegedean buat aku proses. Boleh kirim yang lebih pendek, atau ketik aja isinya?',
-
   quota:
     'Kuota voice note kamu bulan ini udah habis. Ketik aja dulu ya — atau upgrade ke Pro biar aku bisa dengerin lagi.',
-
   unavailable:
     'Aku lagi belum bisa dengerin voice note. Ketik aja dulu isinya ya.',
-
-  /** Photos. Same rule as speech: say what to do next, never guess at the content. */
   imageUnreadable:
     'Gambarnya nggak kebaca jelas di aku. Boleh kirim ulang yang lebih terang, atau ketik poin pentingnya?',
-
   imageTooLarge:
     'Fotonya kegedean buat aku proses. Boleh kirim versi yang lebih kecil, atau ketik isinya?',
-
   imageUnsupported:
     'Format gambarnya belum bisa aku baca. Coba kirim sebagai foto biasa (JPG atau PNG) ya.',
-
   imageQuota:
     'Kuota baca foto kamu bulan ini udah habis. Ketik aja dulu isinya — atau upgrade ke Pro.',
-
   imageUnavailable: 'Aku lagi belum bisa baca foto. Ketik aja dulu isinya ya.',
-
-  /**
-   * F07 §5 and §6: the refusal says what to do next, and what satsy can do to
-   * help — the largest files are one question away on the Berkas page.
-   */
   storageFull:
-    'Penyimpanan filemu udah penuh. Aku masih bisa baca isinya, tapi filenya nggak kesimpen. ' +
-    'Hapus beberapa file paling besar di dashboard dulu ya.',
+    'Penyimpanan filemu udah penuh. Aku masih bisa baca isinya, tapi filenya nggak kesimpen. Hapus beberapa file paling besar di dashboard dulu ya.',
 } as const;
+
+export type IngestCopy = { [Key in keyof typeof INGEST_COPY]: string };
+
+export const INGEST_COPY_EN: IngestCopy = {
+  transcriptionFailed:
+    "I couldn't hear that voice note clearly. Could you type what it says?",
+  timedOut:
+    'That voice note took too long to process. Send it again or type its contents.',
+  tooLong: `That voice note is too long for me to process (maximum ${maximumMinutes} minutes). Split it into shorter parts or type the key points.`,
+  tooLarge:
+    'That audio file is too large to process. Send a shorter version or type its contents.',
+  quota:
+    'Your voice-note allowance for this month is used up. Type it for now, or upgrade to Pro for more transcription.',
+  unavailable:
+    "I can't process voice notes right now. Please type its contents for now.",
+  imageUnreadable:
+    "I couldn't read that image clearly. Send a brighter copy or type the important details.",
+  imageTooLarge:
+    'That image is too large to process. Send a smaller version or type its contents.',
+  imageUnsupported:
+    "I can't read that image format yet. Send it as a regular JPG or PNG image.",
+  imageQuota:
+    'Your image-reading allowance for this month is used up. Type its contents for now, or upgrade to Pro.',
+  imageUnavailable:
+    "I can't read images right now. Please type its contents for now.",
+  storageFull:
+    "Your file storage is full. I can still read this file, but I can't keep the original. Delete some of your largest files from the dashboard first.",
+};
+
+export function ingestCopy(locale: string | undefined): IngestCopy {
+  return isEnglishLocale(locale) ? INGEST_COPY_EN : INGEST_COPY;
+}

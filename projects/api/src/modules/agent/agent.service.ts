@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AgentConfig } from '../../config/configuration.js';
+import { supportedLocale } from '../../common/types/locale.type.js';
 import type { User, UserPreference } from '../../database/entities/index.js';
 import { MemoriesService } from '../memories/memories.service.js';
 import { shouldRetrieveMemory } from '../memories/retrieval-trigger.js';
@@ -20,9 +21,20 @@ import {
  */
 export const MAX_TOOL_TURNS = 6;
 
-const REFUSAL_REPLY = 'Maaf, yang itu nggak bisa aku bantu.';
-const EMPTY_REPLY =
-  'Aku belum nangkep maksudnya. Boleh diulang dengan kalimat lain?';
+const FALLBACK_REPLIES = {
+  'id-ID': {
+    refusal: 'Maaf, yang itu nggak bisa aku bantu.',
+    empty: 'Aku belum nangkep maksudnya. Boleh diulang dengan kalimat lain?',
+    partial:
+      'Udah aku kerjain sebagian, tapi ada yang belum kelar. Coba sebutin sisanya ya.',
+  },
+  'en-US': {
+    refusal: "Sorry, I can't help with that.",
+    empty: "I didn't catch that. Could you say it another way?",
+    partial:
+      'I completed part of that, but something is still unfinished. Tell me what to continue with.',
+  },
+} as const;
 
 export interface AgentRequest {
   user: User;
@@ -70,6 +82,7 @@ export class AgentService {
 
   async respond(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
+    const locale = supportedLocale(request.user.locale);
     const asked = request.history?.at(-1);
     const route = request.cheapModel
       ? { model: this.config.simpleModel }
@@ -80,12 +93,13 @@ export class AgentService {
         });
 
     const input: ResponseInput[] = [
-      developerInstructions(),
+      developerInstructions(locale),
       userProfile(request.user, request.preference),
       ...(request.history ?? []),
       turnMessage({
         now,
         timezone: request.user.timezone,
+        locale,
         text: request.text,
         memories: await this.recall(request),
       }),
@@ -105,7 +119,7 @@ export class AgentService {
         input,
         tools: this.definitions,
         maxOutputTokens: this.config.maxOutputTokens,
-        promptCacheKey: `user:${request.user.id}`,
+        promptCacheKey: `user:${request.user.id}:${locale}`,
         reasoningEffort: route.reasoningEffort,
       });
 
@@ -115,7 +129,7 @@ export class AgentService {
         this.logger.warn(`Model refused for user ${request.user.id}`);
 
         return {
-          text: REFUSAL_REPLY,
+          text: fallbackFor(request.user.locale).refusal,
           model: route.model,
           usage: total,
           toolCalls,
@@ -124,7 +138,7 @@ export class AgentService {
 
       if (response.toolCalls.length === 0) {
         return {
-          text: response.text?.trim() || EMPTY_REPLY,
+          text: response.text?.trim() || fallbackFor(request.user.locale).empty,
           model: route.model,
           usage: total,
           toolCalls,
@@ -159,7 +173,7 @@ export class AgentService {
     );
 
     return {
-      text: 'Udah aku kerjain sebagian, tapi ada yang belum kelar. Coba sebutin sisanya ya.',
+      text: fallbackFor(request.user.locale).partial,
       model: route.model,
       usage: total,
       toolCalls,
@@ -226,6 +240,10 @@ export class AgentService {
 
     return tool.run(args, { user, now, messageId });
   }
+}
+
+function fallbackFor(locale: string) {
+  return FALLBACK_REPLIES[supportedLocale(locale)];
 }
 
 function accumulate(total: ResponseUsage, usage: ResponseUsage): void {

@@ -101,6 +101,38 @@ describe('User preferences (e2e)', () => {
     });
   });
 
+  it('switches the agent locale to English and records the change', async () => {
+    const response = await api()
+      .patch('/api/v1/users/preferences')
+      .set('Cookie', auth)
+      .send({ locale: 'en-US' })
+      .expect(200);
+
+    expect(response.body.locale).toBe('en-US');
+    await expect(
+      dataSource.getRepository(User).findOneByOrFail({ id: user.id }),
+    ).resolves.toMatchObject({ locale: 'en-US' });
+    const audit = await dataSource.getRepository(AuditLog).findOneByOrFail({
+      userId: user.id,
+      action: 'preference_change',
+    });
+    expect(audit.metadata).toEqual({
+      changes: { locale: { from: 'id-ID', to: 'en-US' } },
+    });
+  });
+
+  it('rejects an unsupported locale without changing the user', async () => {
+    await api()
+      .patch('/api/v1/users/preferences')
+      .set('Cookie', auth)
+      .send({ locale: 'fr-FR' })
+      .expect(400);
+
+    await expect(
+      dataSource.getRepository(User).findOneByOrFail({ id: user.id }),
+    ).resolves.toMatchObject({ locale: 'id-ID' });
+  });
+
   it('rejects an unknown timezone without changing the user', async () => {
     await api()
       .patch('/api/v1/users/preferences')
@@ -111,6 +143,18 @@ describe('User preferences (e2e)', () => {
     await expect(
       dataSource.getRepository(User).findOneByOrFail({ id: user.id }),
     ).resolves.toMatchObject({ timezone: 'Asia/Jakarta' });
+  });
+
+  it('localizes authenticated API errors using the stored account locale', async () => {
+    await dataSource.getRepository(User).update(user.id, { locale: 'en-US' });
+
+    const response = await api()
+      .patch('/api/v1/users/preferences')
+      .set('Cookie', auth)
+      .send({ timezone: 'WIB' })
+      .expect(400);
+
+    expect(response.body.message).toBe('That timezone is not recognized.');
   });
 
   it('rolls every write back when the primary channel is not linked', async () => {

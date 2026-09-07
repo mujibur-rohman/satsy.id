@@ -1,4 +1,5 @@
 import type { UserPersona } from "@/lib/api/types"
+import type { SupportedLocale } from "@/lib/i18n"
 
 /**
  * Peran yang dinamai tiap kunci persona (F09-usulan §3).
@@ -47,6 +48,36 @@ export const PERSONA_ROLE_LIST: PersonaRole[] = [
   PERSONA_ROLES.tegas,
 ]
 
-export function personaLabel(persona: UserPersona): string {
-  return PERSONA_ROLES[persona].label
+const PERSONA_ROLES_EN: Record<UserPersona, PersonaRole> = {
+  ringkas: {
+    value: "ringkas",
+    label: "Assistant",
+    description: "Like your own staff member. Reports back without chatting.",
+    sample: "Done. Pay electricity — tomorrow at 9:00 AM, reminder active.",
+  },
+  ramah: {
+    value: "ramah",
+    label: "Buddy",
+    description: "Like a close friend. Warm, but never long-winded.",
+    sample: "Got it, I’ll hold onto the electricity bill for tomorrow at 9.",
+  },
+  tegas: {
+    value: "tegas",
+    label: "Foreman",
+    description:
+      "Like a supervisor. Counts, follows up, and gives a next step.",
+    sample: "Logged: tomorrow, 9:00 AM. The proposal has sat for five days.",
+  },
+}
+
+export function personaRoleList(locale: SupportedLocale): PersonaRole[] {
+  const roles = locale === "en-US" ? PERSONA_ROLES_EN : PERSONA_ROLES
+  return [roles.ringkas, roles.ramah, roles.tegas]
+}
+
+export function personaLabel(
+  persona: UserPersona,
+  locale: SupportedLocale = "id-ID"
+): string {
+  return (locale === "en-US" ? PERSONA_ROLES_EN : PERSONA_ROLES)[persona].label
 }

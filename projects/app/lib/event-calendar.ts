@@ -44,16 +44,16 @@ export function eventDay(item: Item, zone: string) {
   return item.dueAt ? localInput(new Date(item.dueAt), zone).slice(0, 10) : ""
 }
 
-export function monthLabel(month: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+export function monthLabel(month: string, locale = "id-ID") {
+  return new Intl.DateTimeFormat(locale, {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${month}-01T00:00:00Z`))
 }
 
-export function dayLabel(day: string) {
-  return new Intl.DateTimeFormat("id-ID", {
+export function dayLabel(day: string, locale = "id-ID") {
+  return new Intl.DateTimeFormat(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",

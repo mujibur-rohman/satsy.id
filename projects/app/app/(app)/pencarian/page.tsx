@@ -1,10 +1,9 @@
-import type { Metadata } from "next"
-
 import { MemorySearch } from "@/components/dashboard/memory-search"
+import { Localized } from "@/components/localized"
+import { localizedAccountMetadata } from "@/lib/metadata"
 
-export const metadata: Metadata = {
-  title: "Pencarian",
-}
+export const generateMetadata = () =>
+  localizedAccountMetadata("Pencarian", "Search")
 
 /**
  * F10 §5, memakai pencarian hybrid yang sama dengan F06 — vektor dan teks
@@ -17,10 +16,14 @@ export default function Page() {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <h1 className="text-h1 text-foreground">Pencarian</h1>
+        <h1 className="text-h1 text-foreground">
+          <Localized id="Pencarian" en="Search" />
+        </h1>
         <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
-          Satu kotak untuk semua yang Satsy ingat — termasuk isi dokumen yang
-          pernah kamu kirim.
+          <Localized
+            id="Satu kotak untuk semua yang Satsy ingat — termasuk isi dokumen yang pernah kamu kirim."
+            en="One search box for everything Satsy remembers — including documents you have sent."
+          />
         </p>
       </header>
 

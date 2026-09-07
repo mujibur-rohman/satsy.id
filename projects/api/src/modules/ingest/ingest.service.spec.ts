@@ -2,7 +2,7 @@ import type { Attachment, Message } from '../../database/entities/index.js';
 import type { AttachmentsRepository } from '../attachments/attachments.repository.js';
 import { GATEWAY_COPY } from '../gateway/gateway.copy.js';
 import type { IngestQueue } from './ingest-queue.service.js';
-import { INGEST_COPY } from './ingest.copy.js';
+import { INGEST_COPY, INGEST_COPY_EN } from './ingest.copy.js';
 import { INGEST_DEADLINE_MS, IngestService } from './ingest.service.js';
 
 const voice = { id: 'file-1', kind: 'audio', mimeType: 'audio/ogg' };
@@ -183,5 +183,15 @@ describe('Ingest readiness', () => {
     });
 
     expect(await service.prepare(video, accepted)).toEqual({ state: 'ready' });
+  });
+
+  it('returns deterministic media failures in the user selected language', async () => {
+    const { service } = setup([
+      row({ extractionStatus: 'skipped', extractionError: 'quota' }),
+    ]);
+
+    expect(
+      await service.prepare(message(), accepted, accepted, 'en-US'),
+    ).toEqual({ state: 'failed', reply: INGEST_COPY_EN.quota });
   });
 });

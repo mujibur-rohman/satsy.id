@@ -12,6 +12,7 @@ import {
   vaultQuery,
   vaultStorageQuery,
 } from "@/lib/query/options"
+import { useI18n } from "@/components/locale-provider"
 
 export function useVault(query: VaultQuery = {}) {
   return useQuery(vaultQuery(query))
@@ -39,37 +40,40 @@ export function useOpenVaultEntry() {
 }
 
 export function useCreateVaultEntry() {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: vaultApi.create,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.vault.all })
-      toast.success("Tersimpan di brankas")
+      toast.success(t("Tersimpan di brankas", "Saved to vault"))
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
 }
 
 export function useUpdateVaultEntry() {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...input }: Partial<VaultEntryInput> & { id: string }) =>
       vaultApi.update(id, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.vault.all })
-      toast.success("Perubahan tersimpan")
+      toast.success(t("Perubahan tersimpan", "Changes saved"))
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
 }
 
 export function useDeleteVaultEntry() {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: vaultApi.remove,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.vault.all })
-      toast.success("Dihapus dari brankas")
+      toast.success(t("Dihapus dari brankas", "Removed from vault"))
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
@@ -77,6 +81,7 @@ export function useDeleteVaultEntry() {
 
 /** Mengeluarkan berkas dari brankas — undo untuk penandaan otomatis (F07 §8). */
 export function useSetFileVault() {
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, isVault }: { id: string; isVault: boolean }) =>
@@ -85,7 +90,9 @@ export function useSetFileVault() {
       queryClient.invalidateQueries({ queryKey: queryKeys.vault.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.attachments.all })
       toast.success(
-        isVault ? "Berkas dipindah ke brankas" : "Berkas dikeluarkan dari brankas"
+        isVault
+          ? t("Berkas dipindah ke brankas", "File moved to vault")
+          : t("Berkas dikeluarkan dari brankas", "File removed from vault")
       )
     },
     onError: (error) => toast.error(messageForUser(error)),

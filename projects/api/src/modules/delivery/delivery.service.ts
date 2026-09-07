@@ -25,8 +25,10 @@ export interface DeliveryResult {
 }
 
 /** F03 §5: falling back silently would leave the user wondering why WhatsApp went quiet. */
-const FALLBACK_NOTICE =
-  '\n\n(WhatsApp kamu lagi bermasalah, jadi aku kirim lewat sini dulu.)';
+const fallbackNotice = (locale: string): string =>
+  locale === 'en-US'
+    ? '\n\n(Your WhatsApp connection is unavailable, so I sent this here instead.)'
+    : '\n\n(WhatsApp kamu lagi bermasalah, jadi aku kirim lewat sini dulu.)';
 
 export class NoChannelAvailableError extends Error {
   constructor(readonly userId: string) {
@@ -68,7 +70,9 @@ export class DeliveryService {
 
     for (const [index, link] of ordered.entries()) {
       const fellBack = index > 0;
-      const text = fellBack ? request.text + FALLBACK_NOTICE : request.text;
+      const text = fellBack
+        ? request.text + fallbackNotice(user.locale)
+        : request.text;
       const adapter = this.channels.get(link.channel);
 
       if (!adapter) {

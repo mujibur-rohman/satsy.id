@@ -10,7 +10,7 @@ import { UsersRepository } from '../users/users.repository.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { REMINDERS_QUEUE } from '../queue/queue.module.js';
 import { toShortClock } from '../agent/local-time.js';
-import { REMINDER_COPY } from './reminders.copy.js';
+import { reminderCopy } from './reminders.copy.js';
 import {
   MISSED_DIGEST_JOB,
   REMINDER_DUE_JOB,
@@ -115,6 +115,7 @@ export class RemindersProcessor extends WorkerHost {
     const user = await this.users.findById(data.userId);
     if (!user) return;
     const persona = (await this.preferences.find(user.id))?.persona ?? 'ramah';
+    const copy = reminderCopy(user.locale);
 
     const item = await this.items.findOne(data.userId, { id: data.itemId });
     const fireAt = item && pendingFireAt(item);
@@ -123,8 +124,8 @@ export class RemindersProcessor extends WorkerHost {
     if (now >= fireAt) return;
 
     await this.delivery.deliver(user, {
-      text: REMINDER_COPY.soon(item.title, data.leadMinutes, persona),
-      buttons: REMINDER_COPY.leadButtons(item.id),
+      text: copy.soon(item.title, data.leadMinutes, persona),
+      buttons: copy.leadButtons(item.id),
       proactiveKind: 'due',
       idempotencyKey: `lead:${item.id}:${fireAt.toISOString()}`,
     });
@@ -134,6 +135,7 @@ export class RemindersProcessor extends WorkerHost {
     const user = await this.users.findById(data.userId);
     if (!user) return;
     const persona = (await this.preferences.find(user.id))?.persona ?? 'ramah';
+    const copy = reminderCopy(user.locale);
 
     await this.items.withLockedItems(
       data.userId,
@@ -152,12 +154,12 @@ export class RemindersProcessor extends WorkerHost {
 
         // A failed send rolls back without a delivery marker, so BullMQ can retry.
         await this.delivery.deliver(user, {
-          text: REMINDER_COPY.due(
+          text: copy.due(
             item.title,
             persona,
-            toShortClock(fireAt, user.timezone),
+            toShortClock(fireAt, user.timezone, user.locale),
           ),
-          buttons: REMINDER_COPY.buttons(item.id),
+          buttons: copy.buttons(item.id),
           proactiveKind: 'due',
           idempotencyKey: `due:${item.id}:${fireAt.toISOString()}`,
         });
@@ -223,6 +225,7 @@ export class RemindersProcessor extends WorkerHost {
     const user = await this.users.findById(userId);
     if (!user) return;
     const persona = (await this.preferences.find(user.id))?.persona ?? 'ramah';
+    const copy = reminderCopy(user.locale);
 
     const delivered = await this.items.withLockedItems(
       userId,
@@ -254,7 +257,7 @@ export class RemindersProcessor extends WorkerHost {
           )
           .digest('hex');
         await this.delivery.deliver(user, {
-          text: REMINDER_COPY.missedDigest(
+          text: copy.missedDigest(
             overdue.map((item) => item.title),
             persona,
           ),

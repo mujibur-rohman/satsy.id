@@ -6,6 +6,7 @@ import {
   transactionManager,
 } from '../../database/transaction-context.js';
 import { isProActive } from '../users/plan.js';
+import { isEnglishLocale } from '../../common/types/locale.type.js';
 export const FREE_CAPTURES = 20;
 export const TRIAL_AI_TURNS = 150;
 export const PRO_AI_TURNS = 400;
@@ -35,6 +36,17 @@ export const USAGE_COPY = {
   captureLimit:
     'Kuota 20 capture bulan ini sudah habis. Upgrade ke Pro untuk menambah item baru.',
 };
+export const USAGE_COPY_EN: typeof USAGE_COPY = {
+  trialLimit:
+    'You have used all 150 AI turns in your trial. Upgrade to Pro to continue.',
+  fairUse:
+    'You have passed 400 turns this month. I’ll keep helping with a more efficient model.',
+  captureLimit:
+    'You have used all 20 captures this month. Upgrade to Pro to add more items.',
+};
+export function usageCopy(locale: string | undefined): typeof USAGE_COPY {
+  return isEnglishLocale(locale) ? USAGE_COPY_EN : USAGE_COPY;
+}
 /** Calendar months use UTC, so changing a timezone cannot reset a quota. */
 export function usagePeriod(now = new Date()): string {
   return now.toISOString().slice(0, 7) + '-01';

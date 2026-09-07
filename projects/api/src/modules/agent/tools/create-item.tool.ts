@@ -24,10 +24,9 @@ export class CreateItemTool implements AgentTool {
     type: 'function',
     name: 'create_item',
     description:
-      'Buat item baru: pengingat, tugas, acara, atau kontak. Untuk catatan ' +
-      'gunakan save_memory dengan kind note. ' +
-      'Panggil ini segera ketika pengguna menyebutkan sesuatu yang perlu ' +
-      'diingat atau dikerjakan — jangan menunggu konfirmasi.',
+      'Create a reminder, task, event, or contact. For a note, use save_memory ' +
+      'with kind note. Call this immediately when the user mentions something ' +
+      'to remember or do; do not wait for confirmation.',
     strict: true,
     parameters: {
       type: 'object',
@@ -52,67 +51,61 @@ export class CreateItemTool implements AgentTool {
         kind: { type: 'string', enum: ITEM_KINDS },
         title: {
           type: 'string',
-          description: 'Ringkas, seperti yang diucapkan pengguna',
+          description: 'Concise and faithful to the user’s wording',
         },
         body: { type: ['string', 'null'] },
         contact_email: {
           type: ['string', 'null'],
-          description: 'Email ketika kind contact; selain itu null',
+          description: 'Email when kind is contact; otherwise null',
         },
         contact_phone: {
           type: ['string', 'null'],
-          description: 'Nomor telepon ketika kind contact; selain itu null',
+          description: 'Phone number when kind is contact; otherwise null',
         },
         contact_company: {
           type: ['string', 'null'],
-          description: 'Perusahaan atau organisasi kontak; selain itu null',
+          description: 'Contact company or organization; otherwise null',
         },
         target_contact_id: {
           type: ['string', 'null'],
           description:
-            'Id dari search_items ketika pengingat terkait kontak; selain itu null',
+            'Id from search_items when a reminder concerns a contact; otherwise null',
         },
         target_label: {
           type: ['string', 'null'],
-          description: 'Nama kontak terkait, atau null jika tidak ada',
+          description: 'Related contact name, or null when absent',
         },
         due_at: {
           type: ['string', 'null'],
           description:
-            'ISO 8601 dengan offset zona waktu pengguna. Hitung dari waktu ' +
-            'sekarang yang diberikan di pesan terakhir. Untuk item berulang ' +
-            'ini jam kejadiannya; tanggalnya akan disesuaikan ke kejadian ' +
-            'pertama yang cocok dengan aturannya.',
+            'ISO 8601 with the user timezone offset. Calculate it from Current ' +
+            'time in the last message. For recurring items this is the event ' +
+            'time; the date is adjusted to the first matching occurrence.',
         },
         recurrence: {
           type: ['string', 'null'],
           description:
-            'RRULE RFC 5545 kalau pengguna menyebut pengulangan, kalau tidak ' +
-            'biarkan null. "tiap hari" = FREQ=DAILY. "tiap Senin" = ' +
-            'FREQ=WEEKLY;BYDAY=MO. "tiap Senin sama Kamis" = ' +
-            'FREQ=WEEKLY;BYDAY=MO,TH. "tiap hari kerja" = ' +
-            'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR. "tiap tanggal 25" = ' +
-            'FREQ=MONTHLY;BYMONTHDAY=25. "tiap tahun" = FREQ=YEARLY.',
+            'RFC 5545 RRULE when the user requests recurrence; otherwise null. ' +
+            'daily = FREQ=DAILY; every Monday = FREQ=WEEKLY;BYDAY=MO; Monday ' +
+            'and Thursday = FREQ=WEEKLY;BYDAY=MO,TH; weekdays = ' +
+            'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR; every 25th = ' +
+            'FREQ=MONTHLY;BYMONTHDAY=25; yearly = FREQ=YEARLY.',
         },
         recurrence_until: {
           type: ['string', 'null'],
           description:
-            'Kejadian terakhir yang masih boleh jalan, ISO 8601 dengan ' +
-            'offset zona waktu pengguna. Isi hanya kalau pengguna menyebut ' +
-            'batas waktunya, mis. "sampai akhir bulan".',
+            'Last allowed occurrence as ISO 8601 with the user timezone offset. ' +
+            'Set only when the user gives an end such as “until month end”.',
         },
         lead_minutes: {
           type: ['integer', 'null'],
           minimum: 1,
           maximum: 10080,
           description:
-            'Berapa menit sebelum waktunya satsy memberi ancang-ancang, di ' +
-            'luar pesan tepat waktunya. Isi kalau pengguna menyebutnya ' +
-            '("ingetin 15 menit sebelumnya" = 15, "sejam sebelumnya" = 60), ' +
-            'atau kalau kegiatannya jelas butuh berangkat/bersiap dulu — ' +
-            'gym, jemput orang, meeting, berangkat ke suatu tempat. Untuk ' +
-            'yang bisa dikerjakan di tempat, seperti minum obat atau bayar ' +
-            'tagihan, biarkan null.',
+            'Minutes before due time for an advance warning, in addition to the ' +
+            'due message. Set when requested or when travel/preparation is ' +
+            'clearly required, such as a meeting, gym session, pickup, or trip. ' +
+            'Leave null for immediate actions such as taking medicine or paying a bill.',
         },
         priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
         tags: { type: 'array', items: { type: 'string' } },

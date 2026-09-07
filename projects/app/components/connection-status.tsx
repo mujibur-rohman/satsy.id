@@ -5,8 +5,9 @@ import { PlugZapIcon, TriangleAlertIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { googleSignInUrl } from "@/lib/api/auth"
+import { useI18n } from "@/components/locale-provider"
 import { useSession } from "@/hooks/use-session"
+import { googleSignInUrl } from "@/lib/api/auth"
 
 /**
  * Contoh utuh dari strategi pengambilan data: definisi query yang sama sudah
@@ -15,6 +16,7 @@ import { useSession } from "@/hooks/use-session"
  * TanStack Query — tanpa loading kedua saat halaman terbuka.
  */
 export function ConnectionStatus() {
+  const { locale, t } = useI18n()
   const { user, isPending, isError } = useSession()
 
   if (isPending) {
@@ -31,9 +33,15 @@ export function ConnectionStatus() {
       <div className="flex items-start gap-2 text-caption text-destructive-text">
         <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
         <p>
-          API belum bisa dihubungi. Jalankan{" "}
-          <code className="text-primary-text">npm run start:dev</code> di
-          projects/api, lalu muat ulang halaman ini.
+          {t(
+            "API belum bisa dihubungi. Jalankan",
+            "The API is unavailable. Run"
+          )}{" "}
+          <code className="text-primary-text">npm run start:dev</code>{" "}
+          {t(
+            "di projects/api, lalu muat ulang halaman ini.",
+            "in projects/api, then reload this page."
+          )}
         </p>
       </div>
     )
@@ -43,11 +51,17 @@ export function ConnectionStatus() {
     return (
       <div className="flex flex-col items-start gap-3">
         <p className="text-body text-muted-foreground">
-          API tersambung. Kamu belum masuk.
+          {t(
+            "API tersambung. Kamu belum masuk.",
+            "The API is connected. You're not signed in."
+          )}
         </p>
-        <Button nativeButton={false} render={<a href={googleSignInUrl()} />}>
+        <Button
+          nativeButton={false}
+          render={<a href={googleSignInUrl(undefined, locale)} />}
+        >
           <PlugZapIcon data-icon="inline-start" />
-          Lanjutkan dengan Google
+          {t("Lanjutkan dengan Google", "Continue with Google")}
         </Button>
       </div>
     )
@@ -57,11 +71,11 @@ export function ConnectionStatus() {
     <div className="flex flex-col items-start gap-2">
       <Badge>{user.plan}</Badge>
       <p className="text-body text-muted-foreground">
-        Masuk sebagai{" "}
+        {t("Masuk sebagai", "Signed in as")}{" "}
         <span className="font-medium text-foreground">
           {user.displayName ?? user.email}
         </span>
-        , zona waktu {user.timezone}.
+        , {t("zona waktu", "time zone")} {user.timezone}.
       </p>
     </div>
   )

@@ -1,16 +1,17 @@
+"use client"
+
 import { CheckIcon } from "lucide-react"
 
+import { useI18n } from "@/components/locale-provider"
 import { Mascot, type MascotPose } from "@/components/mascot"
+import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
 import { cn } from "@/lib/utils"
 import { ONBOARDING_STEPS, type OnboardingStep } from "@/lib/api/types"
 
-const STEP_DETAILS: Record<
-  OnboardingStep,
-  { label: string; pose: MascotPose }
-> = {
-  survey: { label: "Kenalan", pose: "waving" },
-  plan: { label: "Pilih paket", pose: "documents" },
-  channels: { label: "Mulai chat", pose: "chatting" },
+const STEP_POSES: Record<OnboardingStep, MascotPose> = {
+  survey: "waving",
+  plan: "documents",
+  channels: "chatting",
 }
 
 export function OnboardingShell({
@@ -28,11 +29,14 @@ export function OnboardingShell({
 }) {
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-8 sm:py-8">
+      <div className="flex justify-end">
+        <PublicLanguageSwitcher />
+      </div>
       <StepIndicator step={step} />
       <div className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6 shadow-card sm:gap-8 sm:p-8">
         <header className="flex flex-col items-start gap-4 sm:flex-row-reverse sm:items-center sm:gap-6">
           <Mascot
-            pose={STEP_DETAILS[step].pose}
+            pose={STEP_POSES[step]}
             size={112}
             decorative
             priority
@@ -61,13 +65,22 @@ export function OnboardingShell({
 }
 
 function StepIndicator({ step }: { step: OnboardingStep }) {
+  const { t } = useI18n()
+  const labels: Record<OnboardingStep, string> = {
+    survey: t("Kenalan", "About you"),
+    plan: t("Pilih paket", "Choose a plan"),
+    channels: t("Mulai chat", "Start chatting"),
+  }
   const current = ONBOARDING_STEPS.indexOf(step)
 
   return (
-    <nav aria-label="Progres onboarding" className="flex flex-col gap-4">
+    <nav
+      aria-label={t("Progres onboarding", "Onboarding progress")}
+      className="flex flex-col gap-4"
+    >
       <p className="text-caption text-muted-foreground" data-numeric>
-        Langkah {current + 1} dari {ONBOARDING_STEPS.length} ·{" "}
-        {STEP_DETAILS[step].label}
+        {t("Langkah", "Step")} {current + 1} {t("dari", "of")}{" "}
+        {ONBOARDING_STEPS.length} · {labels[step]}
       </p>
       <ol className="grid grid-cols-4 gap-2 sm:gap-4">
         {ONBOARDING_STEPS.map((name, index) => (
@@ -93,9 +106,9 @@ function StepIndicator({ step }: { step: OnboardingStep }) {
               {index < current ? (
                 <CheckIcon className="size-3 shrink-0" aria-hidden="true" />
               ) : null}
-              {STEP_DETAILS[name].label}
+              {labels[name]}
               {index < current ? (
-                <span className="sr-only">, selesai</span>
+                <span className="sr-only">{t(", selesai", ", completed")}</span>
               ) : null}
             </span>
           </li>

@@ -1,4 +1,6 @@
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { SUPPORTED_LOCALES } from '../../../common/types/locale.type.js';
+import type { SupportedLocale } from '../../../common/types/locale.type.js';
 
 export class StartSignInDto {
   /**
@@ -11,4 +13,9 @@ export class StartSignInDto {
   @IsString()
   @MaxLength(64)
   timezone?: string;
+
+  /** Public web locale, signed into OAuth state and used for new accounts. */
+  @IsOptional()
+  @IsIn(SUPPORTED_LOCALES)
+  locale?: SupportedLocale;
 }

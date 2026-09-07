@@ -15,13 +15,23 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { ReminderEditor } from "./reminder-editor"
 import { AgendaRow } from "./agenda-row"
 import { AgendaLoading, AgendaError, AgendaEmpty } from "./agenda-feedback"
+import { useI18n } from "@/components/locale-provider"
 
-const filters: { value: string; label: string; status: ItemStatus[] }[] = [
-  { value: "open", label: "Belum selesai", status: ["active", "snoozed"] },
-  { value: "snoozed", label: "Ditunda", status: ["snoozed"] },
-  { value: "done", label: "Selesai", status: ["done"] },
+const filters: {
+  value: string
+  label: [string, string]
+  status: ItemStatus[]
+}[] = [
+  {
+    value: "open",
+    label: ["Belum selesai", "Open"],
+    status: ["active", "snoozed"],
+  },
+  { value: "snoozed", label: ["Ditunda", "Snoozed"], status: ["snoozed"] },
+  { value: "done", label: ["Selesai", "Done"], status: ["done"] },
 ]
 export function RemindersView() {
+  const { t } = useI18n()
   const { user } = useSession()
   const zone = user?.timezone ?? "Asia/Jakarta"
   const [filter, setFilter] = useState("open")
@@ -52,9 +62,12 @@ export function RemindersView() {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-h1">Pengingat</h1>
+          <h1 className="text-h1">{t("Pengingat", "Reminders")}</h1>
           <p className="text-muted-foreground">
-            Biar Satsy yang ingetin, kamu bisa fokus ke yang lain.
+            {t(
+              "Biar Satsy yang ingetin, kamu bisa fokus ke yang lain.",
+              "Let Satsy remember so you can focus on everything else."
+            )}
           </p>
         </div>
         <Button
@@ -62,7 +75,7 @@ export function RemindersView() {
           className="min-h-12 w-full sm:w-auto"
         >
           <PlusIcon data-icon="inline-start" />
-          Tambah pengingat
+          {t("Tambah pengingat", "Add reminder")}
         </Button>
       </header>
       <Tabs
@@ -81,7 +94,7 @@ export function RemindersView() {
                 value={f.value}
                 className="min-h-9 px-3"
               >
-                {f.label}
+                {t(...f.label)}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -98,8 +111,8 @@ export function RemindersView() {
                 <SearchIcon />
               </InputGroupAddon>
               <InputGroupInput
-                aria-label="Cari pengingat"
-                placeholder="Cari pengingat…"
+                aria-label={t("Cari pengingat", "Search reminders")}
+                placeholder={t("Cari pengingat…", "Search reminders…")}
                 enterKeyHint="search"
                 maxLength={200}
                 value={search}
@@ -118,14 +131,17 @@ export function RemindersView() {
           <TabsContent key={f.value} value={f.value}>
             <section
               className="overflow-hidden rounded-2xl border border-border bg-card"
-              aria-label={f.label}
+              aria-label={t(...f.label)}
               aria-busy={result.isFetching}
             >
               <div className="flex flex-wrap justify-between gap-2 border-b border-border px-6 py-4 text-sm text-muted-foreground">
                 <span>
                   {result.data
-                    ? `${result.data.total} pengingat`
-                    : "Pengingat kamu"}
+                    ? t(
+                        `${result.data.total} pengingat`,
+                        `${result.data.total} reminders`
+                      )
+                    : t("Pengingat kamu", "Your reminders")}
                   {query && ` · “${query}”`}
                 </span>
                 <span>{zone}</span>
@@ -161,9 +177,11 @@ export function RemindersView() {
                     onClick={() => setOffset(Math.max(0, offset - 20))}
                     className="min-h-11"
                   >
-                    Sebelumnya
+                    {t("Sebelumnya", "Previous")}
                   </Button>
-                  <span className="text-sm">Halaman {offset / 20 + 1}</span>
+                  <span className="text-sm">
+                    {t(`Halaman ${offset / 20 + 1}`, `Page ${offset / 20 + 1}`)}
+                  </span>
                   <Button
                     variant="outline"
                     disabled={
@@ -174,7 +192,7 @@ export function RemindersView() {
                     onClick={() => setOffset(offset + 20)}
                     className="min-h-11"
                   >
-                    Berikutnya
+                    {t("Berikutnya", "Next")}
                   </Button>
                 </div>
               )}

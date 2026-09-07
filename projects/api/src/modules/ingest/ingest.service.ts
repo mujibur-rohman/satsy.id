@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Attachment, Message } from '../../database/entities/index.js';
 import { AttachmentsRepository } from '../attachments/attachments.repository.js';
-import { GATEWAY_COPY } from '../gateway/gateway.copy.js';
-import { INGEST_COPY } from './ingest.copy.js';
+import { gatewayCopy } from '../gateway/gateway.copy.js';
+import { ingestCopy } from './ingest.copy.js';
 import { IngestQueue } from './ingest-queue.service.js';
 import { findLinks } from './links.js';
 import { isIngestible, mediaRefsOf, withoutIngestedBlocks } from './media.js';
@@ -59,7 +59,10 @@ export class IngestService {
     message: Message,
     since: Date,
     now = new Date(),
+    locale?: string,
   ): Promise<IngestOutcome> {
+    const gateway = gatewayCopy(locale);
+    const copy = ingestCopy(locale);
     const media = mediaRefsOf(message);
     const links = findLinks(withoutIngestedBlocks(message.content));
 
@@ -72,7 +75,7 @@ export class IngestService {
       // the capture alive: ask for words.
       return message.content
         ? { state: 'ready' }
-        : { state: 'failed', reply: GATEWAY_COPY.textOnly };
+        : { state: 'failed', reply: gateway.textOnly };
     }
 
     const rows = await this.attachments.forMessage(message.userId, message.id);
@@ -103,8 +106,7 @@ export class IngestService {
       if (waiting) {
         return {
           state: 'failed',
-          reply:
-            readable.length > 0 ? INGEST_COPY.timedOut : GATEWAY_COPY.textOnly,
+          reply: readable.length > 0 ? copy.timedOut : gateway.textOnly,
         };
       }
 
@@ -113,7 +115,7 @@ export class IngestService {
 
     const refused = settled.find((row) => row!.extractionStatus !== 'done');
 
-    if (refused) return { state: 'failed', reply: replyFor(refused) };
+    if (refused) return { state: 'failed', reply: replyFor(refused, locale) };
 
     // Every file was read, so its text is on the message — unless there was
     // nothing in it to read.
@@ -121,10 +123,13 @@ export class IngestService {
 
     return {
       state: 'failed',
-      reply: replyFor({
-        ...settled[0]!,
-        extractionStatus: 'failed',
-      } as Attachment),
+      reply: replyFor(
+        {
+          ...settled[0]!,
+          extractionStatus: 'failed',
+        } as Attachment,
+        locale,
+      ),
     };
   }
 }
@@ -133,29 +138,29 @@ export class IngestService {
  * The refusal, in the user's language rather than the column's — and in the
  * words that fit what they sent, which the stored MIME type is enough to know.
  */
-function replyFor(attachment: Attachment): string {
+function replyFor(attachment: Attachment, locale?: string): string {
   const image = !!attachment.mimeType?.startsWith('image/');
+  const copy = ingestCopy(locale);
+  const gateway = gatewayCopy(locale);
 
   if (attachment.extractionStatus === 'failed') {
-    return image
-      ? INGEST_COPY.imageUnreadable
-      : INGEST_COPY.transcriptionFailed;
+    return image ? copy.imageUnreadable : copy.transcriptionFailed;
   }
 
   switch (attachment.extractionError) {
     case 'too_long':
-      return INGEST_COPY.tooLong;
+      return copy.tooLong;
     case 'too_large':
-      return image ? INGEST_COPY.imageTooLarge : INGEST_COPY.tooLarge;
+      return image ? copy.imageTooLarge : copy.tooLarge;
     case 'quota':
-      return image ? INGEST_COPY.imageQuota : INGEST_COPY.quota;
+      return image ? copy.imageQuota : copy.quota;
     case 'storage_full':
-      return INGEST_COPY.storageFull;
+      return copy.storageFull;
     case 'unsupported':
-      return image ? INGEST_COPY.imageUnsupported : GATEWAY_COPY.textOnly;
+      return image ? copy.imageUnsupported : gateway.textOnly;
     case 'unavailable':
-      return image ? INGEST_COPY.imageUnavailable : INGEST_COPY.unavailable;
+      return image ? copy.imageUnavailable : copy.unavailable;
     default:
-      return GATEWAY_COPY.textOnly;
+      return gateway.textOnly;
   }
 }

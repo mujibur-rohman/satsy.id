@@ -20,6 +20,17 @@ Dashboard ada di fase 2 karena bukan tempat nilai produk berada. Membangunnya le
 
 **Termasuk:** masuk lewat Google, onboarding pengguna baru, daftar item dengan filter, pencarian, pengelolaan lampiran, pengaturan, riwayat langganan, ekspor data, hapus akun.
 
+Seluruh web mendukung `id-ID` dan `en-US`. Landing, autentikasi, onboarding,
+404, metadata, serta atribut `lang` mengikuti pilihan cookie atau bahasa browser;
+dashboard setelah login mengikuti locale akun. Bahasa bisa diganti dari pemilih
+ID/EN pada layar publik/onboarding atau dari Pengaturan, dan langsung berlaku
+pada seluruh dashboard, agent, pengingat, dan pesan sistem tanpa membuat akun
+atau preferensi terpisah. URL tidak diberi prefix locale agar migrasi tetap
+ringan; konsekuensinya versi bahasa bukan halaman SEO yang berdiri sendiri.
+Metadata route privat membaca locale akun di server agar judul tab benar sejak
+HTML pertama. Daftar route tersebut dijaga oleh regression test: route baru
+harus mendaftarkan judul Indonesia dan English sebelum test dapat lulus.
+
 **Tidak termasuk:** antarmuka chat di web, pembuatan item massal, papan Kanban, kalender visual, kolaborasi.
 
 Antarmuka chat di web sengaja dibuang. Nilai satsy adalah hidup di aplikasi yang sudah dibuka pengguna; menambahkan chat kedua di browser membelah pengalaman tanpa menambah apa pun.
@@ -89,6 +100,13 @@ Skenario: Perubahan di dashboard langsung terlihat di chat
   Ketika pengguna menandai tugas selesai di dashboard
   Dan lalu bertanya di chat "tugas apa aja"
   Maka tugas itu tidak muncul lagi
+
+Skenario: Bahasa dashboard mengikuti bahasa akun
+  Diberikan locale pengguna en-US
+  Ketika pengguna membuka dashboard atau mengganti halaman
+  Maka navigasi, form, dialog, toast, error, tanggal, angka, dan judul tab memakai English
+  Ketika bahasa diganti ke Bahasa Indonesia dari Pengaturan
+  Maka perubahan tersimpan ke akun dan seluruh dashboard langsung memakai Indonesia
 
 Skenario: Ekspor lengkap dan bisa diunduh
   Ketika pengguna meminta ekspor data

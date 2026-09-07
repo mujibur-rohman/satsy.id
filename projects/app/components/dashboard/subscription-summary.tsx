@@ -14,14 +14,10 @@ import { useBilling } from "@/hooks/use-billing"
 import { useSession } from "@/hooks/use-session"
 import type { UserPlan } from "@/lib/api/types"
 import { formatDate, formatRupiah } from "@/lib/format"
-
-const PLAN_LABELS: Record<UserPlan, string> = {
-  free: "Gratis",
-  trial: "Masa coba Pro",
-  pro: "Pro",
-}
+import { useI18n } from "@/components/locale-provider"
 
 export function SubscriptionSummary() {
+  const { locale, t } = useI18n()
   const { user } = useSession()
   const { data: billing, isPending, isError } = useBilling()
 
@@ -32,7 +28,10 @@ export function SubscriptionSummary() {
   if (isError) {
     return (
       <p className="text-body text-destructive-text">
-        Data langganan belum bisa diambil. Muat ulang halaman ini.
+        {t(
+          "Data langganan belum bisa diambil. Muat ulang halaman ini.",
+          "Subscription data could not be loaded. Reload this page."
+        )}
       </p>
     )
   }
@@ -45,25 +44,41 @@ export function SubscriptionSummary() {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center gap-3">
-            <CardTitle className="text-h2">{PLAN_LABELS[plan]}</CardTitle>
+            <CardTitle className="text-h2">
+              {plan === "free"
+                ? t("Gratis", "Free")
+                : plan === "trial"
+                  ? t("Masa coba Pro", "Pro trial")
+                  : "Pro"}
+            </CardTitle>
             {billing.subscription?.status === "past_due" ? (
-              <Badge variant="destructive">Perlu diperpanjang</Badge>
+              <Badge variant="destructive">
+                {t("Perlu diperpanjang", "Renewal needed")}
+              </Badge>
             ) : null}
           </div>
           <CardDescription>
             {plan === "free"
-              ? `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: WhatsApp, tanpa batas pengingat, dan kuota yang jauh lebih longgar.`
+              ? t(
+                  `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: WhatsApp, tanpa batas pengingat, dan kuota yang jauh lebih longgar.`,
+                  `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} per month: WhatsApp, unlimited reminders, and much higher limits.`
+                )
               : until
-                ? `Berlaku sampai ${formatDate(until, user?.timezone)}.`
-                : "Aktif."}
+                ? t(
+                    `Berlaku sampai ${formatDate(until, user?.timezone)}.`,
+                    `Valid until ${formatDate(until, user?.timezone, locale)}.`
+                  )
+                : t("Aktif.", "Active.")}
           </CardDescription>
         </CardHeader>
 
         {billing.configured ? null : (
           <CardContent>
             <p className="text-caption text-muted-foreground">
-              Pembayaran belum aktif di server ini. Sementara ini paket hanya
-              bisa diubah lewat obrolan dengan Satsy.
+              {t(
+                "Pembayaran belum aktif di server ini. Sementara ini paket hanya bisa diubah lewat obrolan dengan Satsy.",
+                "Payments are not active on this server. For now, plans can only be changed through a chat with Satsy."
+              )}
             </p>
           </CardContent>
         )}
@@ -71,10 +86,14 @@ export function SubscriptionSummary() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-h3">Pemakaian bulan ini</CardTitle>
+          <CardTitle className="text-h3">
+            {t("Pemakaian bulan ini", "Usage this month")}
+          </CardTitle>
           <CardDescription>
-            Terhitung sejak awal bulan berjalan. Kalau ada yang mentok, Satsy
-            memberi tahu di chat sebelum menolak.
+            {t(
+              "Terhitung sejak awal bulan berjalan. Kalau ada yang mentok, Satsy memberi tahu di chat sebelum menolak.",
+              "Measured from the start of the month. Satsy warns you in chat before a limit blocks anything."
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>

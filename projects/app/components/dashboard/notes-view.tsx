@@ -23,11 +23,13 @@ import { useNotes } from "@/hooks/use-notes"
 import type { MemoryNote } from "@/lib/api/types"
 import { NoteCard } from "./note-card"
 import { NoteEditor } from "./note-editor"
+import { useI18n } from "@/components/locale-provider"
 
 export function NotesView() {
+  const { locale, t } = useI18n()
   const result = useNotes({ limit: 200 })
   const [search, setSearch] = useState("")
-  const query = useDeferredValue(search.trim().toLocaleLowerCase("id-ID"))
+  const query = useDeferredValue(search.trim().toLocaleLowerCase(locale))
   const [editing, setEditing] = useState<MemoryNote | "new" | null>(null)
   const notes = useMemo(
     () =>
@@ -37,19 +39,22 @@ export function NotesView() {
           (item) =>
             !query ||
             `${item.title} ${item.content}`
-              .toLocaleLowerCase("id-ID")
+              .toLocaleLowerCase(locale)
               .includes(query)
         ),
-    [query, result.data?.notes]
+    [locale, query, result.data?.notes]
   )
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-h1">Catatan</h1>
+          <h1 className="text-h1">{t("Catatan", "Notes")}</h1>
           <p className="max-w-[70ch] text-muted-foreground">
-            Simpan ide dan detail kecil agar gampang ditemukan lagi.
+            {t(
+              "Simpan ide dan detail kecil agar gampang ditemukan lagi.",
+              "Keep ideas and small details easy to find later."
+            )}
           </p>
         </div>
         <Button
@@ -57,7 +62,7 @@ export function NotesView() {
           onClick={() => setEditing("new")}
         >
           <PlusIcon data-icon="inline-start" />
-          Tambah catatan
+          {t("Tambah catatan", "Add note")}
         </Button>
       </header>
 
@@ -67,8 +72,11 @@ export function NotesView() {
             <SearchIcon />
           </InputGroupAddon>
           <InputGroupInput
-            aria-label="Cari catatan"
-            placeholder="Cari judul atau isi catatan…"
+            aria-label={t("Cari catatan", "Search notes")}
+            placeholder={t(
+              "Cari judul atau isi catatan…",
+              "Search note titles or content…"
+            )}
             maxLength={200}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -76,8 +84,14 @@ export function NotesView() {
         </InputGroup>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {query
-            ? `${notes.length} catatan ditemukan`
-            : `${result.data?.total ?? 0} catatan`}
+            ? t(
+                `${notes.length} catatan ditemukan`,
+                `${notes.length} notes found`
+              )
+            : t(
+                `${result.data?.total ?? 0} catatan`,
+                `${result.data?.total ?? 0} notes`
+              )}
         </p>
       </div>
 
@@ -94,20 +108,23 @@ export function NotesView() {
       ) : result.isError ? (
         <div className="rounded-2xl border border-border bg-card p-8 text-center">
           <p className="text-destructive-text">
-            Catatan belum bisa dimuat. Coba lagi sebentar.
+            {t(
+              "Catatan belum bisa dimuat. Coba lagi sebentar.",
+              "Notes could not be loaded. Try again shortly."
+            )}
           </p>
           <Button
             variant="outline"
             className="mt-4 min-h-11"
             onClick={() => void result.refetch()}
           >
-            Coba lagi
+            {t("Coba lagi", "Try again")}
           </Button>
         </div>
       ) : notes.length ? (
         <section
           className="columns-1 gap-4 md:columns-2 xl:columns-3"
-          aria-label="Daftar catatan"
+          aria-label={t("Daftar catatan", "Note list")}
         >
           {notes.map((item) => (
             <NoteCard key={item.id} note={item} onEdit={setEditing} />
@@ -119,14 +136,19 @@ export function NotesView() {
             <EmptyMedia variant="icon">
               <SearchIcon />
             </EmptyMedia>
-            <EmptyTitle>Catatan tidak ditemukan</EmptyTitle>
+            <EmptyTitle>
+              {t("Catatan tidak ditemukan", "No notes found")}
+            </EmptyTitle>
             <EmptyDescription>
-              Coba kata lain atau periksa isi pencarianmu.
+              {t(
+                "Coba kata lain atau periksa isi pencarianmu.",
+                "Try another term or check your search."
+              )}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button variant="outline" onClick={() => setSearch("")}>
-              Hapus pencarian
+              {t("Hapus pencarian", "Clear search")}
             </Button>
           </EmptyContent>
         </Empty>
@@ -136,15 +158,18 @@ export function NotesView() {
             <EmptyMedia>
               <Mascot pose="documents" size={112} />
             </EmptyMedia>
-            <EmptyTitle>Belum ada catatan</EmptyTitle>
+            <EmptyTitle>{t("Belum ada catatan", "No notes yet")}</EmptyTitle>
             <EmptyDescription>
-              Ide pertama bisa dimulai dari satu kalimat pendek.
+              {t(
+                "Ide pertama bisa dimulai dari satu kalimat pendek.",
+                "Your first idea can start with one short sentence."
+              )}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button className="min-h-11" onClick={() => setEditing("new")}>
               <NotebookPenIcon data-icon="inline-start" />
-              Buat catatan pertama
+              {t("Buat catatan pertama", "Create your first note")}
             </Button>
           </EmptyContent>
         </Empty>

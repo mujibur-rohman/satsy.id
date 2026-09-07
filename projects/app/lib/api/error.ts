@@ -57,25 +57,46 @@ function toMessages(message: string | string[] | undefined): string[] {
  * dilakukan, tanpa minta maaf dan tanpa kata "Error:".
  */
 export function messageForUser(error: unknown): string {
+  const english =
+    typeof document !== "undefined" && document.documentElement.lang === "en"
+
   if (!(error instanceof ApiError)) {
-    return "Koneksi ke server terputus. Coba lagi sebentar."
+    return english
+      ? "The server connection was lost. Try again shortly."
+      : "Koneksi ke server terputus. Coba lagi sebentar."
   }
 
   if (error.isUnauthorized) {
-    return "Sesi kamu sudah habis. Masuk lagi lewat Google."
+    return english
+      ? "Your session has expired. Sign in with Google again."
+      : "Sesi kamu sudah habis. Masuk lagi lewat Google."
   }
 
   if (error.isForbidden) {
-    return error.messages[0] ?? "Kamu tidak punya akses ke sini."
+    return (
+      error.messages[0] ??
+      (english
+        ? "You do not have access to this."
+        : "Kamu tidak punya akses ke sini.")
+    )
   }
 
   if (error.isNotFound) {
-    return "Yang kamu cari tidak ada lagi."
+    return english
+      ? "What you are looking for is no longer there."
+      : "Yang kamu cari tidak ada lagi."
   }
 
   if (error.status >= 500) {
-    return "Server sedang bermasalah. Coba lagi sebentar."
+    return english
+      ? "The server is having trouble. Try again shortly."
+      : "Server sedang bermasalah. Coba lagi sebentar."
   }
 
-  return error.messages[0] ?? "Permintaan kamu tidak bisa diproses."
+  return (
+    error.messages[0] ??
+    (english
+      ? "Your request could not be processed."
+      : "Permintaan kamu tidak bisa diproses.")
+  )
 }

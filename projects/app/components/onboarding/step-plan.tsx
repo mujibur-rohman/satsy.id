@@ -5,7 +5,8 @@ import { CheckIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useChoosePlan } from "@/hooks/use-onboarding"
-import { FREE_PLAN, PRO_PLAN } from "@/lib/plans"
+import { useI18n } from "@/components/locale-provider"
+import { plansFor } from "@/lib/plans"
 import { cn } from "@/lib/utils"
 import { OnboardingShell } from "./onboarding-shell"
 
@@ -15,22 +16,27 @@ import { OnboardingShell } from "./onboarding-shell"
  * pembayaran.
  */
 export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
+  const { locale, t } = useI18n()
+  const plans = plansFor(locale)
   const choose = useChoosePlan()
 
   return (
     <OnboardingShell
       step="plan"
-      title="Mulai ringan, atau sekalian Pro?"
-      description="Pilih ruang yang pas buat harimu. Paketnya bisa diganti kapan aja."
+      title={t("Mulai ringan, atau sekalian Pro?", "Start simple, or go Pro?")}
+      description={t(
+        "Pilih ruang yang pas buat harimu. Paketnya bisa diganti kapan aja.",
+        "Choose the space that fits your day. You can change plans at any time."
+      )}
       actions={null}
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <PlanCard
-            name={FREE_PLAN.name}
-            price={FREE_PLAN.price}
-            priceNote={FREE_PLAN.priceNote}
-            features={FREE_PLAN.features}
+            name={plans.free.name}
+            price={plans.free.price}
+            priceNote={plans.free.priceNote}
+            features={plans.free.features}
             action={
               <Button
                 variant="outline"
@@ -41,17 +47,17 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
                 {choose.isPending && choose.variables === "free" ? (
                   <Spinner data-icon="inline-start" />
                 ) : null}
-                Mulai gratis
+                {t("Mulai gratis", "Start free")}
               </Button>
             }
           />
 
           <PlanCard
             highlighted
-            name={PRO_PLAN.name}
-            price={PRO_PLAN.price}
-            priceNote={PRO_PLAN.priceNote}
-            features={PRO_PLAN.features}
+            name={plans.pro.name}
+            price={plans.pro.price}
+            priceNote={plans.pro.priceNote}
+            features={plans.pro.features}
             action={
               trialAvailable ? (
                 <Button
@@ -62,15 +68,18 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
                   {choose.isPending && choose.variables === "trial" ? (
                     <Spinner data-icon="inline-start" />
                   ) : null}
-                  Coba Pro 7 hari
+                  {t("Coba Pro 7 hari", "Try Pro for 7 days")}
                 </Button>
               ) : (
                 <div className="flex flex-col gap-2">
                   <Button className="min-h-12 w-full" disabled>
-                    Coba Pro 7 hari
+                    {t("Coba Pro 7 hari", "Try Pro for 7 days")}
                   </Button>
                   <p className="text-caption text-muted-foreground">
-                    Trial 7 hari sudah pernah dipakai di akun ini.
+                    {t(
+                      "Trial 7 hari sudah pernah dipakai di akun ini.",
+                      "The 7-day trial has already been used on this account."
+                    )}
                   </p>
                 </div>
               )
@@ -79,7 +88,10 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
         </div>
 
         <p className="text-caption text-muted-foreground">
-          Coba Pro tanpa pembayaran di awal. Tidak otomatis berlangganan.
+          {t(
+            "Coba Pro tanpa pembayaran di awal. Tidak otomatis berlangganan.",
+            "Try Pro with no upfront payment. It won't turn into a paid subscription automatically."
+          )}
         </p>
       </div>
     </OnboardingShell>

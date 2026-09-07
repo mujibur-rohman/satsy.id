@@ -1,8 +1,8 @@
-import type { Metadata } from "next"
-
 import { ContactsView } from "@/components/dashboard/contacts-view"
+import { localizedAccountMetadata } from "@/lib/metadata"
 
-export const metadata: Metadata = { title: "Kontak" }
+export const generateMetadata = () =>
+  localizedAccountMetadata("Kontak", "Contacts")
 
 export default function Page() {
   return <ContactsView />

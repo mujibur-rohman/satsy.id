@@ -13,19 +13,13 @@ import { Spinner } from "@/components/ui/spinner"
 import { useDownloadAttachment } from "@/hooks/use-attachments"
 import type { Attachment, AttachmentKind } from "@/lib/api/types"
 import { formatBytes, formatDate, formatDuration } from "@/lib/format"
+import { useI18n } from "@/components/locale-provider"
 
 const ICONS: Record<AttachmentKind, typeof MicIcon> = {
   audio: MicIcon,
   image: ImageIcon,
   document: FileTextIcon,
   link: LinkIcon,
-}
-
-const KIND_LABELS: Record<AttachmentKind, string> = {
-  audio: "Voice note",
-  image: "Foto",
-  document: "Dokumen",
-  link: "Tautan",
 }
 
 /** Alasan penolakan disimpan sebagai kode di API; kalimatnya hidup di sini. */
@@ -39,6 +33,7 @@ const REFUSALS: Record<string, string> = {
 }
 
 export function AttachmentRow({ attachment }: { attachment: Attachment }) {
+  const { locale, t } = useI18n()
   const download = useDownloadAttachment()
   const Icon = ICONS[attachment.kind]
   const refused = attachment.extractionStatus !== "done"
@@ -59,13 +54,19 @@ export function AttachmentRow({ attachment }: { attachment: Attachment }) {
           </p>
           <p className="text-caption text-muted-foreground">
             {[
-              KIND_LABELS[attachment.kind],
+              attachment.kind === "audio"
+                ? "Voice note"
+                : attachment.kind === "image"
+                  ? t("Foto", "Photo")
+                  : attachment.kind === "document"
+                    ? t("Dokumen", "Document")
+                    : t("Tautan", "Link"),
               attachment.durationSeconds
-                ? formatDuration(attachment.durationSeconds)
+                ? formatDuration(attachment.durationSeconds, locale)
                 : attachment.sizeBytes
                   ? formatBytes(attachment.sizeBytes)
                   : null,
-              formatDate(attachment.createdAt),
+              formatDate(attachment.createdAt, undefined, locale),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -83,9 +84,21 @@ export function AttachmentRow({ attachment }: { attachment: Attachment }) {
 
         {refused ? (
           <p className="text-caption text-destructive-text">
-            {REFUSALS[attachment.extractionError ?? ""] ??
-              "Isinya nggak berhasil dibaca"}
-            . Filenya tetap tersimpan.
+            {locale === "en-US"
+              ? ((
+                  {
+                    too_long: "Too long to read",
+                    too_large: "The file is too large",
+                    quota: "This month’s quota is exhausted",
+                    unsupported: "This format is not supported",
+                    unavailable: "The reading service is unavailable",
+                    empty: "No readable content was found",
+                  } as Record<string, string>
+                )[attachment.extractionError ?? ""] ??
+                "The content could not be read")
+              : (REFUSALS[attachment.extractionError ?? ""] ??
+                "Isinya nggak berhasil dibaca")}
+            {t(". Filenya tetap tersimpan.", ". The file is still stored.")}
           </p>
         ) : null}
 
@@ -114,7 +127,7 @@ export function AttachmentRow({ attachment }: { attachment: Attachment }) {
           ) : (
             <DownloadIcon />
           )}
-          Unduh
+          {t("Unduh", "Download")}
         </Button>
       ) : null}
     </li>

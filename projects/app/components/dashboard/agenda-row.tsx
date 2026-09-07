@@ -10,6 +10,7 @@ import {
 } from "@/lib/agenda"
 import { Badge } from "@/components/ui/badge"
 import { AgendaActions } from "./agenda-actions"
+import { useI18n } from "@/components/locale-provider"
 
 export function AgendaRow({
   item,
@@ -20,6 +21,7 @@ export function AgendaRow({
   zone: string
   onEdit: (item: Item) => void
 }) {
+  const { locale, t } = useI18n()
   const done = item.status === "done"
   const time = scheduledAt(item)
   return (
@@ -40,34 +42,40 @@ export function AgendaRow({
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>{time ? displayTime(time, zone) : "Tanpa jadwal"}</span>
+          <span>
+            {time
+              ? displayTime(time, zone, locale)
+              : t("Tanpa jadwal", "Unscheduled")}
+          </span>
           <Badge variant="outline">
             {
               {
-                reminder: "Pengingat",
-                task: "Tugas",
-                event: "Acara",
-                contact: "Kontak",
+                reminder: t("Pengingat", "Reminder"),
+                task: t("Tugas", "Task"),
+                event: t("Acara", "Event"),
+                contact: t("Kontak", "Contact"),
               }[item.kind]
             }
           </Badge>
           {item.status === "snoozed" && (
-            <Badge variant="secondary">Ditunda</Badge>
+            <Badge variant="secondary">{t("Ditunda", "Snoozed")}</Badge>
           )}
-          {done && <Badge variant="secondary">Selesai</Badge>}
+          {done && <Badge variant="secondary">{t("Selesai", "Done")}</Badge>}
           {item.priority && item.priority <= 2 && (
-            <Badge variant="secondary">Prioritas tinggi</Badge>
+            <Badge variant="secondary">
+              {t("Prioritas tinggi", "High priority")}
+            </Badge>
           )}
           {item.recurrence && (
             <span className="inline-flex items-center gap-1">
               <Repeat2Icon className="size-3" />
-              {describeRecurrence(item.recurrence)}
+              {describeRecurrence(item.recurrence, locale)}
             </span>
           )}
           {item.leadMinutes && !done && (
             <span className="inline-flex items-center gap-1">
               <BellRingIcon className="size-3" />
-              {describeLead(item.leadMinutes)}
+              {describeLead(item.leadMinutes, locale)}
             </span>
           )}
         </div>

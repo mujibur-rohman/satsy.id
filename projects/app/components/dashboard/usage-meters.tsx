@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/progress"
 import type { CurrentUser, Usage } from "@/lib/api/types"
 import { formatDuration } from "@/lib/format"
+import { useI18n } from "@/components/locale-provider"
 
 interface Meter {
   label: string
@@ -30,37 +31,53 @@ export function UsageMeters({
   usage: Usage
   user: CurrentUser | null
 }) {
+  const { locale, t } = useI18n()
   const trial = user?.plan === "trial"
   const meters: Meter[] = [
     {
-      label: "Giliran AI",
+      label: t("Giliran AI", "AI turns"),
       used: trial ? usage.trialAiTurns : usage.aiTurns,
       limit: trial ? usage.limits.trialAiTurns : null,
       format: plain,
       hint: trial
-        ? "Selama masa coba, dihitung sejak trial dimulai."
-        : "Pemakaian di atas batas wajar tetap dilayani dengan model hemat.",
+        ? t(
+            "Selama masa coba, dihitung sejak trial dimulai.",
+            "During the trial, counted from when the trial started."
+          )
+        : t(
+            "Pemakaian di atas batas wajar tetap dilayani dengan model hemat.",
+            "Usage above the fair-use limit continues with an efficient model."
+          ),
     },
     {
       label: "Capture",
       used: usage.captures,
       limit: usage.limits.captures,
       format: plain,
-      hint: "Item baru yang dibuat dari obrolan.",
+      hint: t(
+        "Item baru yang dibuat dari obrolan.",
+        "New items created from chat."
+      ),
     },
     {
       label: "Voice note",
       used: usage.sttSeconds,
       limit: usage.limits.sttSeconds,
-      format: formatDuration,
-      hint: "Total durasi rekaman yang Satsy dengarkan.",
+      format: (value) => formatDuration(value, locale),
+      hint: t(
+        "Total durasi rekaman yang Satsy dengarkan.",
+        "Total recording time Satsy listened to."
+      ),
     },
     {
-      label: "Foto & dokumen",
+      label: t("Foto & dokumen", "Photos & documents"),
       used: usage.fileReads,
       limit: usage.limits.fileReads,
       format: plain,
-      hint: "Berkas yang dibacakan isinya.",
+      hint: t(
+        "Berkas yang dibacakan isinya.",
+        "Files whose contents were read."
+      ),
     },
   ]
 
@@ -73,8 +90,11 @@ export function UsageMeters({
             <span className="text-caption text-muted-foreground">
               {meter.format(meter.used)}
               {meter.limit === null
-                ? " · tanpa batas"
-                : ` dari ${meter.format(meter.limit)}`}
+                ? t(" · tanpa batas", " · unlimited")
+                : t(
+                    ` dari ${meter.format(meter.limit)}`,
+                    ` of ${meter.format(meter.limit)}`
+                  )}
             </span>
           </div>
 

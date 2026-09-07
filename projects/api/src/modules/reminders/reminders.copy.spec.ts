@@ -1,4 +1,4 @@
-import { REMINDER_COPY } from './reminders.copy.js';
+import { REMINDER_COPY, reminderCopy } from './reminders.copy.js';
 
 const PERSONAS = ['ringkas', 'ramah', 'tegas'] as const;
 
@@ -57,5 +57,27 @@ describe('persona-aware reminder copy', () => {
       expect(digest).not.toMatch(/lagi\.|kamu selalu/i);
       expect(titles.every((title) => digest.includes(title))).toBe(true);
     }
+  });
+
+  it('localizes reminder text, countdowns, buttons, and digests in English', () => {
+    const copy = reminderCopy('en-US');
+
+    expect(copy.due('pay electricity', 'ramah')).toBe(
+      '⏰ pay electricity — it’s time.',
+    );
+    expect(copy.soon('client meeting', 60, 'ringkas')).toBe(
+      'client meeting in 1 hour.',
+    );
+    expect(copy.buttons('item-1').map((button) => button.label)).toEqual([
+      'Done',
+      'Snooze 1 hour',
+      'Snooze until tomorrow',
+    ]);
+    expect(copy.leadButtons('item-1')).toEqual([
+      { label: 'Done', value: 'done:item-1' },
+    ]);
+    expect(copy.missedDigest(['pay electricity'], 'ramah')).toContain(
+      'One reminder was missed',
+    );
   });
 });

@@ -6,6 +6,8 @@ import { CheckIcon, CopyIcon, SendIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Mascot } from "@/components/mascot"
+import { useI18n } from "@/components/locale-provider"
+import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useChannels } from "@/hooks/use-channels"
@@ -29,6 +31,7 @@ const POLL_MS = 3000
  * penautannya gagal.
  */
 export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
+  const { t } = useI18n()
   const { telegram, whatsapp, whatsappDeferred } = selection
   const router = useRouter()
 
@@ -43,20 +46,26 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
   React.useEffect(() => {
     if (!connected) return
 
-    toast.success("Chat kamu udah tersambung")
+    toast.success(t("Chat kamu udah tersambung", "Your chat is connected"))
     router.replace(ROUTES.dashboard)
-  }, [connected, router])
+  }, [connected, router, t])
 
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 px-4 py-8 sm:px-8 sm:py-12">
+      <div className="flex justify-end">
+        <PublicLanguageSwitcher />
+      </div>
       <header className="flex flex-col items-center gap-4 text-center">
         <Mascot pose="celebrating" size={140} decorative />
         <div className="flex flex-col gap-2">
           <h1 className="text-h1 text-foreground">
-            Satsy siap nemenin harimu.
+            {t("Satsy siap nemenin harimu.", "Satsy is ready for your day.")}
           </h1>
           <p className="max-w-[70ch] text-body text-muted-foreground">
-            Sambungkan chat kamu, lalu kirim hal pertama yang mau kamu ingat.
+            {t(
+              "Sambungkan chat kamu, lalu kirim hal pertama yang mau kamu ingat.",
+              "Connect your chat, then send the first thing you want to remember."
+            )}
           </p>
         </div>
       </header>
@@ -66,8 +75,10 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
           <div className="flex flex-col gap-1">
             <h2 className="text-h3 text-foreground">Telegram</h2>
             <p className="text-body text-muted-foreground">
-              Buka chat satsy, lalu ikuti petunjuk di Telegram untuk
-              menyambungkan akun kamu.
+              {t(
+                "Buka chat satsy, lalu ikuti petunjuk di Telegram untuk menyambungkan akun kamu.",
+                "Open the Satsy chat, then follow the instructions in Telegram to connect your account."
+              )}
             </p>
           </div>
           <Button
@@ -78,7 +89,7 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
             }
           >
             <SendIcon data-icon="inline-start" />
-            Buka satsy di Telegram
+            {t("Buka satsy di Telegram", "Open Satsy in Telegram")}
           </Button>
           <Waiting linked={linked.has("telegram")} />
         </section>
@@ -89,21 +100,25 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
           <div className="flex flex-col gap-1">
             <h2 className="text-h3 text-foreground">WhatsApp</h2>
             <p className="text-body text-muted-foreground">
-              Simpan nomor ini, lalu kirim kodenya ke sana lewat WhatsApp.
-              Kodenya berlaku 15 menit.
+              {t(
+                "Simpan nomor ini, lalu kirim kodenya ke sana lewat WhatsApp. Kodenya berlaku 15 menit.",
+                "Save this number, then send the code to it on WhatsApp. The code is valid for 15 minutes."
+              )}
             </p>
           </div>
 
-          <CopyRow label="Nomor" value={whatsapp.phoneNumber} />
-          <CopyRow label="Kode" value={whatsapp.code} />
+          <CopyRow label={t("Nomor", "Number")} value={whatsapp.phoneNumber} />
+          <CopyRow label={t("Kode", "Code")} value={whatsapp.code} />
           <Waiting linked={linked.has("whatsapp")} />
         </section>
       ) : null}
 
       {whatsappDeferred ? (
         <p className="max-w-[70ch] text-body text-muted-foreground">
-          WhatsApp menyusul. Kirim catatan pertama lewat Telegram, lalu satsy
-          akan bantu sambungkan WhatsApp dari sana.
+          {t(
+            "WhatsApp menyusul. Kirim catatan pertama lewat Telegram, lalu satsy akan bantu sambungkan WhatsApp dari sana.",
+            "WhatsApp comes next. Send your first note through Telegram, then Satsy will help you connect WhatsApp from there."
+          )}
         </p>
       ) : null}
 
@@ -115,17 +130,22 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
         className="min-h-12 w-full sm:w-fit"
         render={<a href={ROUTES.dashboard} />}
       >
-        Nanti aja, buka dashboard
+        {t("Nanti aja, buka dashboard", "Do it later, open dashboard")}
       </Button>
     </div>
   )
 }
 
 function Waiting({ linked }: { linked: boolean }) {
+  const { t } = useI18n()
+
   return linked ? (
     <p className="flex items-center gap-2 text-caption text-success-text">
       <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
-      Tersambung. Sebentar, aku bukakan dashboard.
+      {t(
+        "Tersambung. Sebentar, aku bukakan dashboard.",
+        "Connected. Opening your dashboard now."
+      )}
     </p>
   ) : (
     <p
@@ -133,18 +153,25 @@ function Waiting({ linked }: { linked: boolean }) {
       aria-live="polite"
     >
       <Spinner className="size-4 shrink-0" />
-      Nunggu kamu menyambungkan…
+      {t("Nunggu kamu menyambungkan…", "Waiting for you to connect…")}
     </p>
   )
 }
 
 function CopyRow({ label, value }: { label: string; value: string }) {
+  const { t } = useI18n()
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(value)
-      toast.success(`${label} disalin`)
+      toast.success(t(`${label} disalin`, `${label} copied`))
     } catch {
-      toast.error("Penyalinan diblokir browser. Salin manual dari layar.")
+      toast.error(
+        t(
+          "Penyalinan diblokir browser. Salin manual dari layar.",
+          "Copying was blocked by your browser. Copy it manually from the screen."
+        )
+      )
     }
   }
 
@@ -161,7 +188,10 @@ function CopyRow({ label, value }: { label: string; value: string }) {
         size="icon"
         className="min-h-12 min-w-12"
         onClick={copy}
-        aria-label={`Salin ${label.toLowerCase()}`}
+        aria-label={t(
+          `Salin ${label.toLowerCase()}`,
+          `Copy ${label.toLowerCase()}`
+        )}
       >
         <CopyIcon />
       </Button>

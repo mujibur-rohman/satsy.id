@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions, Response } from 'express';
 import type { AppConfig, SessionConfig } from '../../config/configuration.js';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
+import type { SupportedLocale } from '../../common/types/locale.type.js';
 
 export const SESSION_COOKIE = 'satsy_session';
 
@@ -19,6 +20,7 @@ interface SessionClaims {
 interface StateClaims {
   typ: typeof STATE_TOKEN_TYPE;
   timezone: string;
+  locale: SupportedLocale;
 }
 
 /**
@@ -93,9 +95,9 @@ export class SessionService {
    * available in the tab that started the flow, and it has to survive a round
    * trip through Google.
    */
-  issueState(timezone: string): string {
+  issueState(timezone: string, locale: SupportedLocale = 'id-ID'): string {
     return this.jwt.sign(
-      { typ: STATE_TOKEN_TYPE, timezone } satisfies StateClaims,
+      { typ: STATE_TOKEN_TYPE, timezone, locale } satisfies StateClaims,
       {
         expiresIn: STATE_TTL,
       },

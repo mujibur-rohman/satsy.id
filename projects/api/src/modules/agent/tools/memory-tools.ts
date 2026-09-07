@@ -61,15 +61,12 @@ export class SaveMemoryTool implements AgentTool {
     type: 'function',
     name: 'save_memory',
     description:
-      'Simpan sesuatu yang perlu diingat jangka panjang.\n' +
-      'Simpan kalau informasinya: tahan lama (bukan "hari ini capek", tapi ' +
-      '"aku alergi seafood"), berguna lagi nanti (nomor rekening, preferensi ' +
-      'klien, ukuran baju), atau tentang orang, tempat, dan hal yang berulang ' +
-      'di hidup pengguna.\n' +
-      'Jangan simpan: basa-basi percakapan, informasi yang sudah jadi item, ' +
-      'atau hal yang jelas cuma relevan hari ini.\n' +
-      'Kalau pengguna bilang sesuatu itu rahasia, set secret true. Isi yang ' +
-      'terdeteksi sensitif akan otomatis masuk brankas walaupun secret false.',
+      'Save information worth remembering long-term. Save durable facts, facts ' +
+      'that will be useful again, and information about recurring people, places, ' +
+      'or preferences. Do not save conversational filler, information already ' +
+      'represented by an item, or something useful only today. Set secret true ' +
+      'when the user calls it secret or private. Detected sensitive content is ' +
+      'automatically vaulted even when secret is false.',
     strict: true,
     parameters: {
       type: 'object',
@@ -79,27 +76,26 @@ export class SaveMemoryTool implements AgentTool {
         title: {
           type: ['string', 'null'],
           description:
-            'Judul pendek kalau kind note; null untuk jenis memori lain. ' +
-            'Untuk isi rahasia judulnya wajib dan tidak boleh memuat rahasianya ' +
-            '— "Rekening BCA", bukan nomornya.',
+            'Short title for kind note; null for other memory kinds. A secret ' +
+            'requires a title that does not reveal it, such as “BCA account”.',
         },
         content: {
           type: 'string',
           description:
-            'Kalimat utuh yang berdiri sendiri, bukan potongan percakapan',
+            'A complete standalone sentence, not a conversation fragment',
         },
         kind: { type: 'string', enum: [...MEMORY_KINDS] },
         importance: {
           type: 'integer',
           minimum: 1,
           maximum: 5,
-          description: '1 sepele, 5 penting sekali. Wajib diisi jujur.',
+          description: '1 is trivial and 5 is critical. Rate it honestly.',
         },
         tags: { type: 'array', items: { type: 'string' } },
         secret: {
           type: 'boolean',
           description:
-            'true kalau pengguna minta ini dirahasiakan atau isinya jelas sensitif',
+            'true when the user asks for privacy or the content is clearly sensitive',
         },
       },
     },
@@ -211,8 +207,8 @@ export class SearchMemoryTool implements AgentTool {
     type: 'function',
     name: 'search_memory',
     description:
-      'Cari di memori dan isi dokumen pengguna. Pakai kalau pengguna bertanya ' +
-      'tentang sesuatu yang pernah dia simpan atau kirim sebelumnya.',
+      'Search the user’s memories and document contents. Use this when the user ' +
+      'asks about something previously saved or sent.',
     strict: true,
     parameters: {
       type: 'object',
@@ -221,8 +217,7 @@ export class SearchMemoryTool implements AgentTool {
       properties: {
         query: {
           type: 'string',
-          description:
-            'Pertanyaan atau kata kunci, dengan kata-kata pengguna sendiri',
+          description: 'Question or keywords using the user’s own wording',
         },
       },
     },
@@ -276,15 +271,15 @@ export class UpdateMemoryTool implements AgentTool {
     type: 'function',
     name: 'update_memory',
     description:
-      'Ubah memori atau catatan yang ditemukan lewat search_memory. Hanya isi field ' +
-      'yang berubah; field lain diisi null.',
+      'Change a memory or note found through search_memory. Set changed fields ' +
+      'only and send null for the rest.',
     strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['id', 'title', 'content', 'importance', 'tags'],
       properties: {
-        id: { type: 'string', description: 'Id dari search_memory' },
+        id: { type: 'string', description: 'Id returned by search_memory' },
         title: { type: ['string', 'null'] },
         content: { type: ['string', 'null'] },
         importance: {
@@ -339,14 +334,14 @@ export class DeleteMemoryTool implements AgentTool {
     type: 'function',
     name: 'delete_memory',
     description:
-      'Hapus satu memori yang sudah ditemukan lewat search_memory. Kalau ada ' +
-      'lebih dari satu hasil yang cocok, tanyakan yang mana.',
+      'Delete one memory already found through search_memory. If multiple results ' +
+      'match, ask the user to choose one.',
     strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['id'],
-      properties: { id: { type: 'string', description: 'Id catatan' } },
+      properties: { id: { type: 'string', description: 'Note id' } },
     },
   };
 

@@ -30,34 +30,64 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import { DashboardUser } from "@/components/dashboard/dashboard-user"
+import { useI18n } from "@/components/locale-provider"
 import { ROUTES } from "@/lib/routes"
 
 interface NavItem {
-  label: string
+  label: [indonesian: string, english: string]
   icon: LucideIcon
   /** Belum ada rutenya — halamannya menyusul (F10 §5). */
   href?: string
 }
 
 const WORK: NavItem[] = [
-  { label: "Hari Ini", icon: CalendarCheckIcon, href: ROUTES.dashboard },
-  { label: "Pengingat", icon: BellIcon, href: ROUTES.reminders },
-  { label: "Manajemen Tugas", icon: ListTodoIcon, href: ROUTES.tasks },
-  { label: "Catatan", icon: NotebookPenIcon, href: ROUTES.notes },
-  { label: "Acara", icon: CalendarDaysIcon, href: ROUTES.events },
-  { label: "Manajemen File", icon: PaperclipIcon, href: ROUTES.files },
-  { label: "Brankas", icon: LockIcon, href: ROUTES.vault },
-  { label: "Kontak", icon: ContactRoundIcon, href: ROUTES.contacts },
+  {
+    label: ["Hari Ini", "Today"],
+    icon: CalendarCheckIcon,
+    href: ROUTES.dashboard,
+  },
+  { label: ["Pengingat", "Reminders"], icon: BellIcon, href: ROUTES.reminders },
+  {
+    label: ["Manajemen Tugas", "Tasks"],
+    icon: ListTodoIcon,
+    href: ROUTES.tasks,
+  },
+  { label: ["Catatan", "Notes"], icon: NotebookPenIcon, href: ROUTES.notes },
+  { label: ["Acara", "Events"], icon: CalendarDaysIcon, href: ROUTES.events },
+  {
+    label: ["Manajemen File", "Files"],
+    icon: PaperclipIcon,
+    href: ROUTES.files,
+  },
+  { label: ["Brankas", "Vault"], icon: LockIcon, href: ROUTES.vault },
+  {
+    label: ["Kontak", "Contacts"],
+    icon: ContactRoundIcon,
+    href: ROUTES.contacts,
+  },
 ]
 
 const ACCOUNT: NavItem[] = [
-  { label: "Pengaturan", icon: SettingsIcon, href: ROUTES.settings },
-  { label: "Langganan", icon: CreditCardIcon, href: ROUTES.subscription },
-  { label: "Data & Privasi", icon: ShieldCheckIcon, href: ROUTES.privacy },
+  {
+    label: ["Pengaturan", "Settings"],
+    icon: SettingsIcon,
+    href: ROUTES.settings,
+  },
+  {
+    label: ["Langganan", "Subscription"],
+    icon: CreditCardIcon,
+    href: ROUTES.subscription,
+  },
+  {
+    label: ["Data & Privasi", "Data & Privacy"],
+    icon: ShieldCheckIcon,
+    href: ROUTES.privacy,
+  },
 ]
 
 export function DashboardSidebar() {
   const pathname = usePathname()
+  const { t } = useI18n()
 
   return (
     <Sidebar collapsible="offcanvas">
@@ -71,8 +101,16 @@ export function DashboardSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <NavGroup label="Pekerjaan" items={WORK} pathname={pathname} />
-        <NavGroup label="Akun" items={ACCOUNT} pathname={pathname} />
+        <NavGroup
+          label={t("Pekerjaan", "Workspace")}
+          items={WORK}
+          pathname={pathname}
+        />
+        <NavGroup
+          label={t("Akun", "Account")}
+          items={ACCOUNT}
+          pathname={pathname}
+        />
       </SidebarContent>
 
       <DashboardUser />
@@ -89,29 +127,31 @@ function NavGroup({
   items: NavItem[]
   pathname: string
 }) {
+  const { t } = useI18n()
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map(({ label: item, icon: Icon, href }) => (
-            <SidebarMenuItem key={item}>
+            <SidebarMenuItem key={item[0]}>
               {href ? (
                 <SidebarMenuButton
                   isActive={pathname === href}
                   render={<Link href={href} />}
                 >
                   <Icon aria-hidden="true" />
-                  <span>{item}</span>
+                  <span>{t(...item)}</span>
                 </SidebarMenuButton>
               ) : (
                 <>
                   <SidebarMenuButton disabled>
                     <Icon aria-hidden="true" />
-                    <span>{item}</span>
+                    <span>{t(...item)}</span>
                   </SidebarMenuButton>
                   <SidebarMenuBadge className="text-muted-foreground">
-                    segera
+                    {t("segera", "soon")}
                   </SidebarMenuBadge>
                 </>
               )}

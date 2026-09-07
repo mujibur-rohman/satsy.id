@@ -1,5 +1,5 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
-import { VAULT_COPY } from '../../vault/vault.copy.js';
+import { vaultCopy } from '../../vault/vault.copy.js';
 import { VaultService } from '../../vault/vault.service.js';
 import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
@@ -51,14 +51,12 @@ export class OpenVaultTool implements AgentTool {
     type: 'function',
     name: 'open_vault',
     description:
-      'Lihat atau buka isi brankas — data sensitif yang disimpan terpisah: ' +
-      'nomor rekening, NIK, kata sandi, dokumen penting.\n' +
-      'Tanpa id: menampilkan daftar judulnya saja, tanpa isi. Pakai ini kalau ' +
-      'pengguna tanya "apa aja yang ada di brankas".\n' +
-      'Dengan id: membuka satu isi. Hanya panggil kalau pengguna memang ' +
-      'menanyakan isinya secara spesifik — setiap pembukaan tercatat.\n' +
-      'Isi brankas tidak pernah muncul di pencarian biasa, jadi kalau ' +
-      'search_memory tidak menemukan sesuatu yang terdengar sensitif, coba di sini.',
+      'List or open separately stored sensitive vault data such as account ' +
+      'numbers, identity numbers, passwords, and important documents. Without ' +
+      'an id, list titles only and never contents. With an id, open exactly one ' +
+      'entry, only when the user explicitly asks for its contents; every open is ' +
+      'audited. Vault contents never appear in ordinary search, so try this after ' +
+      'search_memory returns nothing for an apparently sensitive request.',
     strict: true,
     parameters: {
       type: 'object',
@@ -67,11 +65,11 @@ export class OpenVaultTool implements AgentTool {
       properties: {
         query: {
           type: ['string', 'null'],
-          description: 'Kata kunci untuk menyaring judul; null untuk semua',
+          description: 'Keywords to filter titles; null for all entries',
         },
         id: {
           type: ['string', 'null'],
-          description: 'Id dari daftar, kalau isinya mau dibuka; null kalau cuma melihat daftar',
+          description: 'Id from the list to open content; null to list only',
         },
       },
     },
@@ -82,6 +80,7 @@ export class OpenVaultTool implements AgentTool {
     context: ToolContext,
   ): Promise<string> {
     const id = typeof args.id === 'string' ? args.id : '';
+    const copy = vaultCopy(context.user.locale);
 
     try {
       if (id) {
@@ -97,7 +96,7 @@ export class OpenVaultTool implements AgentTool {
           tags: entry.tags,
           // Said back to the model so the reply can be honest about it without
           // the instructions having to carry the sentence.
-          note: 'Isi ini sensitif. Sebutkan hanya yang ditanyakan.',
+          note: copy.sensitiveNote,
         });
       }
 
@@ -116,10 +115,10 @@ export class OpenVaultTool implements AgentTool {
         // is what stops a "list everything" from becoming a bulk decrypt.
         entries: entries.map((entry) => ({
           id: entry.id,
-          title: entry.summary ?? 'Tanpa judul',
+          title: entry.summary ?? copy.untitled,
           tags: entry.tags,
         })),
-        ...(entries.length === 0 && { hint: VAULT_COPY.empty }),
+        ...(entries.length === 0 && { hint: copy.empty }),
       });
     } catch (error) {
       return failed(error, this.logger, 'open_vault');
@@ -144,22 +143,20 @@ export class SetSecretTool implements AgentTool {
     type: 'function',
     name: 'set_secret',
     description:
-      'Pindahkan satu memori atau catatan ke brankas, atau keluarkan dari brankas.\n' +
-      'secret true: kunci sesuatu yang sudah tersimpan biasa — pakai kalau ' +
-      'pengguna bilang "yang tadi itu rahasia".\n' +
-      'secret false: keluarkan dari brankas — pakai kalau pengguna bilang ' +
-      'penandaannya salah, misal "bukan, itu biasa aja".\n' +
-      'Id-nya dari search_memory atau open_vault.',
+      'Move one memory or note into the vault, or remove it from the vault. ' +
+      'Use secret true when the user says an existing memory is private. Use ' +
+      'secret false when the user says vault detection was wrong. The id comes ' +
+      'from search_memory or open_vault.',
     strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['id', 'secret'],
       properties: {
-        id: { type: 'string', description: 'Id memori atau isi brankas' },
+        id: { type: 'string', description: 'Memory or vault-entry id' },
         secret: {
           type: 'boolean',
-          description: 'true untuk mengunci, false untuk mengeluarkan',
+          description: 'true to vault, false to remove from the vault',
         },
       },
     },

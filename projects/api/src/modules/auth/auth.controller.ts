@@ -40,7 +40,7 @@ export class AuthController {
   })
   @ApiFoundResponse({ description: 'Redirect to Google' })
   startGoogle(@Query() query: StartSignInDto, @Res() response: Response): void {
-    response.redirect(this.auth.startSignIn(query.timezone));
+    response.redirect(this.auth.startSignIn(query.timezone, query.locale));
   }
 
   /**

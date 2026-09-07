@@ -16,6 +16,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { useCreateNote, useUpdateNote } from "@/hooks/use-notes"
 import type { MemoryNote } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 export function NoteEditor({
   note,
@@ -24,6 +25,7 @@ export function NoteEditor({
   note?: MemoryNote
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const create = useCreateNote()
   const update = useUpdateNote()
   const [title, setTitle] = useState(note?.title ?? "")
@@ -55,15 +57,24 @@ export function NoteEditor({
         showCloseButton={false}
       >
         <DialogHeader>
-          <DialogTitle>{note ? "Edit catatan" : "Catatan baru"}</DialogTitle>
+          <DialogTitle>
+            {note
+              ? t("Edit catatan", "Edit note")
+              : t("Catatan baru", "New note")}
+          </DialogTitle>
           <DialogDescription>
-            Simpan ide, detail, atau hal kecil yang ingin kamu ingat.
+            {t(
+              "Simpan ide, detail, atau hal kecil yang ingin kamu ingat.",
+              "Save an idea, detail, or small thing you want to remember."
+            )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-6">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="note-title">Judul</FieldLabel>
+              <FieldLabel htmlFor="note-title">
+                {t("Judul", "Title")}
+              </FieldLabel>
               <Input
                 id="note-title"
                 autoFocus
@@ -71,17 +82,25 @@ export function NoteEditor({
                 maxLength={500}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Misalnya, ide konten minggu depan"
+                placeholder={t(
+                  "Misalnya, ide konten minggu depan",
+                  "For example, next week's content idea"
+                )}
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="note-body">Isi catatan</FieldLabel>
+              <FieldLabel htmlFor="note-body">
+                {t("Isi catatan", "Note content")}
+              </FieldLabel>
               <Textarea
                 id="note-body"
                 maxLength={20000}
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
-                placeholder="Tulis apa pun yang ingin kamu simpan…"
+                placeholder={t(
+                  "Tulis apa pun yang ingin kamu simpan…",
+                  "Write anything you want to keep…"
+                )}
                 className="min-h-64 resize-y leading-relaxed sm:min-h-80"
               />
             </Field>
@@ -94,7 +113,7 @@ export function NoteEditor({
               disabled={busy}
               onClick={onClose}
             >
-              Batal
+              {t("Batal", "Cancel")}
             </Button>
             <Button
               type="submit"
@@ -102,7 +121,7 @@ export function NoteEditor({
               disabled={busy || !title.trim()}
             >
               {busy && <Spinner />}
-              Simpan catatan
+              {t("Simpan catatan", "Save note")}
             </Button>
           </div>
         </form>

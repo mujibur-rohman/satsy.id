@@ -1,8 +1,8 @@
-import type { Metadata } from "next"
-
 import { VaultView } from "@/components/dashboard/vault-view"
+import { localizedAccountMetadata } from "@/lib/metadata"
 
-export const metadata: Metadata = { title: "Brankas" }
+export const generateMetadata = () =>
+  localizedAccountMetadata("Brankas", "Vault")
 
 export default function Page() {
   return <VaultView />

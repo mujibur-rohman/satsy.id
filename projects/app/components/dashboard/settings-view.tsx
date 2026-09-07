@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { useI18n } from "@/components/locale-provider"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Select,
@@ -32,7 +33,7 @@ import {
 import { useChannels } from "@/hooks/use-channels"
 import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences"
 import type { Channel, UserPreferences } from "@/lib/api/types"
-import { PERSONA_ROLE_LIST } from "@/lib/persona"
+import { personaRoleList } from "@/lib/persona"
 
 const TIMEZONES = [
   { value: "Asia/Jakarta", label: "Jakarta · WIB (UTC+7)" },
@@ -53,6 +54,7 @@ const CHANNEL_LABELS: Record<Channel, string> = {
 }
 
 export function SettingsView() {
+  const { t } = useI18n()
   const preferences = usePreferences()
   const channels = useChannels()
 
@@ -65,9 +67,14 @@ export function SettingsView() {
       <div className="flex max-w-2xl items-start gap-3 rounded-xl border border-destructive/30 bg-destructive-tint p-4 text-destructive-text">
         <TriangleAlertIcon className="mt-0.5 size-5 shrink-0" />
         <div>
-          <p className="text-label">Pengaturan belum bisa dimuat</p>
+          <p className="text-label">
+            {t("Pengaturan belum bisa dimuat", "Settings could not be loaded")}
+          </p>
           <p className="mt-1 text-caption">
-            Periksa koneksi, lalu muat ulang halaman ini.
+            {t(
+              "Periksa koneksi, lalu muat ulang halaman ini.",
+              "Check your connection, then reload this page."
+            )}
           </p>
         </div>
       </div>
@@ -90,6 +97,7 @@ function SettingsForm({
   initial: UserPreferences
   linkedChannels: Channel[]
 }) {
+  const { locale, t } = useI18n()
   const update = useUpdatePreferences()
   const [draft, setDraft] = useState(initial)
   const [confirmSave, setConfirmSave] = useState(false)
@@ -109,6 +117,8 @@ function SettingsForm({
     setDraft((current) => ({ ...current, [key]: value }))
   }
 
+  const personas = personaRoleList(locale)
+
   return (
     <>
       <form
@@ -120,15 +130,18 @@ function SettingsForm({
       >
         <SettingsSection
           icon={<UserRoundIcon />}
-          title="Gaya bicara Satsy"
-          description="Pilih siapa yang menemani kamu di chat. Yang berubah cuma caranya bicara — apa yang dikerjakan tetap sama."
+          title={t("Gaya bicara Satsy", "How Satsy speaks")}
+          description={t(
+            "Pilih siapa yang menemani kamu di chat. Yang berubah cuma caranya bicara — apa yang dikerjakan tetap sama.",
+            "Choose who accompanies you in chat. Only the voice changes — what Satsy does stays the same."
+          )}
         >
           <div
             role="radiogroup"
-            aria-label="Gaya bicara Satsy"
+            aria-label={t("Gaya bicara Satsy", "How Satsy speaks")}
             className="grid gap-3 sm:grid-cols-3"
           >
-            {PERSONA_ROLE_LIST.map((persona) => {
+            {personas.map((persona) => {
               const selected = draft.persona === persona.value
               return (
                 <button
@@ -159,10 +172,16 @@ function SettingsForm({
 
         <SettingsSection
           icon={<BellRingIcon />}
-          title="Waktu dan pengingat"
-          description="Zona waktu dipakai untuk membaca jadwal dan mengirim pengingat pada jam yang tepat."
+          title={t("Waktu dan pengingat", "Time and reminders")}
+          description={t(
+            "Zona waktu dipakai untuk membaca jadwal dan mengirim pengingat pada jam yang tepat.",
+            "Your timezone is used to read schedules and send reminders at the right time."
+          )}
         >
-          <SettingRow label="Zona waktu" htmlFor="settings-timezone">
+          <SettingRow
+            label={t("Zona waktu", "Timezone")}
+            htmlFor="settings-timezone"
+          >
             <Select
               value={draft.timezone}
               onValueChange={(value) => value && set("timezone", value)}
@@ -184,19 +203,27 @@ function SettingsForm({
           </SettingRow>
           {timezoneChanged ? (
             <p className="mt-3 rounded-lg bg-warning/15 px-3 py-2 text-caption text-warning-text">
-              Jadwal pengingat aktif akan disesuaikan agar tetap berbunyi pada
-              jam lokal yang sama.
+              {t(
+                "Jadwal pengingat aktif akan disesuaikan agar tetap berbunyi pada jam lokal yang sama.",
+                "Active reminders will be adjusted to keep firing at the same local time."
+              )}
             </p>
           ) : null}
         </SettingsSection>
 
         <SettingsSection
           icon={<MessageCircleIcon />}
-          title="Kanal utama"
-          description="Kanal ini menjadi tujuan utama pesan dan pengingat dari Satsy."
+          title={t("Kanal utama", "Primary channel")}
+          description={t(
+            "Kanal ini menjadi tujuan utama pesan dan pengingat dari Satsy.",
+            "Satsy sends messages and reminders to this channel first."
+          )}
         >
           {linkedChannels.length > 0 ? (
-            <SettingRow label="Kirim melalui" htmlFor="settings-channel">
+            <SettingRow
+              label={t("Kirim melalui", "Send through")}
+              htmlFor="settings-channel"
+            >
               <Select
                 value={draft.primaryChannel}
                 onValueChange={(value) =>
@@ -220,19 +247,32 @@ function SettingsForm({
             </SettingRow>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Belum ada kanal yang tersambung. Sambungkan akun lewat chat untuk
-              memilih kanal utama.
+              {t(
+                "Belum ada kanal yang tersambung. Sambungkan akun lewat chat untuk memilih kanal utama.",
+                "No channels are connected yet. Link an account through chat to choose a primary channel."
+              )}
             </p>
           )}
         </SettingsSection>
 
         <SettingsSection
           icon={<LanguagesIcon />}
-          title="Bahasa"
-          description="Bahasa yang dipakai pada aplikasi dan pesan sistem."
+          title={t("Bahasa", "Language")}
+          description={t(
+            "Bahasa yang dipakai pada aplikasi dan pesan sistem.",
+            "The language used by the app, agent, reminders, and system messages."
+          )}
         >
-          <SettingRow label="Bahasa aplikasi" htmlFor="settings-language">
-            <Select value={draft.locale} disabled>
+          <SettingRow
+            label={t("Bahasa aplikasi", "App language")}
+            htmlFor="settings-language"
+          >
+            <Select
+              value={draft.locale}
+              onValueChange={(value) =>
+                value && set("locale", value as UserPreferences["locale"])
+              }
+            >
               <SelectTrigger
                 id="settings-language"
                 className="h-12 w-full sm:w-72"
@@ -241,11 +281,15 @@ function SettingsForm({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="id-ID">Bahasa Indonesia</SelectItem>
+                <SelectItem value="en-US">English (United States)</SelectItem>
               </SelectContent>
             </Select>
           </SettingRow>
           <p className="mt-2 text-caption text-muted-foreground">
-            Pilihan bahasa lain akan tersedia setelah dukungan terjemahan siap.
+            {t(
+              "Perubahan ini berlaku untuk aplikasi, agent, pengingat, dan pesan sistem.",
+              "This change applies to the app, agent, reminders, and system messages."
+            )}
           </p>
         </SettingsSection>
 
@@ -257,14 +301,14 @@ function SettingsForm({
             disabled={!changed || update.isPending}
             onClick={() => setDraft(initial)}
           >
-            Batalkan
+            {t("Batalkan", "Reset")}
           </Button>
           <Button
             type="submit"
             className="min-h-12 sm:min-w-40"
             disabled={!changed || update.isPending}
           >
-            Simpan perubahan
+            {t("Simpan perubahan", "Save changes")}
           </Button>
         </div>
       </form>
@@ -272,19 +316,27 @@ function SettingsForm({
       <AlertDialog open={confirmSave} onOpenChange={setConfirmSave}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Simpan perubahan?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("Simpan perubahan?", "Save changes?")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Pengaturan baru akan langsung dipakai oleh Satsy.
+              {t(
+                "Pengaturan baru akan langsung dipakai oleh Satsy.",
+                "Satsy will apply the new settings immediately."
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {timezoneChanged ? (
             <p className="text-sm text-muted-foreground">
-              Jadwal pengingat aktif ikut disesuaikan ke {draft.timezone}.
+              {t(
+                `Jadwal pengingat aktif ikut disesuaikan ke ${draft.timezone}.`,
+                `Active reminders will also be adjusted to ${draft.timezone}.`
+              )}
             </p>
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-12" disabled={update.isPending}>
-              Periksa lagi
+              {t("Periksa lagi", "Review")}
             </AlertDialogCancel>
             <AlertDialogAction
               className="min-h-12"
@@ -295,7 +347,7 @@ function SettingsForm({
                 })
               }
             >
-              Ya, simpan
+              {t("Ya, simpan", "Yes, save")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -353,10 +405,12 @@ function SettingRow({
 }
 
 function SettingsSkeleton() {
+  const { t } = useI18n()
+
   return (
     <div
       className="flex max-w-3xl flex-col gap-8"
-      aria-label="Memuat pengaturan"
+      aria-label={t("Memuat pengaturan", "Loading settings")}
     >
       {[0, 1, 2, 3].map((item) => (
         <div

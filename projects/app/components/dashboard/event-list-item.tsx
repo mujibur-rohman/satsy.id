@@ -25,6 +25,7 @@ import {
 import { useDeleteItem } from "@/hooks/use-items"
 import { displayTime } from "@/lib/agenda"
 import type { Item } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 export function EventListItem({
   item,
@@ -35,16 +36,17 @@ export function EventListItem({
   zone: string
   onEdit: (item: Item) => void
 }) {
+  const { locale, t } = useI18n()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const remove = useDeleteItem()
   const start = item.allDay
-    ? "Sepanjang hari"
+    ? t("Sepanjang hari", "All day")
     : item.dueAt
-      ? displayTime(item.dueAt, zone).split(", ").at(-1)
-      : "Tanpa waktu"
+      ? displayTime(item.dueAt, zone, locale).split(", ").at(-1)
+      : t("Tanpa waktu", "No time")
   const end =
     !item.allDay && item.endsAt
-      ? displayTime(item.endsAt, zone).split(", ").at(-1)
+      ? displayTime(item.endsAt, zone, locale).split(", ").at(-1)
       : null
 
   return (
@@ -72,7 +74,7 @@ export function EventListItem({
                 variant="ghost"
                 size="icon"
                 className="size-11"
-                aria-label={`Aksi: ${item.title}`}
+                aria-label={t(`Aksi: ${item.title}`, `Actions: ${item.title}`)}
               />
             }
           >
@@ -88,7 +90,7 @@ export function EventListItem({
                 onClick={() => onEdit(item)}
               >
                 <PencilIcon />
-                Edit acara
+                {t("Edit acara", "Edit event")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -99,7 +101,7 @@ export function EventListItem({
                 onClick={() => setConfirmDelete(true)}
               >
                 <Trash2Icon />
-                Hapus acara
+                {t("Hapus acara", "Delete event")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
@@ -108,17 +110,22 @@ export function EventListItem({
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus acara?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("Hapus acara?", "Delete event?")}
+            </AlertDialogTitle>
             <AlertDialogDescription className="break-words">
               {item.title}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm text-muted-foreground">
-            Acara akan dihapus dari kalender.
+            {t(
+              "Acara akan dihapus dari kalender.",
+              "The event will be removed from the calendar."
+            )}
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-12" disabled={remove.isPending}>
-              Batal
+              {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -130,7 +137,7 @@ export function EventListItem({
                 })
               }
             >
-              Hapus acara
+              {t("Hapus acara", "Delete event")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

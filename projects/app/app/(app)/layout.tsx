@@ -1,6 +1,7 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { AccountLocaleProvider } from "@/components/account-locale-provider"
 import { requireDashboardSession } from "@/lib/auth/guard"
 import { getQueryClient } from "@/lib/query/client"
 
@@ -15,11 +16,13 @@ export default async function AppLayout({
 }) {
   const queryClient = getQueryClient()
 
-  await requireDashboardSession(queryClient)
+  const user = await requireDashboardSession(queryClient)
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <DashboardShell>{children}</DashboardShell>
+      <AccountLocaleProvider initialLocale={user.locale}>
+        <DashboardShell>{children}</DashboardShell>
+      </AccountLocaleProvider>
     </HydrationBoundary>
   )
 }

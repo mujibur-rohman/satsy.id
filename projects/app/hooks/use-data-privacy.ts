@@ -6,8 +6,10 @@ import { toast } from "sonner"
 import { authApi } from "@/lib/api/auth"
 import { dataPrivacyApi, type DataExportFormat } from "@/lib/api/data-privacy"
 import { messageForUser } from "@/lib/api/error"
+import { useI18n } from "@/components/locale-provider"
 
 export function useDataExport() {
+  const { t } = useI18n()
   return useMutation({
     mutationFn: (format: DataExportFormat) => dataPrivacyApi.export(format),
     onSuccess: ({ blob, filename }) => {
@@ -19,17 +21,19 @@ export function useDataExport() {
       anchor.click()
       anchor.remove()
       URL.revokeObjectURL(url)
-      toast.success("Ekspor berhasil diunduh")
+      toast.success(t("Ekspor berhasil diunduh", "Export downloaded"))
     },
     onError: (error) => toast.error(messageForUser(error)),
   })
 }
 
 export function useDeleteAccount() {
+  const { isEnglish } = useI18n()
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: () => dataPrivacyApi.deleteAccount("HAPUS AKUN"),
+    mutationFn: () =>
+      dataPrivacyApi.deleteAccount(isEnglish ? "DELETE ACCOUNT" : "HAPUS AKUN"),
     onSuccess: () => {
       queryClient.clear()
       void authApi.logout().finally(() => {

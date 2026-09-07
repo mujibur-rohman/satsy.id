@@ -15,6 +15,7 @@ import {
   FieldTitle,
 } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
+import { useI18n } from "@/components/locale-provider"
 import { useChoosePlan, useChooseChannels } from "@/hooks/use-onboarding"
 import type { Channel, ChannelSelection } from "@/lib/api/types"
 import { OnboardingShell } from "./onboarding-shell"
@@ -35,6 +36,7 @@ export function StepChannels({
   trialAvailable: boolean
   onLinked: (selection: ChannelSelection) => void
 }) {
+  const { t } = useI18n()
   const [channels, setChannels] = React.useState<Channel[]>(["telegram"])
   const [showEmptyError, setShowEmptyError] = React.useState(false)
 
@@ -65,11 +67,20 @@ export function StepChannels({
   return (
     <OnboardingShell
       step="channels"
-      title="Chat sehari-hari, sekarang lebih rapi."
+      title={t(
+        "Chat sehari-hari, sekarang lebih rapi.",
+        "Your everyday chats, now more organized."
+      )}
       description={
         whatsappAvailable
-          ? "Pilih Telegram, WhatsApp, atau dua-duanya. Semua catatan tetap nyambung."
-          : "Mulai dari Telegram. Satsy siap bantu langsung dari chat kamu."
+          ? t(
+              "Pilih Telegram, WhatsApp, atau dua-duanya. Semua catatan tetap nyambung.",
+              "Choose Telegram, WhatsApp, or both. Everything stays in sync."
+            )
+          : t(
+              "Mulai dari Telegram. Satsy siap bantu langsung dari chat kamu.",
+              "Start with Telegram. Satsy is ready to help right from your chat."
+            )
       }
       actions={
         <Button
@@ -77,7 +88,7 @@ export function StepChannels({
           disabled={submit.isPending || startTrial.isPending}
         >
           {submit.isPending ? <Spinner data-icon="inline-start" /> : null}
-          Hubungkan chat
+          {t("Hubungkan chat", "Connect chat")}
         </Button>
       }
     >
@@ -94,7 +105,10 @@ export function StepChannels({
             <FieldContent>
               <FieldTitle>Telegram</FieldTitle>
               <FieldDescription>
-                Catat, atur, dan ingatkan lewat chat Telegram.
+                {t(
+                  "Catat, atur, dan ingatkan lewat chat Telegram.",
+                  "Capture, organize, and get reminders through Telegram."
+                )}
               </FieldDescription>
             </FieldContent>
           </Field>
@@ -113,7 +127,10 @@ export function StepChannels({
               <FieldContent>
                 <FieldTitle>WhatsApp</FieldTitle>
                 <FieldDescription>
-                  Bawa satsy ke WhatsApp yang kamu pakai tiap hari.
+                  {t(
+                    "Bawa satsy ke WhatsApp yang kamu pakai tiap hari.",
+                    "Bring Satsy to the WhatsApp you use every day."
+                  )}
                 </FieldDescription>
               </FieldContent>
             </Field>
@@ -128,7 +145,10 @@ export function StepChannels({
 
         {showEmptyError ? (
           <FieldError>
-            Pilih minimal satu tempat chat untuk mulai pakai satsy.
+            {t(
+              "Pilih minimal satu tempat chat untuk mulai pakai satsy.",
+              "Choose at least one chat app to start using Satsy."
+            )}
           </FieldError>
         ) : null}
       </FieldGroup>
@@ -145,6 +165,8 @@ function LockedWhatsApp({
   pending: boolean
   onStartTrial: () => void
 }) {
+  const { t } = useI18n()
+
   return (
     <div className="flex w-full flex-col gap-3 rounded-xl border border-border bg-background p-6">
       <div className="flex items-start gap-2">
@@ -156,8 +178,11 @@ function LockedWhatsApp({
           <p className="text-label text-foreground">WhatsApp</p>
           <p className="text-caption text-muted-foreground">
             {trialAvailable
-              ? "Tersedia di Pro. Bisa dicoba gratis 7 hari."
-              : "Tersedia dengan paket Pro."}
+              ? t(
+                  "Tersedia di Pro. Bisa dicoba gratis 7 hari.",
+                  "Available on Pro. Try it free for 7 days."
+                )
+              : t("Tersedia dengan paket Pro.", "Available with the Pro plan.")}
           </p>
         </div>
       </div>
@@ -171,7 +196,7 @@ function LockedWhatsApp({
           disabled={pending}
         >
           {pending ? <Spinner data-icon="inline-start" /> : null}
-          Coba gratis 7 hari
+          {t("Coba gratis 7 hari", "Try free for 7 days")}
         </Button>
       ) : null}
     </div>

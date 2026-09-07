@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATEWAY_COPY } from './gateway.copy.js';
+import { GATEWAY_COPY, gatewayCopy } from './gateway.copy.js';
 
 const PERSONAS = ['ringkas', 'ramah', 'tegas'] as const;
 
@@ -52,5 +52,21 @@ describe('GATEWAY_COPY persona actions', () => {
     expect(asisten).not.toMatch(/\baku\b/);
 
     expect(GATEWAY_COPY.welcome()).toBe(GATEWAY_COPY.welcome('ramah'));
+  });
+
+  it('localizes welcome, fallback, and button actions for English users', () => {
+    const copy = gatewayCopy('en-US');
+
+    expect(copy.welcome('ringkas')).toContain('Connected. I’m satsy');
+    expect(copy.agentUnavailable).toContain('temporarily unavailable');
+    expect(copy.textOnly).toContain('only read text');
+    expect(copy.actionDone('ramah')).toBe('Done. Crossed off.');
+    expect(copy.actionSnoozed('10:00 AM', 'ringkas')).toContain('10:00 AM');
+    expect(copy.actionGone('tegas')).toContain('no longer exists');
+  });
+
+  it('falls back to Indonesian for unknown and missing locales', () => {
+    expect(gatewayCopy(undefined)).toBe(GATEWAY_COPY);
+    expect(gatewayCopy('fr-FR')).toBe(GATEWAY_COPY);
   });
 });

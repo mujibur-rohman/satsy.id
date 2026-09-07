@@ -126,7 +126,7 @@ export interface CurrentUser {
 export const USER_PERSONAS = ["ringkas", "ramah", "tegas"] as const
 export type UserPersona = (typeof USER_PERSONAS)[number]
 
-export type SupportedLocale = "id-ID"
+export type SupportedLocale = "id-ID" | "en-US"
 
 export interface UserPreferences {
   persona: UserPersona

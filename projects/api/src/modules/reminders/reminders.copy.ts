@@ -1,75 +1,103 @@
+import { isEnglishLocale } from '../../common/types/locale.type.js';
 import type { Persona } from '../../database/entities/index.js';
 
-/**
- * Everything a reminder says, in one file. Short by design: F03 §4.1 — the
- * user is mid-something.
- *
- * The ⏰ here contradicts the "no emoji" rule in the agent prompt, and that is
- * deliberate (F03 §4.1, F09-usulan §4.5): a reminder is a notification scanned
- * while walking, so the clock works as an icon, not as a tone. Asisten still
- * gets none — that is simply who it is.
- */
-export const REMINDER_COPY = {
-  /**
-   * `at` is the due time already formatted as `09.00`; only Asisten prints it,
-   * because reporting the hour back is exactly what that role does.
-   */
-  due: (title: string, persona: Persona = 'ramah', at?: string): string =>
-    persona === 'ringkas'
-      ? at
-        ? `${at} — ${title}.`
-        : `${title}.`
-      : persona === 'tegas'
-        ? `⏰ ${title}. Sekarang.`
-        : `⏰ ${title} nih, sekarang waktunya.`,
+function buildReminderCopy(english: boolean) {
+  const countdown = (minutes: number): string => {
+    if (minutes % 1440 === 0) {
+      const days = minutes / 1440;
+      return english
+        ? `${days} ${days === 1 ? 'day' : 'days'}`
+        : `${days} hari`;
+    }
+    if (minutes % 60 === 0) {
+      const hours = minutes / 60;
+      return english
+        ? `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+        : `${hours} jam`;
+    }
+    return english ? `${minutes} minutes` : `${minutes} menit`;
+  };
 
-  /** The heads-up. Says how long is left, because that is the whole point. */
-  soon: (title: string, minutes: number, persona: Persona = 'ramah'): string =>
-    persona === 'ringkas'
-      ? `${countdown(minutes)} lagi: ${title}.`
-      : persona === 'tegas'
-        ? `⏰ ${countdown(minutes)} lagi: ${title}. Gerak.`
-        : `⏰ ${countdown(minutes)} lagi ${title} — siap-siap ya.`,
+  const digestOpening = (count: number, persona: Persona): string => {
+    if (!english) {
+      if (persona === 'ringkas') return `${count} pengingat kelewat:`;
+      if (persona === 'tegas')
+        return `${count} kelewat. Mulai dari yang paling atas:`;
+      return count === 1
+        ? 'Ada satu yang kelewat. Santai, kita beresin:'
+        : `Ada ${count} yang kelewat. Santai, kita beresin satu-satu:`;
+    }
+    if (persona === 'ringkas')
+      return `${count} ${count === 1 ? 'reminder was' : 'reminders were'} missed:`;
+    if (persona === 'tegas') return `${count} missed. Start from the top:`;
+    return count === 1
+      ? 'One reminder was missed. It’s okay, let’s handle it:'
+      : `${count} reminders were missed. It’s okay, let’s handle them one by one:`;
+  };
 
-  /** One button only. "Tunda 1 jam" on a message that is early reads as nonsense. */
-  leadButtons: (itemId: string) => [
-    { label: 'Selesai', value: `done:${itemId}` },
-  ],
-
-  buttons: (itemId: string) => [
-    { label: 'Selesai', value: `done:${itemId}` },
-    { label: 'Tunda 1 jam', value: `snooze1h:${itemId}` },
-    { label: 'Tunda besok', value: `snooze1d:${itemId}` },
-  ],
-
-  /**
-   * F03 §5: four reminders missed during an outage arrive as one message.
-   * Four notifications in a row feel like a fault, not a recovery.
-   */
-  missedDigest: (titles: string[], persona: Persona = 'ramah'): string =>
-    [
-      digestOpening(titles.length, persona),
-      '',
-      ...titles.map((title) => `• ${title}`),
-    ].join('\n'),
-} as const;
-
-function digestOpening(count: number, persona: Persona): string {
-  // Asisten counts, Mandor points at the top of the pile, Sobat says it is
-  // survivable. None of them says "jangan sampai kelewat lagi": a digest
-  // arrives after an outage, which was never the user's doing.
-  if (persona === 'ringkas') return `${count} pengingat kelewat:`;
-  if (persona === 'tegas')
-    return `${count} kelewat. Mulai dari yang paling atas:`;
-  return count === 1
-    ? 'Ada satu yang kelewat. Santai, kita beresin:'
-    : `Ada ${count} yang kelewat. Santai, kita beresin satu-satu:`;
+  return {
+    due: (title: string, persona: Persona = 'ramah', at?: string): string => {
+      if (!english)
+        return persona === 'ringkas'
+          ? at
+            ? `${at} — ${title}.`
+            : `${title}.`
+          : persona === 'tegas'
+            ? `⏰ ${title}. Sekarang.`
+            : `⏰ ${title} nih, sekarang waktunya.`;
+      return persona === 'ringkas'
+        ? at
+          ? `${at} — ${title}.`
+          : `${title}.`
+        : persona === 'tegas'
+          ? `⏰ ${title}. Now.`
+          : `⏰ ${title} — it’s time.`;
+    },
+    soon: (
+      title: string,
+      minutes: number,
+      persona: Persona = 'ramah',
+    ): string => {
+      const remaining = countdown(minutes);
+      if (!english)
+        return persona === 'ringkas'
+          ? `${remaining} lagi: ${title}.`
+          : persona === 'tegas'
+            ? `⏰ ${remaining} lagi: ${title}. Gerak.`
+            : `⏰ ${remaining} lagi ${title} — siap-siap ya.`;
+      return persona === 'ringkas'
+        ? `${title} in ${remaining}.`
+        : persona === 'tegas'
+          ? `⏰ ${title} in ${remaining}. Get moving.`
+          : `⏰ ${title} in ${remaining} — time to get ready.`;
+    },
+    leadButtons: (itemId: string) => [
+      { label: english ? 'Done' : 'Selesai', value: `done:${itemId}` },
+    ],
+    buttons: (itemId: string) => [
+      { label: english ? 'Done' : 'Selesai', value: `done:${itemId}` },
+      {
+        label: english ? 'Snooze 1 hour' : 'Tunda 1 jam',
+        value: `snooze1h:${itemId}`,
+      },
+      {
+        label: english ? 'Snooze until tomorrow' : 'Tunda besok',
+        value: `snooze1d:${itemId}`,
+      },
+    ],
+    missedDigest: (titles: string[], persona: Persona = 'ramah'): string =>
+      [
+        digestOpening(titles.length, persona),
+        '',
+        ...titles.map((title) => `• ${title}`),
+      ].join('\n'),
+  } as const;
 }
 
-/** Minutes as somebody would say them out loud. */
-function countdown(minutes: number): string {
-  if (minutes % (24 * 60) === 0) return `${minutes / (24 * 60)} hari`;
-  if (minutes % 60 === 0) return `${minutes / 60} jam`;
+export type ReminderCopy = ReturnType<typeof buildReminderCopy>;
+export const REMINDER_COPY = buildReminderCopy(false);
+export const REMINDER_COPY_EN = buildReminderCopy(true);
 
-  return `${minutes} menit`;
+export function reminderCopy(locale: string | undefined): ReminderCopy {
+  return isEnglishLocale(locale) ? REMINDER_COPY_EN : REMINDER_COPY;
 }

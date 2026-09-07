@@ -33,12 +33,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
-import {
-  useDeleteVaultEntry,
-  useOpenVaultEntry,
-} from "@/hooks/use-vault"
+import { useDeleteVaultEntry, useOpenVaultEntry } from "@/hooks/use-vault"
 import type { VaultEntry } from "@/lib/api/types"
 import { formatDate } from "@/lib/format"
+import { useI18n } from "@/components/locale-provider"
 
 /**
  * Isi yang sudah dibuka menutup sendiri setelah ini. Brankas yang dibuka lalu
@@ -54,6 +52,7 @@ export function VaultEntryCard({
   entry: VaultEntry
   onEdit: (entry: VaultEntry) => void
 }) {
+  const { locale, t } = useI18n()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [revealed, setRevealed] = useState<string | null>(null)
@@ -82,9 +81,14 @@ export function VaultEntryCard({
 
     try {
       await navigator.clipboard.writeText(revealed)
-      toast.success("Disalin")
+      toast.success(t("Disalin", "Copied"))
     } catch {
-      toast.error("Browser-nya nggak ngizinin salin otomatis.")
+      toast.error(
+        t(
+          "Browser-nya nggak ngizinin salin otomatis.",
+          "Your browser did not allow automatic copying."
+        )
+      )
     }
   }
 
@@ -96,7 +100,7 @@ export function VaultEntryCard({
             <h2 className="text-h3 break-words">{entry.title}</h2>
             <Badge variant="secondary" className="shrink-0">
               <LockIcon data-icon="inline-start" />
-              Brankas
+              {t("Brankas", "Vault")}
             </Badge>
           </div>
 
@@ -112,7 +116,10 @@ export function VaultEntryCard({
 
           {revealed === null ? (
             <p className="mt-3 text-sm text-faint-foreground">
-              Isinya disembunyikan. Buka kalau memang lagi butuh.
+              {t(
+                "Isinya disembunyikan. Buka kalau memang lagi butuh.",
+                "Content is hidden. Open it only when you need it."
+              )}
             </p>
           ) : (
             <p className="mt-3 rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed break-words whitespace-pre-wrap">
@@ -125,12 +132,16 @@ export function VaultEntryCard({
           {revealed === null ? (
             <Button
               variant="ghost"
-              className="min-h-11 -ml-2"
+              className="-ml-2 min-h-11"
               disabled={open.isPending}
               onClick={() => setConfirmOpen(true)}
             >
-              {open.isPending ? <Spinner /> : <EyeIcon data-icon="inline-start" />}
-              Buka isinya
+              {open.isPending ? (
+                <Spinner />
+              ) : (
+                <EyeIcon data-icon="inline-start" />
+              )}
+              {t("Buka isinya", "Open content")}
             </Button>
           ) : (
             <div className="-ml-2 flex items-center gap-1">
@@ -140,13 +151,13 @@ export function VaultEntryCard({
                 onClick={() => setRevealed(null)}
               >
                 <EyeOffIcon data-icon="inline-start" />
-                Sembunyikan
+                {t("Sembunyikan", "Hide")}
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
                 className="size-11"
-                aria-label="Salin isi"
+                aria-label={t("Salin isi", "Copy content")}
                 onClick={copy}
               >
                 <CopyIcon />
@@ -161,7 +172,10 @@ export function VaultEntryCard({
                   variant="ghost"
                   size="icon"
                   className="size-11 shrink-0"
-                  aria-label={`Aksi: ${entry.title}`}
+                  aria-label={t(
+                    `Aksi: ${entry.title}`,
+                    `Actions: ${entry.title}`
+                  )}
                 />
               }
             >
@@ -177,7 +191,7 @@ export function VaultEntryCard({
                   onClick={() => onEdit(entry)}
                 >
                   <PencilIcon />
-                  Edit isi
+                  {t("Edit isi", "Edit content")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
@@ -188,7 +202,7 @@ export function VaultEntryCard({
                   onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2Icon />
-                  Hapus dari brankas
+                  {t("Hapus dari brankas", "Delete from vault")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
@@ -196,7 +210,8 @@ export function VaultEntryCard({
         </div>
 
         <p className="border-t border-border px-5 py-2 text-xs text-muted-foreground">
-          Diperbarui {formatDate(entry.updatedAt)}
+          {t("Diperbarui", "Updated")}{" "}
+          {formatDate(entry.updatedAt, undefined, locale)}
         </p>
       </article>
 
@@ -204,18 +219,22 @@ export function VaultEntryCard({
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Tampilkan isinya?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("Tampilkan isinya?", "Show the content?")}
+            </AlertDialogTitle>
             <AlertDialogDescription className="break-words">
               {entry.title}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm text-muted-foreground">
-            Isinya akan tampil di layar dan tersembunyi lagi setelah satu menit.
-            Setiap pembukaan tercatat di riwayat akunmu.
+            {t(
+              "Isinya akan tampil di layar dan tersembunyi lagi setelah satu menit. Setiap pembukaan tercatat di riwayat akunmu.",
+              "The content will appear on screen and hide again after one minute. Every opening is recorded in your account history."
+            )}
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-12" disabled={open.isPending}>
-              Batal
+              {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               className="min-h-12"
@@ -226,7 +245,7 @@ export function VaultEntryCard({
               }}
             >
               {open.isPending && <Spinner />}
-              Tampilkan
+              {t("Tampilkan", "Show")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -235,17 +254,22 @@ export function VaultEntryCard({
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus dari brankas?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("Hapus dari brankas?", "Delete from vault?")}
+            </AlertDialogTitle>
             <AlertDialogDescription className="break-words">
               {entry.title}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm text-muted-foreground">
-            Isinya ikut terhapus dan nggak bisa dikembalikan dari sini.
+            {t(
+              "Isinya ikut terhapus dan nggak bisa dikembalikan dari sini.",
+              "Its content will be deleted and cannot be restored here."
+            )}
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-12" disabled={remove.isPending}>
-              Batal
+              {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -257,7 +281,7 @@ export function VaultEntryCard({
                 })
               }
             >
-              Hapus
+              {t("Hapus", "Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

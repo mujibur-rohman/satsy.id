@@ -37,11 +37,13 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     priority: item.priority,
     board_column:
       item.kind === 'task'
-        ? ({
-            active: 'belum_dimulai',
-            in_progress: 'dikerjakan',
-            done: 'selesai',
-          } as Record<string, string>)[item.status]
+        ? (
+            {
+              active: 'belum_dimulai',
+              in_progress: 'dikerjakan',
+              done: 'selesai',
+            } as Record<string, string>
+          )[item.status]
         : undefined,
     /** How long a task has sat untouched — F04 §4.2 wants the number, not a phrase. */
     stale_days: item.kind === 'task' ? daysSince(item.updatedAt) : undefined,
@@ -73,7 +75,7 @@ function failure(error: unknown, logger: Logger, what: string): string {
 
 const ID_PARAM = {
   type: 'string',
-  description: 'Id item, didapat dari search_items atau get_agenda.',
+  description: 'Item id returned by search_items or get_agenda.',
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -112,9 +114,8 @@ export class SearchItemsTool implements AgentTool {
     type: 'function',
     name: 'search_items',
     description:
-      'Cari item milik pengguna. Pakai ini sebelum menyelesaikan, menunda, ' +
-      'mengubah, atau menghapus sesuatu yang pengguna sebut dengan kata-kata, ' +
-      'supaya kamu tahu item mana yang dimaksud.',
+      'Search the user’s items. Use this before completing, snoozing, changing, ' +
+      'or deleting an item identified in words so the exact item is known.',
     strict: true,
     parameters: {
       type: 'object',
@@ -123,13 +124,13 @@ export class SearchItemsTool implements AgentTool {
       properties: {
         query: {
           type: ['string', 'null'],
-          description: 'Potongan judul yang dicari',
+          description: 'Full or partial title to search for',
         },
         kind: { type: ['string', 'null'], enum: [...ITEM_KINDS, null] },
         status: {
           type: ['string', 'null'],
           enum: [...ITEM_STATUSES, null],
-          description: 'Kosongkan untuk yang masih aktif dan tertunda saja',
+          description: 'Use null to include active and snoozed items only',
         },
       },
     },
@@ -171,8 +172,8 @@ export class CompleteItemTool implements AgentTool {
     type: 'function',
     name: 'complete_item',
     description:
-      'Tandai satu item selesai. Kalau lebih dari satu item cocok dengan yang ' +
-      'pengguna sebut, jangan menebak — tanyakan yang mana.',
+      'Complete one item. If multiple items match the user’s wording, do not ' +
+      'guess; ask the user to choose one.',
     strict: true,
     parameters: {
       type: 'object',
@@ -214,8 +215,8 @@ export class SnoozeItemTool implements AgentTool {
     type: 'function',
     name: 'snooze_item',
     description:
-      'Tunda satu pengingat. Isi minutes untuk penundaan relatif ("tunda satu ' +
-      'jam"), atau until untuk waktu tertentu ("tunda sampai jumat pagi").',
+      'Snooze one reminder. Use minutes for a relative delay or until for a ' +
+      'specific time.',
     strict: true,
     parameters: {
       type: 'object',
@@ -226,7 +227,7 @@ export class SnoozeItemTool implements AgentTool {
         minutes: { type: ['integer', 'null'], minimum: 1 },
         until: {
           type: ['string', 'null'],
-          description: 'ISO 8601 dengan offset zona waktu pengguna',
+          description: 'ISO 8601 with the user timezone offset',
         },
       },
     },
@@ -281,9 +282,8 @@ export class UpdateItemTool implements AgentTool {
     type: 'function',
     name: 'update_item',
     description:
-      'Ubah item yang sudah ada: judul, isi, waktu, pengulangan, prioritas, ' +
-      'jenis, atau kolom tugas di Kanban. Hanya isi field yang berubah. Untuk ' +
-      'menyelesaikan tugas, gunakan complete_item.',
+      'Change an existing item’s title, body, time, recurrence, priority, type, ' +
+      'or Kanban status. Set only changed fields. Use complete_item to finish it.',
     strict: true,
     parameters: {
       type: 'object',
@@ -311,50 +311,46 @@ export class UpdateItemTool implements AgentTool {
         body: { type: ['string', 'null'] },
         contact_email: {
           type: ['string', 'null'],
-          description: 'Email kontak baru; null jika tidak berubah',
+          description: 'New contact email; null when unchanged',
         },
         contact_phone: {
           type: ['string', 'null'],
-          description: 'Nomor telepon kontak baru; null jika tidak berubah',
+          description: 'New contact phone; null when unchanged',
         },
         contact_company: {
           type: ['string', 'null'],
-          description: 'Perusahaan kontak baru; null jika tidak berubah',
+          description: 'New contact company; null when unchanged',
         },
         target_contact_id: {
           type: ['string', 'null'],
           description:
-            'Id kontak terkait; string "none" untuk melepas, null jika tidak berubah',
+            'Related contact id; "none" to clear it, null when unchanged',
         },
         target_label: {
           type: ['string', 'null'],
           description:
-            'Nama kontak terkait; string "none" untuk melepas, null jika tidak berubah',
+            'Related contact name; "none" to clear it, null when unchanged',
         },
         due_at: {
           type: ['string', 'null'],
-          description: 'ISO 8601 dengan offset zona waktu pengguna',
+          description: 'ISO 8601 with the user timezone offset',
         },
         recurrence: {
           type: ['string', 'null'],
           description:
-            'RRULE RFC 5545 baru, mis. FREQ=DAILY, FREQ=WEEKLY;BYDAY=MO, ' +
-            'FREQ=MONTHLY;BYMONTHDAY=25. Isi "none" kalau pengguna mau ' +
-            'berhenti mengulang dan cukup sekali saja.',
+            'New RFC 5545 RRULE. Use "none" when the user wants to stop recurrence.',
         },
         recurrence_until: {
           type: ['string', 'null'],
           description:
-            'Batas akhir pengulangan, ISO 8601. Isi "none" untuk mencabut ' +
-            'batasnya.',
+            'Recurrence end as ISO 8601. Use "none" to remove the end.',
         },
         lead_minutes: {
           type: ['integer', 'null'],
           minimum: 0,
           maximum: 10080,
           description:
-            'Ancang-ancang baru dalam menit. Isi 0 kalau pengguna tidak mau ' +
-            'diingatkan lebih awal lagi.',
+            'New advance-warning minutes. Use 0 to remove the advance warning.',
         },
         priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
         kind: { type: ['string', 'null'], enum: [...ITEM_KINDS, null] },
@@ -362,8 +358,8 @@ export class UpdateItemTool implements AgentTool {
           type: ['string', 'null'],
           enum: ['active', 'in_progress', null],
           description:
-            'Kolom Kanban baru untuk tugas: active = Belum dimulai, ' +
-            'in_progress = Dikerjakan. Untuk Selesai gunakan complete_item.',
+            'Task Kanban status: active = Not Started, in_progress = In Progress. ' +
+            'Use complete_item for Done.',
         },
       },
     },
@@ -440,8 +436,7 @@ export class DeleteItemTool implements AgentTool {
     type: 'function',
     name: 'delete_item',
     description:
-      'Hapus satu item. Kalau lebih dari satu item cocok, tanyakan yang mana ' +
-      'sebelum menghapus.',
+      'Delete one item. If multiple items match, ask which one before deleting.',
     strict: true,
     parameters: {
       type: 'object',
@@ -480,8 +475,8 @@ export class GetAgendaTool implements AgentTool {
     type: 'function',
     name: 'get_agenda',
     description:
-      'Ambil agenda pengguna dalam rentang waktu, plus tugas yang belum kelar. ' +
-      'Pakai ini untuk pertanyaan seperti "hari ini ngapain aja".',
+      'Get the user’s scheduled agenda for a time range plus unfinished tasks. ' +
+      'Use this for questions such as “what is on my schedule today?”.',
     strict: true,
     parameters: {
       type: 'object',
@@ -490,11 +485,11 @@ export class GetAgendaTool implements AgentTool {
       properties: {
         from: {
           type: 'string',
-          description: 'ISO 8601 dengan offset zona waktu pengguna',
+          description: 'ISO 8601 with the user timezone offset',
         },
         to: {
           type: 'string',
-          description: 'ISO 8601 dengan offset zona waktu pengguna',
+          description: 'ISO 8601 with the user timezone offset',
         },
       },
     },

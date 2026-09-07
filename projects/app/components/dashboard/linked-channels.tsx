@@ -5,6 +5,7 @@ import { CheckIcon, TriangleAlertIcon } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useChannels } from "@/hooks/use-channels"
 import type { Channel } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 const CHANNEL_LABELS: Record<Channel, string> = {
   whatsapp: "WhatsApp",
@@ -12,6 +13,7 @@ const CHANNEL_LABELS: Record<Channel, string> = {
 }
 
 export function LinkedChannels() {
+  const { t } = useI18n()
   const { data: channels, isPending, isError } = useChannels()
 
   if (isPending) {
@@ -27,7 +29,10 @@ export function LinkedChannels() {
     return (
       <p className="flex items-start gap-2 text-caption text-destructive-text">
         <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-        Daftar kanal belum bisa diambil. Muat ulang halaman ini.
+        {t(
+          "Daftar kanal belum bisa diambil. Muat ulang halaman ini.",
+          "Channels could not be loaded. Reload this page."
+        )}
       </p>
     )
   }
@@ -35,8 +40,10 @@ export function LinkedChannels() {
   if (channels.length === 0) {
     return (
       <p className="text-body text-muted-foreground">
-        Belum ada kanal tertaut. Satsy baru bisa dihubungi setelah Telegram atau
-        WhatsApp disambungkan.
+        {t(
+          "Belum ada kanal tertaut. Satsy baru bisa dihubungi setelah Telegram atau WhatsApp disambungkan.",
+          "No linked channels yet. Satsy becomes reachable after Telegram or WhatsApp is connected."
+        )}
       </p>
     )
   }
@@ -51,7 +58,7 @@ export function LinkedChannels() {
           />
           <span className="flex flex-col">
             <span className="text-label text-foreground">
-              {CHANNEL_LABELS[link.channel]} tersambung
+              {CHANNEL_LABELS[link.channel]} {t("tersambung", "connected")}
             </span>
             <span className="text-caption text-muted-foreground">
               {link.maskedIdentity}

@@ -1,6 +1,9 @@
-import type { Metadata } from "next"
 import { RemindersView } from "@/components/dashboard/reminders-view"
-export const metadata: Metadata = { title: "Pengingat" }
+import { localizedAccountMetadata } from "@/lib/metadata"
+
+export const generateMetadata = () =>
+  localizedAccountMetadata("Pengingat", "Reminders")
+
 export default function Page() {
   return <RemindersView />
 }

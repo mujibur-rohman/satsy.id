@@ -203,7 +203,26 @@ describe('AgentService', () => {
 
       await ask(agent, 'halo');
 
-      expect(client.requests[0].promptCacheKey).toBe('user:user-1');
+      expect(client.requests[0].promptCacheKey).toBe('user:user-1:id-ID');
+    });
+
+    it('uses an isolated English cache prefix for an English user', async () => {
+      const { agent, client } = build([{ text: 'Recorded.' }]);
+
+      await agent.respond({
+        user: { ...user, locale: 'en-US' } as User,
+        preference: null,
+        text: 'ingetin besok jam 9 untuk client call',
+        now: new Date('2026-09-05T02:00:00Z'),
+      });
+
+      expect(client.requests[0].promptCacheKey).toBe('user:user-1:en-US');
+      expect(contentOf(client.requests[0].input[0])).toContain(
+        'always answer in English',
+      );
+      expect(contentOf(client.requests[0].input.at(-1)!)).toContain(
+        'Current time: Saturday, 5 September 2026, 09:00',
+      );
     });
   });
 
@@ -368,6 +387,28 @@ describe('AgentService', () => {
       const { agent } = build([{ text: '   ' }]);
 
       expect((await ask(agent, 'halo')).text.length).toBeGreaterThan(0);
+    });
+
+    it('uses English refusal and empty fallbacks for an English user', async () => {
+      const refused = build([{ refusal: 'provider refusal' }]).agent;
+      const empty = build([{ text: '   ' }]).agent;
+      const englishUser = { ...user, locale: 'en-US' } as User;
+
+      const refusedReply = await refused.respond({
+        user: englishUser,
+        preference: null,
+        text: 'something outside scope',
+      });
+      const emptyReply = await empty.respond({
+        user: englishUser,
+        preference: null,
+        text: 'unclear',
+      });
+
+      expect(refusedReply.text).toBe("Sorry, I can't help with that.");
+      expect(emptyReply.text).toBe(
+        "I didn't catch that. Could you say it another way?",
+      );
     });
   });
 

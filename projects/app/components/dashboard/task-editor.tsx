@@ -24,6 +24,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import { inputToUtc, localInput } from "@/lib/agenda"
 import type { Item } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 export function TaskEditor({
   item,
@@ -34,6 +35,7 @@ export function TaskEditor({
   zone: string
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const create = useCreateItem()
   const update = useUpdateItem()
   const [title, setTitle] = useState(item?.title ?? "")
@@ -51,7 +53,9 @@ export function TaskEditor({
       dueAt = due ? inputToUtc(due, zone) : null
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Periksa tenggat tugas."
+        error instanceof Error
+          ? error.message
+          : t("Periksa tenggat tugas.", "Check the task deadline.")
       )
       return
     }
@@ -77,15 +81,22 @@ export function TaskEditor({
         showCloseButton={false}
       >
         <DialogHeader>
-          <DialogTitle>{item ? "Edit tugas" : "Tugas baru"}</DialogTitle>
+          <DialogTitle>
+            {item ? t("Edit tugas", "Edit task") : t("Tugas baru", "New task")}
+          </DialogTitle>
           <DialogDescription>
-            Tulis hasil yang ingin diselesaikan.
+            {t(
+              "Tulis hasil yang ingin diselesaikan.",
+              "Describe the outcome you want to complete."
+            )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-6">
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="task-title">Nama tugas</FieldLabel>
+              <FieldLabel htmlFor="task-title">
+                {t("Nama tugas", "Task name")}
+              </FieldLabel>
               <Input
                 id="task-title"
                 autoFocus
@@ -93,31 +104,43 @@ export function TaskEditor({
                 maxLength={500}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Misalnya, kirim revisi proposal"
+                placeholder={t(
+                  "Misalnya, kirim revisi proposal",
+                  "For example, send the proposal revision"
+                )}
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="task-body">Detail (opsional)</FieldLabel>
+              <FieldLabel htmlFor="task-body">
+                {t("Detail (opsional)", "Details (optional)")}
+              </FieldLabel>
               <Textarea
                 id="task-body"
                 maxLength={20000}
                 value={body}
                 onChange={(event) => setBody(event.target.value)}
-                placeholder="Catatan kecil agar tugas mudah dilanjutkan"
+                placeholder={t(
+                  "Catatan kecil agar tugas mudah dilanjutkan",
+                  "A short note to make the task easy to resume"
+                )}
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="task-due">Tenggat (opsional)</FieldLabel>
+              <FieldLabel htmlFor="task-due">
+                {t("Tenggat (opsional)", "Deadline (optional)")}
+              </FieldLabel>
               <Input
                 id="task-due"
                 type="datetime-local"
                 value={due}
                 onChange={(event) => setDue(event.target.value)}
               />
-              <FieldDescription>Zona waktu: {zone}</FieldDescription>
+              <FieldDescription>
+                {t("Zona waktu", "Timezone")}: {zone}
+              </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel>Prioritas</FieldLabel>
+              <FieldLabel>{t("Prioritas", "Priority")}</FieldLabel>
               <ToggleGroup
                 variant="outline"
                 value={[String(priority)]}
@@ -127,16 +150,16 @@ export function TaskEditor({
                 className="w-full"
               >
                 <ToggleGroupItem value="1" className="min-h-12 flex-1">
-                  Mendesak
+                  {t("Mendesak", "Urgent")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="2" className="min-h-12 flex-1">
-                  Tinggi
+                  {t("Tinggi", "High")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="3" className="min-h-12 flex-1">
-                  Normal
+                  {t("Normal", "Normal")}
                 </ToggleGroupItem>
                 <ToggleGroupItem value="4" className="min-h-12 flex-1">
-                  Rendah
+                  {t("Rendah", "Low")}
                 </ToggleGroupItem>
               </ToggleGroup>
             </Field>
@@ -149,14 +172,15 @@ export function TaskEditor({
               disabled={busy}
               onClick={onClose}
             >
-              Batal
+              {t("Batal", "Cancel")}
             </Button>
             <Button
               type="submit"
               className="min-h-12"
               disabled={busy || !title.trim()}
             >
-              {busy && <Spinner />}Simpan tugas
+              {busy && <Spinner />}
+              {t("Simpan tugas", "Save task")}
             </Button>
           </div>
         </form>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { googleSignInUrl } from "@/lib/api/auth"
 import { useSession } from "@/hooks/use-session"
+import { useI18n } from "@/components/locale-provider"
 import { ROUTES } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 
@@ -26,6 +27,7 @@ export function SignInCta({
   className?: string
 }) {
   const { user, isPending } = useSession()
+  const { locale, t } = useI18n()
   const shape = cn("min-h-12 px-5 text-label", className)
 
   if (isPending) {
@@ -38,9 +40,9 @@ export function SignInCta({
         variant={variant}
         className={shape}
         nativeButton={false}
-        render={<a href={googleSignInUrl()} />}
+        render={<a href={googleSignInUrl(undefined, locale)} />}
       >
-        Lanjutkan dengan Google
+        {t("Lanjutkan dengan Google", "Continue with Google")}
         <ArrowRightIcon data-icon="inline-end" />
       </Button>
     )
@@ -54,7 +56,7 @@ export function SignInCta({
         nativeButton={false}
         render={<Link href={ROUTES.onboarding} />}
       >
-        Lanjutkan onboarding
+        {t("Lanjutkan onboarding", "Continue onboarding")}
         <ArrowRightIcon data-icon="inline-end" />
       </Button>
     )
@@ -67,7 +69,7 @@ export function SignInCta({
       nativeButton={false}
       render={<Link href={ROUTES.dashboard} />}
     >
-      Buka dashboard
+      {t("Buka dashboard", "Open dashboard")}
       <ArrowRightIcon data-icon="inline-end" />
     </Button>
   )

@@ -20,6 +20,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { AgendaActionDialog, type AgendaAction } from "./agenda-action-dialog"
+import { useI18n } from "@/components/locale-provider"
 
 export function AgendaActions({
   item,
@@ -30,6 +31,7 @@ export function AgendaActions({
   zone: string
   onEdit: (item: Item) => void
 }) {
+  const { t } = useI18n()
   const [action, setAction] = useState<AgendaAction | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const done = item.status === "done"
@@ -43,7 +45,7 @@ export function AgendaActions({
               variant="ghost"
               size="icon"
               className="size-11"
-              aria-label={`Aksi: ${item.title}`}
+              aria-label={t(`Aksi: ${item.title}`, `Actions: ${item.title}`)}
             />
           }
         >
@@ -60,7 +62,7 @@ export function AgendaActions({
                 onClick={() => setAction("complete")}
               >
                 <CheckIcon />
-                Tandai selesai
+                {t("Tandai selesai", "Mark done")}
               </DropdownMenuItem>
             )}
             {!done && item.kind === "reminder" && (
@@ -70,21 +72,21 @@ export function AgendaActions({
                   onClick={() => setAction("snooze")}
                 >
                   <Clock3Icon />
-                  Tunda jadwal
+                  {t("Tunda jadwal", "Snooze")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="min-h-12 gap-3 px-3"
                   onClick={() => setAction("advance")}
                 >
                   <TimerResetIcon />
-                  Majukan jadwal
+                  {t("Majukan jadwal", "Move earlier")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="min-h-12 gap-3 px-3"
                   onClick={() => onEdit(item)}
                 >
                   <PencilIcon />
-                  Edit pengingat
+                  {t("Edit pengingat", "Edit reminder")}
                 </DropdownMenuItem>
               </>
             )}
@@ -99,7 +101,7 @@ export function AgendaActions({
                   onClick={() => setAction("delete")}
                 >
                   <Trash2Icon />
-                  Hapus pengingat
+                  {t("Hapus pengingat", "Delete reminder")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </>

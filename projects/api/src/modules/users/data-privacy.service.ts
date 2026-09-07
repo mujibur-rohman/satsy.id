@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
+import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import {
   AgentTurn,
   Attachment,
@@ -69,8 +69,11 @@ export class DataPrivacyService {
   }
 
   async deleteAccount(user: User, confirmation: string): Promise<void> {
-    if (confirmation !== 'HAPUS AKUN') {
-      throw new BadRequestException(API_ERRORS.accountDeleteConfirmation);
+    const expected = user.locale === 'en-US' ? 'DELETE ACCOUNT' : 'HAPUS AKUN';
+    if (confirmation !== expected) {
+      throw new BadRequestException(
+        apiErrors(user.locale).accountDeleteConfirmation,
+      );
     }
 
     const attachments = await this.source.getRepository(Attachment).find({
@@ -213,7 +216,11 @@ export class DataPrivacyService {
       })),
       items,
       memories: memories.map(
-        ({ embedding: _embedding, contentEncrypted: _encrypted, ...memory }) => ({
+        ({
+          embedding: _embedding,
+          contentEncrypted: _encrypted,
+          ...memory
+        }) => ({
           ...memory,
           content: memory.isVault
             ? (opened.get(memory.id) ?? memory.content)

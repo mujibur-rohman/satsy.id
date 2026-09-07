@@ -20,7 +20,13 @@ export function formatBytes(bytes: number): string {
 }
 
 /** "1 mnt 15 dtk" — cara orang menyebut panjang voice note, bukan "75s". */
-export function formatDuration(seconds: number): string {
+export function formatDuration(seconds: number, locale = "id-ID"): string {
+  if (locale === "en-US") {
+    if (seconds < 60) return `${seconds} sec`
+    const minutes = Math.floor(seconds / 60)
+    const rest = seconds % 60
+    return rest ? `${minutes} min ${rest} sec` : `${minutes} min`
+  }
   if (seconds < 60) return `${seconds} dtk`
 
   const minutes = Math.floor(seconds / 60)
@@ -29,8 +35,12 @@ export function formatDuration(seconds: number): string {
   return rest ? `${minutes} mnt ${rest} dtk` : `${minutes} mnt`
 }
 
-export function formatDate(iso: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat("id-ID", {
+export function formatDate(
+  iso: string,
+  timeZone?: string,
+  locale = "id-ID"
+): string {
+  return new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -38,8 +48,12 @@ export function formatDate(iso: string, timeZone?: string): string {
   }).format(new Date(iso))
 }
 
-export function formatDateTime(iso: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat("id-ID", {
+export function formatDateTime(
+  iso: string,
+  timeZone?: string,
+  locale = "id-ID"
+): string {
+  return new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -48,8 +62,8 @@ export function formatDateTime(iso: string, timeZone?: string): string {
   }).format(new Date(iso))
 }
 
-export function formatRupiah(amount: number): string {
-  return new Intl.NumberFormat("id-ID", {
+export function formatRupiah(amount: number, locale = "id-ID"): string {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "IDR",
     maximumFractionDigits: 0,

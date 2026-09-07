@@ -1,15 +1,23 @@
 import Link from "next/link"
 
 import { SignInCta } from "@/components/landing/sign-in-cta"
+import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
+import { translate, type SupportedLocale } from "@/lib/i18n"
 import { ROUTES } from "@/lib/routes"
 
-const LINKS = [
-  { href: "#cara-kerja", label: "Cara kerja" },
-  { href: "#yang-diurus", label: "Yang diurus" },
-  { href: "#paket", label: "Paket" },
-]
+export function LandingHeader({ locale }: { locale: SupportedLocale }) {
+  const links = [
+    {
+      href: "#cara-kerja",
+      label: translate(locale, "Cara kerja", "How it works"),
+    },
+    {
+      href: "#yang-diurus",
+      label: translate(locale, "Yang diurus", "Features"),
+    },
+    { href: "#paket", label: translate(locale, "Paket", "Plans") },
+  ]
 
-export function LandingHeader() {
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background">
       <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-6 px-6">
@@ -20,9 +28,12 @@ export function LandingHeader() {
           Satsy
         </Link>
 
-        <nav aria-label="Bagian halaman" className="hidden flex-1 sm:block">
+        <nav
+          aria-label={translate(locale, "Bagian halaman", "Page sections")}
+          className="hidden flex-1 sm:block"
+        >
           <ul className="flex items-center gap-6">
-            {LINKS.map((link) => (
+            {links.map((link) => (
               <li key={link.href}>
                 <a
                   href={link.href}
@@ -35,8 +46,9 @@ export function LandingHeader() {
           </ul>
         </nav>
 
-        <div className="ml-auto sm:ml-0">
-          <SignInCta />
+        <div className="ml-auto flex items-center gap-2 sm:ml-0">
+          <PublicLanguageSwitcher />
+          <SignInCta className="hidden sm:inline-flex" />
         </div>
       </div>
     </header>

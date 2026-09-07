@@ -8,6 +8,7 @@ import { preferencesApi } from "@/lib/api/preferences"
 import type { CurrentUser } from "@/lib/api/types"
 import { queryKeys } from "@/lib/query/keys"
 import { preferencesQuery } from "@/lib/query/options"
+import { translate } from "@/lib/i18n"
 
 export function usePreferences() {
   return useQuery(preferencesQuery())
@@ -33,7 +34,9 @@ export function useUpdatePreferences() {
             : user
       )
       queryClient.invalidateQueries({ queryKey: queryKeys.items.all })
-      toast.success("Pengaturan tersimpan")
+      toast.success(
+        translate(preferences.locale, "Pengaturan tersimpan", "Settings saved")
+      )
     },
     onError: (error) => toast.error(messageForUser(error)),
   })

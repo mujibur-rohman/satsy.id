@@ -1,6 +1,9 @@
-import type { Metadata } from "next"
 import { TodayView } from "@/components/dashboard/today-view"
-export const metadata: Metadata = { title: "Hari Ini" }
+import { localizedAccountMetadata } from "@/lib/metadata"
+
+export const generateMetadata = () =>
+  localizedAccountMetadata("Hari Ini", "Today")
+
 export default function Page() {
   return <TodayView />
 }

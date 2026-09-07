@@ -1,10 +1,13 @@
 import { CheckIcon } from "lucide-react"
 
 import { SignInCta } from "@/components/landing/sign-in-cta"
-import { FREE_PLAN, PRO_PLAN, type PlanCopy } from "@/lib/plans"
+import { translate, type SupportedLocale } from "@/lib/i18n"
+import { plansFor, type PlanCopy } from "@/lib/plans"
 import { cn } from "@/lib/utils"
 
-export function LandingPricing() {
+export function LandingPricing({ locale }: { locale: SupportedLocale }) {
+  const plans = plansFor(locale)
+
   return (
     <section
       id="paket"
@@ -14,23 +17,30 @@ export function LandingPricing() {
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12 sm:py-16">
         <div className="flex flex-col gap-3">
           <h2 id="paket-judul" className="text-h1 text-foreground">
-            Paket
+            {translate(locale, "Paket", "Plans")}
           </h2>
           <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
-            Mulai gratis selamanya, atau coba Pro tujuh hari tanpa pembayaran di
-            awal. Paketnya bisa diganti kapan saja.
+            {translate(
+              locale,
+              "Mulai gratis selamanya, atau coba Pro tujuh hari tanpa pembayaran di awal. Paketnya bisa diganti kapan saja.",
+              "Start free forever, or try Pro for seven days with no upfront payment. Change plans at any time."
+            )}
           </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <PlanSummary plan={FREE_PLAN} />
-          <PlanSummary plan={PRO_PLAN} highlighted />
+          <PlanSummary plan={plans.free} />
+          <PlanSummary plan={plans.pro} highlighted />
         </div>
 
         <div className="flex flex-col items-start gap-3">
           <SignInCta />
           <p className="text-caption text-muted-foreground">
-            Paket dipilih di langkah kedua onboarding, setelah kamu masuk.
+            {translate(
+              locale,
+              "Paket dipilih di langkah kedua onboarding, setelah kamu masuk.",
+              "Choose your plan in the second onboarding step after signing in."
+            )}
           </p>
         </div>
       </div>

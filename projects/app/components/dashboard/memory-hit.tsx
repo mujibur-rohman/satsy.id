@@ -5,6 +5,7 @@ import { FileTextIcon, LightbulbIcon, ListTodoIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import type { MemoryHit as Hit, MemoryKind } from "@/lib/api/types"
 import { formatDate } from "@/lib/format"
+import { useI18n } from "@/components/locale-provider"
 
 const KIND_LABELS: Record<MemoryKind, string> = {
   fact: "Fakta",
@@ -26,6 +27,7 @@ const ICONS: Record<MemoryKind, typeof LightbulbIcon> = {
 const SOURCE_PATTERN = /^\[([^\]]+)\]\n?/u
 
 export function MemoryHit({ hit }: { hit: Hit }) {
+  const { locale } = useI18n()
   const source = SOURCE_PATTERN.exec(hit.content)?.[1]
   const content = hit.content.replace(SOURCE_PATTERN, "").trim()
   const Icon = ICONS[hit.kind]
@@ -37,7 +39,17 @@ export function MemoryHit({ hit }: { hit: Hit }) {
       <div className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
         <Badge variant="secondary" className="gap-1">
           <Icon className="size-3.5" aria-hidden="true" />
-          {KIND_LABELS[hit.kind]}
+          {locale === "en-US"
+            ? (
+                {
+                  fact: "Fact",
+                  preference: "Preference",
+                  document_chunk: "Document",
+                  event_log: "Event log",
+                  note: "Note",
+                } as Record<MemoryKind, string>
+              )[hit.kind]
+            : KIND_LABELS[hit.kind]}
         </Badge>
         {source ? (
           // F06 §6: jawaban tentang dokumen harus bisa menyebut sumbernya, jadi
@@ -45,7 +57,7 @@ export function MemoryHit({ hit }: { hit: Hit }) {
           <span className="truncate">{source}</span>
         ) : null}
         <span aria-hidden="true">·</span>
-        <span>{formatDate(hit.createdAt)}</span>
+        <span>{formatDate(hit.createdAt, undefined, locale)}</span>
       </div>
     </li>
   )

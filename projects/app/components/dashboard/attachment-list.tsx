@@ -15,24 +15,26 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useAttachments } from "@/hooks/use-attachments"
 import type { AttachmentKind, AttachmentSort } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 const PAGE = 30
 
-const FILTERS: { value: AttachmentKind | "all"; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "audio", label: "Suara" },
-  { value: "image", label: "Foto" },
-  { value: "document", label: "Dokumen" },
-  { value: "link", label: "Tautan" },
+const FILTERS: { value: AttachmentKind | "all"; label: [string, string] }[] = [
+  { value: "all", label: ["Semua", "All"] },
+  { value: "audio", label: ["Suara", "Audio"] },
+  { value: "image", label: ["Foto", "Photos"] },
+  { value: "document", label: ["Dokumen", "Documents"] },
+  { value: "link", label: ["Tautan", "Links"] },
 ]
 
-const SORTS: { value: AttachmentSort; label: string }[] = [
-  { value: "newest", label: "Terbaru" },
-  { value: "oldest", label: "Terlama" },
-  { value: "largest", label: "Terbesar" },
+const SORTS: { value: AttachmentSort; label: [string, string] }[] = [
+  { value: "newest", label: ["Terbaru", "Newest"] },
+  { value: "oldest", label: ["Terlama", "Oldest"] },
+  { value: "largest", label: ["Terbesar", "Largest"] },
 ]
 
 export function AttachmentList() {
+  const { t } = useI18n()
   const [kind, setKind] = useState<AttachmentKind | "all">("all")
   const [sort, setSort] = useState<AttachmentSort>("newest")
   const [limit, setLimit] = useState(PAGE)
@@ -56,11 +58,11 @@ export function AttachmentList() {
           onValueChange={(value) =>
             change((value[0] as AttachmentKind | "all") ?? "all", setKind)
           }
-          aria-label="Saring berdasarkan jenis"
+          aria-label={t("Saring berdasarkan jenis", "Filter by type")}
         >
           {FILTERS.map((filter) => (
             <ToggleGroupItem key={filter.value} value={filter.value}>
-              {filter.label}
+              {t(...filter.label)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -70,11 +72,11 @@ export function AttachmentList() {
           onValueChange={(value) =>
             change((value[0] as AttachmentSort) ?? "newest", setSort)
           }
-          aria-label="Urutkan"
+          aria-label={t("Urutkan", "Sort")}
         >
           {SORTS.map((option) => (
             <ToggleGroupItem key={option.value} value={option.value}>
-              {option.label}
+              {t(...option.label)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -90,7 +92,10 @@ export function AttachmentList() {
         </ul>
       ) : isError ? (
         <p className="text-body text-destructive-text">
-          Daftar file belum bisa diambil. Muat ulang halaman ini.
+          {t(
+            "Daftar file belum bisa diambil. Muat ulang halaman ini.",
+            "Files could not be loaded. Reload this page."
+          )}
         </p>
       ) : data.attachments.length === 0 ? (
         <Empty>
@@ -101,10 +106,14 @@ export function AttachmentList() {
               decorative
               className="h-28 w-auto"
             />
-            <EmptyTitle>Belum ada yang dikirim</EmptyTitle>
+            <EmptyTitle>
+              {t("Belum ada yang dikirim", "Nothing sent yet")}
+            </EmptyTitle>
             <EmptyDescription>
-              Kirim voice note, foto struk, atau PDF ke Satsy lewat chat. Semua
-              yang dia dengar dan baca muncul di sini.
+              {t(
+                "Kirim voice note, foto struk, atau PDF ke Satsy lewat chat. Semua yang dia dengar dan baca muncul di sini.",
+                "Send Satsy a voice note, receipt photo, or PDF in chat. Everything it hears and reads appears here."
+              )}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -118,14 +127,17 @@ export function AttachmentList() {
 
           <div className="flex flex-col items-center gap-3">
             <p className="text-caption text-muted-foreground">
-              {data.attachments.length} dari {data.total} file
+              {t(
+                `${data.attachments.length} dari ${data.total} file`,
+                `${data.attachments.length} of ${data.total} files`
+              )}
             </p>
             {data.attachments.length < data.total ? (
               <Button
                 variant="outline"
                 onClick={() => setLimit((current) => current + PAGE)}
               >
-                Muat lebih banyak
+                {t("Muat lebih banyak", "Load more")}
               </Button>
             ) : null}
           </div>

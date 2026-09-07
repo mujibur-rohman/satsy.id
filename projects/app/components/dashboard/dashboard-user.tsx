@@ -13,8 +13,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useLogout, useSession } from "@/hooks/use-session"
+import { useI18n } from "@/components/locale-provider"
 
 export function DashboardUser() {
+  const { t } = useI18n()
   const { user } = useSession()
   const logout = useLogout()
 
@@ -56,11 +58,11 @@ export function DashboardUser() {
                 disabled={logout.isPending}
               >
                 {logout.isPending ? <Spinner /> : <LogOutIcon />}
-                <span className="sr-only">Keluar</span>
+                <span className="sr-only">{t("Keluar", "Sign out")}</span>
               </Button>
             }
           />
-          <TooltipContent side="top">Keluar</TooltipContent>
+          <TooltipContent side="top">{t("Keluar", "Sign out")}</TooltipContent>
         </Tooltip>
       </div>
     </SidebarFooter>

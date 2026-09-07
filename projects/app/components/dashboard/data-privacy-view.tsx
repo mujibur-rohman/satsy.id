@@ -32,16 +32,30 @@ import {
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { useDataExport, useDeleteAccount } from "@/hooks/use-data-privacy"
+import { useI18n } from "@/components/locale-provider"
 
 const SUBPROCESSORS = [
-  ["OpenAI", "Pemrosesan bahasa dan pemahaman isi"],
-  ["AWS S3", "Penyimpanan lampiran terenkripsi"],
-  ["Google", "Autentikasi akun"],
-  ["Telegram & WhatsApp", "Pengiriman dan penerimaan pesan"],
-  ["Tripay", "Pemrosesan pembayaran QRIS"],
+  [
+    "OpenAI",
+    "Pemrosesan bahasa dan pemahaman isi",
+    "Language processing and content understanding",
+  ],
+  [
+    "AWS S3",
+    "Penyimpanan lampiran terenkripsi",
+    "Encrypted attachment storage",
+  ],
+  ["Google", "Autentikasi akun", "Account authentication"],
+  [
+    "Telegram & WhatsApp",
+    "Pengiriman dan penerimaan pesan",
+    "Message delivery and reception",
+  ],
+  ["Tripay", "Pemrosesan pembayaran QRIS", "QRIS payment processing"],
 ] as const
 
 export function DataPrivacyView() {
+  const { isEnglish, t } = useI18n()
   const exportData = useDataExport()
   const deleteAccount = useDeleteAccount()
   const [warningOpen, setWarningOpen] = useState(false)
@@ -59,24 +73,33 @@ export function DataPrivacyView() {
       <section className="grid gap-5 border-b border-border pb-10 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-12">
         <SectionHeading
           icon={<DownloadIcon />}
-          title="Ekspor data"
-          description="Ambil salinan data kapan saja. File dibuat khusus untuk akunmu saat tombol ditekan."
+          title={t("Ekspor data", "Export data")}
+          description={t(
+            "Ambil salinan data kapan saja. File dibuat khusus untuk akunmu saat tombol ditekan.",
+            "Download a copy of your data at any time. The file is created for your account when requested."
+          )}
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <ExportOption
             icon={<FileJsonIcon />}
-            title="Semua data"
-            description="Profil, item, memori, pesan, lampiran, preferensi, dan pembayaran dalam JSON."
-            action="Unduh JSON"
+            title={t("Semua data", "All data")}
+            description={t(
+              "Profil, item, memori, pesan, lampiran, preferensi, dan pembayaran dalam JSON.",
+              "Profile, items, memories, messages, attachments, preferences, and payments in JSON."
+            )}
+            action={t("Unduh JSON", "Download JSON")}
             busy={exportData.isPending && exportData.variables === "json"}
             disabled={exportData.isPending}
             onClick={() => exportData.mutate("json")}
           />
           <ExportOption
             icon={<FileSpreadsheetIcon />}
-            title="Daftar item"
-            description="Tugas, pengingat, acara, dan kontak dalam CSV yang bisa dibuka di spreadsheet."
-            action="Unduh CSV"
+            title={t("Daftar item", "Item list")}
+            description={t(
+              "Tugas, pengingat, acara, dan kontak dalam CSV yang bisa dibuka di spreadsheet.",
+              "Tasks, reminders, events, and contacts in a spreadsheet-ready CSV."
+            )}
+            action={t("Unduh CSV", "Download CSV")}
             busy={exportData.isPending && exportData.variables === "csv"}
             disabled={exportData.isPending}
             onClick={() => exportData.mutate("csv")}
@@ -87,17 +110,22 @@ export function DataPrivacyView() {
       <section className="grid gap-5 border-b border-border pb-10 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-12">
         <SectionHeading
           icon={<DatabaseIcon />}
-          title="Siapa yang memproses data"
-          description="Layanan yang membantu Satsy menjalankan fitur inti."
+          title={t("Siapa yang memproses data", "Who processes your data")}
+          description={t(
+            "Layanan yang membantu Satsy menjalankan fitur inti.",
+            "Services that help Satsy run its core features."
+          )}
         />
         <dl className="divide-y divide-border rounded-xl border border-border bg-card px-4">
-          {SUBPROCESSORS.map(([name, purpose]) => (
+          {SUBPROCESSORS.map(([name, purpose, purposeEn]) => (
             <div
               key={name}
               className="grid gap-1 py-4 sm:grid-cols-[9rem_1fr] sm:gap-5"
             >
               <dt className="text-label text-foreground">{name}</dt>
-              <dd className="text-caption text-muted-foreground">{purpose}</dd>
+              <dd className="text-caption text-muted-foreground">
+                {t(purpose, purposeEn)}
+              </dd>
             </div>
           ))}
         </dl>
@@ -106,14 +134,21 @@ export function DataPrivacyView() {
       <section className="grid gap-5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-12">
         <SectionHeading
           icon={<LockKeyholeIcon />}
-          title="Kontrol data"
-          description="Data dikirim dengan koneksi terenkripsi dan lampiran disimpan terenkripsi."
+          title={t("Kontrol data", "Data controls")}
+          description={t(
+            "Data dikirim dengan koneksi terenkripsi dan lampiran disimpan terenkripsi.",
+            "Data travels over encrypted connections and attachments are stored encrypted."
+          )}
         />
         <div className="rounded-xl border border-destructive/30 bg-card p-5">
-          <h3 className="font-heading text-h3 text-foreground">Hapus akun</h3>
+          <h3 className="font-heading text-h3 text-foreground">
+            {t("Hapus akun", "Delete account")}
+          </h3>
           <p className="mt-2 max-w-[58ch] text-sm text-muted-foreground">
-            Semua item, memori, pesan, kanal tertaut, dan lampiran akan dihapus.
-            Tindakan ini tidak bisa dibatalkan.
+            {t(
+              "Semua item, memori, pesan, kanal tertaut, dan lampiran akan dihapus. Tindakan ini tidak bisa dibatalkan.",
+              "All items, memories, messages, linked channels, and attachments will be deleted. This cannot be undone."
+            )}
           </p>
           <Button
             variant="destructive"
@@ -121,7 +156,7 @@ export function DataPrivacyView() {
             onClick={() => setWarningOpen(true)}
           >
             <Trash2Icon />
-            Hapus akun
+            {t("Hapus akun", "Delete account")}
           </Button>
         </div>
       </section>
@@ -129,19 +164,29 @@ export function DataPrivacyView() {
       <AlertDialog open={warningOpen} onOpenChange={setWarningOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Kamu yakin ingin melanjutkan?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t(
+                "Kamu yakin ingin melanjutkan?",
+                "Are you sure you want to continue?"
+              )}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Unduh ekspor terlebih dahulu jika masih membutuhkan salinan data.
+              {t(
+                "Unduh ekspor terlebih dahulu jika masih membutuhkan salinan data.",
+                "Download an export first if you still need a copy of your data."
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-12">Batal</AlertDialogCancel>
+            <AlertDialogCancel className="min-h-12">
+              {t("Batal", "Cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               className="min-h-12"
               onClick={continueDeletion}
             >
-              Lanjutkan
+              {t("Lanjutkan", "Continue")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -155,19 +200,30 @@ export function DataPrivacyView() {
       >
         <DialogContent showCloseButton={false} className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Konfirmasi penghapusan akun</DialogTitle>
+            <DialogTitle>
+              {t("Konfirmasi penghapusan akun", "Confirm account deletion")}
+            </DialogTitle>
             <DialogDescription>
-              Ketik <strong className="text-foreground">HAPUS AKUN</strong> di
-              bawah untuk menghapus data secara permanen.
+              {t("Ketik", "Type")}{" "}
+              <strong className="text-foreground">
+                {isEnglish ? "DELETE ACCOUNT" : "HAPUS AKUN"}
+              </strong>{" "}
+              {t(
+                "di bawah untuk menghapus data secara permanen.",
+                "below to permanently delete your data."
+              )}
             </DialogDescription>
           </DialogHeader>
           <Input
             autoFocus
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}
-            placeholder="HAPUS AKUN"
+            placeholder={isEnglish ? "DELETE ACCOUNT" : "HAPUS AKUN"}
             autoComplete="off"
-            aria-label="Konfirmasi penghapusan akun"
+            aria-label={t(
+              "Konfirmasi penghapusan akun",
+              "Confirm account deletion"
+            )}
           />
           <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">
             <Button
@@ -176,18 +232,20 @@ export function DataPrivacyView() {
               disabled={deleteAccount.isPending}
               onClick={() => setDeleteOpen(false)}
             >
-              Batal
+              {t("Batal", "Cancel")}
             </Button>
             <Button
               variant="destructive"
               className="min-h-12"
               disabled={
-                confirmation !== "HAPUS AKUN" || deleteAccount.isPending
+                confirmation !==
+                  (isEnglish ? "DELETE ACCOUNT" : "HAPUS AKUN") ||
+                deleteAccount.isPending
               }
               onClick={() => deleteAccount.mutate()}
             >
               {deleteAccount.isPending ? <Spinner /> : <Trash2Icon />}
-              Hapus permanen
+              {t("Hapus permanen", "Delete permanently")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -235,6 +293,7 @@ function ExportOption({
   disabled: boolean
   onClick: () => void
 }) {
+  const { t } = useI18n()
   return (
     <article className="flex min-h-52 flex-col rounded-xl border border-border bg-card p-5">
       <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-primary-text [&_svg]:size-5">
@@ -251,7 +310,7 @@ function ExportOption({
         onClick={onClick}
       >
         {busy ? <Spinner /> : <DownloadIcon />}
-        {busy ? "Menyiapkan…" : action}
+        {busy ? t("Menyiapkan…", "Preparing…") : action}
       </Button>
     </article>
   )

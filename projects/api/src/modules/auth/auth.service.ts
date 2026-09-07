@@ -3,6 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import type { User } from '../../database/entities/index.js';
 import type { SessionConfig } from '../../config/configuration.js';
 import {
+  supportedLocale,
+  type SupportedLocale,
+} from '../../common/types/locale.type.js';
+import {
   UsersRepository,
   type GoogleProfile,
 } from '../users/users.repository.js';
@@ -25,19 +29,25 @@ export class AuthService {
     this.session = config.getOrThrow<SessionConfig>('session');
   }
 
-  /** Step one: send the browser to Google, carrying its timezone in the state. */
-  startSignIn(timezone: string | undefined): string {
-    const state = this.sessions.issueState(this.normaliseTimezone(timezone));
+  /** Step one: carry browser defaults through Google in signed state. */
+  startSignIn(
+    timezone: string | undefined,
+    locale: SupportedLocale | undefined,
+  ): string {
+    const state = this.sessions.issueState(
+      this.normaliseTimezone(timezone),
+      supportedLocale(locale ?? 'id-ID'),
+    );
 
     return this.google.consentUrl(state);
   }
 
   /** Step two: the browser comes back with a code. Returns the signed-in user. */
   async completeSignIn(code: string, state: string): Promise<User> {
-    const { timezone } = this.sessions.readState(state);
+    const { timezone, locale } = this.sessions.readState(state);
     const profile = await this.google.profileFromCode(code);
 
-    return this.upsert(profile, timezone);
+    return this.upsert(profile, timezone, locale);
   }
 
   /**
@@ -63,6 +73,7 @@ export class AuthService {
   private async upsert(
     profile: GoogleProfile,
     timezone: string,
+    locale: SupportedLocale,
   ): Promise<User> {
     const existing = await this.users.findByGoogleSub(profile.googleSub);
 
@@ -71,7 +82,7 @@ export class AuthService {
         `New account for google_sub ending ${profile.googleSub.slice(-6)}`,
       );
 
-      return this.users.create(profile, timezone);
+      return this.users.create(profile, timezone, locale);
     }
 
     // Signing back in after deleting the account. The row has to be revived

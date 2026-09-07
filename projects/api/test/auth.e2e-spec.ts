@@ -79,6 +79,15 @@ describe('Auth (e2e)', () => {
       .expect(401);
   });
 
+  it('carries the public locale through the signed OAuth state', () => {
+    const state = sessions.issueState('Asia/Jakarta', 'en-US');
+
+    expect(sessions.readState(state)).toMatchObject({
+      timezone: 'Asia/Jakarta',
+      locale: 'en-US',
+    });
+  });
+
   it('returns the account behind a valid session', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/auth/me')

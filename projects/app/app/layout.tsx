@@ -3,6 +3,8 @@ import { Baloo_2, Plus_Jakarta_Sans } from "next/font/google"
 
 import "./globals.css"
 import { Providers } from "@/components/providers"
+import { htmlLanguage, translate } from "@/lib/i18n"
+import { requestLocale } from "@/lib/i18n-server"
 import { cn } from "@/lib/utils"
 
 // Display & heading. Huruf bulat dan hangat.
@@ -19,13 +21,24 @@ const fontSans = Plus_Jakarta_Sans({
   display: "swap",
 })
 
-export const metadata: Metadata = {
-  title: {
-    default: "Satsy — asisten pribadi di chat kamu",
-    template: "%s · Satsy",
-  },
-  description:
-    "Satsy mengurus pengingat, tugas, jadwal, catatan, dan dokumen kamu lewat WhatsApp dan Telegram.",
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await requestLocale()
+
+  return {
+    title: {
+      default: translate(
+        locale,
+        "Satsy — asisten pribadi di chat kamu",
+        "Satsy — your personal assistant in chat"
+      ),
+      template: "%s · Satsy",
+    },
+    description: translate(
+      locale,
+      "Satsy mengurus pengingat, tugas, jadwal, catatan, dan dokumen kamu lewat WhatsApp dan Telegram.",
+      "Satsy handles your reminders, tasks, schedule, notes, and documents through WhatsApp and Telegram."
+    ),
+  }
 }
 
 export const viewport: Viewport = {
@@ -35,19 +48,21 @@ export const viewport: Viewport = {
   ],
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const locale = await requestLocale()
+
   return (
     <html
-      lang="id"
+      lang={htmlLanguage(locale)}
       suppressHydrationWarning
       className={cn("antialiased", fontSans.variable, fontHeading.variable)}
     >
       <body>
-        <Providers>{children}</Providers>
+        <Providers locale={locale}>{children}</Providers>
       </body>
     </html>
   )

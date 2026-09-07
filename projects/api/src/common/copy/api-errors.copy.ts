@@ -9,6 +9,8 @@
  * The one deliberate exception is the catch-all 404 for unknown routes, which
  * addresses an API client rather than a user.
  */
+import { isEnglishLocale } from '../types/locale.type.js';
+
 export const API_ERRORS = {
   notFound: (resource: string): string => `${resource} tidak ditemukan.`,
 
@@ -63,3 +65,125 @@ export const API_ERRORS = {
   // Agent
   agentNotConfigured: 'Asistennya belum disiapkan di server ini.',
 } as const;
+
+export type ApiErrors = {
+  [Key in keyof typeof API_ERRORS]: (typeof API_ERRORS)[Key] extends (
+    ...args: infer Args
+  ) => string
+    ? (...args: Args) => string
+    : string;
+};
+
+export const API_ERRORS_EN: ApiErrors = {
+  notFound: (resource: string): string => `${resource} was not found.`,
+  snoozeIntoThePast: 'The snooze time must be in the future.',
+  bulkPriorityMissing: 'Changing priority requires a priority value.',
+  invalidRecurrence: "I couldn't understand that recurrence rule.",
+  reminderTimeAlreadyPassed: 'Choose a reminder time in the future.',
+  invalidDate: "I couldn't understand that time.",
+  eventStartRequired: 'An event needs a start time.',
+  eventEndRequired: 'An event needs an end time.',
+  eventEndBeforeStart: 'The end time must be after the start time.',
+  invalidTaskBoard: 'The task-board arrangement is invalid.',
+  contactDetailsOnly: 'Email, phone, and company fields are only for contacts.',
+  invalidLeadMinutes: 'An advance warning must be between 1 minute and 7 days.',
+  recurrenceExhausted: 'That recurrence has no future occurrences.',
+  noteTitleRequired: 'A note needs a title.',
+  freeCaptureLimit:
+    'You have used all 20 captures this month. Upgrade to Pro to add more items.',
+  freeReminderLimit: (limit: number): string =>
+    `The free plan allows ${limit} active reminders. Complete one first or start the 7-day trial.`,
+  whatsappNeedsPro: 'WhatsApp is available on Pro and during the trial.',
+  telegramNotConfigured: 'Telegram linking is not configured on this server.',
+  noWhatsappNumber:
+    'No WhatsApp number is available right now. Try again shortly.',
+  linkRequestIncomplete: 'A link code and channel identity are both required.',
+  linkCodeSpent: 'That link code is no longer valid. Request a new one.',
+  channelTakenByAnotherAccount: (channel: string): string =>
+    `This ${channel} account is already linked to another satsy account.`,
+  trialAlreadyUsed: 'This account has already used its 7-day trial.',
+  pickAtLeastOneChannel:
+    'Choose at least one channel — satsy lives inside chat.',
+  invalidTimezone: 'That timezone is not recognized.',
+  primaryChannelNotLinked:
+    'The primary channel must already be linked and active.',
+  accountDeleteConfirmation: 'Type DELETE ACCOUNT to confirm account deletion.',
+  signInRequired: 'Sign in first.',
+  sessionInvalid: 'Your session is no longer valid. Sign in again.',
+  signInAttemptExpired: 'That sign-in attempt expired. Start again.',
+  googleSignInFailed: 'Google sign-in failed.',
+  googleEmailUnverified: 'Your Google email address is not verified.',
+  googleNotConfigured: 'Google sign-in is not configured on this server.',
+  agentNotConfigured: 'The assistant is not configured on this server.',
+} as const;
+
+export function apiErrors(locale: string | undefined): ApiErrors {
+  return isEnglishLocale(locale) ? API_ERRORS_EN : API_ERRORS;
+}
+
+const STATIC_ENGLISH_MESSAGES = new Map<string, string>(
+  Object.keys(API_ERRORS)
+    .filter(
+      (key) => typeof API_ERRORS[key as keyof typeof API_ERRORS] === 'string',
+    )
+    .map((key) => [
+      API_ERRORS[key as keyof typeof API_ERRORS] as string,
+      API_ERRORS_EN[key as keyof typeof API_ERRORS_EN] as string,
+    ]),
+);
+
+const EXTRA_STATIC_ENGLISH_MESSAGES = new Map<string, string>([
+  ['Pembayaran belum dikonfigurasi.', 'Payments are not configured.'],
+  [
+    'Gateway pembayaran belum bisa dihubungi. Coba cek status lagi.',
+    'The payment gateway could not be reached. Check the status again shortly.',
+  ],
+  ['Pembayaran tidak ditemukan.', 'Payment was not found.'],
+  ['Signature pembayaran tidak valid.', 'The payment signature is invalid.'],
+  ['Detail pembayaran tidak cocok.', 'The payment details do not match.'],
+]);
+
+/** Localizes a completed API error without changing exception semantics. */
+export function translateApiMessage(
+  message: string,
+  locale: string | undefined,
+): string {
+  if (!isEnglishLocale(locale)) return message;
+
+  const exact = STATIC_ENGLISH_MESSAGES.get(message);
+  if (exact) return exact;
+
+  const extraExact = EXTRA_STATIC_ENGLISH_MESSAGES.get(message);
+  if (extraExact) return extraExact;
+
+  const missing = /^(.+) tidak ditemukan\.$/.exec(message);
+  if (missing) return API_ERRORS_EN.notFound(englishResource(missing[1]));
+
+  const reminderLimit = /^Paket gratis cuma bisa (\d+) pengingat aktif\./.exec(
+    message,
+  );
+  if (reminderLimit)
+    return API_ERRORS_EN.freeReminderLimit(Number(reminderLimit[1]));
+
+  const linked = /^Akun (.+) ini sudah tertaut ke akun satsy yang lain\.$/.exec(
+    message,
+  );
+  if (linked) return API_ERRORS_EN.channelTakenByAnotherAccount(linked[1]);
+
+  return message;
+}
+
+function englishResource(resource: string): string {
+  return (
+    {
+      Berkas: 'File',
+      Catatan: 'Note',
+      Item: 'Item',
+      Kanal: 'Channel',
+      Lampiran: 'Attachment',
+      Memori: 'Memory',
+      Pesan: 'Message',
+      'Isi brankas': 'Vault entry',
+    }[resource] ?? resource
+  );
+}

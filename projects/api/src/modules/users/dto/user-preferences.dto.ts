@@ -1,9 +1,12 @@
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { CHANNELS, type Channel } from '../../../common/types/channel.type.js';
+import {
+  SUPPORTED_LOCALES,
+  type SupportedLocale,
+} from '../../../common/types/locale.type.js';
 import { PERSONAS, type Persona } from '../../../database/entities/index.js';
 
-export const SUPPORTED_LOCALES = ['id-ID'] as const;
-export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
+export { SUPPORTED_LOCALES, type SupportedLocale };
 
 export class UserPreferencesDto {
   persona: Persona;

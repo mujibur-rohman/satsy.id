@@ -1,4 +1,9 @@
-import { offsetMinutes, toHumanLocal, toOffsetIso } from './local-time.js';
+import {
+  offsetMinutes,
+  toHumanLocal,
+  toOffsetIso,
+  toShortClock,
+} from './local-time.js';
 
 // 2026-09-05T02:00:00Z is 09:00 in Jakarta, 10:00 in Makassar, 11:00 in Jayapura.
 const instant = new Date('2026-09-05T02:00:00Z');
@@ -49,5 +54,10 @@ describe('local time', () => {
     expect(toOffsetIso(instant, 'Asia/Kolkata')).toBe(
       '2026-09-05T07:30:00+05:30',
     );
+  });
+
+  it('writes compact clock times in the user locale', () => {
+    expect(toShortClock(instant, 'Asia/Jakarta')).toBe('09.00');
+    expect(toShortClock(instant, 'Asia/Jakarta', 'en-US')).toBe('9:00 AM');
   });
 });

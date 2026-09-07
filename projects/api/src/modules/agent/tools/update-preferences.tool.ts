@@ -1,5 +1,9 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { CHANNELS, type Channel } from '../../../common/types/channel.type.js';
+import {
+  SUPPORTED_LOCALES,
+  type SupportedLocale,
+} from '../../../common/types/locale.type.js';
 import { PERSONAS, type Persona } from '../../../database/entities/index.js';
 import { UserPreferencesService } from '../../users/user-preferences.service.js';
 import type { ToolDefinition } from '../responses-client.js';
@@ -15,17 +19,15 @@ export class UpdatePreferencesTool implements AgentTool {
     type: 'function',
     name: 'update_preferences',
     description:
-      'Ubah preferensi akun ketika pengguna memintanya dengan bahasa alami. ' +
-      'Persona yang tersedia adalah tiga peran: ringkas (Asisten) — staf yang ' +
-      'melapor, memakai saya dan Anda; ramah (Sobat) — teman dekat yang hangat ' +
-      'tanpa bertele-tele; tegas (Mandor) — pengawas yang menghitung, menagih, ' +
-      'dan selalu memberi langkah berikutnya. Petakan permintaan bahasa alami ' +
-      'ke peran yang paling dekat: "jadi kayak Jarvis" atau "yang formal aja" ' +
-      'jadi ringkas, "santai aja" jadi ramah, "mandorin aku" atau "galakin" ' +
-      'jadi tegas. Zona waktu wajib nama IANA ' +
-      'yang pasti, misalnya Asia/Jakarta atau Asia/Makassar; kalau kota atau ' +
-      'zona waktunya ambigu, tanya dulu. Setelah berhasil, jelaskan field yang ' +
-      'berubah dan efeknya. Field yang tidak berubah diisi null.',
+      'Change account preferences when requested in natural language. Available ' +
+      'personas are ringkas (Assistant: concise staff report), ramah (Companion: ' +
+      'warm and conversational), and tegas (Coach: firm, factual accountability). ' +
+      'Map Indonesian or English requests to the nearest role. Locale can be ' +
+      'id-ID (Bahasa Indonesia) or en-US (English); a locale change takes effect ' +
+      'immediately, so confirm it in the newly selected language. A timezone must ' +
+      'be an unambiguous IANA name such as Asia/Jakarta or Asia/Makassar; ask one ' +
+      'question if the city or timezone is ambiguous. Explain changed fields and ' +
+      'their effects after success. Send null for every unchanged field.',
     strict: true,
     parameters: {
       type: 'object',
@@ -38,16 +40,16 @@ export class UpdatePreferencesTool implements AgentTool {
         },
         timezone: {
           type: ['string', 'null'],
-          description: 'Nama zona waktu IANA yang tidak ambigu, atau null',
+          description: 'An unambiguous IANA timezone name, or null',
         },
         locale: {
           type: ['string', 'null'],
-          enum: ['id-ID', null],
+          enum: [...SUPPORTED_LOCALES, null],
         },
         primary_channel: {
           type: ['string', 'null'],
           enum: ['telegram', 'whatsapp', null],
-          description: 'Harus sudah tertaut dan aktif di akun pengguna',
+          description: 'Must already be linked and active on the user account',
         },
       },
     },
@@ -63,8 +65,11 @@ export class UpdatePreferencesTool implements AgentTool {
     ) {
       return unsupported('persona', PERSONAS);
     }
-    if (typeof args.locale === 'string' && args.locale !== 'id-ID') {
-      return unsupported('bahasa', ['id-ID']);
+    if (
+      typeof args.locale === 'string' &&
+      !SUPPORTED_LOCALES.includes(args.locale as SupportedLocale)
+    ) {
+      return unsupported('locale', SUPPORTED_LOCALES);
     }
     if (
       typeof args.primary_channel === 'string' &&
@@ -81,7 +86,7 @@ export class UpdatePreferencesTool implements AgentTool {
         timezone: args.timezone,
       }),
       ...(typeof args.locale === 'string' && {
-        locale: args.locale as 'id-ID',
+        locale: args.locale as SupportedLocale,
       }),
       ...(typeof args.primary_channel === 'string' && {
         primaryChannel: args.primary_channel as Channel,

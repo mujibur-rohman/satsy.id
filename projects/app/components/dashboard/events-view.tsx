@@ -34,8 +34,10 @@ import {
 import { cn } from "@/lib/utils"
 import { EventEditor } from "./event-editor"
 import { EventListItem } from "./event-list-item"
+import { useI18n } from "@/components/locale-provider"
 
 export function EventsView() {
+  const { locale, t } = useI18n()
   const { user } = useSession()
   const zone = user?.timezone ?? "Asia/Jakarta"
   const today = monthKey(new Date(), zone) + localDaySuffix(new Date(), zone)
@@ -74,9 +76,12 @@ export function EventsView() {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-h1">Acara</h1>
+          <h1 className="text-h1">{t("Acara", "Events")}</h1>
           <p className="text-muted-foreground">
-            Lihat jadwal bulanan tanpa kehilangan detail harian.
+            {t(
+              "Lihat jadwal bulanan tanpa kehilangan detail harian.",
+              "See the month without losing the daily details."
+            )}
           </p>
         </div>
         <Button
@@ -84,27 +89,32 @@ export function EventsView() {
           onClick={() => setEditing("new")}
         >
           <PlusIcon data-icon="inline-start" />
-          Tambah acara
+          {t("Tambah acara", "Add event")}
         </Button>
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section
           className="overflow-hidden rounded-2xl border border-border bg-card"
-          aria-label={`Kalender ${monthLabel(month)}`}
+          aria-label={t(
+            `Kalender ${monthLabel(month)}`,
+            `${monthLabel(month, locale)} calendar`
+          )}
         >
           <div className="flex items-center justify-between gap-3 border-b border-border p-4 sm:p-6">
             <Button
               variant="outline"
               size="icon"
               className="size-11"
-              aria-label="Bulan sebelumnya"
+              aria-label={t("Bulan sebelumnya", "Previous month")}
               onClick={() => changeMonth(-1)}
             >
               <ChevronLeftIcon />
             </Button>
             <div className="text-center">
-              <h2 className="text-h3 capitalize">{monthLabel(month)}</h2>
+              <h2 className="text-h3 capitalize">
+                {monthLabel(month, locale)}
+              </h2>
               <button
                 className="mt-1 text-sm text-primary-text underline-offset-4 hover:underline"
                 onClick={() => {
@@ -113,14 +123,14 @@ export function EventsView() {
                   setSelected(current + localDaySuffix(new Date(), zone))
                 }}
               >
-                Kembali ke hari ini
+                {t("Kembali ke hari ini", "Back to today")}
               </button>
             </div>
             <Button
               variant="outline"
               size="icon"
               className="size-11"
-              aria-label="Bulan berikutnya"
+              aria-label={t("Bulan berikutnya", "Next month")}
               onClick={() => changeMonth(1)}
             >
               <ChevronRightIcon />
@@ -145,14 +155,17 @@ export function EventsView() {
           ) : result.isError ? (
             <div className="p-8 text-center">
               <p className="text-sm text-destructive-text">
-                Kalender belum bisa dimuat.
+                {t(
+                  "Kalender belum bisa dimuat.",
+                  "The calendar could not be loaded."
+                )}
               </p>
               <Button
                 variant="outline"
                 className="mt-4 min-h-11"
                 onClick={() => void result.refetch()}
               >
-                Coba lagi
+                {t("Coba lagi", "Try again")}
               </Button>
             </div>
           ) : (
@@ -163,7 +176,7 @@ export function EventsView() {
                 return (
                   <button
                     key={day.key}
-                    aria-label={`${dayLabel(day.key)}${count ? `, ${count} acara` : ""}`}
+                    aria-label={`${dayLabel(day.key, locale)}${count ? t(`, ${count} acara`, `, ${count} events`) : ""}`}
                     aria-pressed={active}
                     onClick={() => {
                       setSelected(day.key)
@@ -200,9 +213,11 @@ export function EventsView() {
           aria-labelledby="selected-day-title"
         >
           <div className="border-b border-border p-5">
-            <p className="text-sm text-muted-foreground">Agenda</p>
+            <p className="text-sm text-muted-foreground">
+              {t("Agenda", "Agenda")}
+            </p>
             <h2 id="selected-day-title" className="mt-1 text-h3 capitalize">
-              {dayLabel(selected)}
+              {dayLabel(selected, locale)}
             </h2>
           </div>
           {selectedEvents.length ? (
@@ -222,9 +237,12 @@ export function EventsView() {
                 <EmptyMedia variant="icon">
                   <CalendarDaysIcon />
                 </EmptyMedia>
-                <EmptyTitle>Belum ada acara</EmptyTitle>
+                <EmptyTitle>{t("Belum ada acara", "No events yet")}</EmptyTitle>
                 <EmptyDescription>
-                  Hari ini masih terbuka untuk rencana baru.
+                  {t(
+                    "Hari ini masih terbuka untuk rencana baru.",
+                    "This day is still open for a new plan."
+                  )}
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
@@ -233,7 +251,7 @@ export function EventsView() {
                   className="min-h-11"
                   onClick={() => setEditing("new")}
                 >
-                  Tambah di tanggal ini
+                  {t("Tambah di tanggal ini", "Add on this date")}
                 </Button>
               </EmptyContent>
             </Empty>

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useDeleteItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
+import { useI18n } from "@/components/locale-provider"
 
 export function ContactCard({
   contact,
@@ -41,6 +42,7 @@ export function ContactCard({
   contact: Item
   onEdit: (contact: Item) => void
 }) {
+  const { t } = useI18n()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const remove = useDeleteItem()
   const initials = contact.title
@@ -75,7 +77,10 @@ export function ContactCard({
                   variant="ghost"
                   size="icon"
                   className="-mt-1 size-11 shrink-0"
-                  aria-label={`Aksi: ${contact.title}`}
+                  aria-label={t(
+                    `Aksi: ${contact.title}`,
+                    `Actions: ${contact.title}`
+                  )}
                 />
               }
             >
@@ -91,7 +96,7 @@ export function ContactCard({
                   onClick={() => onEdit(contact)}
                 >
                   <PencilIcon />
-                  Edit kontak
+                  {t("Edit kontak", "Edit contact")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
@@ -102,7 +107,7 @@ export function ContactCard({
                   onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2Icon />
-                  Hapus kontak
+                  {t("Hapus kontak", "Delete contact")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
@@ -130,7 +135,7 @@ export function ContactCard({
           )}
           {!contact.contactPhone && !contact.contactEmail && (
             <p className="flex min-h-11 items-center px-2 text-sm text-faint-foreground">
-              Belum ada detail kontak.
+              {t("Belum ada detail kontak.", "No contact details yet.")}
             </p>
           )}
         </div>
@@ -154,18 +159,22 @@ export function ContactCard({
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus kontak?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("Hapus kontak?", "Delete contact?")}
+            </AlertDialogTitle>
             <AlertDialogDescription className="break-words">
               {contact.title}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm text-muted-foreground">
-            Kontak akan dihapus dari daftar. Pengingat yang pernah menyebutnya
-            tetap tersimpan.
+            {t(
+              "Kontak akan dihapus dari daftar. Pengingat yang pernah menyebutnya tetap tersimpan.",
+              "The contact will be removed. Existing reminders that mention them will stay."
+            )}
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-12" disabled={remove.isPending}>
-              Batal
+              {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -177,7 +186,7 @@ export function ContactCard({
                 })
               }
             >
-              Hapus kontak
+              {t("Hapus kontak", "Delete contact")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

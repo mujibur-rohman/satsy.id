@@ -246,7 +246,7 @@ the cookie back, because a business rule that lives in two places is a business
 rule that will disagree with itself.
 
 ```
-web → GET /api/v1/auth/google?timezone=Asia/Jakarta
+web → GET /api/v1/auth/google?timezone=Asia/Jakarta&locale=en-US
     → Google consent
     → GET /api/v1/auth/google/callback?code&state
     → session cookie set, browser sent to WEB_APP_URL/?signed_in=1&onboarded=0
@@ -256,8 +256,9 @@ web → GET /api/v1/auth/google?timezone=Asia/Jakarta
   it cannot be revoked before it expires: signing out clears the browser's
   copy, and rotating `SESSION_SECRET` is the only way to end every session at
   once.
-- **The `state` parameter carries the browser timezone** from F01 §4.1 through
-  the round trip, and is signed so the callback can trust it.
+- **The `state` parameter carries the browser timezone and public locale** from
+  F01 §4.1 through the round trip, and is signed so the callback can trust it.
+  Both seed new accounts; returning users keep their saved preferences.
 - **The session and the state are signed with the same secret**, so each
   carries a `typ` claim that is checked. Without it, a ten-minute state token
   would be accepted as a thirty-day session.

@@ -10,6 +10,7 @@ import { LandingHero } from "@/components/landing/landing-hero"
 import { LandingHowItWorks } from "@/components/landing/landing-how-it-works"
 import { LandingPricing } from "@/components/landing/landing-pricing"
 import { homeUrlFor, loadSession } from "@/lib/auth/guard"
+import { requestLocale } from "@/lib/i18n-server"
 import { getQueryClient } from "@/lib/query/client"
 
 /**
@@ -22,6 +23,7 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const params = await searchParams
+  const locale = await requestLocale()
   const queryClient = getQueryClient()
   const user = await loadSession(queryClient)
 
@@ -36,18 +38,20 @@ export default async function Page({
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <LandingHeader />
+      <LandingHeader locale={locale} />
 
       <main>
-        {authError ? <AuthErrorNotice reason={authError} /> : null}
-        <LandingHero />
-        <LandingHowItWorks />
-        <LandingFeatures />
-        <LandingPricing />
-        <LandingCta />
+        {authError ? (
+          <AuthErrorNotice reason={authError} locale={locale} />
+        ) : null}
+        <LandingHero locale={locale} />
+        <LandingHowItWorks locale={locale} />
+        <LandingFeatures locale={locale} />
+        <LandingPricing locale={locale} />
+        <LandingCta locale={locale} />
       </main>
 
-      <LandingFooter />
+      <LandingFooter locale={locale} />
     </HydrationBoundary>
   )
 }

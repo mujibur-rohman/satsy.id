@@ -11,7 +11,7 @@ import { UsersRepository } from '../users/users.repository.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import type { InboundMessage } from './channel-adapter.js';
 import { ChannelRegistry } from './channel-registry.js';
-import { GATEWAY_COPY } from './gateway.copy.js';
+import { GATEWAY_COPY, gatewayCopy } from './gateway.copy.js';
 
 /** F01 §7: an unknown account gets one reply an hour, and nothing else. */
 const GATE_REPLY_INTERVAL_MS = 60 * 60 * 1000;
@@ -62,7 +62,8 @@ export class GatewayService {
     }
 
     if (this.isBareStart(inbound.text)) {
-      await this.reply(inbound, GATEWAY_COPY.alreadyLinked);
+      const user = await this.users.findById(link.userId);
+      await this.reply(inbound, gatewayCopy(user?.locale).alreadyLinked);
 
       return;
     }
@@ -82,8 +83,9 @@ export class GatewayService {
       // The survey runs before channel linking, so the persona is already
       // known by the time the first message goes out (F09-usulan §4.8).
       const persona = (await this.preferences.find(userId))?.persona ?? 'ramah';
+      const user = await this.users.findById(userId);
 
-      await this.reply(inbound, GATEWAY_COPY.welcome(persona));
+      await this.reply(inbound, gatewayCopy(user?.locale).welcome(persona));
       this.logger.log(`Linked ${inbound.channel} chat to user ${userId}`);
     } catch (error) {
       await this.reply(
