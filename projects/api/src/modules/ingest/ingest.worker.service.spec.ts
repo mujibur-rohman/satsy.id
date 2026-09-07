@@ -12,6 +12,9 @@ import type { MessagesRepository } from '../messages/messages.repository.js';
 import type { UsageService } from '../usage/usage.service.js';
 import type { UsersRepository } from '../users/users.repository.js';
 import type { MemoriesService } from '../memories/memories.service.js';
+import { PRO_STORAGE_BYTES } from '../users/plan.js';
+import { detectSensitive } from '../vault/sensitive.js';
+import type { VaultService } from '../vault/vault.service.js';
 import { IngestWorker } from './ingest.worker.service.js';
 import type { LinkPreview, LinkReader } from './link-reader.js';
 import type { Transcriber } from './transcriber.js';
@@ -32,7 +35,13 @@ const TRANSCRIPT = 'ingetin besok pagi telpon dokter gigi';
 const EXTRACTED =
   'Tagihan listrik PLN\nPelanggan 5321 9087 4412\nJumlah Rp385.000\nJatuh tempo 20 September 2026';
 
-const user = { id: 'user-1', plan: 'free' } as User;
+/**
+ * Pro, because F07 §5 only keeps the bytes for Pro and these tests are about
+ * what ingestion does with a file, not about what a plan is worth. The free
+ * plan gets its own tests further down.
+ */
+const user = { id: 'user-1', plan: 'pro', planExpiresAt: null } as User;
+const freeUser = { id: 'user-1', plan: 'free', planExpiresAt: null } as User;
 
 const message = (over: Partial<Message> = {}): Message =>
   ({
@@ -98,6 +107,18 @@ class FakeAttachments {
       patch,
     );
   }
+
+  async storageUsedBytes(userId: string): Promise<number> {
+    const bySha = new Map<string, number>();
+
+    for (const row of this.rows) {
+      if (row.userId === userId && row.storageKey && row.sha256) {
+        bySha.set(row.sha256, Number(row.sizeBytes ?? 0));
+      }
+    }
+
+    return [...bySha.values()].reduce((total, size) => total + size, 0);
+  }
 }
 
 const setup = (
@@ -105,8 +126,10 @@ const setup = (
     transcribe?: () => Promise<string>;
     read?: () => Promise<string>;
     link?: () => Promise<LinkPreview | null>;
+    user?: User;
   } = {},
 ) => {
+  const account = over.user ?? user;
   const attachments = new FakeAttachments();
   const stored = new Map<string, Buffer>();
   const messages = {
@@ -123,10 +146,11 @@ const setup = (
   const read = vi.fn(over.read ?? (async () => EXTRACTED));
   const save = vi.fn().mockResolvedValue(undefined);
   const follow = vi.fn(over.link ?? (async () => null));
+  const vaultCreate = vi.fn().mockResolvedValue({ id: 'vault-1' });
   const worker = new IngestWorker(
     messages as unknown as MessagesRepository,
     attachments as unknown as AttachmentsRepository,
-    { findById: async () => user } as unknown as UsersRepository,
+    { findById: async () => account } as unknown as UsersRepository,
     { consumeSpeech, consumeFileRead } as unknown as UsageService,
     {
       get: () => ({ fetchMedia }) as unknown as ChannelAdapter,
@@ -136,6 +160,12 @@ const setup = (
     { isConfigured: true, read } as unknown as FileReader,
     { read: follow } as unknown as LinkReader,
     { isConfigured: true, save } as unknown as MemoriesService,
+    {
+      // The real detector, so a test that sends a NIK exercises the rule the
+      // product ships rather than a stub that agrees with it.
+      detect: (text: string) => detectSensitive(text),
+      create: vaultCreate,
+    } as unknown as VaultService,
   );
 
   return {
@@ -151,6 +181,7 @@ const setup = (
     read,
     follow,
     save,
+    vaultCreate,
   };
 };
 
@@ -597,5 +628,142 @@ describe('Voice note ingestion', () => {
       expect(consumeSpeech).not.toHaveBeenCalled();
       expect(put).not.toHaveBeenCalled();
     });
+  });
+});
+
+/**
+ * F07 §5 — what is kept, and for whom. The reading of the file is unchanged on
+ * every plan; the retention of its bytes is what the plan buys.
+ */
+describe('attachment storage (F07 §5)', () => {
+  const photo = () =>
+    message({
+      mediaRefs: [
+        { id: 'file-1', kind: 'image', sizeBytes: IMAGE.byteLength },
+      ],
+    });
+
+  it('reads a free user\'s photo but keeps no object for it', async () => {
+    const { worker, attachments, messages, fetchMedia, put, save } = setup({
+      user: freeUser,
+    });
+    messages.findOne.mockResolvedValue(photo());
+    fetchMedia.mockResolvedValue(IMAGE);
+
+    await worker.run(job);
+
+    expect(put).not.toHaveBeenCalled();
+    expect(attachments.rows[0]).toMatchObject({
+      storageKey: null,
+      extractionStatus: 'done',
+      extractedText: EXTRACTED,
+    });
+    // The point of the trade: nothing to download later, but the bill is still
+    // remembered and still searchable.
+    expect(save).toHaveBeenCalled();
+    expect(messages.update).toHaveBeenCalled();
+  });
+
+  it('refuses a Pro upload that would go over the limit, before charging for it', async () => {
+    const { worker, attachments, messages, fetchMedia, put, consumeFileRead } =
+      setup();
+    messages.findOne.mockResolvedValue(photo());
+    fetchMedia.mockResolvedValue(IMAGE);
+    vi.spyOn(attachments, 'storageUsedBytes').mockResolvedValue(
+      PRO_STORAGE_BYTES,
+    );
+
+    await worker.run(job);
+
+    expect(attachments.rows[0]).toMatchObject({
+      extractionStatus: 'skipped',
+      extractionError: 'storage_full',
+    });
+    expect(put).not.toHaveBeenCalled();
+    // A refused file must not also cost the monthly allowance for reading one.
+    expect(consumeFileRead).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * F07 §4, the scenario the spec spells out: a photo carrying a NIK locks
+ * itself, tells the user, and is not left anywhere the routine paths look.
+ */
+describe('a file that locks itself (F07 §4)', () => {
+  const ktp = () =>
+    message({
+      mediaRefs: [
+        { id: 'file-1', kind: 'image', sizeBytes: IMAGE.byteLength },
+      ],
+    });
+  const KTP_TEXT =
+    'REPUBLIK INDONESIA\nNIK: 3175 0620 0890 0001\nNama: RINA PUSPITA';
+
+  const readKtp = () => setup({ read: async () => KTP_TEXT });
+
+  it('marks the attachment', async () => {
+    const { worker, attachments, messages, fetchMedia } = readKtp();
+    messages.findOne.mockResolvedValue(ktp());
+    fetchMedia.mockResolvedValue(IMAGE);
+
+    await worker.run(job);
+
+    expect(attachments.rows[0].isVault).toBe(true);
+  });
+
+  it('encrypts what it said instead of putting it in searchable memory', async () => {
+    const { worker, messages, fetchMedia, save, vaultCreate } = readKtp();
+    messages.findOne.mockResolvedValue(ktp());
+    fetchMedia.mockResolvedValue(IMAGE);
+
+    await worker.run(job);
+
+    expect(save).not.toHaveBeenCalled();
+    expect(vaultCreate).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ content: KTP_TEXT }),
+    );
+  });
+
+  it('stays locked when the same file arrives again', async () => {
+    const { worker, attachments, messages, fetchMedia } = readKtp();
+    attachments.rows.push({
+      id: 'attachment-0',
+      userId: 'user-1',
+      sourceMessageId: 'message-0',
+      sha256: IMAGE_SHA,
+      storageKey: `attachments/user-1/${IMAGE_SHA}.jpg`,
+      extractedText: KTP_TEXT,
+      extractionStatus: 'done',
+      isVault: true,
+    } as unknown as Attachment);
+    messages.findOne.mockResolvedValue(ktp());
+    fetchMedia.mockResolvedValue(IMAGE);
+
+    await worker.run(job);
+
+    // The dedup branch skips the reading, which is where detection normally
+    // runs — so the flag has to be carried rather than re-derived by luck.
+    expect(attachments.rows.at(-1)!.isVault).toBe(true);
+    expect(messages.update.mock.calls[0][2].content).not.toContain('3175');
+  });
+
+  /**
+   * The one that would be easiest to get wrong. The text is written onto the
+   * message, and the message is the history every later turn carries — so
+   * pasting a NIK there would send it to the model on every turn afterwards,
+   * which is the opposite of what F07 §4 promises.
+   */
+  it('never writes the content onto the message', async () => {
+    const { worker, messages, fetchMedia } = readKtp();
+    messages.findOne.mockResolvedValue(ktp());
+    fetchMedia.mockResolvedValue(IMAGE);
+
+    await worker.run(job);
+
+    const [, , patch] = messages.update.mock.calls[0];
+
+    expect(patch.content).not.toContain('3175');
+    expect(patch.content).toContain('brankas');
   });
 });

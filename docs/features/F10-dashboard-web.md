@@ -138,7 +138,7 @@ Tabel `web_login_codes` dari rancangan sebelumnya dihapus.
 | Kasus | Penanganan |
 |-------|------------|
 | Pengguna punya 5.000 item | Paginasi dan virtualisasi; jangan muat semuanya |
-| Ekspor sangat besar (2 GB lampiran) | Proses latar dengan pemberitahuan progres di chat |
+| Ekspor sangat besar (15 GB lampiran) | Proses latar dengan pemberitahuan progres di chat |
 | Beberapa tab terbuka bersamaan | Perubahan terakhir menang; segarkan daftar setelah mutasi |
 | Sesi kedaluwarsa saat mengedit | Simpan perubahan di sisi klien, minta masuk ulang lewat Google, lanjutkan |
 | Pengguna kehilangan akses akun Google | Pemulihan manual lewat verifikasi kanal aktif; lihat [F01](F01-onboarding-dan-kanal.md#49-pemulihan-akun) |

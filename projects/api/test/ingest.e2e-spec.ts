@@ -49,8 +49,8 @@ import {
   INGEST_QUEUE,
 } from '../src/modules/queue/queue.module.js';
 import {
-  FREE_STT_SECONDS,
-  FREE_FILE_READS,
+  PRO_STT_SECONDS,
+  PRO_FILE_READS,
   usagePeriod,
 } from '../src/modules/usage/usage.service.js';
 
@@ -303,6 +303,10 @@ describe('Voice note capture (e2e)', () => {
       source.getRepository(User).create({
         googleSub: `test-${randomUUID()}`,
         email: 'voice@example.test',
+        // Pro, because F07 §5 only keeps the object itself for Pro. These
+        // tests are about what ingestion does with a file; the free plan's
+        // "read it but keep nothing" is covered in the worker's own spec.
+        plan: 'pro',
       }),
     );
     chat = randomUUID();
@@ -426,7 +430,7 @@ describe('Voice note capture (e2e)', () => {
     await source.getRepository(UsageCounter).save({
       userId: user.id,
       period: usagePeriod(),
-      sttSeconds: FREE_STT_SECONDS,
+      sttSeconds: PRO_STT_SECONDS,
     });
 
     await capture();
@@ -522,7 +526,7 @@ describe('Voice note capture (e2e)', () => {
       await source.getRepository(UsageCounter).save({
         userId: user.id,
         period: usagePeriod(),
-        fileReads: FREE_FILE_READS,
+        fileReads: PRO_FILE_READS,
       });
 
       await capture(photo());

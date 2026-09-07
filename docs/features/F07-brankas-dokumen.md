@@ -69,7 +69,7 @@ Pernyataan ini masuk ke halaman keamanan ([06](../06-privasi-keamanan-pdp.md#10-
 
 | Aspek | Aturan |
 |-------|--------|
-| Kuota | 2 GB untuk Pro, tidak tersedia untuk paket gratis |
+| Kuota | 15 GB untuk Pro dan trial. Paket gratis tidak menyimpan objeknya sama sekali — isinya tetap dibaca dan diingat, tapi tidak ada berkas yang bisa diunduh lagi |
 | Ukuran per file | 20 MB (batas praktis kanal) |
 | Format didukung | Gambar, PDF, dokumen Office, teks, audio |
 | Deduplikasi | Berdasarkan `sha256` per pengguna |
@@ -101,7 +101,7 @@ Skenario: Deteksi otomatis selalu diberitahukan
   Dan pengguna diberi tahu dengan opsi membatalkan penandaan
 
 Skenario: Kuota penyimpanan ditegakkan
-  Diberikan pengguna Pro sudah memakai 2 GB
+  Diberikan pengguna Pro sudah memakai 15 GB
   Ketika dia mengunggah file baru
   Maka unggahan ditolak dengan penjelasan
   Dan satsy menawarkan menampilkan file terbesar untuk dihapus
@@ -120,17 +120,50 @@ Skenario: Penghapusan akun menghapus objek S3
 
 ## 7. Data
 
-`items` dengan kolom tambahan:
+Kolomnya ada di `memories`, bukan di `items`.
+
+Versi awal dokumen ini menaruhnya di `items`, dan itu benar ketika catatan bebas
+masih hidup di sana. Migrasi `RemoveItemNotes` memindahkannya ke `memories`, dan
+di sanalah nomor rekening atau NIK sekarang mendarat — `items` tinggal berisi
+hal yang bisa dikerjakan: pengingat, tugas, acara, kontak. Kolom brankas
+mengikuti isinya, bukan mengikuti kalimat di dokumen ini.
 
 ```sql
-ALTER TABLE items
-  ADD COLUMN is_vault        BOOLEAN NOT NULL DEFAULT false,
-  ADD COLUMN body_encrypted  BYTEA;   -- dipakai menggantikan body kalau is_vault
+ALTER TABLE memories
+  ADD COLUMN is_vault          BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN content_encrypted BYTEA;
+
+ALTER TABLE memories
+  ADD CONSTRAINT memories_vault_shape CHECK (
+    (is_vault = false AND content_encrypted IS NULL)
+    OR
+    (is_vault = true
+      AND content_encrypted IS NOT NULL
+      AND content = ''
+      AND embedding IS NULL)
+  );
+
+ALTER TABLE attachments
+  ADD COLUMN is_vault BOOLEAN NOT NULL DEFAULT false;
 ```
 
-Ketika `is_vault = true`, `body` dikosongkan dan isinya ada di `body_encrypted`. Ini memastikan tidak ada jalur kode yang tidak sengaja membaca isi brankas dalam bentuk terang dari kolom biasa.
+Ketika `is_vault = true`, `content` dikosongkan, isinya ada di
+`content_encrypted`, dan `embedding` dibuang. Yang menegakkan itu bukan sopan
+santun kode melainkan check constraint di atas: tidak ada jalur kode — termasuk
+yang ditulis tahun depan oleh orang yang belum pernah membaca F07 — yang bisa
+meninggalkan isi brankas dalam bentuk terang di kolom yang dicari, atau
+meninggalkan embedding-nya untuk ditemukan pencarian rutin.
 
-`attachments` untuk file. `audit_log` mencatat setiap akses ke item brankas.
+`summary` tetap terang. Itu label yang dipilih pengguna ("Rekening BCA"), dan
+`/brankas` harus bisa menyebut isi brankas tanpa membuka satu pun.
+
+Enkripsinya AES-256-GCM dengan `user_id` sebagai AAD, jadi baris yang berpindah
+akun tidak lagi bisa dibuka. Kuncinya dari `VAULT_ENCRYPTION_KEY`, base64 32
+byte; daftar dipisah koma adalah cara rotasinya — yang pertama dipakai menulis,
+semuanya dicoba saat membuka.
+
+`attachments` untuk file. `audit_log` mencatat setiap akses ke isi brankas lewat
+aksi `vault_read` dan `vault_write`.
 
 ## 8. Edge case
 

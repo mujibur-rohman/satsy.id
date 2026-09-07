@@ -5,6 +5,7 @@ import { TaskKanban1758300000000 } from './1758300000000-TaskKanban.js';
 import { MemoryNotes1758400000000 } from './1758400000000-MemoryNotes.js';
 import { RemoveItemNotes1758500000000 } from './1758500000000-RemoveItemNotes.js';
 import { ContactDetails1758600000000 } from './1758600000000-ContactDetails.js';
+import { DocumentVault1758700000000 } from './1758700000000-DocumentVault.js';
 import { Attachments1757800000000 } from './1757800000000-Attachments.js';
 import { TripayBilling1757900000000 } from './1757900000000-TripayBilling.js';
 import { UsageBilling1757700000000 } from './1757700000000-UsageBilling.js';
@@ -38,4 +39,5 @@ export const migrations = [
   MemoryNotes1758400000000,
   RemoveItemNotes1758500000000,
   ContactDetails1758600000000,
+  DocumentVault1758700000000,
 ];

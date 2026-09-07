@@ -149,6 +149,8 @@ function replyFor(attachment: Attachment): string {
       return image ? INGEST_COPY.imageTooLarge : INGEST_COPY.tooLarge;
     case 'quota':
       return image ? INGEST_COPY.imageQuota : INGEST_COPY.quota;
+    case 'storage_full':
+      return INGEST_COPY.storageFull;
     case 'unsupported':
       return image ? INGEST_COPY.imageUnsupported : GATEWAY_COPY.textOnly;
     case 'unavailable':

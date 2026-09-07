@@ -15,6 +15,6 @@ import { OpenAiEmbedder } from './openai-embedder.js';
     MemoriesRepository,
     { provide: Embedder, useClass: OpenAiEmbedder },
   ],
-  exports: [MemoriesService, MemoriesRepository],
+  exports: [MemoriesService, MemoriesRepository, Embedder],
 })
 export class MemoriesModule {}

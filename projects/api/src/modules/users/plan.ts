@@ -6,6 +6,24 @@ export const GRACE_PERIOD_DAYS = 3;
 /** F11 §2. Free is 10 active reminders; Pro and trial are not capped. */
 export const FREE_ACTIVE_REMINDERS = 10;
 
+/**
+ * F07 §5: attachment storage is a Pro feature. Pro and trial keep 15 GB of
+ * what they send; the free plan keeps nothing.
+ *
+ * "Keeps nothing" is not "cannot send". A free user's photo is still read, its
+ * text is still remembered and still searchable — only the object itself is
+ * not retained, so there is no file to download later. That is the reading
+ * that satisfies F07 §5 without taking away the capture F02 already promised.
+ */
+export const PRO_STORAGE_BYTES = 15 * 1024 ** 3;
+
+export function storageLimitBytes(
+  user: Pick<User, 'plan' | 'planExpiresAt'>,
+  now = new Date(),
+): number {
+  return isProActive(user, now) ? PRO_STORAGE_BYTES : 0;
+}
+
 /** F11 §2. A trial carries the full Pro feature set, WhatsApp included. */
 export function isProActive(
   user: Pick<User, 'plan' | 'planExpiresAt'>,

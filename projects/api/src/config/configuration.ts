@@ -1,4 +1,4 @@
-import { envSchema, type Env } from './env.validation.js';
+import { envSchema, vaultKeys, type Env } from './env.validation.js';
 
 export interface AppConfig {
   nodeEnv: Env['NODE_ENV'];
@@ -57,6 +57,11 @@ export interface QueueConfig {
   redisUrl: string;
 }
 
+export interface VaultConfig {
+  /** Base64, 32 bytes each. The first encrypts; all of them can decrypt. */
+  keys: string[];
+}
+
 export interface BillingConfig {
   tripayApiKey?: string;
   tripayPrivateKey?: string;
@@ -74,6 +79,7 @@ export interface Configuration {
   queue: QueueConfig;
   agent: AgentConfig;
   storage: StorageConfig;
+  vault: VaultConfig;
   billing: BillingConfig;
 }
 
@@ -134,6 +140,9 @@ export const configuration = (): Configuration => {
       forcePathStyle: env.S3_FORCE_PATH_STYLE,
       accessKeyId: env.S3_ACCESS_KEY_ID,
       secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    },
+    vault: {
+      keys: vaultKeys(env.VAULT_ENCRYPTION_KEY),
     },
     billing: {
       tripayApiKey: env.TRIPAY_API_KEY,

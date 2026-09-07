@@ -6,6 +6,7 @@ import { UsersRepository } from './users.repository.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { RemindersModule } from '../reminders/reminders.module.js';
+import { VaultModule } from '../vault/vault.module.js';
 import { DataPrivacyController } from './data-privacy.controller.js';
 import { DataPrivacyService } from './data-privacy.service.js';
 import { UserPreferencesController } from './user-preferences.controller.js';
@@ -17,6 +18,7 @@ import { UserPreferencesService } from './user-preferences.service.js';
     AuditModule,
     AttachmentsModule,
     RemindersModule,
+    VaultModule,
   ],
   controllers: [UserPreferencesController, DataPrivacyController],
   providers: [

@@ -14,7 +14,10 @@ import { ChannelRegistry } from '../gateway/channel-registry.js';
 import { MemoriesService } from '../memories/memories.service.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
 import { UsageService } from '../usage/usage.service.js';
+import { storageLimitBytes } from '../users/plan.js';
 import { UsersRepository } from '../users/users.repository.js';
+import { detectSensitive } from '../vault/sensitive.js';
+import { VaultService } from '../vault/vault.service.js';
 import type { IngestJob } from './ingest-job.js';
 import {
   ASSUMED_AUDIO_SECONDS,
@@ -73,6 +76,7 @@ export class IngestWorker {
     private readonly files: FileReader,
     private readonly links: LinkReader,
     private readonly memories: MemoriesService,
+    private readonly vault: VaultService,
   ) {}
 
   async run(job: IngestJob): Promise<void> {
@@ -277,7 +281,22 @@ export class IngestWorker {
         sizeBytes: String(bytes.byteLength),
         extractedText: duplicate.extractedText,
         extractionStatus: 'done',
+        // Copying the text without copying the lock would put the KTP that was
+        // locked last week straight back into the message, because this branch
+        // skips the reading where the detection normally happens.
+        isVault:
+          duplicate.isVault || !!detectSensitive(duplicate.extractedText),
       });
+
+      return;
+    }
+
+    // F07 §5. Checked before the quota is charged, because refusing to keep a
+    // file should not also cost the monthly allowance for reading one.
+    const retain = await this.canRetain(user, bytes.byteLength);
+
+    if (retain === 'full') {
+      await refuse('storage_full');
 
       return;
     }
@@ -288,9 +307,16 @@ export class IngestWorker {
       return;
     }
 
-    const key = attachmentKey(user.id, sha256, extension);
+    // `null` on the free plan: the bytes are read in this process and never
+    // uploaded, so the text survives and the object does not (F07 §5). The row
+    // is still written — it is what the file list shows, and what says the
+    // capture happened.
+    const key =
+      retain === 'yes' ? attachmentKey(user.id, sha256, extension) : null;
 
-    await this.storage.put(key, bytes, mimeType);
+    if (key) {
+      await this.storage.put(key, bytes, mimeType);
+    }
 
     const row = await record({
       sha256,
@@ -315,7 +341,14 @@ export class IngestWorker {
         user.id,
         { id: row.id },
         text
-          ? { extractedText: text, extractionStatus: 'done' }
+          ? {
+              extractedText: text,
+              extractionStatus: 'done',
+              // F07 §4: a photo of a KTP locks itself. The user is told in the
+              // reply and can undo it, which is what makes guessing towards
+              // the vault the safe direction to guess in.
+              isVault: !!detectSensitive(text),
+            }
           : // Silence, or a photo of nothing. F02 §11 is explicit that this
             // asks to be typed rather than guessed at.
             { extractionStatus: 'failed', extractionError: 'empty' },
@@ -333,6 +366,26 @@ export class IngestWorker {
         },
       );
     }
+  }
+
+  /**
+   * Whether this file's bytes are kept, and if not, why.
+   *
+   * `no` is the free plan, where nothing is retained and nothing is refused.
+   * `full` is a Pro account that has used its 15 GB, which is a refusal the
+   * user can act on by deleting something.
+   */
+  private async canRetain(
+    user: User,
+    bytes: number,
+  ): Promise<'yes' | 'no' | 'full'> {
+    const limit = storageLimitBytes(user);
+
+    if (limit === 0) return 'no';
+
+    const used = await this.attachments.storageUsedBytes(user.id);
+
+    return used + bytes > limit ? 'full' : 'yes';
   }
 
   /** Speech is charged by the second, everything a model reads by the file. */
@@ -367,6 +420,26 @@ export class IngestWorker {
       attachment.mimeType.startsWith('audio/') ||
       !this.memories.isConfigured
     ) {
+      return;
+    }
+
+    // A file that locked itself does not get chunked into searchable memory —
+    // that is exactly the path F07 §4 keeps it off. One encrypted entry
+    // instead, findable by its filename and nothing else.
+    if (attachment.isVault) {
+      try {
+        await this.vault.create(user, {
+          title: attachment.filename,
+          content: text,
+          tags: [attachment.filename],
+          importance: 4,
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Could not vault attachment ${attachment.id}: ${String(error)}`,
+        );
+      }
+
       return;
     }
 
@@ -432,6 +505,18 @@ export class IngestWorker {
  */
 function inContext(attachment: Attachment): string {
   const text = attachment.extractedText!.trim();
+
+  // F07 §4, the row of the table that is easiest to break by accident: what a
+  // vault file said is not pasted into the message. If it were, it would be in
+  // the history of every later turn — which is the opposite of "only when the
+  // user asks about it directly", and would send the most sensitive thing the
+  // user owns to the model most often of all.
+  if (attachment.isVault) {
+    return asFileBlock(
+      attachment.filename,
+      '(isinya sensitif, jadi disimpan di brankas dan tidak ditampilkan di sini)',
+    );
+  }
 
   if (attachment.mimeType.startsWith('audio/')) return text;
 

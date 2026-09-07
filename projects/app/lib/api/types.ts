@@ -259,6 +259,55 @@ export interface AttachmentUrl {
   expiresAt: string
 }
 
+/* ── Brankas (F07) ─────────────────────────────────────────────────────── */
+
+/**
+ * Isi brankas seperti yang dilihat daftar: label, bukan rahasianya.
+ *
+ * Tidak ada field `content` di sini, dan itu bukan kelalaian. Membuka satu isi
+ * adalah tindakan tersendiri yang tercatat di audit log — daftar yang diam-diam
+ * membawa isinya akan membuat catatan itu bohong.
+ */
+export interface VaultEntry {
+  id: string
+  title: string
+  tags: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface VaultEntryPage {
+  entries: VaultEntry[]
+  total: number
+  limit: number
+  offset: number
+}
+
+/** Hasil membuka satu isi. Satu-satunya bentuk yang membawa teks terangnya. */
+export interface OpenedVaultEntry extends VaultEntry {
+  content: string
+}
+
+export interface VaultEntryInput {
+  title: string
+  content: string
+  importance?: number
+  tags?: string[]
+}
+
+export interface VaultQuery {
+  q?: string
+  limit?: number
+  offset?: number
+}
+
+export interface VaultStorage {
+  usedBytes: number
+  /** Nol di paket gratis, yang memang tidak menyimpan berkas apa pun. */
+  limitBytes: number
+  fileCount: number
+}
+
 /* ── Pencarian memori (F06, F10 §5) ────────────────────────────────────── */
 
 export type MemoryKind =

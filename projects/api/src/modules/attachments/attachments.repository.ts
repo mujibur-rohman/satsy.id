@@ -44,13 +44,68 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
     },
   ): Promise<[Attachment[], number]> {
     return this.findAndCount(userId, {
-      where: whereFor(query.kind),
+      // F07 §4: a vault file is not part of the ordinary file list. It has its
+      // own page, behind a confirmation, and every link to it is logged.
+      where: { ...whereFor(query.kind), isVault: false },
       order:
         query.sort === 'largest'
           ? { sizeBytes: 'DESC', createdAt: 'DESC' }
           : { createdAt: query.sort === 'oldest' ? 'ASC' : 'DESC' },
       take: query.limit,
       skip: query.offset,
+    });
+  }
+
+  /** The other half of `page`: only what is in the vault, newest first. */
+  pageVault(
+    userId: string,
+    query: { limit: number; offset: number },
+  ): Promise<[Attachment[], number]> {
+    return this.findAndCount(userId, {
+      where: { isVault: true },
+      order: { createdAt: 'DESC' },
+      take: query.limit,
+      skip: query.offset,
+    });
+  }
+
+  /**
+   * What the account is using, in bytes, counted the way it is billed: one
+   * object per distinct `sha256`, because F07 §5 promises the same file sent
+   * twice does not cost the quota twice. Files that were refused before they
+   * were uploaded have no key and take up nothing.
+   */
+  async storageUsedBytes(userId: string): Promise<number> {
+    const [row] = await this.repository.query<{ total: string }[]>(
+      `SELECT COALESCE(SUM(size), 0)::bigint AS total
+         FROM (
+           SELECT MAX(size_bytes) AS size
+             FROM attachments
+            WHERE user_id = $1
+              AND deleted_at IS NULL
+              AND storage_key IS NOT NULL
+              AND sha256 IS NOT NULL
+            GROUP BY sha256
+         ) AS distinct_objects`,
+      [userId],
+    );
+
+    return Number(row?.total ?? 0);
+  }
+
+  /** How many objects the account actually has in the bucket. */
+  storedFileCount(userId: string): Promise<number> {
+    return this.count(userId, { storageKey: Not(IsNull()) });
+  }
+
+  /** The largest files first, for the "what can I delete?" answer of F07 §6. */
+  largest(userId: string, limit: number): Promise<Attachment[]> {
+    return this.find(userId, {
+      // Vault files count against the same quota, so they belong in the answer
+      // to "what is taking up the space". A name and a size are not content.
+      where: { storageKey: Not(IsNull()) },
+      order: { sizeBytes: 'DESC' },
+      take: limit,
     });
   }
 

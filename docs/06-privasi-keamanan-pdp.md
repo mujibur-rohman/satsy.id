@@ -68,7 +68,7 @@ Setiap pelaksanaan hak dicatat di `audit_log`.
 | Lampiran di S3 | Enkripsi sisi server (SSE-S3, disetel per objek); kunci objek tidak bisa ditebak dan berada di bawah prefiks per pengguna |
 | Kredensial sesi WhatsApp | Terenkripsi di aplikasi sebelum disimpan (`wa_numbers.session_state`), kunci dari secret manager |
 | Tautan yang dibuka satsy | Alamat hasil resolusi DNS diperiksa sebelum tiap permintaan dan tiap redirect; rentang privat, loopback, dan metadata cloud (169.254.169.254) ditolak. Tanpa ini, tautan dari ruang obrolan bisa dipakai membaca jaringan internal satsy sendiri |
-| Kolom bertanda sensitif | Enkripsi tingkat kolom untuk catatan yang ditandai pengguna sebagai brankas — lihat [F07](features/F07-brankas-dokumen.md) |
+| Kolom bertanda sensitif | AES-256-GCM tingkat kolom untuk isi brankas (`memories.content_encrypted`), `user_id` sebagai AAD, kunci dari `VAULT_ENCRYPTION_KEY` di secret manager. Salinan terangnya tidak ada: check constraint database menolak baris brankas yang masih menyimpan isi di kolom biasa, dan embedding-nya dibuang supaya pencarian rutin tidak bisa menemukannya — lihat [F07](features/F07-brankas-dokumen.md) |
 | Rahasia aplikasi | Secret manager, tidak pernah di repo atau berkas `.env` di produksi |
 
 **Yang secara sadar tidak diterapkan:** enkripsi ujung ke ujung untuk seluruh data. E2EE tidak mungkin digabungkan dengan asisten AI yang harus membaca isi data untuk bekerja. Mengklaim E2EE sementara isinya dikirim ke penyedia LLM adalah klaim yang menyesatkan. Yang bisa dan harus dinyatakan dengan jujur: enkripsi in transit dan at rest, kontrol akses ketat, dan tidak ada pelatihan model dengan data pengguna.
@@ -133,6 +133,7 @@ Kepercayaan dibangun dengan spesifik, bukan dengan lencana. Halaman keamanan seb
 - Bahwa tim tidak bisa membaca isi data tanpa izin eksplisit per kejadian
 - Cara mengekspor dan menghapus, dengan perintah yang bisa langsung dicoba
 - Apa yang **tidak** dienkripsi ujung ke ujung, dan mengapa
+- Untuk brankas ([F07](features/F07-brankas-dokumen.md)): bahwa isinya dienkripsi terpisah dan tidak ikut terambil pencarian rutin, tapi kuncinya ada di satsy dan isinya tetap diproses ketika penggunanya sendiri menanyakannya. Kalimat itu sudah tampil di halaman Brankas, bukan hanya di halaman keamanan
 
 Poin terakhir terasa berlawanan dengan naluri pemasaran, tapi justru itu yang membedakan pernyataan keamanan yang jujur dari yang generik — dan pengguna yang paling peduli privasi adalah yang paling bisa membedakan keduanya.
 

@@ -16,6 +16,8 @@ export const ROUTES = {
   contacts: "/kontak",
   /** Lampiran: suara, foto, dokumen, dan tautan yang pernah dikirim. */
   files: "/file",
+  /** Data sensitif: dienkripsi terpisah, dibuka satu per satu (F07). */
+  vault: "/brankas",
   /** Pencarian hybrid ke seluruh memori (F06). */
   search: "/pencarian",
   settings: "/pengaturan",

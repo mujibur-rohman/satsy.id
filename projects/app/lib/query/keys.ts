@@ -2,6 +2,7 @@ import type {
   AttachmentsQuery,
   ItemsQuery,
   MemoryNotesQuery,
+  VaultQuery,
 } from "@/lib/api/types"
 
 /**
@@ -50,6 +51,15 @@ export const queryKeys = {
     search: (q: string) => [...queryKeys.memories.searches(), q] as const,
   },
 
+  vault: {
+    all: ["vault"] as const,
+    lists: () => [...queryKeys.vault.all, "list"] as const,
+    list: (query: VaultQuery = {}) =>
+      [...queryKeys.vault.lists(), normalize(query)] as const,
+    files: () => [...queryKeys.vault.all, "files"] as const,
+    storage: () => [...queryKeys.vault.all, "storage"] as const,
+  },
+
   billing: {
     all: ["billing"] as const,
     summary: () => [...queryKeys.billing.all, "summary"] as const,
@@ -67,7 +77,7 @@ export const queryKeys = {
  * dan yang kosong dibuang.
  */
 function normalize(
-  query: ItemsQuery | AttachmentsQuery | MemoryNotesQuery
+  query: ItemsQuery | AttachmentsQuery | MemoryNotesQuery | VaultQuery
 ): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(query)

@@ -107,6 +107,28 @@ export const envSchema = z
     S3_ACCESS_KEY_ID: z.string().optional(),
     S3_SECRET_ACCESS_KEY: z.string().optional(),
 
+    // F07 §4: the extra layer over vault content. Base64 of 32 raw bytes —
+    // `openssl rand -base64 32`. A comma-separated list is how rotation works:
+    // the first key encrypts, every key is tried when decrypting, so old rows
+    // keep opening while a background re-encrypt catches up.
+    //
+    // Left as the raw string rather than split here, and that is not a style
+    // choice. ConfigModule writes the validated env back into `process.env`,
+    // and it only writes back strings, booleans and numbers — a field that
+    // validates into an array is silently dropped, so `configuration()`, which
+    // reads `process.env`, would see nothing. The splitting therefore happens
+    // there, on a value that survives the round trip.
+    //
+    // Optional outside production so the API boots without it; marking
+    // something secret then fails loudly instead of writing it in the clear.
+    VAULT_ENCRYPTION_KEY: z
+      .string()
+      .optional()
+      .refine(
+        (value) => vaultKeys(value).every(isBase64Key),
+        'each key in VAULT_ENCRYPTION_KEY must be base64 of exactly 32 bytes',
+      ),
+
     TRIPAY_API_KEY: z.string().optional(),
     TRIPAY_PRIVATE_KEY: z.string().optional(),
     TRIPAY_MERCHANT_CODE: z.string().optional(),
@@ -131,6 +153,15 @@ export const envSchema = z
       S3_BUCKET: 'without it a voice note has nowhere to be stored',
     };
 
+    if (vaultKeys(env.VAULT_ENCRYPTION_KEY).length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VAULT_ENCRYPTION_KEY'],
+        message:
+          'required in production — without it nothing can be put in the vault',
+      });
+    }
+
     for (const [key, why] of Object.entries(required)) {
       if (!env[key as keyof typeof env]) {
         ctx.addIssue({
@@ -143,6 +174,25 @@ export const envSchema = z
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+/**
+ * The keys, in the order they were configured: the first one encrypts, all of
+ * them can decrypt. Shared by the schema and by `configuration()` so there is
+ * one answer to "what counts as a key".
+ */
+export function vaultKeys(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((key) => key.trim())
+    .filter(Boolean);
+}
+
+function isBase64Key(key: string): boolean {
+  return (
+    /^[A-Za-z0-9+/]+={0,2}$/.test(key) &&
+    Buffer.from(key, 'base64').byteLength === 32
+  );
+}
 
 /**
  * Called by ConfigModule at boot. An invalid env stops the process instead of

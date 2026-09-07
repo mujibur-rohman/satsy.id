@@ -75,6 +75,23 @@ export class Memory {
   @Column({ type: 'text' })
   kind: MemoryKind;
 
+  /**
+   * F07 §4. A vault memory is the one kind whose content never travels the
+   * ordinary path: `content` is left empty, the bytes live in
+   * `contentEncrypted`, and there is no embedding — so routine retrieval
+   * cannot surface it even if a filter is forgotten somewhere.
+   *
+   * `summary` stays in the clear on purpose. It is the label the user chose
+   * ("Rekening BCA"), and `/brankas` has to list what is in there without
+   * opening anything.
+   */
+  @Column({ type: 'boolean', default: false })
+  isVault: boolean;
+
+  /** AES-256-GCM, framed by `vault-cipher.ts`. Null unless `isVault`. */
+  @Column({ type: 'bytea', nullable: true })
+  contentEncrypted: Buffer | null;
+
   /** 1..5. Weighs the search ranking, and decides what gets pruned (F06 §5). */
   @Column({ type: 'smallint', default: 3 })
   importance: number;

@@ -102,6 +102,8 @@ describe('Agent tools (e2e)', () => {
       'update_memory',
       'delete_memory',
       'update_preferences',
+      'open_vault',
+      'set_secret',
     ]);
     expect(new Set(names).size).toBe(names.length);
   });

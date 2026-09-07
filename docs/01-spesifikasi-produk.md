@@ -85,6 +85,7 @@ Lima aturan yang dipakai untuk memutuskan saat ada perdebatan fitur.
 | [F09](features/F09-persona-dan-preferensi.md) | Persona & Preferensi |
 | [F10](features/F10-dashboard-web.md) | Dashboard Web |
 | [F13](features/F13-grup-dan-paket-bareng.md) | Grup & Paket Bareng |
+| [F14](features/F14-pdf-tools.md) | PDF Tools lewat Chat — usulan fase 2 untuk operasi dasar dan paket dokumen; OCR, ekstraksi tabel, Word, dan formulir bertahap di fase 3 |
 
 ### Fase 3 — Perluasan (belum dispesifikasikan)
 
@@ -116,7 +117,7 @@ Ringkasannya di sini; perhitungan lengkap ada di [05-unit-economics.md](05-unit-
 |-------|-------|-----|
 | **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, memori 30 hari, tanpa lampiran |
 | **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro, tanpa pembayaran di muka. Sekali per akun Google, batas 150 giliran AI. Tidak berlanjut otomatis — QRIS tidak bisa menagih sendiri. |
-| **Pro** | **Rp29.000/bln** atau **Rp249.000/thn** | Telegram + WhatsApp. Capture wajar tanpa batas, pengingat tanpa batas, voice note 1 jam/bulan, memori permanen, lampiran 2 GB |
+| **Pro** | **Rp29.000/bln** atau **Rp249.000/thn** | Telegram + WhatsApp. Capture wajar tanpa batas, pengingat tanpa batas, voice note 1 jam/bulan, memori permanen, lampiran 15 GB |
 | **Bareng** | **Rp79.000/bln** | Seluruh isi Pro untuk 3 pengguna + satsy di maksimum 3 grup Telegram. Rp26.333/orang. Dijual sebagai satu tagihan dan ruang bersama, bukan paket hemat — biaya AI melekat per kepala ([F13](features/F13-grup-dan-paket-bareng.md)) |
 | **Pro Tahunan promo peluncuran** | **Rp149.000/thn** untuk 500 pengguna pertama, harga dikunci selamanya | Alat akuisisi awal |
 

@@ -43,4 +43,12 @@ export const INGEST_COPY = {
     'Kuota baca foto kamu bulan ini udah habis. Ketik aja dulu isinya — atau upgrade ke Pro.',
 
   imageUnavailable: 'Aku lagi belum bisa baca foto. Ketik aja dulu isinya ya.',
+
+  /**
+   * F07 §5 and §6: the refusal says what to do next, and what satsy can do to
+   * help — the largest files are one question away on the Berkas page.
+   */
+  storageFull:
+    'Penyimpanan filemu udah penuh. Aku masih bisa baca isinya, tapi filenya nggak kesimpen. ' +
+    'Hapus beberapa file paling besar di dashboard dulu ya.',
 } as const;

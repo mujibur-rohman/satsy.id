@@ -14,7 +14,7 @@ Pada saat yang sama, pembayaran adalah tempat friksi paling mahal: setiap langka
 |-------|-------|-----|
 | **Gratis** | Rp0 | Telegram saja. 20 capture/bulan, 10 pengingat aktif, memori 30 hari, tanpa lampiran |
 | **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro Bulanan, tanpa pembayaran di muka. Sekali per akun Google. Batas 150 giliran AI. |
-| **Pro Bulanan** | Rp29.000 | Telegram + WhatsApp, capture wajar tanpa batas, pengingat tanpa batas, voice note 1 jam/bulan, memori permanen, lampiran 2 GB |
+| **Pro Bulanan** | Rp29.000 | Telegram + WhatsApp, capture wajar tanpa batas, pengingat tanpa batas, voice note 1 jam/bulan, memori permanen, lampiran 15 GB |
 | **Pro Tahunan** | Rp249.000 | Sama, hemat 28% |
 | **Bareng** | Rp79.000/bln | Isi Pro untuk 3 pengguna + satsy di maks 3 grup Telegram, kuota grup 150 giliran/bulan. Pemilik yang membayar dan mengundang; tiap anggota tetap masuk lewat akun Google sendiri. Lihat [F13](F13-grup-dan-paket-bareng.md) |
 | **Promo peluncuran** | Rp149.000/tahun | 500 pengguna pertama, harga terkunci selamanya |

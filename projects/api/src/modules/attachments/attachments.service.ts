@@ -42,7 +42,15 @@ export class AttachmentsService {
   async downloadUrl(userId: string, id: string): Promise<AttachmentUrlDto> {
     const attachment = await this.attachments.findOneOrFail(userId, { id });
 
-    if (!attachment.storageKey || !this.storage.isConfigured) {
+    // A vault file has its own endpoint, and the difference is the audit entry
+    // F07 §6 requires. Letting this route serve one would leave a way to open
+    // the vault that the log never hears about — so it is a 404 here, the same
+    // answer somebody else's file gets.
+    if (
+      attachment.isVault ||
+      !attachment.storageKey ||
+      !this.storage.isConfigured
+    ) {
       throw new NotFoundException(API_ERRORS.notFound('Berkas'));
     }
 

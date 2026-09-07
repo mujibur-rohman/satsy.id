@@ -2,7 +2,7 @@
 
 Asisten AI personal lewat Telegram & WhatsApp. Bukan tempat menyimpan — tapi seseorang yang mengingatkan.
 
-Terakhir diperbarui: 2026-09-04
+Terakhir diperbarui: 2026-09-07
 
 ## Dokumen inti
 
@@ -26,12 +26,13 @@ Terakhir diperbarui: 2026-09-04
 | F04 | Tugas | 1 | [F04](features/F04-tugas.md) · CRUD & bahasa alami jalan, deteksi mandek belum |
 | F05 | Kalender & Acara | 2 | [F05](features/F05-kalender-acara.md) |
 | F06 | Memori & Pencarian | 1 | [F06](features/F06-memori-dan-pencarian.md) · pencarian hybrid dan potongan dokumen jalan; pemangkasan memori belum |
-| F07 | Brankas Dokumen & Data Penting | 2 | [F07](features/F07-brankas-dokumen.md) |
+| F07 | Brankas Dokumen & Data Penting | 2 | [F07](features/F07-brankas-dokumen.md) · jalan ujung ke ujung: enkripsi kolom, isolasi dari pencarian rutin, deteksi otomatis, halaman Brankas, dan kuota penyimpanan |
 | F09 | Persona & Preferensi | 2 | [F09](features/F09-persona-dan-preferensi.md) |
-| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · halaman File, Pencarian, dan Langganan jalan; Item, Pengaturan, Brankas, serta Data & Privasi belum |
+| F10 | Dashboard Web | 2 | [F10](features/F10-dashboard-web.md) · sebelas halaman jalan, termasuk Brankas, Pengaturan, dan Data & Privasi |
 | F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) |
 | F12 | Kanal WhatsApp (WAHA) & Ketahanannya | 1 | [F12](features/F12-ketahanan-kanal-whatsapp.md) |
 | F13 | Grup & Paket Bareng | 2 | [F13](features/F13-grup-dan-paket-bareng.md) |
+| F14 | PDF Tools lewat Chat | 2–3 (usulan) | [F14](features/F14-pdf-tools.md) · 17 fitur: operasi halaman, konversi, kompresi, OCR, tabel, formulir, paket dokumen, serta integrasi memori dan pengingat; belum diimplementasikan |
 
 ## Kode
 
@@ -43,10 +44,14 @@ Terakhir diperbarui: 2026-09-04
 
 ## Status
 
-Dokumen ini adalah **rancangan**. Implementasi berjalan di `projects/api` —
-sejauh ini fondasi database, lapisan kepemilikan, autentikasi, sisi API dari
-F01, CRUD item, adapter Telegram, agent loop dengan tool item dan memori,
-percakapan durable, penjadwal pengingat, dan capture voice note. Belum ada
-fitur yang selesai utuh — F01 menunggu pool nomor WhatsApp
-([F12](features/F12-ketahanan-kanal-whatsapp.md)), F06 masih menunggu potongan
-dokumen, dan F02 masih menunggu penanganan video. Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.
+Dokumen ini adalah **rancangan**. Implementasi berjalan di `projects/api` dan
+`projects/app` — fondasi database, lapisan kepemilikan, autentikasi, sisi API
+dari F01, CRUD item, adapter Telegram, agent loop dengan tool item, memori dan
+brankas, percakapan durable, penjadwal pengingat, capture teks sampai dokumen,
+brankas F07, serta dashboard webnya.
+
+Yang masih menganga: **kanal WhatsApp belum ada kodenya sama sekali**, jadi
+F01 dan F12 sama-sama menunggu adapter WAHA dan pool nomornya
+([F12](features/F12-ketahanan-kanal-whatsapp.md)). F02 masih menunggu
+penanganan video, F05 menunggu sinkronisasi Google Calendar, dan F13 belum
+dimulai. Keputusan yang sudah dikunci ada di [01-spesifikasi-produk.md](01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci). Pertanyaan yang masih terbuka ada di bagian akhir dokumen yang sama.

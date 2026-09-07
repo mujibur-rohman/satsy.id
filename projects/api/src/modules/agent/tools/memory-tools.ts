@@ -4,6 +4,8 @@ import {
   MemoriesService,
   MAX_RETRIEVED,
 } from '../../memories/memories.service.js';
+import { SENSITIVE_LABELS } from '../../vault/sensitive.js';
+import { VaultService } from '../../vault/vault.service.js';
 import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
 
@@ -50,7 +52,10 @@ const UNKNOWN_MEMORY_ID = JSON.stringify({
 export class SaveMemoryTool implements AgentTool {
   private readonly logger = new Logger(SaveMemoryTool.name);
 
-  constructor(private readonly memories: MemoriesService) {}
+  constructor(
+    private readonly memories: MemoriesService,
+    private readonly vault: VaultService,
+  ) {}
 
   readonly definition: ToolDefinition = {
     type: 'function',
@@ -62,17 +67,21 @@ export class SaveMemoryTool implements AgentTool {
       'klien, ukuran baju), atau tentang orang, tempat, dan hal yang berulang ' +
       'di hidup pengguna.\n' +
       'Jangan simpan: basa-basi percakapan, informasi yang sudah jadi item, ' +
-      'atau hal yang jelas cuma relevan hari ini.',
+      'atau hal yang jelas cuma relevan hari ini.\n' +
+      'Kalau pengguna bilang sesuatu itu rahasia, set secret true. Isi yang ' +
+      'terdeteksi sensitif akan otomatis masuk brankas walaupun secret false.',
     strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['title', 'content', 'kind', 'importance', 'tags'],
+      required: ['title', 'content', 'kind', 'importance', 'tags', 'secret'],
       properties: {
         title: {
           type: ['string', 'null'],
           description:
-            'Judul pendek kalau kind note; null untuk jenis memori lain',
+            'Judul pendek kalau kind note; null untuk jenis memori lain. ' +
+            'Untuk isi rahasia judulnya wajib dan tidak boleh memuat rahasianya ' +
+            '— "Rekening BCA", bukan nomornya.',
         },
         content: {
           type: 'string',
@@ -87,6 +96,11 @@ export class SaveMemoryTool implements AgentTool {
           description: '1 sepele, 5 penting sekali. Wajib diisi jujur.',
         },
         tags: { type: 'array', items: { type: 'string' } },
+        secret: {
+          type: 'boolean',
+          description:
+            'true kalau pengguna minta ini dirahasiakan atau isinya jelas sensitif',
+        },
       },
     },
   };
@@ -107,6 +121,38 @@ export class SaveMemoryTool implements AgentTool {
       const importance =
         typeof args.importance === 'number' ? args.importance : 3;
       const tags = Array.isArray(args.tags) ? args.tags.map(String) : undefined;
+
+      // F07 §4. Two ways into the vault, and the difference matters to the
+      // reply rather than to the storage: what the user asked for needs no
+      // explanation, what satsy decided by itself needs both a reason and a
+      // way out.
+      const detected = this.vault.detect(content);
+      const asked = args.secret === true;
+
+      if (asked || detected) {
+        const memory = await this.vault.create(context.user, {
+          // A title that carries the secret would defeat the whole thing: the
+          // label stays in the clear so the list can show it. When the model
+          // gives none, the kind of thing it is becomes the label.
+          title: title || labelFor(detected?.reason) || 'Catatan rahasia',
+          content,
+          importance: Math.max(importance, 4),
+          tags,
+        });
+
+        return JSON.stringify({
+          ok: true,
+          id: memory.id,
+          title: memory.summary,
+          in_vault: true,
+          // False when satsy decided on its own, which is what tells the model
+          // it owes the user an explanation and the undo.
+          requested_by_user: asked,
+          reason: detected?.reason ?? 'asked',
+          undo_with: 'set_secret',
+        });
+      }
+
       if (kind === 'note') {
         if (!title) {
           return JSON.stringify({
@@ -318,4 +364,16 @@ export class DeleteMemoryTool implements AgentTool {
       return failed(error, this.logger, 'delete_memory');
     }
   }
+}
+
+/**
+ * The label an automatically vaulted entry gets when the model supplied none.
+ * "Nomor rekening" says enough to find it again and gives away nothing.
+ */
+function labelFor(reason: keyof typeof SENSITIVE_LABELS | undefined): string {
+  if (!reason || reason === 'asked') return '';
+
+  const label = SENSITIVE_LABELS[reason];
+
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }

@@ -79,7 +79,7 @@ Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](
 │ • 10 pengingat aktif    │   │ • Pengingat tanpa batas │
 │                         │   │ • Voice note 1 jam/bln  │
 │ • Memori 30 hari        │   │ • Memori permanen       │
-│ • Tanpa lampiran        │   │ • Lampiran 2 GB         │
+│ • Tanpa lampiran        │   │ • Lampiran 15 GB        │
 │                         │   │                         │
 │ [ Mulai gratis ]        │   │ [ Coba 7 hari ]         │
 └─────────────────────────┘   └─────────────────────────┘

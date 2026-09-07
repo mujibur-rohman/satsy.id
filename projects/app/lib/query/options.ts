@@ -8,10 +8,12 @@ import { itemsApi } from "@/lib/api/items"
 import { memoriesApi } from "@/lib/api/memories"
 import { onboardingApi } from "@/lib/api/onboarding"
 import { preferencesApi } from "@/lib/api/preferences"
+import { vaultApi } from "@/lib/api/vault"
 import type {
   AttachmentsQuery,
   ItemsQuery,
   MemoryNotesQuery,
+  VaultQuery,
 } from "@/lib/api/types"
 import { queryKeys } from "./keys"
 
@@ -67,6 +69,28 @@ export const attachmentsQuery = (query: AttachmentsQuery = {}) =>
   queryOptions({
     queryKey: queryKeys.attachments.list(query),
     queryFn: () => attachmentsApi.list(query),
+  })
+
+/**
+ * Daftar brankas: judul dan tag saja. Isinya tidak pernah ikut, jadi query ini
+ * aman disimpan di cache klien seperti daftar lain (F07 §4).
+ */
+export const vaultQuery = (query: VaultQuery = {}) =>
+  queryOptions({
+    queryKey: queryKeys.vault.list(query),
+    queryFn: () => vaultApi.list(query),
+  })
+
+export const vaultFilesQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.vault.files(),
+    queryFn: () => vaultApi.listFiles(),
+  })
+
+export const vaultStorageQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.vault.storage(),
+    queryFn: () => vaultApi.storage(),
   })
 
 /**

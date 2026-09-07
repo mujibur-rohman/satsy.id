@@ -5,6 +5,7 @@ import { MemoriesModule } from '../memories/memories.module.js';
 import { MessagesModule } from '../messages/messages.module.js';
 import { UsageModule } from '../usage/usage.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { VaultModule } from '../vault/vault.module.js';
 import { IngestModule } from './ingest.module.js';
 import { IngestProcessor } from './ingest.processor.js';
 import { IngestWorker } from './ingest.worker.service.js';
@@ -25,6 +26,9 @@ import { FileReader } from './file-reader.js';
  *
  * MemoriesModule is here because what a file said outlives the conversation it
  * arrived in (F02 §4, F06 §6), and saving that is part of reading it.
+ *
+ * VaultModule is the other half of that: a photo whose text contains a NIK
+ * locks itself, and what it said goes in encrypted instead (F07 §4).
  */
 @Module({
   imports: [
@@ -35,6 +39,7 @@ import { FileReader } from './file-reader.js';
     UsersModule,
     UsageModule,
     GatewayModule,
+    VaultModule,
   ],
   providers: [
     IngestWorker,
