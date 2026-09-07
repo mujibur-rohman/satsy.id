@@ -64,6 +64,32 @@ export const api = {
     apiFetch<T>(path, { ...options, method: "PATCH", body }),
   delete: <T>(path: string, options?: RequestOptions) =>
     apiFetch<T>(path, { ...options, method: "DELETE" }),
+  download: async (path: string, options?: RequestOptions) => {
+    const { params, headers } = options ?? {}
+    const response = await fetch(BASE_URL + path + toQueryString(params), {
+      ...options,
+      method: "GET",
+      body: undefined,
+      credentials: "include",
+      headers: {
+        accept: "application/octet-stream, application/json, text/csv",
+        ...(await forwardedCookieHeader()),
+        ...headers,
+      },
+    })
+
+    if (!response.ok) {
+      throw new ApiError(response.status, await readEnvelope(response))
+    }
+
+    const disposition = response.headers.get("content-disposition") ?? ""
+    const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1]
+
+    return {
+      blob: await response.blob(),
+      filename: filename ?? "satsy-export",
+    }
+  },
 }
 
 function toQueryString(params: RequestOptions["params"]): string {

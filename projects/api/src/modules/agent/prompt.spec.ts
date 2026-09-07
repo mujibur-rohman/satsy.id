@@ -66,6 +66,27 @@ describe('prompt assembly', () => {
       expect(content).toContain('ramah');
       expect(content).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     });
+
+    it.each([
+      ['ringkas', 'satu atau dua kalimat pendek'],
+      ['ramah', 'hangat, santai, dan membantu'],
+      ['tegas', 'Utamakan keputusan, tenggat'],
+    ] as const)(
+      'turns persona %s into concrete tone rules',
+      (persona, rule) => {
+        const content = userProfile(user, {
+          persona,
+        } as UserPreference).content;
+
+        expect(content).toContain(`Persona: ${persona}`);
+        expect(content).toContain(rule);
+        expect(content).toContain('Persona hanya mengubah nada');
+      },
+    );
+
+    it('uses the same default as the database and preferences API', () => {
+      expect(userProfile(user, null).content).toContain('Persona: ramah');
+    });
   });
 
   describe('the last message', () => {

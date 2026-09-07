@@ -1,3 +1,5 @@
+import type { Persona } from '../../database/entities/index.js';
+
 /**
  * Everything the gateway says to a user, in one file.
  *
@@ -44,4 +46,22 @@ export const GATEWAY_COPY = {
   itemDone: 'Sip, dicoret.',
   itemSnoozed: (until: string): string => `Oke, aku ingetin lagi ${until}.`,
   itemGone: 'Item itu udah nggak ada.',
+  actionDone: (persona: Persona): string =>
+    persona === 'ringkas'
+      ? 'Selesai.'
+      : persona === 'tegas'
+        ? 'Selesai. Lanjut ke berikutnya.'
+        : 'Sip, dicoret.',
+  actionSnoozed: (until: string, persona: Persona): string =>
+    persona === 'ringkas'
+      ? `Ditunda sampai ${until}.`
+      : persona === 'tegas'
+        ? `Ditunda sampai ${until}. Jangan lewatkan lagi.`
+        : `Oke, aku ingetin lagi ${until}.`,
+  actionGone: (persona: Persona): string =>
+    persona === 'tegas'
+      ? 'Item itu sudah tidak ada. Pilih item lain.'
+      : persona === 'ringkas'
+        ? 'Item tidak ada.'
+        : 'Item itu udah nggak ada.',
 } as const;

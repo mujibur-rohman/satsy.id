@@ -4,7 +4,10 @@ import { User, UserPreference } from '../../database/entities/index.js';
 import { UserPreferencesRepository } from './user-preferences.repository.js';
 import { UsersRepository } from './users.repository.js';
 import { AuditModule } from '../audit/audit.module.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { RemindersModule } from '../reminders/reminders.module.js';
+import { DataPrivacyController } from './data-privacy.controller.js';
+import { DataPrivacyService } from './data-privacy.service.js';
 import { UserPreferencesController } from './user-preferences.controller.js';
 import { UserPreferencesService } from './user-preferences.service.js';
 
@@ -12,14 +15,16 @@ import { UserPreferencesService } from './user-preferences.service.js';
   imports: [
     TypeOrmModule.forFeature([User, UserPreference]),
     AuditModule,
+    AttachmentsModule,
     RemindersModule,
   ],
-  controllers: [UserPreferencesController],
+  controllers: [UserPreferencesController, DataPrivacyController],
   providers: [
     UsersRepository,
     UserPreferencesRepository,
     UserPreferencesService,
+    DataPrivacyService,
   ],
-  exports: [UsersRepository, UserPreferencesRepository],
+  exports: [UsersRepository, UserPreferencesRepository, UserPreferencesService],
 })
 export class UsersModule {}

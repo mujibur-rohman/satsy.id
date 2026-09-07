@@ -19,6 +19,7 @@ export const ROUTES = {
   /** Pencarian hybrid ke seluruh memori (F06). */
   search: "/pencarian",
   settings: "/pengaturan",
+  privacy: "/data-privasi",
   /** Paket dan pemakaian bulan ini terhadap batas wajar (F11). */
   subscription: "/langganan",
 } as const

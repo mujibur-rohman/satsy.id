@@ -7,6 +7,7 @@ import { DeliveryService } from '../delivery/delivery.service.js';
 import { ItemsRepository } from '../items/items.repository.js';
 import { nextOccurrence } from '../items/recurrence.js';
 import { UsersRepository } from '../users/users.repository.js';
+import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { REMINDERS_QUEUE } from '../queue/queue.module.js';
 import { REMINDER_COPY } from './reminders.copy.js';
 import {
@@ -37,6 +38,7 @@ export class RemindersProcessor extends WorkerHost {
   constructor(
     private readonly items: ItemsRepository,
     private readonly users: UsersRepository,
+    private readonly preferences: UserPreferencesRepository,
     private readonly delivery: DeliveryService,
     private readonly scheduler: ReminderSchedulerService,
   ) {
@@ -111,6 +113,7 @@ export class RemindersProcessor extends WorkerHost {
   ): Promise<void> {
     const user = await this.users.findById(data.userId);
     if (!user) return;
+    const persona = (await this.preferences.find(user.id))?.persona ?? 'ramah';
 
     const item = await this.items.findOne(data.userId, { id: data.itemId });
     const fireAt = item && pendingFireAt(item);
@@ -119,7 +122,7 @@ export class RemindersProcessor extends WorkerHost {
     if (now >= fireAt) return;
 
     await this.delivery.deliver(user, {
-      text: REMINDER_COPY.soon(item.title, data.leadMinutes),
+      text: REMINDER_COPY.soon(item.title, data.leadMinutes, persona),
       buttons: REMINDER_COPY.leadButtons(item.id),
       proactiveKind: 'due',
       idempotencyKey: `lead:${item.id}:${fireAt.toISOString()}`,
@@ -129,6 +132,7 @@ export class RemindersProcessor extends WorkerHost {
   private async fire(data: ReminderDueJob, now = new Date()): Promise<void> {
     const user = await this.users.findById(data.userId);
     if (!user) return;
+    const persona = (await this.preferences.find(user.id))?.persona ?? 'ramah';
 
     await this.items.withLockedItems(
       data.userId,
@@ -147,7 +151,7 @@ export class RemindersProcessor extends WorkerHost {
 
         // A failed send rolls back without a delivery marker, so BullMQ can retry.
         await this.delivery.deliver(user, {
-          text: REMINDER_COPY.due(item.title),
+          text: REMINDER_COPY.due(item.title, persona),
           buttons: REMINDER_COPY.buttons(item.id),
           proactiveKind: 'due',
           idempotencyKey: `due:${item.id}:${fireAt.toISOString()}`,
@@ -213,6 +217,7 @@ export class RemindersProcessor extends WorkerHost {
 
     const user = await this.users.findById(userId);
     if (!user) return;
+    const persona = (await this.preferences.find(user.id))?.persona ?? 'ramah';
 
     const delivered = await this.items.withLockedItems(
       userId,
@@ -244,7 +249,10 @@ export class RemindersProcessor extends WorkerHost {
           )
           .digest('hex');
         await this.delivery.deliver(user, {
-          text: REMINDER_COPY.missedDigest(overdue.map((item) => item.title)),
+          text: REMINDER_COPY.missedDigest(
+            overdue.map((item) => item.title),
+            persona,
+          ),
           proactiveKind: 'due',
           idempotencyKey: `digest:${userId}:${batch}`,
         });

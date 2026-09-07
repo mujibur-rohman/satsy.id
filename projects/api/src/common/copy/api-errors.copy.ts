@@ -49,6 +49,8 @@ export const API_ERRORS = {
     'Pilih minimal satu kanal — satsy hidupnya di dalam chat.',
   invalidTimezone: 'Zona waktunya tidak dikenali.',
   primaryChannelNotLinked: 'Kanal utama harus sudah tertaut dan aktif.',
+  accountDeleteConfirmation:
+    'Ketik HAPUS AKUN untuk mengonfirmasi penghapusan akun.',
 
   // Auth — F01, F10
   signInRequired: 'Masuk dulu ya.',

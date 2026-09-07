@@ -2,6 +2,24 @@ import type { User, UserPreference } from '../../database/entities/index.js';
 import type { DeveloperInput, MessageInput } from './responses-client.js';
 import { toHumanLocal, toOffsetIso } from './local-time.js';
 
+const PERSONA_INSTRUCTIONS = {
+  ringkas: [
+    'Nada: efisien dan langsung ke inti.',
+    'Gunakan satu atau dua kalimat pendek jika informasinya tetap lengkap.',
+    'Hindari sapaan, pengulangan, dan kalimat pengisi.',
+  ],
+  ramah: [
+    'Nada: hangat, santai, dan membantu tanpa berlebihan.',
+    'Gunakan kata sehari-hari seperti “aku” dan “kamu” secara natural.',
+    'Tetap singkat; keramahan tidak boleh menambah basa-basi.',
+  ],
+  tegas: [
+    'Nada: lugas, jelas, dan mendorong tindakan.',
+    'Utamakan keputusan, tenggat, dan langkah berikutnya.',
+    'Jangan menghakimi, mempermalukan, atau mengubah fakta demi terdengar tegas.',
+  ],
+} as const;
+
 /**
  * `input[0]`: the stable half of the prompt (04-desain-ai-agent.md §4).
  *
@@ -47,6 +65,10 @@ CARA KERJA
   Cari lewat search_items sebelum mengubah atau menghapus kontak yang disebut
   dengan nama. Saat membuat pengingat tentang kontak yang sudah ada, isi
   target_contact_id dan target_label dari hasil pencarian itu.
+- Permintaan mengubah gaya bicara, zona waktu, bahasa, atau kanal utama adalah
+  pengaturan akun. Gunakan update_preferences, bukan save_memory. Persona bebas
+  tidak tersedia; petakan permintaan gaya ke ringkas, ramah, atau tegas dan
+  jelaskan pilihan yang dipakai.
 
 WAKTU
 - Jam yang salah bikin pengingatnya sia-sia, jadi waktu satu-satunya hal yang
@@ -127,12 +149,17 @@ export function userProfile(
   user: User,
   preference: UserPreference | null,
 ): DeveloperInput {
+  const persona = preference?.persona ?? 'ramah';
   const lines = [
     'PROFIL PENGGUNA',
     `Nama: ${user.displayName ?? '(belum diketahui)'}`,
     `Zona waktu: ${user.timezone}`,
     `Paket: ${user.plan}`,
-    `Persona: ${preference?.persona ?? 'ringkas'}`,
+    `Persona: ${persona}`,
+    '',
+    'CARA BICARA YANG DIPILIH',
+    ...PERSONA_INSTRUCTIONS[persona].map((line) => `- ${line}`),
+    '- Persona hanya mengubah nada. Aturan kerja, akurasi, dan keputusan tool tetap sama.',
   ];
 
   return {

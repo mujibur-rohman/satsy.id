@@ -397,10 +397,12 @@ export class ConversationWorker {
     verb: string,
     itemId: string,
   ): Promise<string> {
+    const persona =
+      (await this.preferences.find(turn.userId))?.persona ?? 'ramah';
     try {
       if (verb === 'done') {
         await this.items.complete(turn.userId, itemId);
-        return GATEWAY_COPY.itemDone;
+        return GATEWAY_COPY.actionDone(persona);
       }
       const hours = verb === 'snooze1h' ? 1 : 24;
       await this.items.snooze(turn.userId, itemId, {
@@ -408,12 +410,13 @@ export class ConversationWorker {
           turn.createdAt.getTime() + hours * 3_600_000,
         ).toISOString(),
       });
-      return GATEWAY_COPY.itemSnoozed(
+      return GATEWAY_COPY.actionSnoozed(
         hours === 1 ? 'satu jam lagi' : 'besok jam segini',
+        persona,
       );
     } catch (error) {
       if (error instanceof HttpException && error.getStatus() === 404)
-        return GATEWAY_COPY.itemGone;
+        return GATEWAY_COPY.actionGone(persona);
       throw error;
     }
   }

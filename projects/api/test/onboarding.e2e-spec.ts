@@ -97,6 +97,35 @@ describe('Onboarding (e2e)', () => {
       .findOneByOrFail({ userId: user.id });
     expect(preference.useCase).toBe('kerja');
     expect(preference.role).toBe('freelance');
+    expect(preference.persona).toBe('ringkas');
+  });
+
+  it('sets a firm initial persona for a business owner', async () => {
+    await api()
+      .post('/api/v1/onboarding/survey')
+      .set('Cookie', auth)
+      .send({ useCase: 'kerja', role: 'usaha' })
+      .expect(204);
+
+    await expect(
+      dataSource.getRepository(UserPreference).findOneByOrFail({
+        userId: user.id,
+      }),
+    ).resolves.toMatchObject({ persona: 'tegas' });
+  });
+
+  it('keeps the friendly default when the survey is skipped', async () => {
+    await api()
+      .post('/api/v1/onboarding/survey')
+      .set('Cookie', auth)
+      .send({})
+      .expect(204);
+
+    await expect(
+      dataSource.getRepository(UserPreference).findOneByOrFail({
+        userId: user.id,
+      }),
+    ).resolves.toMatchObject({ persona: 'ramah' });
   });
 
   it('rejects a survey answer that is not one of the offered options', async () => {

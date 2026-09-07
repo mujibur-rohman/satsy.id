@@ -8,7 +8,10 @@ import type { Channel } from '../../common/types/channel.type.js';
 import {
   ONBOARDING_STEPS,
   type OnboardingStep,
+  type Persona,
   type User,
+  type UseCase,
+  type UserRole,
 } from '../../database/entities/index.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import {
@@ -60,6 +63,7 @@ export class OnboardingService {
     await this.preferences.upsert(user.id, {
       useCase: survey.useCase ?? null,
       role: survey.role ?? null,
+      persona: personaForSurvey(survey.useCase, survey.role),
     });
     await this.users.setOnboardingStep(user.id, 'survey');
   }
@@ -122,6 +126,17 @@ export class OnboardingService {
       whatsappDeferred: bothWanted,
     };
   }
+}
+
+export function personaForSurvey(
+  useCase: UseCase | undefined,
+  role: UserRole | undefined,
+): Persona {
+  if (role === 'usaha') return 'tegas';
+  if (useCase === 'kerja' || role === 'karyawan' || role === 'freelance') {
+    return 'ringkas';
+  }
+  return 'ramah';
 }
 
 function nextStep(
