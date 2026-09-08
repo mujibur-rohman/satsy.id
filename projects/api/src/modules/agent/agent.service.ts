@@ -9,6 +9,7 @@ import { AGENT_TOOLS, type AgentTool } from './tools/agent-tool.js';
 import { routeFor } from './model-router.js';
 import {
   ambiguousReminderClock,
+  continuesProductContext,
   eventStartQuestion,
   isConversationClose,
   needsEventStart,
@@ -16,7 +17,8 @@ import {
   quickReplyFor,
   reminderDayPeriodQuestion,
   reminderTimeQuestion,
-  requiresCaptureTool,
+  requiresProductTool,
+  strictScopeReply,
 } from './conversation-intent.js';
 import { developerInstructions, turnMessage, userProfile } from './prompt.js';
 import {
@@ -98,10 +100,32 @@ export class AgentService {
     const locale = supportedLocale(request.user.locale);
     const asked = request.history?.at(-1);
     const pending = pendingQuestion(request.history);
+    const previousAssistantMessage = [...(request.history ?? [])]
+      .reverse()
+      .find((message) => message.role === 'assistant')?.content;
+    const contextualFollowUp = continuesProductContext(
+      request.text,
+      previousAssistantMessage,
+    );
 
     if (isConversationClose(request.text)) {
       return {
         text: quickReplyFor(request.user.locale),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
+
+    const scopedReply = strictScopeReply(
+      request.text,
+      request.user.locale,
+      pending !== undefined,
+      contextualFollowUp,
+    );
+    if (scopedReply) {
+      return {
+        text: scopedReply,
         model: 'deterministic',
         usage: emptyUsage(),
         toolCalls: 0,
@@ -144,9 +168,10 @@ export class AgentService {
 
     const answeringTimeQuestion =
       pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending);
-    const requireCaptureTool = requiresCaptureTool(
+    const requireProductTool = requiresProductTool(
       request.text,
       answeringTimeQuestion,
+      contextualFollowUp,
     );
 
     const route = routeFor(request.text, this.config, {
@@ -190,7 +215,7 @@ export class AgentService {
         input,
         tools: this.definitions,
         maxOutputTokens: this.config.maxOutputTokens,
-        ...(turn === 0 && requireCaptureTool
+        ...(turn === 0 && requireProductTool
           ? { toolChoice: 'required' as const }
           : {}),
         promptCacheKey: `user:${request.user.id}:${locale}`,

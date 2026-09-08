@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ambiguousReminderClock,
+  continuesProductContext,
   eventStartQuestion,
   isConversationClose,
   needsEventStart,
@@ -8,7 +9,10 @@ import {
   reminderDayPeriodQuestion,
   reminderTimeQuestion,
   requiresCaptureTool,
+  requiresDataLookupTool,
+  requiresProductTool,
   requiresReminderTool,
+  strictScopeReply,
 } from './conversation-intent.js';
 
 describe('isConversationClose', () => {
@@ -94,6 +98,102 @@ describe('required capture tool', () => {
 
   it('clarifies a 12-hour event clock before creating it', () => {
     expect(ambiguousReminderClock('buat acara besok jam 8 meeting')).toBe('8');
+  });
+});
+
+describe('strict product scope', () => {
+  it.each([
+    'mau curhat dong',
+    'saya baru aja putus cinta',
+    'ada saran ga biar aku senang',
+    'siapa presiden Indonesia?',
+    'tolong jelaskan cara membuat aplikasi',
+  ])('blocks general-chat input: %s', (text) => {
+    expect(strictScopeReply(text, 'id-ID')).toContain(
+      'di luar yang aku kerjakan',
+    );
+  });
+
+  it.each([
+    'ingatkan besok jam 9 pagi rapat',
+    'catat ide produk baru',
+    'apa agenda saya hari ini?',
+    'tolong kirim file kontrak',
+    'jelaskan politik lalu ingatkan besok jam 10 pagi rapat',
+    '<isi-lampiran>isi kontrak milik pengguna</isi-lampiran>',
+    'daftar tugasku apa aja?',
+    'pengingatku hari ini apa?',
+    'tampilkan catatanku',
+    'cari kontakku yang namanya Budi',
+    'minta fileku yang kontrak',
+    'show my assignments',
+  ])('allows product work: %s', (text) => {
+    expect(strictScopeReply(text, 'id-ID')).toBeUndefined();
+  });
+
+  it('answers a greeting without opening a chatbot conversation', () => {
+    expect(strictScopeReply('hai', 'id-ID')).toBe(
+      'Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu.',
+    );
+  });
+
+  it('allows a direct answer to the assistant pending question', () => {
+    expect(strictScopeReply('pagi', 'id-ID', true)).toBeUndefined();
+  });
+
+  it('keeps a short safety response for immediate-risk language', () => {
+    expect(strictScopeReply('aku ingin menyakiti diri', 'id-ID')).toContain(
+      'segera hubungi',
+    );
+  });
+});
+
+describe('product data lookup', () => {
+  it.each([
+    'daftar tugasku apa aja?',
+    'task hari ini apa?',
+    'lihat assignment saya',
+    'pengingatku hari ini apa?',
+    'tampilkan catatanku',
+    'cari memoriku tentang Wi-Fi',
+    'minta fileku yang kontrak',
+    'kirim dokumennya',
+    'cari kontakku Budi',
+  ])('requires a read tool for owned product data: %s', (text) => {
+    expect(requiresDataLookupTool(text)).toBe(true);
+    expect(requiresProductTool(text)).toBe(true);
+  });
+
+  it('does not turn general questions into product lookups', () => {
+    expect(requiresDataLookupTool('ada saran biar senang?')).toBe(false);
+  });
+});
+
+describe('contextual product follow-up', () => {
+  const agendaReply =
+    'Agenda aktif kamu:\n• Antar anak — besok jam 7 pagi\n• Meeting — jam 12 siang';
+
+  it.each([
+    'bukannya masih ada 1 lagi?',
+    'yang tadi belum masuk',
+    'terus sisanya?',
+    'bukan itu',
+    'yang kedua',
+  ])('continues a feature discussion: %s', (text) => {
+    expect(continuesProductContext(text, agendaReply)).toBe(true);
+    expect(strictScopeReply(text, 'id-ID', false, true)).toBeUndefined();
+    expect(requiresProductTool(text, false, true)).toBe(true);
+  });
+
+  it('does not reopen chat after a scope refusal', () => {
+    const refusal =
+      'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.';
+
+    expect(continuesProductContext('bukannya begitu?', refusal)).toBe(false);
+  });
+
+  it('does not treat unrelated chat as an agenda follow-up', () => {
+    expect(continuesProductContext('mau curhat dong', agendaReply)).toBe(false);
   });
 });
 

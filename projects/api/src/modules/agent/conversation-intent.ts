@@ -35,6 +35,27 @@ const DIRECT_CAPTURE =
 const SCHEDULED_EVENT_CAPTURE =
   /\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|jadwalkan|create|add|schedule)\s+(?:sebuah\s+|an?\s+)?(?:acara|event)\b/i;
 
+const IN_SCOPE =
+  /(?:<isi-lampiran>|<attachment-content>|\b(?:pengingat|reminders?|ingatkan|ingetin|tugas|tasks?|assignments?|to-?do|kerjaan|acara|events?|jadwal|schedule|agenda|kalender|calendar|catat|catatan|notes?|memori|memor(?:y|ies)|simpan|nyimpen|save|kontak|contacts?|telepon|nomor|email|perusahaan|company|files?|berkas|dokumen|documents?|foto|photos?|gambar|images?|pdf|voice|audio|lampiran|attachments?|selesai|complete|done|tunda|snooze|hapus|delete|ubah|update|prioritas|priority|deadline|akun|account|paket|plan|trial|kuota|quota|langganan|subscription|bahasa|language|persona|gaya\s+bicara|timezone|zona\s+waktu|kanal|channel|telegram|whatsapp|hari\s+ini|besok|lusa|tanggal|today|tomorrow|kemampuan|bisa\s+kamu\s+lakukan|bisa\s+bantu\s+apa)\b)/i;
+
+const PRODUCT_DATA =
+  /\b(?:pengingat|reminders?|tugas|tasks?|assignments?|to-?do|acara|events?|jadwal|agenda|catatan|notes?|memori|memor(?:y|ies)|kontak|contacts?|files?|berkas|dokumen|documents?|foto|photos?|lampiran|attachments?)\b/i;
+
+const DATA_LOOKUP =
+  /\b(?:daftar|list|tampilkan|lihat|cek|cari|temukan|mana|apa|siapa|minta|kirim|ambil|unduh|download|show|find|get|send|today|hari\s+ini)\b|\?/i;
+
+const GREETING =
+  /^\s*(?:hai|halo|hello|hi|hey|pagi|siang|sore|malam|ass?alamu(?:'|’)alaikum)[!.,\s]*$/i;
+
+const IMMEDIATE_SAFETY_RISK =
+  /\b(?:bunuh\s+diri|mengakhiri\s+hidup|akhiri\s+hidup|menyakiti\s+diri|nyakitin\s+diri|suicid(?:e|al)|kill\s+myself|hurt\s+myself)\b/i;
+
+const CONTEXTUAL_PRODUCT_FOLLOW_UP =
+  /(?:\b(?:bukannya|masih\s+ada|yang\s+(?:tadi|ini|itu|kedua|pertama|terakhir|lain)|satu\s+lagi|\d+\s+lagi|sisanya|lainnya|bukan\s+(?:itu|yang)|kok|harusnya|maksud(?:ku|nya|\s+saya)?|koreksi|betulkan|benarkan|kurang|kelewat|terlewat|semuanya)\b|^(?:ini|itu|yang mana)\??$)/i;
+
+const SCOPE_BOUNDARY_REPLY =
+  /^(?:Itu di luar yang aku kerjakan\.|That is outside what I handle\.|Hai\. Aku bantu mengelola|Hi\. I handle your|Kalau kamu mungkin dalam bahaya|If you may be in immediate danger)/i;
+
 /**
  * Returns true only for a high-confidence acknowledgement or conversation
  * close. Ambiguous short messages are left for the model, which can use the
@@ -174,5 +195,84 @@ export function requiresCaptureTool(
     requiresReminderTool(text, answeringTimeQuestion) ||
     DIRECT_CAPTURE.test(text) ||
     (SCHEDULED_EVENT_CAPTURE.test(text) && EXPLICIT_REMINDER_TIME.test(text))
+  );
+}
+
+export function requiresDataLookupTool(text: string): boolean {
+  const normalized = normalizeProductPossessive(text);
+  return PRODUCT_DATA.test(normalized) && DATA_LOOKUP.test(normalized);
+}
+
+export function requiresProductTool(
+  text: string,
+  answeringTimeQuestion = false,
+  contextualFollowUp = false,
+): boolean {
+  return (
+    requiresCaptureTool(text, answeringTimeQuestion) ||
+    requiresDataLookupTool(text) ||
+    contextualFollowUp
+  );
+}
+
+export function continuesProductContext(
+  text: string,
+  previousAssistantMessage: string | undefined,
+): boolean {
+  if (
+    !previousAssistantMessage ||
+    SCOPE_BOUNDARY_REPLY.test(previousAssistantMessage)
+  ) {
+    return false;
+  }
+
+  return (
+    IN_SCOPE.test(normalizeProductPossessive(previousAssistantMessage)) &&
+    CONTEXTUAL_PRODUCT_FOLLOW_UP.test(text)
+  );
+}
+
+/**
+ * A hard product boundary. Unknown conversation does not reach the model:
+ * prompt-only scope rules are probabilistic and eventually turn a personal
+ * assistant into a general chatbot.
+ */
+export function strictScopeReply(
+  text: string,
+  locale: string | undefined,
+  hasPendingQuestion = false,
+  contextualFollowUp = false,
+): string | undefined {
+  const english = locale?.toLowerCase().startsWith('en');
+
+  if (IMMEDIATE_SAFETY_RISK.test(text)) {
+    return english
+      ? 'If you may be in immediate danger, contact local emergency services or a trusted person near you now.'
+      : 'Kalau kamu mungkin dalam bahaya sekarang, segera hubungi layanan darurat setempat atau orang tepercaya yang ada di dekatmu.';
+  }
+
+  if (
+    hasPendingQuestion ||
+    contextualFollowUp ||
+    IN_SCOPE.test(normalizeProductPossessive(text))
+  ) {
+    return undefined;
+  }
+
+  if (GREETING.test(text)) {
+    return english
+      ? 'Hi. I handle your reminders, tasks, events, notes, contacts, and files.'
+      : 'Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu.';
+  }
+
+  return english
+    ? 'That is outside what I handle. I only manage your reminders, tasks, events, notes, contacts, agenda, and files.'
+    : 'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.';
+}
+
+function normalizeProductPossessive(text: string): string {
+  return text.replace(
+    /\b(pengingat|reminder|tugas|task|assignment|to-?do|kerjaan|acara|event|jadwal|agenda|catatan|note|memori|memory|kontak|contact|file|berkas|dokumen|foto|gambar|lampiran)(?:ku|mu|nya)\b/gi,
+    '$1',
   );
 }

@@ -195,6 +195,72 @@ describe('AgentService', () => {
     expect(invocations).toHaveLength(0);
   });
 
+  it.each([
+    'mau curhat dong',
+    'saya baru aja putus cinta',
+    'ada saran ga biar aku senang',
+    'siapa presiden negara X sekarang?',
+  ])('refuses chatbot input without calling the model: %s', async (text) => {
+    const { agent, client, invocations } = build([
+      { text: 'Aku siap mendengarkan.' },
+    ]);
+
+    const reply = await ask(agent, text);
+
+    expect(reply).toMatchObject({
+      text: expect.stringContaining('di luar yang aku kerjakan'),
+      model: 'deterministic',
+      toolCalls: 0,
+    });
+    expect(client.requests).toHaveLength(0);
+    expect(invocations).toHaveLength(0);
+  });
+
+  it('answers a greeting with capabilities instead of an open-ended chat prompt', async () => {
+    const { agent, client } = build([
+      { text: 'Ada yang bisa aku bantu hari ini?' },
+    ]);
+
+    const reply = await ask(agent, 'hai');
+
+    expect(reply.text).toContain('pengingat, tugas, acara, catatan');
+    expect(reply.text).not.toContain('?');
+    expect(client.requests).toHaveLength(0);
+  });
+
+  it.each(['daftar tugasku apa aja?', 'task hari ini apa?'])(
+    'allows task lookup wording and requires a real tool result: %s',
+    async (text) => {
+      const { agent, client } = build([{ text: 'Tidak ada tugas.' }]);
+
+      await ask(agent, text);
+
+      expect(client.requests).toHaveLength(1);
+      expect(client.requests[0].toolChoice).toBe('required');
+    },
+  );
+
+  it('re-queries product data for a natural correction follow-up', async () => {
+    const { agent, client } = build([{ text: 'Benar, masih ada satu.' }]);
+
+    await agent.respond({
+      user,
+      preference: null,
+      text: 'bukannya masih ada 1 lagi?',
+      history: [
+        { role: 'user', content: 'kasih saya semua agenda dong' },
+        {
+          role: 'assistant',
+          content:
+            'Agenda aktif kamu:\n• Antar anak — besok jam 7 pagi\n• Meeting — jam 12 siang',
+        },
+      ],
+    });
+
+    expect(client.requests).toHaveLength(1);
+    expect(client.requests[0].toolChoice).toBe('required');
+  });
+
   describe('prompt layout', () => {
     it('puts the stable prefix first and the clock last', async () => {
       const { agent, client } = build([{ text: 'oke' }]);
@@ -221,13 +287,13 @@ describe('AgentService', () => {
       await agent.respond({
         user,
         preference: null,
-        text: 'halo',
+        text: 'apa agenda hari ini',
         now: new Date('2026-09-05T02:00:00Z'),
       });
       await agent.respond({
         user,
         preference: null,
-        text: 'halo',
+        text: 'apa agenda hari ini',
         now: new Date('2026-11-30T15:45:00Z'),
       });
 
@@ -245,7 +311,7 @@ describe('AgentService', () => {
       await agent.respond({
         user,
         preference: null,
-        text: 'yang tadi gimana',
+        text: 'pengingat yang tadi gimana',
         history: [
           { role: 'user', content: 'halo' },
           { role: 'assistant', content: 'hai' },
@@ -266,7 +332,7 @@ describe('AgentService', () => {
     it('routes a user to a stable cache key', async () => {
       const { agent, client } = build([{ text: 'oke' }]);
 
-      await ask(agent, 'halo');
+      await ask(agent, 'apa agenda saya');
 
       expect(client.requests[0].promptCacheKey).toBe('user:user-1:id-ID');
     });
@@ -564,7 +630,7 @@ describe('AgentService', () => {
         { text: 'ada yang salah.' },
       ]);
 
-      await ask(agent, 'apa pun');
+      await ask(agent, 'buat tugas apa pun');
 
       expect(client.requests[1].input.at(-1)).toMatchObject({
         output: expect.stringContaining('tidak bisa dibaca'),
@@ -599,7 +665,7 @@ describe('AgentService', () => {
         { toolCalls: [toolCall('c1', { kind: 'task', title: 'lagi' })] },
       ]);
 
-      const reply = await ask(agent, 'terus aja');
+      const reply = await ask(agent, 'lanjutkan tugas');
 
       expect(client.requests).toHaveLength(MAX_TOOL_TURNS);
       expect(reply.text).toContain('belum kelar');
@@ -611,7 +677,7 @@ describe('AgentService', () => {
     it('answers neutrally on a refusal', async () => {
       const { agent } = build([{ refusal: 'I cannot help with that.' }]);
 
-      const reply = await ask(agent, 'sesuatu yang ditolak');
+      const reply = await ask(agent, 'hapus tugas yang ditolak');
 
       expect(reply.text).toBe('Maaf, yang itu nggak bisa aku bantu.');
       expect(reply.text).not.toContain('cannot help');
@@ -631,12 +697,12 @@ describe('AgentService', () => {
       const refusedReply = await refused.respond({
         user: englishUser,
         preference: null,
-        text: 'something outside scope',
+        text: 'delete that task',
       });
       const emptyReply = await empty.respond({
         user: englishUser,
         preference: null,
-        text: 'unclear',
+        text: 'show my agenda',
       });
 
       expect(refusedReply.text).toBe("Sorry, I can't help with that.");
