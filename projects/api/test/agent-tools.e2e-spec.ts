@@ -197,7 +197,10 @@ describe('Agent tools (e2e)', () => {
         primary_channel: null,
       });
 
-      expect(result).toMatchObject({ ok: false });
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'quota_exceeded',
+      });
       expect(String(result.reason)).toContain('Tidak ada preferensi');
     });
 
@@ -488,6 +491,39 @@ describe('Agent tools (e2e)', () => {
       expect(
         (contacts.items as { stale_days?: number }[])[0].stale_days,
       ).toBeUndefined();
+    });
+
+    it('finds and updates a recent reminder when search includes schedule words', async () => {
+      const reminder = await items.create(user, {
+        kind: 'reminder',
+        title: 'Jemput adik di bandara',
+        dueAt: soon(DAY),
+      });
+
+      const result = await run('search_items', {
+        query:
+          'ubah pengingat jemput adik di bandara besok Rabu 9 September jam 8 pagi',
+        kind: 'reminder',
+        status: 'active',
+      });
+
+      expect(result.total).toBe(1);
+      expect(result.items).toEqual([
+        expect.objectContaining({
+          id: reminder.id,
+          title: 'Jemput adik di bandara',
+        }),
+      ]);
+
+      const changedTime = soon(DAY + 2 * HOUR);
+      const changed = await run('update_item', {
+        id: reminder.id,
+        due_at: changedTime,
+      });
+      const saved = await items.findOne(user.id, reminder.id);
+
+      expect(changed).toMatchObject({ ok: true });
+      expect(saved.dueAt?.toISOString()).toBe(changedTime);
     });
 
     it('caps the list at seven and says it was cut', async () => {

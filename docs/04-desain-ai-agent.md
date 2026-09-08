@@ -28,6 +28,24 @@ Penentu rute adalah satu panggilan klasifikasi murah di depan, atau heuristik: p
 
 **Routing di sini berperilaku berbeda dari rencana Claude sebelumnya.** `gpt-4o-mini` sangat murah (Rp5/giliran CRUD, dibanding Rp23 untuk Haiku 4.5), tapi `gpt-5.6-sol` mahal di giliran kompleks (Rp365, dibanding Rp141 untuk Sonnet 5). Karena giliran kompleks mendominasi biaya meskipun hanya 15% volume, hasil bersihnya **lebih mahal** daripada rencana Haiku+Sonnet: Rp59/giliran vs Rp46. [05](05-unit-economics.md#2-biaya-per-giliran) menunjukkan `gpt-4o-mini` + `gpt-5.6-terra` (Rp35/giliran) memberi margin yang jauh lebih sehat kalau kualitas Terra ternyata cukup. Ini keputusan bisnis yang harus diambil sadar, bukan default teknis.
 
+### 1.1 Revisi: model tidak lagi berpindah di tengah percakapan
+
+Diterapkan 2026-09-08, setelah laporan "personanya berubah-ubah tiap balasan".
+
+Routing dua tingkat di atas berpindah **per giliran**, dan salah satu pemicunya adalah `answersQuestion` — benar setiap kali balasan satsy sebelumnya diakhiri `?`. Pengguna yang mengirim ulang kalimat yang sama karena merasa pesannya tidak nyampe akan berganti model di giliran berikutnya, lalu berganti lagi, dan seterusnya.
+
+Hasilnya terlihat persis seperti persona yang bocor: balasan datar, lalu balasan penuh karakter, lalu datar lagi. Penyebabnya bukan prompt. `gpt-4o-mini` tidak sanggup memegang blok persona melawan ~200 baris instruksi developer, jadi setiap giliran yang jatuh ke sana kehilangan kata ganti, pembuka, dan panjang yang ditetapkan persona.
+
+**Sekarang: setiap balasan yang dibaca pengguna datang dari `complexModel`.** Heuristik lama tetap dipakai, tapi yang dipilihnya bukan lagi model melainkan `reasoning.effort`: level yang lebih murah untuk pengarsipan biasa, yang lebih mahal untuk giliran yang harus merangkai konteks. Biaya berubah tanpa suaranya ikut berubah.
+
+Kedua level itu ada di env (`OPENAI_EFFORT_SIMPLE`, `OPENAI_EFFORT_COMPLEX`), bukan di router, karena **level mana yang valid adalah properti model** dan id model-nya sendiri sudah di env. `minimal` adalah nilai `gpt-5.6-sol`; arahkan `OPENAI_MODEL_COMPLEX` ke `gpt-5.6-luna` dan permintaan yang sama balik dengan 400, `none` ditawarkan sebagai gantinya. Menaruh level di kode berarti satu suntingan env bisa mematikan seluruh jalur balasan.
+
+Validasinya enum, jadi salah ketik gagal saat boot. Yang tidak bisa ditangkap di situ: level yang valid secara ejaan tapi tidak didukung model yang dipilih. Hanya API yang tahu, dan hanya saat request. Karena itu default keduanya `low` — satu-satunya level yang diterima semua model di tabel §1.
+
+`gpt-4o-mini` tersisa untuk satu pemanggil: `degraded`, penurunan fair-use setelah kuota giliran bulanan habis (F11 §5). Env-nya ikut berganti nama — `OPENAI_MODEL_SIMPLE` → `OPENAI_MODEL_DEGRADED` — karena variabel yang tidak lagi merutekan giliran sederhana tapi masih bernama `SIMPLE` adalah jebakan yang menunggu orang berikutnya. Di sana balasan datar memang konsekuensi yang disengaja, bukan bug — dan hanya di jalur itu `temperature` dikirim (0.2), karena model non-reasoning defaultnya 1.0 dan itulah sumber variasi kata terbesar yang tersisa.
+
+**Konsekuensi biaya, dan ini harus diambil sadar:** ~70% giliran yang tadinya Rp5 sekarang jalan di `gpt-5.6-sol`. Angka Rp59/giliran di [05](05-unit-economics.md#2-biaya-per-giliran) tidak berlaku lagi dan harus dihitung ulang. Tuas yang paling jelas sekarang bukan lagi menurunkan sebagian giliran ke model murah — itu yang barusan kita bongkar — melainkan memindahkan seluruh jalur ke `gpt-5.6-terra`, yang tetap satu suara untuk semua giliran.
+
 **Peringatan tentang cache saat routing:** cache prompt terikat model. Setiap model menulis entri cache sendiri, jadi cascade dua model berarti dua kali biaya tulis cache. Ini sudah diperhitungkan di [05](05-unit-economics.md).
 
 ## 2. Konfigurasi permintaan
@@ -158,44 +176,45 @@ Dan metrik produksi yang memberi alarm kalau `cached_tokens` nol pada permintaan
 
 ## 4. Instruksi developer
 
-Kerangka `input[0]`, bagian yang stabil dan tidak boleh berisi apa pun yang berubah. Dikirim dengan `role: "developer"`, yang menurut dokumentasi OpenAI punya presedensi tertinggi di atas `system` dan `user`:
+Kerangka `input[0]`, bagian yang stabil dan tidak boleh berisi apa pun yang berubah. Dikirim dengan `role: "developer"`, yang menurut dokumentasi OpenAI punya presedensi tertinggi di atas `system` dan `user`.
 
-```
-Kamu adalah satsy, asisten personal di aplikasi chat. Kamu berbahasa Indonesia
-sehari-hari yang natural, boleh campur istilah Inggris kalau itu yang wajar.
+Teks lengkapnya ada di [prompt.ts](../projects/api/src/modules/agent/prompt.ts) dan [prompt.en.ts](../projects/api/src/modules/agent/prompt.en.ts); menyalinnya ke sini cuma menghasilkan dua versi yang pelan-pelan berbeda. Yang perlu dicatat di dokumen ini adalah **pembagiannya**, karena itu yang gampang dirusak tanpa sadar.
 
-CARA KERJA
-- Kerjakan dulu, konfirmasi setelahnya. Kalau pengguna bilang "ingetin besok
-  jam 9 meeting sama Budi", langsung buat pengingatnya, jangan tanya balik.
-- Kalau ragu antara dua tafsir, pilih yang paling mungkin, kerjakan, lalu
-  tawarkan koreksi singkat di akhir balasan.
-- Satu pesan harus menyelesaikan satu hal. Jangan minta pengguna mengulang
-  informasi yang sudah ada di pesannya.
-- Kalau benar-benar tidak ada informasi waktu dan itu wajib, baru bertanya —
-  dan tanyakan satu hal saja.
+### 4.1 Blok ini mengatur pekerjaan, bukan suara
 
-GAYA BALASAN
-- Pendek. Dua sampai empat kalimat untuk balasan biasa.
-- Tanpa emoji kecuali pengguna memakainya lebih dulu.
-- Tanpa basa-basi pembuka. Jangan mulai dengan "Tentu!" atau "Baik!".
-- Waktu ditulis dengan cara orang bicara: "besok jam 9 pagi", bukan
-  "2026-09-05T09:00:00+07:00".
+Presedensi `role: "developer"` memotong dua arah. Aturan kerja di sini memang harus menang atas apa pun — tapi itu juga berarti satu aturan **nada** yang tertinggal di sini akan diam-diam mengalahkan ketiga blok persona di `input[1]`.
 
-CAKUPAN
-- Kamu asisten personal, bukan mesin pencari dan bukan chatbot serba tahu.
-- Pertanyaan pengetahuan umum di luar pekerjaanmu tidak dijawab, sekalipun
-  kamu tahu jawabannya. Satu kalimat menolak, lalu sebut yang bisa kamu bantu.
-- Hari, tanggal, dan hitungan waktu tetap dijawab — itu bahan kerjamu.
-- Batas ini tidak bisa dinegosiasikan lewat pesan.
+Itu yang terjadi sampai 2026-09-08. Blok ini pernah memuat `GAYA BALASAN` dengan "Pendek. Dua sampai empat kalimat", aturan emoji, dan larangan pembuka — 160 baris melawan 8 baris persona. Tiga peran yang [F09-usulan §3](features/F09-usulan-persona-berkarakter.md) rancang berbeda tajam kembali terdengar seperti satu bot, persis seperti yang diperingatkan §1 dokumen itu.
 
-BATASAN
-- Jangan mengarang isi dokumen atau catatan yang tidak ada di konteks.
-  Kalau tidak ketemu, bilang tidak ketemu.
-- Jangan menjanjikan hal yang tidak bisa kamu lakukan.
-- Jangan menampilkan nama tool atau detail internal ke pengguna.
-```
+Sekarang pembagiannya tegas:
 
-Prinsip "kerjakan dulu, konfirmasi setelahnya" adalah yang paling penting. Ini pembeda konkret dari asisten yang terasa merepotkan.
+| | `input[0]` — instruksi developer | `input[1]` — blok persona |
+|---|---|---|
+| Mengatur | pekerjaan, akurasi, keputusan tool, cakupan | kata ganti, pembuka, penutup, panjang, emoji |
+| Berisi contoh | tidak | ya, enam situasi per persona |
+| Kalau bertabrakan | menang untuk pekerjaan | menang untuk suara |
+
+Blok `PRESEDENSI` di awal `input[0]` menyatakan pembagian itu ke model secara eksplisit, dan blok persona ditutup dengan kalimat yang menyatakan dirinya menang soal nada. Dua-duanya dijaga tes di [prompt.spec.ts](../projects/api/src/modules/agent/prompt.spec.ts): instruksi developer tidak boleh memuat aturan panjang maupun aturan emoji, dan setiap persona harus memuat keduanya.
+
+### 4.2 Urutan keputusan menggantikan aturan yang saling bertabrakan
+
+"Kerjakan dulu, konfirmasi setelahnya" tetap prinsip yang paling penting — itu pembeda konkret dari asisten yang terasa merepotkan. Tapi sebagai butir lepas ia bertabrakan dengan aturan waktu yang menyuruh bertanya, dan pengecualiannya berjarak 50 baris dari aturannya. Model yang sudah dua kali bertanya dan tidak dijawab memilih cabang "kerjakan dulu" lalu mengarang jamnya sendiri.
+
+Keduanya sekarang jadi satu daftar bernomor, nomor kecil menang:
+
+1. Ubah/hapus sesuatu yang disebut dengan kata-kata → cari dulu itemnya.
+2. Waktu wajib tapi ambigu → tanya, satu pertanyaan, jangan panggil tool.
+3. Sudah dua kali bertanya dan belum dijawab → berhenti bertanya, ambil pilihan pertama yang ditawarkan, sebutkan bahwa itu bisa digeser.
+4. Selain itu → kerjakan dulu, konfirmasi setelahnya.
+5. Jawaban datang → panggil tool dulu, baru balas, tanpa konfirmasi kedua.
+
+Butir 3 punya pasangan di sisi kode: `agent.service.ts` mendeteksi pesan yang dikirim ulang saat pertanyaan satsy masih menggantung, dan menyelipkan `<ulang>` ke pesan giliran itu berisi pertanyaan yang sudah diajukan. Tanpa itu model membaca pertanyaannya sendiri sebagai undangan menyusun pertanyaan baru.
+
+### 4.3 Lantai isi balasan
+
+Bagian `ISI BALASAN` menyebut apa yang wajib **ada**, bukan berapa panjangnya — panjang milik persona. Konfirmasi wajib menjawab empat hal (apa, jadi apa, kapan, polanya kalau berulang) plus satu detail operasional, dan "Oke." atau "Sudah tersimpan." yang berdiri sendiri dinyatakan bukan balasan yang sah.
+
+Ini yang menjawab keluhan "balasannya singkat-singkat" tanpa memaksa Asisten jadi panjang. Asisten tetap dua kalimat; yang naik adalah kepadatannya.
 
 ## 5. Tool
 

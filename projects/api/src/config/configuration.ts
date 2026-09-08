@@ -34,10 +34,18 @@ export interface ChannelsConfig {
   whatsappPoolNumber?: string;
 }
 
+export type ReasoningEffort =
+  'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
 export interface AgentConfig {
   apiKey?: string;
-  simpleModel: string;
+  /** Only the fair-use downgrade (F11 §5). Never the normal reply path. */
+  degradedModel: string;
   complexModel: string;
+  /** Plain filing. Must be a level `complexModel` actually accepts. */
+  simpleTurnEffort: ReasoningEffort;
+  /** Anything that has to reconstruct context before it can act. */
+  complexTurnEffort: ReasoningEffort;
   maxOutputTokens: number;
   embeddingModel: string;
   transcribeModel: string;
@@ -120,8 +128,10 @@ export const configuration = (): Configuration => {
     },
     agent: {
       apiKey: env.OPENAI_API_KEY,
-      simpleModel: env.OPENAI_MODEL_SIMPLE,
+      degradedModel: env.OPENAI_MODEL_DEGRADED,
       complexModel: env.OPENAI_MODEL_COMPLEX,
+      simpleTurnEffort: env.OPENAI_EFFORT_SIMPLE,
+      complexTurnEffort: env.OPENAI_EFFORT_COMPLEX,
       maxOutputTokens: env.OPENAI_MAX_OUTPUT_TOKENS,
       embeddingModel: env.OPENAI_EMBEDDING_MODEL,
       transcribeModel: env.OPENAI_TRANSCRIBE_MODEL,

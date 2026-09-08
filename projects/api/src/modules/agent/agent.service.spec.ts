@@ -13,8 +13,10 @@ import type { AgentTool } from './tools/agent-tool.js';
 
 const config: AgentConfig = {
   apiKey: 'test',
-  simpleModel: 'gpt-4o-mini',
+  degradedModel: 'gpt-4o-mini',
   complexModel: 'gpt-5.6-sol',
+  simpleTurnEffort: 'minimal',
+  complexTurnEffort: 'low',
   maxOutputTokens: 4096,
   embeddingModel: 'text-embedding-3-large',
   transcribeModel: 'gpt-4o-mini-transcribe',
@@ -227,13 +229,14 @@ describe('AgentService', () => {
   });
 
   describe('model routing', () => {
-    it('sends a short statement to the cheap model, with no reasoning', async () => {
+    it('answers a short statement with the same model as a question, thinking less', async () => {
       const { agent, client } = build([{ text: 'oke' }]);
 
       await ask(agent, 'ingetin besok jam 9 meeting');
 
-      expect(client.requests[0].model).toBe('gpt-4o-mini');
-      expect(client.requests[0].reasoningEffort).toBeUndefined();
+      expect(client.requests[0].model).toBe('gpt-5.6-sol');
+      expect(client.requests[0].reasoningEffort).toBe('minimal');
+      expect(client.requests[0].temperature).toBeUndefined();
     });
 
     it('sends a question to the reasoning model', async () => {
@@ -243,6 +246,119 @@ describe('AgentService', () => {
 
       expect(client.requests[0].model).toBe('gpt-5.6-sol');
       expect(client.requests[0].reasoningEffort).toBe('low');
+    });
+
+    /**
+     * The screenshot that started this: the same sentence sent five times came
+     * back five different ways, because satsy's own trailing "?" flipped the
+     * route on alternating turns. One model now answers all of them.
+     */
+    it('does not change voice when the user resends the same message', async () => {
+      const { agent, client } = build([
+        { text: 'Jam 8 atau jam 9 malam?' },
+        { text: 'Jam 8 atau jam 9 malam?' },
+      ]);
+      const text = 'ingatkan nanti malem mau nongkrong';
+
+      await ask(agent, text);
+      await agent.respond({
+        user,
+        preference: null,
+        text,
+        history: [
+          { role: 'user', content: text },
+          { role: 'assistant', content: 'Jam 8 atau jam 9 malam?' },
+        ],
+      });
+
+      expect(client.requests.map((request) => request.model)).toEqual([
+        'gpt-5.6-sol',
+        'gpt-5.6-sol',
+      ]);
+    });
+
+    /**
+     * F11 §5: past the monthly turn budget the reply is knowingly downgraded.
+     * It is the only path left that reaches the cheap model, and the only one
+     * that pins a temperature — that model defaults to 1.0.
+     */
+    it('drops to the cheap model only for the fair-use downgrade', async () => {
+      const { agent, client } = build([{ text: 'oke' }]);
+
+      await agent.respond({
+        user,
+        preference: null,
+        text: 'ingetin besok jam 9 meeting',
+        cheapModel: true,
+      });
+
+      expect(client.requests[0].model).toBe('gpt-4o-mini');
+      expect(client.requests[0].temperature).toBe(0.2);
+    });
+  });
+
+  /**
+   * People resend a message when it does not look like it landed. Left alone,
+   * the model reads its own unanswered question as room to write a new one,
+   * and the user watches satsy ask the same thing three different ways.
+   */
+  describe('an unanswered question', () => {
+    const text = 'ingatkan nanti malem mau nongkrong';
+    const asked = 'Kamu mau diingatkan jam 8 atau jam 9 malam?';
+
+    it('tells the model it already asked, when the user repeats themselves', async () => {
+      const { agent, client } = build([{ text: asked }]);
+
+      await agent.respond({
+        user,
+        preference: null,
+        text,
+        history: [
+          { role: 'user', content: 'Ingatkan nanti malem, mau nongkrong!' },
+          { role: 'assistant', content: asked },
+        ],
+      });
+
+      const turn = contentOf(client.requests[0].input.at(-1)!);
+
+      expect(turn).toContain('<ulang>');
+      expect(turn).toContain(asked);
+    });
+
+    it('says nothing when the user actually answered', async () => {
+      const { agent, client } = build([{ text: 'oke' }]);
+
+      await agent.respond({
+        user,
+        preference: null,
+        text: 'jam 8 aja',
+        history: [
+          { role: 'user', content: text },
+          { role: 'assistant', content: asked },
+        ],
+      });
+
+      expect(contentOf(client.requests[0].input.at(-1)!)).not.toContain(
+        '<ulang>',
+      );
+    });
+
+    it('says nothing when the previous reply was not a question', async () => {
+      const { agent, client } = build([{ text: 'oke' }]);
+
+      await agent.respond({
+        user,
+        preference: null,
+        text,
+        history: [
+          { role: 'user', content: text },
+          { role: 'assistant', content: 'Sudah aku simpan.' },
+        ],
+      });
+
+      expect(contentOf(client.requests[0].input.at(-1)!)).not.toContain(
+        '<ulang>',
+      );
     });
   });
 
@@ -313,6 +429,25 @@ describe('AgentService', () => {
         type: 'function_call_output',
         output: expect.stringContaining('Paket gratis penuh'),
       });
+    });
+
+    it('returns a quota refusal directly instead of trusting a false model confirmation', async () => {
+      const reason =
+        'Jatah 3 pengingat hari ini sudah kepakai. Besok pagi penuh lagi, atau upgrade biar nggak dibatasi.';
+      const { agent, client } = build(
+        [
+          { toolCalls: [toolCall('c1', { kind: 'reminder', title: 'x' })] },
+          { text: 'Sudah aku simpan.' },
+        ],
+        async () =>
+          JSON.stringify({ ok: false, code: 'quota_exceeded', reason }),
+      );
+
+      const reply = await ask(agent, 'ingetin sesuatu');
+
+      expect(reply.text).toBe(reason);
+      expect(reply.toolCalls).toBe(1);
+      expect(client.requests).toHaveLength(1);
     });
 
     it('reports unreadable arguments instead of crashing', async () => {

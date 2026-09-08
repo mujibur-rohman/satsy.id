@@ -97,13 +97,13 @@ export class AgentService {
     }
 
     const asked = request.history?.at(-1);
-    const route = request.cheapModel
-      ? { model: this.config.simpleModel }
-      : routeFor(request.text, this.config, {
-          answersQuestion:
-            asked?.role === 'assistant' &&
-            asked.content.trimEnd().endsWith('?'),
-        });
+    const pending = pendingQuestion(request.history);
+    const route = routeFor(request.text, this.config, {
+      answersQuestion:
+        asked?.role === 'assistant' && asked.content.trimEnd().endsWith('?'),
+      degraded: request.cheapModel === true,
+    });
+    const repeated = pending && isRepeat(request.text, request.history);
 
     const input: ResponseInput[] = [
       developerInstructions(locale),
@@ -115,6 +115,7 @@ export class AgentService {
         locale,
         text: request.text,
         memories: await this.recall(request),
+        ...(repeated && pending ? { unansweredQuestion: pending } : {}),
       }),
     ];
 
@@ -140,6 +141,7 @@ export class AgentService {
         maxOutputTokens: this.config.maxOutputTokens,
         promptCacheKey: `user:${request.user.id}:${locale}`,
         reasoningEffort: route.reasoningEffort,
+        temperature: route.temperature,
       });
 
       accumulate(total, response.usage);
@@ -184,6 +186,26 @@ export class AgentService {
       );
 
       toolCalls += response.toolCalls.length;
+
+      // Quota is a product fact, not prose for the model to reinterpret. For
+      // a request whose tool calls all hit the quota, answer from the service
+      // error directly. This prevents a model from saying "sudah disimpan"
+      // when no row was created (AGT-10), and saves an unnecessary model call.
+      const quotaFailures = outputs
+        .map((output) => quotaFailureReason(output.output))
+        .filter((reason): reason is string => reason !== undefined);
+      if (
+        quotaFailures.length > 0 &&
+        quotaFailures.length === response.toolCalls.length
+      ) {
+        return {
+          text: [...new Set(quotaFailures)].join('\n'),
+          model: route.model,
+          usage: total,
+          toolCalls,
+        };
+      }
+
       input.push(...response.toolCalls, ...outputs);
     }
 
@@ -270,6 +292,50 @@ export class AgentService {
   }
 }
 
+/**
+ * satsy's own last question, when it is still open.
+ *
+ * A reply ending in "?" is the only signal available here — the loop keeps no
+ * state between turns, and adding a `pending_question` column for this would
+ * be a migration to store something the transcript already says.
+ */
+function pendingQuestion(
+  history: { role: 'user' | 'assistant'; content: string }[] | undefined,
+): string | undefined {
+  const asked = history?.at(-1);
+
+  return asked?.role === 'assistant' && asked.content.trimEnd().endsWith('?')
+    ? asked.content.trim()
+    : undefined;
+}
+
+/**
+ * Whether the user answered the question by sending the same message again.
+ *
+ * People do this constantly — the message did not seem to land, so they resend
+ * it. Left alone the model reads its own unanswered question as an opening to
+ * write a new one, and the user watches satsy ask the same thing three
+ * different ways. Saying so explicitly in the turn is what stops it; the
+ * developer instructions carry the rule for what to do about it.
+ */
+function isRepeat(
+  text: string,
+  history: { role: 'user' | 'assistant'; content: string }[] | undefined,
+): boolean {
+  const previous = history?.at(-2);
+
+  if (previous?.role !== 'user') return false;
+
+  const normalize = (value: string): string =>
+    value
+      .toLowerCase()
+      .replace(/[^\p{Letter}\p{Number}]+/gu, ' ')
+      .trim();
+  const said = normalize(text);
+
+  return said.length > 0 && said === normalize(previous.content);
+}
+
 function fallbackFor(locale: string) {
   return FALLBACK_REPLIES[supportedLocale(locale)];
 }
@@ -288,4 +354,23 @@ function emptyUsage(): ResponseUsage {
     cachedTokens: 0,
     reasoningTokens: 0,
   };
+}
+
+function quotaFailureReason(output: string): string | undefined {
+  try {
+    const result = JSON.parse(output) as {
+      ok?: unknown;
+      code?: unknown;
+      reason?: unknown;
+    };
+
+    return result.ok === false &&
+      result.code === 'quota_exceeded' &&
+      typeof result.reason === 'string' &&
+      result.reason.trim().length > 0
+      ? result.reason.trim()
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }

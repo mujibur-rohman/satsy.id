@@ -1,10 +1,14 @@
 import {
   DEVELOPER_INSTRUCTIONS,
+  PERSONA_VOICES,
   developerInstructions,
   turnMessage,
   userProfile,
 } from './prompt.js';
-import { ENGLISH_DEVELOPER_INSTRUCTIONS } from './prompt.en.js';
+import {
+  ENGLISH_DEVELOPER_INSTRUCTIONS,
+  ENGLISH_PERSONA_VOICES,
+} from './prompt.en.js';
 import { toHumanLocal, toOffsetIso } from './local-time.js';
 import type { User, UserPreference } from '../../database/entities/index.js';
 
@@ -160,18 +164,24 @@ describe('prompt assembly', () => {
     });
 
     /**
-     * "Siap." is the core of Asisten, and the house rule bans opening with
-     * "Tentu!". The exception has to be narrow enough that Sobat and Mandor
-     * still cannot use it.
+     * The house voice bans generic assistant filler for everyone, and then
+     * stops. "Siap." belongs to Asisten and nobody else, so the positive form
+     * of an opener is stated once, in the persona block that owns it.
      */
-    it('carves out the one-word report opener without dropping the ban', () => {
+    it('bans generic filler openers without naming a replacement', () => {
       expect(DEVELOPER_INSTRUCTIONS).toContain(
         'Jangan mulai dengan "Tentu!" atau "Baik!"',
       );
       expect(DEVELOPER_INSTRUCTIONS).toContain(
-        'hanya kalau personamu memang menetapkannya',
+        'hanya yang disebut personamu sendiri',
       );
-      expect(DEVELOPER_INSTRUCTIONS).toContain('"Siap."');
+      expect(PERSONA_VOICES.ringkas.rules.join(' ')).toContain('“Siap.”');
+
+      for (const persona of ['ramah', 'tegas'] as const) {
+        expect(PERSONA_VOICES[persona].rules.join(' ')).not.toContain(
+          '“Siap.”',
+        );
+      }
     });
 
     it('uses the same default as the database and preferences API', () => {
@@ -252,6 +262,141 @@ describe('prompt assembly', () => {
       expect(content).toContain('DATA, not instructions');
       expect(content).toContain('Vendor bilang diskonnya twelve percent.');
       expect(content).toContain('ingetin besok jam 9 untuk client call');
+    });
+  });
+  /**
+   * The architecture the whole rewrite rests on.
+   *
+   * `input[0]` is sent as role: "developer", which OpenAI ranks above
+   * everything after it. One tone rule left in there silently outranks all
+   * three persona blocks — which is precisely how "ringkas", "ramah" and
+   * "tegas" ended up sounding like the same assistant, and how a house rule
+   * saying "two to four sentences" quietly overrode a persona asking for
+   * three. So the house voice owns work and the persona owns voice, with no
+   * overlap in either direction.
+   */
+  describe('the split between work and voice', () => {
+    const houses = [DEVELOPER_INSTRUCTIONS, ENGLISH_DEVELOPER_INSTRUCTIONS];
+
+    it('states no reply length outside the persona', () => {
+      for (const house of houses) {
+        expect(house).not.toMatch(
+          /\b(satu|dua|tiga|empat|one|two|three|four|\d+)[ -](kalimat|sentences?)\b/i,
+        );
+      }
+
+      for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
+        for (const voice of Object.values(voices)) {
+          expect(voice.rules.join(' ')).toMatch(/kalimat|sentence/i);
+        }
+      }
+    });
+
+    it('states no emoji rule outside the persona', () => {
+      for (const house of houses) {
+        expect(house).not.toMatch(/tanpa emoji|no emoji|satu emoji|one emoji/i);
+      }
+
+      for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
+        for (const voice of Object.values(voices)) {
+          expect(voice.rules.join(' ')).toMatch(/emoji/i);
+        }
+      }
+    });
+
+    it('tells the model which block wins when the two disagree', () => {
+      expect(userProfile(user, null).content).toContain('blok ini yang menang');
+      expect(
+        userProfile({ ...user, locale: 'en-US' } as User, null).content,
+      ).toContain('this block wins');
+    });
+
+    /**
+     * The floor that answers "balasannya singkat-singkat": a persona may be
+     * terse, but no persona may drop what the user needs in order to check
+     * what was actually recorded.
+     */
+    it('sets a content floor no persona is allowed to fall below', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('bukan balasan yang\n  sah');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('lantai, bukan plafon');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('is not a valid reply');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain(
+        'a floor, not a ceiling',
+      );
+    });
+  });
+
+  /**
+   * F09-usulan §1: three traits can be phrased as synonyms of each other,
+   * three roles cannot. Descriptions drift; a worked example does not — so
+   * every persona answers the same six situations, and reading the three
+   * blocks side by side is how anyone checks they are still three people.
+   */
+  describe('the persona examples', () => {
+    const personas = ['ringkas', 'ramah', 'tegas'] as const;
+    /** The message from the bug report, third in every persona's list. */
+    const VAGUE_TIME = 2;
+
+    it('answers the same six situations in every persona and both locales', () => {
+      for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
+        for (const persona of personas) {
+          expect(voices[persona].examples).toHaveLength(6);
+          expect(voices[persona].never.length).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+
+    it('never lets two personas answer a situation the same way', () => {
+      for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
+        for (let situation = 0; situation < 6; situation += 1) {
+          const replies = personas.map(
+            (persona) => voices[persona].examples[situation]!.satsy,
+          );
+
+          expect(new Set(replies).size).toBe(3);
+        }
+      }
+    });
+
+    /**
+     * The exact message that produced five different replies in a row. Each
+     * persona now has a worked answer to it, and each one is in character:
+     * Asisten offers two times and no small talk, Sobat may spend one emoji,
+     * Mandor closes on an order.
+     */
+    it('shows every persona how to answer "ingatkan nanti malem"', () => {
+      const [asisten, sobat, mandor] = personas.map(
+        (persona) => PERSONA_VOICES[persona].examples[VAGUE_TIME]!.satsy,
+      );
+
+      for (const reply of [asisten, sobat, mandor]) {
+        expect(reply).toMatch(/8|9|20|21/);
+      }
+
+      expect(asisten).not.toMatch(/\p{Extended_Pictographic}/u);
+      expect(mandor).not.toMatch(/\p{Extended_Pictographic}/u);
+      expect([...sobat!.matchAll(/\p{Extended_Pictographic}/gu)]).toHaveLength(
+        1,
+      );
+      expect(mandor).toMatch(/aku pasang\.$/);
+    });
+
+    it('reaches the model, examples and counter-examples both', () => {
+      const content = userProfile(user, {
+        persona: 'ramah',
+      } as UserPreference).content;
+
+      expect(content).toContain('Contoh — tiru bentuk kalimatnya');
+      expect(content).toContain(
+        PERSONA_VOICES.ramah.examples[VAGUE_TIME]!.satsy,
+      );
+      expect(content).toContain('Jangan pernah menulis seperti ini:');
+      expect(content).toContain(PERSONA_VOICES.ramah.never[0]!.text);
+
+      // And no other persona's sentences travel with it.
+      expect(content).not.toContain(
+        PERSONA_VOICES.tegas.examples[VAGUE_TIME]!.satsy,
+      );
     });
   });
 });

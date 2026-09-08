@@ -228,6 +228,13 @@ Mandor    Kayak pengawas. Menghitung, nagih, selalu kasih langkah berikutnya.
 
 ## 5. Draf blok prompt
 
+> **Catatan 2026-09-08.** Draf di bawah adalah bentuk yang pertama kali dikirim, dan ternyata belum cukup. Delapan baris deskriptif di `input[1]` kalah melawan aturan nada yang saat itu masih ikut duduk di instruksi developer — ketiga peran terdengar seragam lagi, persis seperti yang diperingatkan §1 dokumen ini.
+>
+> Yang berjalan sekarang memakai draf ini sebagai *aturan suara*, lalu menambahkan dua hal yang lebih kuat daripada deskripsi: **enam contoh berpasangan** per persona (situasinya sama untuk ketiganya, jadi bedanya kelihatan cuma di suaranya) dan **tiga contoh negatif** — kalimat yang tidak boleh keluar dari persona itu, lengkap dengan alasannya. Bahan contohnya diambil dari §4 dokumen ini, yang sebelumnya tidak pernah masuk ke prompt sama sekali.
+>
+> Semua aturan nada juga sudah keluar dari instruksi developer. Rinciannya di [04 §4.1](../04-desain-ai-agent.md); bentuknya di `PERSONA_VOICES` pada [prompt.ts](../../projects/api/src/modules/agent/prompt.ts).
+
+
 Pengganti `PERSONA_INSTRUCTIONS` di [prompt.ts](../../projects/api/src/modules/agent/prompt.ts). Blok ini masuk ke `input[1]` (bagian per-sesi, sebelum cache breakpoint) — jangan dipindah ke `input[0]`, itu membatalkan cache global.
 
 **ringkas → Asisten**

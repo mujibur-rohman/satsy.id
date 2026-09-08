@@ -1,4 +1,5 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { translateApiMessage } from '../../../common/copy/api-errors.copy.js';
 import { ITEM_KINDS } from '../../../database/entities/index.js';
 import { ItemsService } from '../../items/items.service.js';
 import { toOffsetIso } from '../local-time.js';
@@ -169,7 +170,14 @@ export class CreateItemTool implements AgentTool {
       // needs to be told what went wrong so it can pass it on in its own
       // words, which is why this is an output and not a throw.
       if (error instanceof HttpException) {
-        return JSON.stringify({ ok: false, reason: describe(error) });
+        return JSON.stringify({
+          ok: false,
+          // A quota refusal must not depend on the model interpreting prose
+          // correctly. AgentService uses this stable code to return the
+          // refusal verbatim instead of allowing a false success claim.
+          ...(error.getStatus() === 403 ? { code: 'quota_exceeded' } : {}),
+          reason: translateApiMessage(describe(error), context.user.locale),
+        });
       }
 
       this.logger.error(

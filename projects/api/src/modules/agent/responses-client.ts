@@ -6,6 +6,10 @@
  * client in tests: the loop is where turn limits, refusals and tool failures
  * are handled, and none of that should need a live model to prove.
  */
+import type { ReasoningEffort } from '../../config/configuration.js';
+
+export type { ReasoningEffort };
+
 export interface ToolDefinition {
   type: 'function';
   name: string;
@@ -57,8 +61,20 @@ export interface ResponseRequest {
   maxOutputTokens: number;
   /** Routes a user's requests to the same cache node. */
   promptCacheKey: string;
-  /** Omitted for models that do not reason, such as `gpt-4o-mini`. */
-  reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high';
+  /**
+   * Omitted for models that do not reason, such as `gpt-4o-mini`.
+   *
+   * Not every reasoning model accepts every level — `minimal` is a
+   * `gpt-5.6-sol` value that `gpt-5.6-luna` rejects with a 400 — so the level
+   * is configured alongside the model id rather than chosen here.
+   */
+  reasoningEffort?: ReasoningEffort;
+  /**
+   * Only ever set for models that do *not* reason: reasoning models reject the
+   * parameter outright. Where it is accepted, leaving it unset means 1.0, and
+   * the same message comes back worded differently every time.
+   */
+  temperature?: number;
 }
 
 export interface ResponseUsage {

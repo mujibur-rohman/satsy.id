@@ -52,6 +52,9 @@ export class OpenAiResponsesClient extends ResponsesClient {
       ...(request.reasoningEffort && {
         reasoning: { effort: request.reasoningEffort },
       }),
+      ...(request.temperature !== undefined && {
+        temperature: request.temperature,
+      }),
     } as never);
 
     return this.toResult(response as never);

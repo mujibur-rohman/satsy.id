@@ -72,8 +72,34 @@ export const envSchema = z
     // Model ids live in config, not in code: 04-desain-ai-agent.md §1 leaves
     // the routing choice open pending a quality test of Terra, and that is a
     // business decision that should not need a deploy.
-    OPENAI_MODEL_SIMPLE: z.string().default('gpt-4o-mini'),
+    //
+    // COMPLEX answers every reply a user reads. There is no second tier on
+    // that path any more — switching models mid-conversation is what made
+    // satsy sound like a different assistant every other message (§1.1).
+    //
+    // DEGRADED is the fair-use downgrade past the monthly turn budget
+    // (F11 §5), and nothing else. It was called _SIMPLE while it still routed
+    // ~70% of turns; the name outlived the behaviour by one commit.
+    OPENAI_MODEL_DEGRADED: z.string().default('gpt-4o-mini'),
     OPENAI_MODEL_COMPLEX: z.string().default('gpt-5.6-sol'),
+    // Reasoning effort belongs next to the model id, not in the router.
+    //
+    // Which levels a model accepts is a property of that model: `gpt-5.6-sol`
+    // takes `minimal`, `gpt-5.6-luna` rejects it and offers `none` instead.
+    // Hard-coding a level while the model id stays configurable means every
+    // turn 400s the moment someone changes one env var — which is exactly
+    // what happened.
+    //
+    // The enum below is the union of every level these models are known to
+    // accept, so a typo fails at boot. A level the *chosen model* does not
+    // support still cannot be caught here; only the API knows that, and only
+    // at request time. Both default to `low`, which every model accepts.
+    OPENAI_EFFORT_SIMPLE: z
+      .enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
+      .default('low'),
+    OPENAI_EFFORT_COMPLEX: z
+      .enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
+      .default('low'),
     OPENAI_MAX_OUTPUT_TOKENS: z.coerce
       .number()
       .int()

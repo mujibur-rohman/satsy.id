@@ -15,6 +15,44 @@ import type { AgentTool, ToolContext } from './agent-tool.js';
  * walking.
  */
 const MAX_RESULTS = 7;
+const RELAXED_RESULTS_PER_TERM = 21;
+
+/**
+ * Words that describe the chat operation or schedule rather than the item's
+ * title. Models occasionally send the whole sentence back to search_items;
+ * removing these lets "jemput adik di bandara besok jam 8" still find the
+ * stored title "Jemput adik di bandara".
+ */
+const ITEM_SEARCH_FILLER = new Set([
+  'aku',
+  'anda',
+  'besok',
+  'buat',
+  'cari',
+  'di',
+  'ingatkan',
+  'ini',
+  'itu',
+  'jam',
+  'jadi',
+  'kamu',
+  'kemarin',
+  'lusa',
+  'malam',
+  'nanti',
+  'pagi',
+  'pengingat',
+  'reminder',
+  'saya',
+  'siang',
+  'sore',
+  'tadi',
+  'the',
+  'tolong',
+  'ubah',
+  'update',
+  'yang',
+]);
 
 /** The shape every item tool hands back, small enough not to bloat the prompt. */
 function describeItem(item: Item, timezone: string): Record<string, unknown> {
@@ -115,7 +153,8 @@ export class SearchItemsTool implements AgentTool {
     name: 'search_items',
     description:
       'Search the user’s items. Use this before completing, snoozing, changing, ' +
-      'or deleting an item identified in words so the exact item is known.',
+      'or deleting an item identified in words so the exact item is known. ' +
+      'Prefer only title words; extra action and schedule words are tolerated.',
     strict: true,
     parameters: {
       type: 'object',
@@ -141,13 +180,25 @@ export class SearchItemsTool implements AgentTool {
     context: ToolContext,
   ): Promise<string> {
     try {
-      const [items, total] = await this.items.list(context.user.id, {
-        q: typeof args.query === 'string' ? args.query : undefined,
+      const query = typeof args.query === 'string' ? args.query.trim() : '';
+      const filters = {
         kind: typeof args.kind === 'string' ? [args.kind as never] : undefined,
         status:
           typeof args.status === 'string' ? [args.status as never] : undefined,
         limit: MAX_RESULTS,
+      };
+      let [items, total] = await this.items.list(context.user.id, {
+        ...filters,
+        q: query || undefined,
       });
+
+      if (query && total === 0) {
+        [items, total] = await this.relaxedSearch(
+          context.user.id,
+          query,
+          filters,
+        );
+      }
 
       return JSON.stringify({
         ok: true,
@@ -159,6 +210,78 @@ export class SearchItemsTool implements AgentTool {
       return failure(error, this.logger, 'search_items');
     }
   }
+
+  /**
+   * Retry a missed literal substring search using meaningful words, then keep
+   * only the strongest matches. Returning tied matches is intentional: the
+   * agent must ask the user to choose rather than silently changing both.
+   */
+  private async relaxedSearch(
+    userId: string,
+    query: string,
+    filters: {
+      kind: never[] | undefined;
+      status: never[] | undefined;
+      limit: number;
+    },
+  ): Promise<[Item[], number]> {
+    const terms = itemSearchTerms(query);
+    if (terms.length === 0) return [[], 0];
+
+    const candidates = new Map<string, Item>();
+    for (const term of terms) {
+      const [matches] = await this.items.list(userId, {
+        ...filters,
+        q: term,
+        limit: RELAXED_RESULTS_PER_TERM,
+      });
+      for (const item of matches) candidates.set(item.id, item);
+    }
+
+    const scored = [...candidates.values()].map((item) => ({
+      item,
+      score: terms.filter((term) =>
+        searchableItemText(item).includes(term),
+      ).length,
+    }));
+    const strongest = Math.max(0, ...scored.map(({ score }) => score));
+    const matches = scored
+      .filter(({ score }) => score === strongest && score > 0)
+      .sort(
+        (left, right) =>
+          right.score - left.score ||
+          right.item.createdAt.getTime() - left.item.createdAt.getTime(),
+      )
+      .map(({ item }) => item);
+
+    return [matches.slice(0, MAX_RESULTS), matches.length];
+  }
+}
+
+function itemSearchTerms(query: string): string[] {
+  const words = normaliseSearchText(query).match(/[\p{L}\p{N}]+/gu) ?? [];
+
+  return [
+    ...new Set(
+      words.filter(
+        (word) =>
+          word.length > 1 &&
+          !/^\d+$/.test(word) &&
+          !ITEM_SEARCH_FILLER.has(word),
+      ),
+    ),
+  ].slice(0, 8);
+}
+
+function searchableItemText(item: Item): string {
+  return normaliseSearchText(`${item.title} ${item.body ?? ''}`);
+}
+
+function normaliseSearchText(value: string): string {
+  return value
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase('id-ID');
 }
 
 /** Split from update_item because it is by far the most used (04 §5). */
