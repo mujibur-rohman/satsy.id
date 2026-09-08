@@ -23,15 +23,16 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
   return (
     <OnboardingShell
       step="plan"
-      title={t("Mulai ringan, atau sekalian penuh?", "Start simple, or go all in?")}
+      title={t("Mau mulai dari mana?", "Where do you want to start?")}
       description={t(
-        "Pilih ruang yang pas buat harimu. Paketnya bisa diganti kapan aja.",
+        "Pilih yang pas buat sehari-harimu. Kamu bisa diganti paket kapan aja.",
         "Choose the space that fits your day. You can change plans at any time."
       )}
       actions={null}
+      planLayout
     >
-      <div className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-col gap-8">
+        <div className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <PlanCard
             name={plans.free.name}
             price={plans.free.price}
@@ -58,6 +59,7 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
             price={plans.pro.price}
             priceNote={plans.pro.priceNote}
             features={plans.pro.features}
+            popularLabel={t("Paling populer", "Most popular")}
             action={
               trialAvailable ? (
                 <Button
@@ -119,7 +121,7 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
           />
         </div>
 
-        <p className="text-caption text-muted-foreground">
+        <p className="border-t border-border pt-6 text-center text-caption text-muted-foreground">
           {t(
             "Coba Pro tanpa pembayaran di awal. Tidak otomatis berlangganan, dan paketnya bisa diganti kapan aja.",
             "Try Pro with no upfront payment. It won't turn into a paid subscription automatically, and you can change plans at any time."
@@ -137,6 +139,7 @@ function PlanCard({
   features,
   action,
   highlighted = false,
+  popularLabel,
 }: {
   name: string
   price: string
@@ -144,17 +147,28 @@ function PlanCard({
   features: string[]
   action: React.ReactNode
   highlighted?: boolean
+  popularLabel?: string
 }) {
   return (
     <section
       className={cn(
-        "flex flex-col gap-4 rounded-xl border p-6",
-        highlighted ? "border-primary bg-secondary" : "border-border bg-card"
+        "relative flex min-h-[500px] flex-col gap-5 rounded-xl border p-6 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5",
+        highlighted
+          ? "border-2 border-primary bg-[color-mix(in_oklch,var(--card),var(--primary)_6%)] shadow-md"
+          : "border-border bg-card hover:shadow-sm"
       )}
     >
+      {highlighted && popularLabel ? (
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-4xl bg-primary px-4 py-1 text-[11px] font-bold tracking-[0.04em] text-primary-foreground uppercase">
+          {popularLabel}
+        </span>
+      ) : null}
       <div className="flex flex-col gap-1">
         <h2 className="text-h3 text-foreground">{name}</h2>
-        <p className="text-h1 text-foreground" data-numeric>
+        <p
+          className="mt-1 text-[36px] leading-none font-bold tracking-tight text-foreground"
+          data-numeric
+        >
           {price}
         </p>
         {priceNote ? (
@@ -162,13 +176,16 @@ function PlanCard({
         ) : null}
       </div>
 
-      <ul className="flex flex-1 flex-col gap-2">
+      <ul className="flex flex-1 flex-col gap-4 border-t border-border/80 pt-5">
         {features.map((feature) => (
-          <li key={feature} className="flex items-start gap-2 text-label">
+          <li
+            key={feature}
+            className="flex items-start gap-3 text-label leading-5"
+          >
             <CheckIcon
               className={cn(
-                "mt-1 size-4 shrink-0",
-                highlighted ? "text-primary-text" : "text-muted-foreground"
+                "mt-0.5 size-4 shrink-0",
+                highlighted ? "text-primary" : "text-muted-foreground"
               )}
               aria-hidden="true"
             />
@@ -177,7 +194,7 @@ function PlanCard({
         ))}
       </ul>
 
-      {action}
+      <div className="mt-auto pt-2">{action}</div>
     </section>
   )
 }

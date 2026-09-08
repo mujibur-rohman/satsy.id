@@ -1,11 +1,17 @@
-import { ArrayUnique, IsArray, IsIn, IsOptional } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsIn,
+  IsOptional,
+} from 'class-validator';
 import { CHANNELS, type Channel } from '../../../common/types/channel.type.js';
 import type { OnboardingStep } from '../../../database/entities/index.js';
 import {
-  USE_CASES,
-  USER_ROLES,
-  type UseCase,
-  type UserRole,
+  ONBOARDING_NEEDS,
+  PERSONAS,
+  type OnboardingNeed,
+  type Persona,
 } from '../../../database/entities/index.js';
 import type {
   TelegramLinkOfferDto,
@@ -15,12 +21,15 @@ import type {
 /** Both questions are skippable, so both fields are optional (F01 §4.2). */
 export class SurveyDto {
   @IsOptional()
-  @IsIn(USE_CASES)
-  useCase?: UseCase;
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(4)
+  @IsIn(ONBOARDING_NEEDS, { each: true })
+  needs?: OnboardingNeed[];
 
   @IsOptional()
-  @IsIn(USER_ROLES)
-  role?: UserRole;
+  @IsIn(PERSONAS)
+  persona?: Persona;
 }
 
 export class ChoosePlanDto {

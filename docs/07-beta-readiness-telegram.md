@@ -96,7 +96,7 @@ Tombol pengingat tepat waktu harus berurutan: `Selesai`, `Tunda 1 jam`,
 - Jam server tersinkron NTP. Dashboard observability menampilkan queue depth,
   job gagal, latensi agent, kegagalan ingest, dan keterlambatan reminder.
 - Tester memiliki akses baca ke log terstruktur, tetapi log tidak menampilkan
-  isi chat, isi file, token, cookie,.
+  isi chat, isi file, token, atau cookie.
 
 ### 4.2 Akun uji
 
@@ -227,8 +227,8 @@ tercatat.
 | REM-25 | P1 | `ingatkan jemput adik jam 7 malam` tanpa lead eksplisit | Agent memasang ancang-ancang yang masuk akal dan menyebutnya | Due tetap jam 19.00, tidak digeser |
 | REM-26 | P1 | `ingatkan Budi kirim invoice besok jam 9` | Konfirmasi jelas satsy mengingatkan pengguna, bukan Budi | Target label tersimpan jika relevan |
 | REM-27 | P0 | Akun Gratis membuat reminder ke-4 dalam satu hari | Ditolak dengan batas 3/hari, menyebut kapan kuota pulih, menawarkan trial | Tidak membuat row/job ke-4 |
-| REM-28 | P0 | Akun Gratis snooze reminder saat kuota harian habis | Snooze berhasil | Snooze tidak menghitung kuota pembuatan |
-| REM-29 | P1 | Reminder berulang harian di akun Gratis | Dihitung satu kali saat dibuat | Setiap kemunculan tidak memotong kuota harian |
+| REM-30 | P0 | Akun Gratis snooze reminder saat kuota harian habis | Snooze berhasil | Snooze tidak menghitung kuota pembuatan |
+| REM-31 | P1 | Reminder berulang harian di akun Gratis | Dihitung satu kali saat dibuat | Setiap kemunculan tidak memotong kuota harian |
 | REM-28 | P1 | Tambah banyak tugas ketika sudah punya 10 reminder | Tugas tetap boleh dibuat | Tugas tidak dihitung sebagai reminder |
 
 ## 9. Tugas dan papan kerja
@@ -262,8 +262,8 @@ tercatat.
 | MEM-08 | P0 | Hapus catatan dari chat | Meminta pilihan jika ambigu; menghapus setelah jelas | Tidak muncul di list/search |
 | MEM-10 | P0 | Akun A mencari kata unik milik akun E | Tidak ditemukan | Isolasi berlaku pada lexical dan vector branch |
 | MEM-11 | P0 | Akun Gratis menyimpan catatan ke-6 | Ditolak, ditawari mengganti salah satu dari 5 atau upgrade | Kelima catatan lama tetap ada, tidak ada yang kedaluwarsa |
-| MEM-12 | P0 | Akun Pro dengan 50 catatan mengunggah PDF 30 halaman | Potongan dokumen tersimpan dan bisa dicari | Kuota catatan tidak berubah; hanya fact/preference yang dihitung |
-| MEM-13 | P1 | Akun Pro dengan 40 catatan turun ke Gratis | Keempat puluh catatan tetap ada dan bisa dicari | Hanya pembuatan baru yang ditolak |
+| MEM-16 | P0 | Akun Pro dengan 50 catatan mengunggah PDF 30 halaman | Potongan dokumen tersimpan dan bisa dicari | Kuota catatan tidak berubah; hanya fact/preference yang dihitung |
+| MEM-17 | P1 | Akun Pro dengan 40 catatan turun ke Gratis | Keempat puluh catatan tetap ada dan bisa dicari | Hanya pembuatan baru yang ditolak |
 | MEM-12 | P1 | Tanya sesuatu yang tidak pernah disimpan | Jujur tidak menemukan, tidak mengarang | Tidak membuat catatan baru sendiri |
 | MEM-13 | P1 | Pesan pernyataan biasa tanpa pertanyaan | Tidak selalu memicu retrieval mahal yang tidak perlu | Metrik menunjukkan retrieval dilewati |
 | MEM-14 | P1 | `yang kemarin soal vendor itu apa?` | Retrieval aktif karena rujukan percakapan | Jawaban memakai memori yang tepat |
@@ -341,12 +341,16 @@ acara internal satsy.
 
 ## 14. Pengambilan file
 
-| ID | Prioritas | Langkah | Hasil |
-|----|-----------|---------|-------|
-| FIL-01 | P0 | Unggah PDF, buka File dan Catatan | PDF tampil di File; hasil ekstraksi tidak menjadi Catatan |
-| FIL-02 | P0 | Minta file lewat Telegram | File asli dikirim sebagai lampiran |
-| FIL-03 | P0 | Coba unduh file akun lain | Tidak ditemukan |
-| FIL-04 | P0 | Unduh setelah file dihapus | Tidak mengirim file |
+Prefiks `DL-`, bukan `FIL-`: bagian ini dulu memulai penomorannya sendiri dari
+`FIL-01` dan bertabrakan dengan §13, sehingga "FIL-03 gagal" menunjuk dua kasus
+yang berbeda. ID hanya berguna kalau unik.
+
+| ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
+|---|---:|---|---|---|
+| DL-01 | P0 | Unggah PDF, buka File dan Catatan | PDF tampil di File | Hasil ekstraksi tidak menjadi Catatan terpisah |
+| DL-02 | P0 | Minta file lewat Telegram | File asli dikirim sebagai lampiran | Gambar dikirim sebagai dokumen agar kualitasnya utuh |
+| DL-03 | P0 | Coba unduh file akun lain | Tidak ditemukan | 404, bukan konfirmasi keberadaan |
+| DL-04 | P0 | Unduh setelah file dihapus | Tidak mengirim file | Objek benar-benar sudah hilang dari storage |
 
 ## 15. Persona, pengaturan, dan zona waktu
 

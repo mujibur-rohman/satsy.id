@@ -326,4 +326,4 @@ Tiga hal yang tidak ada di daftar tapi wajib supaya personanya tidak bocor balik
 Dua inkonsistensi yang ketemu sambil membaca, layak diperbaiki apa pun keputusan soal persona:
 
 1. **Default persona bertentangan.** F09 §4 menyebut **Ringkas** sebagai default, tapi kode dan skema default ke `ramah` (`prompt.ts`, `03-model-data.md:60`). Salah satu harus dikoreksi — dan `ramah`/Sobat memang default yang lebih benar untuk pesan pertama ke orang yang belum kenal.
-2. **Pemetaan survei.** `personaForSurvey` memetakan `usaha` → `tegas`. Dengan framing peran, **Mandor untuk pemilik usaha** justru makin masuk akal — pemetaannya tidak perlu diubah, hanya jadi lebih bisa dijelaskan.
+2. **Pilihan survei (diperbarui).** Persona kini dipilih langsung saat onboarding: Asisten, Sobat, atau Mandor. Tidak lagi disimpulkan dari pekerjaan pengguna. Jika dilewati, default Sobat dipertahankan.

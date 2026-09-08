@@ -15,6 +15,26 @@ import type {
 import { Attachment } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 
+/** Words that describe the retrieval request, not the file being sought. */
+const FILE_SEARCH_STOPWORDS = new Set([
+  'aku',
+  'ambil',
+  'berikan',
+  'bisa',
+  'buat',
+  'cari',
+  'dari',
+  'file',
+  'foto',
+  'gambar',
+  'ini',
+  'kirim',
+  'minta',
+  'saya',
+  'tolong',
+  'yang',
+]);
+
 @Injectable()
 export class AttachmentsRepository extends ScopedRepository<Attachment> {
   constructor(
@@ -57,14 +77,21 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
   /** Search files belonging to the current user. */
   searchFiles(userId: string, query: string): Promise<Attachment[]> {
     const builder = this.scopedQueryBuilder(userId, 'attachment')
+      .leftJoin('attachment.sourceMessage', 'sourceMessage')
       .andWhere('attachment.deletedAt IS NULL')
       .andWhere("attachment.mimeType != 'text/uri-list'")
       .orderBy('attachment.createdAt', 'DESC')
       .take(10);
-    const words = query.trim().split(/\s+/).filter(Boolean).slice(0, 10);
+    const words = query
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+      .filter((word) => word && !FILE_SEARCH_STOPWORDS.has(word))
+      .slice(0, 10);
     words.forEach((word, index) => {
       builder.andWhere(
-        `(attachment.filename ILIKE :fileWord${index} OR attachment.extractedText ILIKE :fileWord${index})`,
+        `(attachment.filename ILIKE :fileWord${index} OR attachment.extractedText ILIKE :fileWord${index} OR sourceMessage.content ILIKE :fileWord${index})`,
         { [`fileWord${index}`]: `%${word.replace(/[\\%_]/g, '\\$&')}%` },
       );
     });

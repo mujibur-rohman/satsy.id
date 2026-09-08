@@ -11,22 +11,22 @@ function indonesianGatewayCopy() {
     welcome: (persona: Persona = 'ramah'): string =>
       persona === 'ringkas'
         ? [
-            'Terhubung. Saya satsy, yang pegang jadwal, pengingat, dan catatan Anda.',
+            'Berhasil terhubung. Saya satsy, yang bakal bantu atur jadwal, pengingat, dan catatan Anda.',
             '',
             'Kirim apa saja, saya yang rapikan. Mulai dari mana?',
           ].join('\n')
         : persona === 'tegas'
           ? [
-              'Nyambung. Aku satsy — tugasku bikin nggak ada yang kelewat.',
+              'Sudah Terhubung. Aku satsy — tugasku bikin biar kamu nggak ada yang kelewat.',
               '',
-              'Lempar satu hal yang paling kamu tunda minggu ini. Kita mulai dari situ.',
+              'Lempar satu hal yang paling sering kamu tunda minggu ini. Kita mulai dari situ.',
             ].join('\n')
           : [
-              'Hai, aku satsy. Akun kamu udah nyambung 😊',
+              'Hai, aku satsy. Akun kamu udah nyambung nih 😊',
               '',
-              'Lagi banyak yang dipikirin? Ceritain aja di sini — aku bantu simpan yang penting dan ngingetin pas waktunya.',
+              'Lagi banyak yang dipikirin? Ceritain aja di sini — aku bantu kamu buat simpan sesuatu yang penting dan ngingetin pas waktunya.',
               '',
-              'Mau mulai dari apa hari ini?',
+              'Mau mulai apa hari ini?',
             ].join('\n'),
     alreadyLinked:
       'Akun kamu udah nyambung ke sini. Tinggal kirim aja apa pun yang kamu mau.',
@@ -39,25 +39,25 @@ function indonesianGatewayCopy() {
       'Aku baru bisa membaca pesan teks. Boleh tuliskan isi lampirannya dulu?',
     itemDone: 'Sip, dicoret.',
     itemSnoozed: (until: string): string => `Oke, aku ingetin lagi ${until}.`,
-    itemGone: 'Item itu udah nggak ada.',
+    itemGone: 'Sepertinya itu udah nggak ada.',
     actionDone: (persona: Persona): string =>
       persona === 'ringkas'
         ? 'Selesai.'
         : persona === 'tegas'
-          ? 'Kelar. Berikutnya.'
-          : 'Sip, dicoret.',
+          ? 'Sudah selesai.'
+          : 'Sip, dah selesai nih, aku coret ya.',
     actionSnoozed: (until: string, persona: Persona): string =>
       persona === 'ringkas'
         ? `Ditunda ke ${until}.`
         : persona === 'tegas'
-          ? `Ditunda ke ${until}. Terakhir ya.`
-          : `Oke, aku colek lagi ${until}.`,
+          ? `Ditunda ke ${until}. Kalo bisa ini terakhir ya.`
+          : `Oke, aku ingetin lagi nanti di ${until}.`,
     actionGone: (persona: Persona): string =>
       persona === 'tegas'
-        ? 'Item itu sudah tidak ada. Pilih yang lain.'
+        ? 'Itu sudah tidak ada. Pilih yang lain.'
         : persona === 'ringkas'
-          ? 'Item tidak ada.'
-          : 'Item itu udah nggak ada.',
+          ? 'Sudah tidak ada.'
+          : 'Itu udah nggak ada cuy.',
   } as const;
 }
 

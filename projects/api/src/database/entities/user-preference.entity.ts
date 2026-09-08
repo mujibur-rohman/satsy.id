@@ -26,6 +26,14 @@ export const PERSONA_ROLES: Record<Persona, string> = {
   tegas: 'Mandor',
 };
 
+export const ONBOARDING_NEEDS = [
+  'reminders',
+  'tasks',
+  'notes',
+  'files',
+] as const;
+export type OnboardingNeed = (typeof ONBOARDING_NEEDS)[number];
+
 export const USE_CASES = ['kerja', 'pribadi', 'keduanya'] as const;
 export type UseCase = (typeof USE_CASES)[number];
 
@@ -63,7 +71,10 @@ export class UserPreference {
   @Column({ type: 'text', default: 'ramah' })
   persona: Persona;
 
-  /** Onboarding survey; nullable because both questions are skippable. */
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  needs: OnboardingNeed[];
+
+  /** Legacy onboarding survey; nullable because both questions are skippable. */
   @Column({ type: 'text', nullable: true })
   useCase: UseCase | null;
 

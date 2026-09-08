@@ -7,6 +7,7 @@ import { MemoriesService } from '../memories/memories.service.js';
 import { shouldRetrieveMemory } from '../memories/retrieval-trigger.js';
 import { AGENT_TOOLS, type AgentTool } from './tools/agent-tool.js';
 import { routeFor } from './model-router.js';
+import { isConversationClose, quickReplyFor } from './conversation-intent.js';
 import { developerInstructions, turnMessage, userProfile } from './prompt.js';
 import {
   ResponsesClient,
@@ -85,6 +86,16 @@ export class AgentService {
   async respond(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
     const locale = supportedLocale(request.user.locale);
+
+    if (isConversationClose(request.text)) {
+      return {
+        text: quickReplyFor(request.user.locale),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
+
     const asked = request.history?.at(-1);
     const route = request.cheapModel
       ? { model: this.config.simpleModel }
@@ -268,4 +279,13 @@ function accumulate(total: ResponseUsage, usage: ResponseUsage): void {
   total.outputTokens += usage.outputTokens;
   total.cachedTokens += usage.cachedTokens;
   total.reasoningTokens += usage.reasoningTokens;
+}
+
+function emptyUsage(): ResponseUsage {
+  return {
+    inputTokens: 0,
+    outputTokens: 0,
+    cachedTokens: 0,
+    reasoningTokens: 0,
+  };
 }

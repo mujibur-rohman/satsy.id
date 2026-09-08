@@ -41,9 +41,9 @@ export const API_ERRORS = {
     `Paketmu nyimpen ${limit} catatan, dan semuanya permanen. Ganti salah satu, atau upgrade buat nambah.`,
 
   // Channels — F01, F12
-  whatsappNeedsPro: 'WhatsApp cuma ada di paket Pro, Max, dan selama trial.',
+  whatsappNeedsPro: 'WhatsApp cuma ada di paket Pro, Max, dan masa trial.',
   mediaNeedsPro:
-    'Paket gratis belum bisa nerima file. Ketik aja isinya, atau upgrade ke Pro buat kirim foto dan dokumen.',
+    'Paket gratis belum bisa nerima file. Upgrade ke Pro buat kirim foto dan dokumen.',
   voiceNeedsPro:
     'Voice note cuma ada di paket Pro dan Max. Ketik aja, aku tetap catat.',
   calendarSyncNeedsPro: 'Sinkron Google Calendar ada di paket Pro dan Max.',
@@ -114,7 +114,7 @@ export const API_ERRORS_EN: ApiErrors = {
     `Your plan holds ${limit} notes, and they are permanent. Replace one, or upgrade for more.`,
   whatsappNeedsPro: 'WhatsApp is available on Pro, Max, and during the trial.',
   mediaNeedsPro:
-    'The free plan cannot take files. Type it out instead, or upgrade to Pro to send photos and documents.',
+    'The free plan cannot take files.  Upgrade to Pro to send photos and documents.',
   voiceNeedsPro:
     'Voice notes are on Pro and Max. Type it instead — I will still write it down.',
   calendarSyncNeedsPro: 'Google Calendar sync is on Pro and Max.',

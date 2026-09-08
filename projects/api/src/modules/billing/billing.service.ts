@@ -100,6 +100,63 @@ export class BillingService {
       }
     }
   }
+
+  /**
+   * Local development path. It is unavailable as soon as a real payment
+   * gateway is configured, so test controls can never bypass production billing.
+   */
+  async testPlan(user: User, tier: 'free' | 'pro' | 'max') {
+    if (this.gateway.configured) {
+      throw new ServiceUnavailableException(
+        'Gunakan pembayaran untuk mengubah paket.',
+      );
+    }
+
+    return this.usage.withUser(user.id, async (current, manager) => {
+      const subscriptions = manager.getRepository(Subscription);
+      const existing = await subscriptions.findOneBy({ userId: current.id });
+      const now = new Date();
+
+      if (tier === 'free') {
+        if (existing) {
+          Object.assign(existing, {
+            status: 'expired' as const,
+            currentPeriodEnd: new Date(now.getTime() - 4 * 86_400_000),
+          });
+          await subscriptions.save(existing);
+        }
+        await manager.update(
+          'users',
+          { id: current.id },
+          { plan: 'free', planExpiresAt: null },
+        );
+
+        return { plan: 'free' as const, planExpiresAt: null };
+      }
+
+      const billingPlan = `${tier}_monthly` as BillingPlan;
+      const subscription = existing ?? subscriptions.create();
+      const end = extendPeriod(now, billingPlan);
+      Object.assign(subscription, {
+        userId: current.id,
+        plan: billingPlan,
+        status: 'active' as const,
+        priceIdr:
+          BILLING_PRICES[`${tier}_monthly` as 'pro_monthly' | 'max_monthly'],
+        currentPeriodStart: now,
+        currentPeriodEnd: end,
+        gateway: 'test',
+      });
+      await subscriptions.save(subscription);
+      await manager.update(
+        'users',
+        { id: current.id },
+        { plan: tier, planExpiresAt: end },
+      );
+
+      return { plan: tier, planExpiresAt: end.toISOString() };
+    });
+  }
   private async checkoutLocked(
     user: User,
     plan: BillingPlan,

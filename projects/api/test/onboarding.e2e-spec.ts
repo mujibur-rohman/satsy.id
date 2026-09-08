@@ -89,22 +89,21 @@ describe('Onboarding (e2e)', () => {
     await api()
       .post('/api/v1/onboarding/survey')
       .set('Cookie', auth)
-      .send({ useCase: 'kerja', role: 'freelance' })
+      .send({ needs: ['tasks', 'files'], persona: 'ringkas' })
       .expect(204);
 
     const preference = await dataSource
       .getRepository(UserPreference)
       .findOneByOrFail({ userId: user.id });
-    expect(preference.useCase).toBe('kerja');
-    expect(preference.role).toBe('freelance');
+    expect(preference.needs).toEqual(['tasks', 'files']);
     expect(preference.persona).toBe('ringkas');
   });
 
-  it('sets a firm initial persona for a business owner', async () => {
+  it('stores the explicitly selected firm persona', async () => {
     await api()
       .post('/api/v1/onboarding/survey')
       .set('Cookie', auth)
-      .send({ useCase: 'kerja', role: 'usaha' })
+      .send({ needs: ['tasks'], persona: 'tegas' })
       .expect(204);
 
     await expect(
@@ -132,7 +131,7 @@ describe('Onboarding (e2e)', () => {
     await api()
       .post('/api/v1/onboarding/survey')
       .set('Cookie', auth)
-      .send({ role: 'astronaut' })
+      .send({ needs: ['astronaut'] })
       .expect(400);
   });
 
@@ -254,7 +253,7 @@ describe('Onboarding (e2e)', () => {
     await api()
       .post('/api/v1/onboarding/survey')
       .set('Cookie', auth)
-      .send({ useCase: 'pribadi' })
+      .send({ needs: ['notes'] })
       .expect(204);
 
     expect(await state()).toMatchObject({
@@ -265,7 +264,7 @@ describe('Onboarding (e2e)', () => {
     const preference = await dataSource
       .getRepository(UserPreference)
       .findOneByOrFail({ userId: user.id });
-    expect(preference.useCase).toBe('pribadi');
+    expect(preference.needs).toEqual(['notes']);
   });
 
   /** F01 §4.5: Telegram is instant, so it goes first and WhatsApp waits. */

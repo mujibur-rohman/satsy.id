@@ -27,6 +27,12 @@ class CheckoutDto {
   plan: BillingPlan;
   @ApiProperty({ format: 'uuid' }) @IsUUID() requestKey: string;
 }
+
+class TestPlanDto {
+  @ApiProperty({ enum: ['free', 'pro', 'max'] })
+  @IsIn(['free', 'pro', 'max'])
+  plan: 'free' | 'pro' | 'max';
+}
 @ApiTags('billing')
 @ApiCookieAuth('session')
 @Controller('billing')
@@ -40,6 +46,12 @@ export class BillingController {
     @Body() body: CheckoutDto,
   ) {
     return this.billing.checkout(user, body.plan, body.requestKey);
+  }
+  @Post('test-plan') testPlan(
+    @CurrentUser() user: User,
+    @Body() body: TestPlanDto,
+  ) {
+    return this.billing.testPlan(user, body.plan);
   }
   @Get('payments') history(@CurrentUser() user: User) {
     return this.billing.history(user.id);

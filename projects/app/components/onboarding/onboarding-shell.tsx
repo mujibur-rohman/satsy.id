@@ -20,34 +20,56 @@ export function OnboardingShell({
   description,
   children,
   actions,
+  planLayout = false,
+  largeTitle = false,
 }: {
   step: OnboardingStep
   title: string
   description?: string
   children: React.ReactNode
   actions: React.ReactNode
+  planLayout?: boolean
+  largeTitle?: boolean
 }) {
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-8 sm:py-8">
+    <div
+      className={cn(
+        "mx-auto flex min-h-svh w-full max-w-5xl flex-col gap-6 px-4 py-4 sm:gap-8 sm:px-8 sm:py-8"
+      )}
+    >
       <div className="flex justify-end">
         <PublicLanguageSwitcher />
       </div>
-      <StepIndicator step={step} />
-      <div className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6 shadow-card sm:gap-8 sm:p-8">
-        <header className="flex flex-col items-start gap-4 sm:flex-row-reverse sm:items-center sm:gap-6">
+      {!planLayout ? <StepIndicator step={step} /> : null}
+      <div
+        className={cn(
+          "flex flex-col rounded-3xl border border-border bg-card shadow-xs",
+          planLayout
+            ? "gap-8 p-6 sm:gap-10 sm:p-10 lg:p-12"
+            : "gap-2 p-6 sm:gap-3 sm:p-10 lg:p-12"
+        )}
+      >
+        <header className="flex flex-col items-start gap-4 sm:flex-row-reverse sm:items-start sm:gap-6">
           <Mascot
             pose={STEP_POSES[step]}
             size={112}
             decorative
             priority
-            className="h-20 w-auto shrink-0 sm:h-28"
+            className="h-20 w-auto shrink-0 sm:h-32"
           />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <h1 className="text-h1 text-balance text-foreground sm:text-display">
+            <h1
+              className={cn(
+                "font-sans font-bold tracking-tight text-balance text-foreground",
+                largeTitle
+                  ? "text-4xl leading-[1.08] sm:text-5xl lg:text-6xl"
+                  : "text-3xl sm:text-4xl"
+              )}
+            >
               {title}
             </h1>
             {description ? (
-              <p className="max-w-[52ch] text-body text-pretty text-muted-foreground">
+              <p className="max-w-[48ch] text-body text-pretty text-muted-foreground">
                 {description}
               </p>
             ) : null}
@@ -82,7 +104,7 @@ function StepIndicator({ step }: { step: OnboardingStep }) {
         {t("Langkah", "Step")} {current + 1} {t("dari", "of")}{" "}
         {ONBOARDING_STEPS.length} · {labels[step]}
       </p>
-      <ol className="grid grid-cols-4 gap-2 sm:gap-4">
+      <ol className="grid max-w-2xl grid-cols-3 gap-2 sm:gap-4">
         {ONBOARDING_STEPS.map((name, index) => (
           <li
             key={name}

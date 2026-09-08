@@ -22,14 +22,13 @@ export const FREE_PLAN: PlanCopy = {
   tier: "free",
   name: "Gratis",
   price: "Rp0",
-  priceNote: "Buat mulai merapikan hari",
+  priceNote: "Buat harimu teratur",
   features: [
     "Telegram saja",
     "3 pengingat dan 3 tugas per hari",
     "3 acara per bulan",
     "5 catatan, permanen",
     "3 kontak",
-    "Belum bisa file dan voice note",
   ],
 }
 
@@ -41,11 +40,11 @@ export const PRO_PLAN: PlanCopy = {
   yearly: "Rp249.000 per tahun — hemat 28%",
   features: [
     "Telegram dan WhatsApp",
-    "Pengingat tanpa batas",
+    "Pengingat unlimited",
     "15 tugas per hari",
     "10 acara per bulan",
     "50 catatan, permanen",
-    "Kontak tanpa batas",
+    "Kontak unlimited",
     "Voice note dan file 15 GB",
     "Sinkron Google Calendar",
   ],
@@ -59,8 +58,8 @@ export const MAX_PLAN: PlanCopy = {
   yearly: "Rp419.000 per tahun — hemat 29%",
   features: [
     "Semua yang ada di Pro",
-    "Pengingat, tugas, dan acara tanpa batas",
-    "Catatan tanpa batas",
+    "Pengingat, tugas, dan acara unlimited",
+    "Catatan unlimited",
     "File 35 GB",
     "Satsy bisa dimasukkan ke grup WhatsApp dan Telegram (segera)",
     "PDF tools (segera)",
@@ -79,7 +78,6 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
       "3 events a month",
       "5 notes, permanent",
       "3 contacts",
-      "No files or voice notes yet",
     ],
   },
   pro: {
@@ -121,7 +119,8 @@ export function plansFor(locale: SupportedLocale): {
   pro: PlanCopy
   max: PlanCopy
 } {
-  if (locale === "id-ID") return { free: FREE_PLAN, pro: PRO_PLAN, max: MAX_PLAN }
+  if (locale === "id-ID")
+    return { free: FREE_PLAN, pro: PRO_PLAN, max: MAX_PLAN }
 
   return EN_PLANS
 }

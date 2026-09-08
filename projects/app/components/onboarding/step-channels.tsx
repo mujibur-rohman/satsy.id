@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { LockIcon } from "lucide-react"
+import { ArrowRightIcon, LockIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -18,6 +18,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
 import { useChoosePlan, useChooseChannels } from "@/hooks/use-onboarding"
 import type { Channel, ChannelSelection } from "@/lib/api/types"
+import { cn } from "@/lib/utils"
 import { OnboardingShell } from "./onboarding-shell"
 
 /**
@@ -83,27 +84,48 @@ export function StepChannels({
             )
       }
       actions={
-        <Button
-          onClick={onContinue}
-          disabled={submit.isPending || startTrial.isPending}
-        >
-          {submit.isPending ? <Spinner data-icon="inline-start" /> : null}
-          {t("Hubungkan chat", "Connect chat")}
-        </Button>
+        <div className="flex w-full flex-col items-start gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-body text-muted-foreground">
+            {t(
+              "Kamu bisa mengganti nomor atau channel kapan saja nanti.",
+              "You can change your number or channel any time later."
+            )}
+          </p>
+          <Button
+            className="min-h-14 w-full px-7 text-base sm:w-auto"
+            onClick={onContinue}
+            disabled={submit.isPending || startTrial.isPending}
+          >
+            {submit.isPending ? <Spinner data-icon="inline-start" /> : null}
+            {t("Hubungkan chat", "Connect chat")}
+            <ArrowRightIcon data-icon="inline-end" />
+          </Button>
+        </div>
       }
+      planLayout
+      largeTitle
     >
       <FieldGroup>
         <FieldLabel htmlFor="channel-telegram">
-          <Field orientation="horizontal" className="p-4">
+          <Field
+            orientation="horizontal"
+            className={cn(
+              "rounded-xl border-2 p-5 transition-colors sm:p-6",
+              channels.includes("telegram")
+                ? "border-primary bg-[color-mix(in_oklch,var(--card),var(--primary)_5%)]"
+                : "border-border bg-card"
+            )}
+          >
             <Checkbox
               id="channel-telegram"
+              className="size-6 translate-y-2 rounded-lg [&_svg]:size-5"
               disabled={submit.isPending || startTrial.isPending}
               aria-invalid={showEmptyError}
               checked={channels.includes("telegram")}
               onCheckedChange={(checked) => toggle("telegram", checked)}
             />
             <FieldContent>
-              <FieldTitle>Telegram</FieldTitle>
+              <FieldTitle className="text-h3">Telegram</FieldTitle>
               <FieldDescription>
                 {t(
                   "Catat, atur, dan ingatkan lewat chat Telegram.",
@@ -111,21 +133,33 @@ export function StepChannels({
                 )}
               </FieldDescription>
             </FieldContent>
+            <span className="hidden shrink-0 self-center text-body font-medium text-primary-text sm:block">
+              {t("Terpilih", "Selected")}
+            </span>
           </Field>
         </FieldLabel>
 
         {whatsappAvailable ? (
           <FieldLabel htmlFor="channel-whatsapp">
-            <Field orientation="horizontal" className="p-4">
+            <Field
+              orientation="horizontal"
+              className={cn(
+                "rounded-xl border-2 border-border bg-card p-5 transition-colors sm:p-6",
+                channels.includes("whatsapp")
+                  ? "border-primary bg-[color-mix(in_oklch,var(--card),var(--primary)_5%)]"
+                  : null
+              )}
+            >
               <Checkbox
                 id="channel-whatsapp"
+                className="size-6 translate-y-2 rounded-lg [&_svg]:size-5"
                 disabled={submit.isPending || startTrial.isPending}
                 aria-invalid={showEmptyError}
                 checked={channels.includes("whatsapp")}
                 onCheckedChange={(checked) => toggle("whatsapp", checked)}
               />
               <FieldContent>
-                <FieldTitle>WhatsApp</FieldTitle>
+                <FieldTitle className="text-h3">WhatsApp</FieldTitle>
                 <FieldDescription>
                   {t(
                     "Bawa satsy ke WhatsApp yang kamu pakai tiap hari.",
@@ -168,15 +202,20 @@ function LockedWhatsApp({
   const { t } = useI18n()
 
   return (
-    <div className="flex w-full flex-col gap-3 rounded-xl border border-border bg-background p-6">
-      <div className="flex items-start gap-2">
+    <div className="flex w-full flex-col gap-5 rounded-xl border border-border bg-background p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex items-center gap-5">
         <LockIcon
-          className="mt-0.5 size-4 shrink-0 text-faint-foreground"
+          className="size-10 shrink-0 rounded-lg bg-border p-3 text-muted-foreground"
           aria-hidden="true"
         />
         <div className="flex flex-col gap-0.5">
-          <p className="text-label text-foreground">WhatsApp</p>
-          <p className="text-caption text-muted-foreground">
+          <p className="flex items-center gap-3 text-h3 text-foreground">
+            WhatsApp
+            <span className="rounded-md bg-border px-2 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Pro
+            </span>
+          </p>
+          <p className="text-body text-muted-foreground">
             {trialAvailable
               ? t(
                   "Tersedia di Pro. Bisa dicoba gratis 7 hari.",
@@ -190,8 +229,8 @@ function LockedWhatsApp({
       {trialAvailable ? (
         <Button
           variant="secondary"
-          size="sm"
-          className="w-fit"
+          size="lg"
+          className="w-full sm:w-fit"
           onClick={onStartTrial}
           disabled={pending}
         >

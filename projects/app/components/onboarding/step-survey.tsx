@@ -1,52 +1,94 @@
 "use client"
 
 import * as React from "react"
-import { BriefcaseBusinessIcon, HouseIcon, LayersIcon } from "lucide-react"
-
+import {
+  AlarmClockIcon,
+  ListChecksIcon,
+  NotebookPenIcon,
+  FolderSearchIcon,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useSaveSurvey } from "@/hooks/use-onboarding"
-import type { UseCase, UserRole } from "@/lib/api/types"
+import type { OnboardingNeed, UserPersona } from "@/lib/api/types"
 import { OnboardingShell } from "./onboarding-shell"
 import { useI18n } from "@/components/locale-provider"
+import styles from "./survey.module.css"
 
-const USE_CASE_OPTIONS: {
-  value: UseCase
+const NEEDS: {
+  value: OnboardingNeed
   label: [string, string]
-  icon: typeof HouseIcon
+  icon: typeof AlarmClockIcon
 }[] = [
-  { value: "kerja", label: ["Kerjaan", "Work"], icon: BriefcaseBusinessIcon },
-  { value: "pribadi", label: ["Urusan pribadi", "Personal"], icon: HouseIcon },
-  { value: "keduanya", label: ["Dua-duanya", "Both"], icon: LayersIcon },
+  {
+    value: "reminders",
+    label: ["Lupa jadwal atau janji", "Forgetting plans or appointments"],
+    icon: AlarmClockIcon,
+  },
+  {
+    value: "tasks",
+    label: [
+      "Tugas banyak, gak ada yang ingetin duedate",
+      "Too many tasks, no one reminds me of the due dates",
+    ],
+    icon: ListChecksIcon,
+  },
+  {
+    value: "notes",
+    label: ["Lupa catatan penting", "Important notes forgotten"],
+    icon: NotebookPenIcon,
+  },
+  {
+    value: "files",
+    label: [
+      "Susah nemuin foto atau dokumen",
+      "Struggling to find photos or documents",
+    ],
+    icon: FolderSearchIcon,
+  },
+]
+const PERSONAS: {
+  value: UserPersona
+  label: [string, string]
+  description: [string, string]
+}[] = [
+  {
+    value: "ringkas",
+    label: ["Asisten", "Assistant"],
+    description: [
+      "Singkat, langsung ke inti.",
+      "Brief and straight to the point.",
+    ],
+  },
+  {
+    value: "ramah",
+    label: ["Sobat", "Companion"],
+    description: ["Santai, seperti teman.", "Relaxed, like a friend."],
+  },
+  {
+    value: "tegas",
+    label: ["Mandor", "Coach"],
+    description: [
+      "Tegas, biar urusan beres.",
+      "Firm, to help you get things done.",
+    ],
+  },
 ]
 
-const ROLE_OPTIONS: { value: UserRole; label: [string, string] }[] = [
-  { value: "karyawan", label: ["Karyawan", "Employee"] },
-  { value: "freelance", label: ["Freelance", "Freelancer"] },
-  { value: "usaha", label: ["Punya usaha", "Business owner"] },
-  { value: "mahasiswa", label: ["Mahasiswa", "Student"] },
-  { value: "lainnya", label: ["Lainnya", "Other"] },
-]
-
-/**
- * F01 §4.2. Dua pertanyaan, satu layar, keduanya bisa dilewati.
- *
- * Jawabannya bukan hiasan: keduanya dipakai F09 untuk persona awal.
- */
 export function StepSurvey() {
   const { t } = useI18n()
-  const [useCase, setUseCase] = React.useState<UseCase>()
-  const [role, setRole] = React.useState<UserRole>()
+  const [needs, setNeeds] = React.useState<OnboardingNeed[]>([])
+  const [persona, setPersona] = React.useState<UserPersona>()
   const save = useSaveSurvey()
 
   return (
     <OnboardingShell
       step="survey"
-      title={t("Kenalan dulu, yuk.", "Let's get to know you.")}
+      title={t("Kenalan dulu yuk,", "Let’s get to know each other.")}
       description={t(
-        "Ceritain sedikit tentang harimu, biar satsy tahu cara bantu kamu. Boleh dilewati juga.",
-        "Tell us a little about your day so Satsy knows how to help. You can skip this too."
+        "Halo, aku Satsy yang akan bantu kamu dengan satset. Ceritakan dong apa yang paling dekat dengan keseharianmu. Boleh dilewati juga.",
+        "Hello, I’m Satsy who will help you quickly. Please tell us what feels closest to your everyday life. You can skip this too."
       )}
       actions={
         <>
@@ -58,86 +100,82 @@ export function StepSurvey() {
             {t("Lewati", "Skip")}
           </Button>
           <Button
-            onClick={() => save.mutate({ useCase, role })}
+            onClick={() => save.mutate({ needs, persona })}
             disabled={save.isPending}
           >
             {save.isPending ? <Spinner data-icon="inline-start" /> : null}
-            {t("Pilih paket", "Choose a plan")}
+            {t("Selanjutnya", "Next")}
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-8">
-        <Question
-          label={t(
-            "Apa yang mau kamu bikin lebih rapi?",
-            "What would you like to organize?"
-          )}
-        >
+      <div className={styles.questions}>
+        <fieldset className={styles.question}>
+          <legend>
+            {t(
+              "Apa yang biasanya paling sering bikin kamu keteteran?",
+              "What usually trips you up the most?"
+            )}
+          </legend>
+          <p id="needs-hint" className={styles.hint}>
+            {t("Boleh pilih lebih dari satu.", "You can choose more than one.")}
+          </p>
           <ToggleGroup
-            value={useCase ? [useCase] : []}
-            onValueChange={(value) => setUseCase(value[0] as UseCase)}
+            multiple
+            value={needs}
+            onValueChange={(value) => setNeeds(value as OnboardingNeed[])}
             variant="outline"
             disabled={save.isPending}
             aria-label={t("Kebutuhan kamu", "What you need")}
-            className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3"
+            aria-describedby="needs-hint"
+            className={styles.needs}
           >
-            {USE_CASE_OPTIONS.map((option) => (
+            {NEEDS.map((option) => (
               <ToggleGroupItem
                 key={option.value}
                 value={option.value}
-                className="min-h-16 gap-2"
+                className={styles.need}
               >
                 <option.icon aria-hidden="true" />
-                {t(...option.label)}
+                <span>{t(...option.label)}</span>
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </Question>
-
-        <Question
-          label={t(
-            "Keseharian kamu paling dekat dengan…",
-            "Which best describes your day-to-day life?"
-          )}
-        >
+        </fieldset>
+        <fieldset className={styles.question}>
+          <legend>
+            {t(
+              "Kamu maunya Satsy ngobrol seperti apa?",
+              "How would you like Satsy to talk to you?"
+            )}
+          </legend>
           <ToggleGroup
-            value={role ? [role] : []}
-            onValueChange={(value) => setRole(value[0] as UserRole)}
+            value={persona ? [persona] : []}
+            onValueChange={(value) =>
+              setPersona(value[0] as UserPersona | undefined)
+            }
             variant="outline"
             disabled={save.isPending}
-            aria-label={t("Keseharian kamu", "Your day-to-day life")}
-            className="flex w-full flex-wrap gap-3"
+            aria-label={t("Gaya bicara Satsy", "Satsy’s speaking style")}
+            className={styles.personas}
           >
-            {ROLE_OPTIONS.map((option) => (
+            {PERSONAS.map((option) => (
               <ToggleGroupItem
                 key={option.value}
                 value={option.value}
-                className="min-h-12 px-4"
+                className={styles.persona}
               >
-                {t(...option.label)}
+                <span className={styles.personaLabel}>
+                  {t(...option.label)}
+                </span>
+                <span className={styles.personaDescription}>
+                  {t(...option.description)}
+                </span>
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </Question>
+        </fieldset>
       </div>
     </OnboardingShell>
-  )
-}
-
-function Question({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="mb-3 font-heading text-h3 text-foreground">
-        {label}
-      </legend>
-      {children}
-    </fieldset>
   )
 }

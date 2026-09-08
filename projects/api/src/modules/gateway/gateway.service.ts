@@ -1,3 +1,5 @@
+import { firstActionWelcome } from '../onboarding/first-action.js';
+import { canSendMedia } from '../users/plan.js';
 import { ConversationsRepository } from '../conversations/conversations.repository.js';
 import { ConversationQueue } from '../conversations/conversation-queue.service.js';
 import { IngestQueue } from '../ingest/ingest-queue.service.js';
@@ -12,6 +14,8 @@ import { UserPreferencesRepository } from '../users/user-preferences.repository.
 import type { InboundMessage } from './channel-adapter.js';
 import { ChannelRegistry } from './channel-registry.js';
 import { GATEWAY_COPY, gatewayCopy } from './gateway.copy.js';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
+import { ingestCopy } from '../ingest/ingest.copy.js';
 
 /** F01 §7: an unknown account gets one reply an hour, and nothing else. */
 const GATE_REPLY_INTERVAL_MS = 60 * 60 * 1000;
@@ -82,10 +86,19 @@ export class GatewayService {
 
       // The survey runs before channel linking, so the persona is already
       // known by the time the first message goes out (F09-usulan §4.8).
-      const persona = (await this.preferences.find(userId))?.persona ?? 'ramah';
+      const preference = await this.preferences.find(userId);
+      const persona = preference?.persona ?? 'ramah';
       const user = await this.users.findById(userId);
 
-      await this.reply(inbound, gatewayCopy(user?.locale).welcome(persona));
+      await this.reply(
+        inbound,
+        firstActionWelcome(
+          user?.locale,
+          persona,
+          preference?.needs,
+          !!user && canSendMedia(user),
+        ),
+      );
       this.logger.log(`Linked ${inbound.channel} chat to user ${userId}`);
     } catch (error) {
       await this.reply(
@@ -115,6 +128,24 @@ export class GatewayService {
   }
 
   private async accept(inbound: InboundMessage, userId: string): Promise<void> {
+    const user = inbound.media?.length
+      ? await this.users.findById(userId)
+      : null;
+
+    // Reject Free media before accepting the turn, so no message or attachment
+    // row is created for a file the plan cannot use.
+    if (user && inbound.media?.length && !canSendMedia(user)) {
+      const hasVoice = inbound.media.some((media) => media.kind === 'audio');
+      await this.reply(
+        inbound,
+        hasVoice
+          ? ingestCopy(user.locale).voiceNeedsPro
+          : API_ERRORS.mediaNeedsPro,
+      );
+
+      return;
+    }
+
     const turn = await this.conversations.accept(userId, inbound);
 
     // Media and links are handed to the ingest worker here rather than by the

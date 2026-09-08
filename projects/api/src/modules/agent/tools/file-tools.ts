@@ -12,7 +12,7 @@ export class SearchFilesTool implements AgentTool {
     type: 'function',
     name: 'search_files',
     description:
-      'Find uploaded files by filename or content keywords. Empty query lists recent files. Returns metadata only; ask the user to choose when several match.',
+      'Find uploaded files by filename, caption, or content keywords. Empty query lists recent files. Generic request words such as foto, gambar, berikan, and saya are ignored. Returns metadata only; ask the user to choose when several match.',
     strict: true,
     parameters: {
       type: 'object',

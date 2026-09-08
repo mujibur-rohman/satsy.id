@@ -170,9 +170,11 @@ export interface OnboardingState {
 }
 
 /** Kedua pertanyaan bisa dilewati, jadi keduanya opsional. */
+export type OnboardingNeed = "reminders" | "tasks" | "notes" | "files"
+
 export interface SurveyInput {
-  useCase?: UseCase
-  role?: UserRole
+  needs?: OnboardingNeed[]
+  persona?: UserPersona
 }
 
 export interface TelegramLinkOffer {
@@ -346,10 +348,7 @@ export interface Usage {
 }
 
 export type BillingPlan =
-  | "pro_monthly"
-  | "pro_yearly"
-  | "max_monthly"
-  | "max_yearly"
+  "pro_monthly" | "pro_yearly" | "max_monthly" | "max_yearly"
 export type SubscriptionStatus = "active" | "past_due" | "expired"
 
 export interface Subscription {

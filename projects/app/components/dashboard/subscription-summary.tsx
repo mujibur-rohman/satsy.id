@@ -11,11 +11,13 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBilling } from "@/hooks/use-billing"
+import { useTestPlan } from "@/hooks/use-billing"
 import { useSession } from "@/hooks/use-session"
 import type { UserPlan } from "@/lib/api/types"
 import { formatDate, formatRupiah } from "@/lib/format"
 import { planName } from "@/lib/plans"
 import { useI18n } from "@/components/locale-provider"
+import { Button } from "@/components/ui/button"
 
 export function SubscriptionSummary() {
   const { locale, t } = useI18n()
@@ -76,19 +78,18 @@ export function SubscriptionSummary() {
           <CardContent>
             <p className="text-caption text-muted-foreground">
               {t(
-                "Pembayaran belum aktif di server ini. Sementara ini paket hanya bisa diubah lewat obrolan dengan Satsy.",
-                "Payments are not active on this server. For now, plans can only be changed through a chat with Satsy."
+                "Pembayaran belum aktif. Untuk testing, kamu bisa mengganti paket langsung di sini.",
+                "Payments are not active. For testing, you can change your plan directly here."
               )}
             </p>
+            <TestPlanControls currentPlan={plan} />
           </CardContent>
         )}
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-h3">
-            {t("Pemakaian", "Usage")}
-          </CardTitle>
+          <CardTitle className="text-h3">{t("Pemakaian", "Usage")}</CardTitle>
           <CardDescription>
             {t(
               "Pengingat dan tugas dihitung per hari; sisanya per bulan berjalan di zona waktumu. Kalau ada yang mentok, Satsy memberi tahu di chat sebelum menolak.",
@@ -100,6 +101,33 @@ export function SubscriptionSummary() {
           <UsageMeters usage={billing.usage} user={user} />
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function TestPlanControls({ currentPlan }: { currentPlan: UserPlan }) {
+  const { t } = useI18n()
+  const changePlan = useTestPlan()
+  const plans = currentPlan === "free" ? ["pro", "max"] : ["free", "pro", "max"]
+  const available = plans.filter((plan) => plan !== currentPlan)
+
+  return (
+    <div className="mt-5 flex flex-wrap gap-2">
+      {available.map((plan) => (
+        <Button
+          key={plan}
+          variant={plan === "free" ? "outline" : "secondary"}
+          disabled={changePlan.isPending}
+          onClick={() => changePlan.mutate(plan as "free" | "pro" | "max")}
+        >
+          {plan === "free"
+            ? t("Putus plan", "Disconnect plan")
+            : t(
+                `Pakai ${planName(plan, "id-ID")}`,
+                `Use ${planName(plan, "en-US")}`
+              )}
+        </Button>
+      ))}
     </div>
   )
 }

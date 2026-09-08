@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/sidebar"
 import { DashboardUser } from "@/components/dashboard/dashboard-user"
 import { useI18n } from "@/components/locale-provider"
+import { useSession } from "@/hooks/use-session"
 import { ROUTES } from "@/lib/routes"
 
 interface NavItem {
@@ -86,6 +87,11 @@ const ACCOUNT: NavItem[] = [
 export function DashboardSidebar() {
   const pathname = usePathname()
   const { t } = useI18n()
+  const { user } = useSession()
+  const visibleWork =
+    user?.plan === "free"
+      ? WORK.filter((item) => item.href !== ROUTES.files)
+      : WORK
 
   return (
     <Sidebar collapsible="offcanvas">
@@ -101,7 +107,7 @@ export function DashboardSidebar() {
       <SidebarContent>
         <NavGroup
           label={t("Pekerjaan", "Workspace")}
-          items={WORK}
+          items={visibleWork}
           pathname={pathname}
         />
         <NavGroup

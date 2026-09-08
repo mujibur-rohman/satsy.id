@@ -55,23 +55,12 @@ dipilih pengguna.
 
 ### 4.2 Survei onboarding
 
-Dua pertanyaan, satu layar, keduanya bisa dilewati.
+Dua pertanyaan, satu layar, keduanya bisa dilewati. Layar kenalan memakai maskot Satsy yang sudah ada.
 
-```
-Biar satsy langsung nyambung sama kamu.
+1. **Apa yang paling sering bikin kamu keteteran?** Bisa pilih lebih dari satu: lupa jadwal atau janji (`reminders`), tugas menumpuk (`tasks`), catatan tercecer (`notes`), sulit menemukan foto/dokumen (`files`).
+2. **Kamu maunya Satsy ngobrol seperti apa?** Asisten (`ringkas`), Sobat (`ramah`), atau Mandor (`tegas`), masing-masing disertai deskripsi singkat.
 
-Kamu bakal pakai satsy buat apa?
-[ Kerjaan ]  [ Urusan pribadi ]  [ Dua-duanya ]
-
-Sehari-hari kamu ngapain?
-[ Karyawan ]  [ Freelance ]  [ Punya usaha ]  [ Mahasiswa ]  [ Lainnya ]
-
-                                      [ Lewati ]  [ Lanjut ]
-```
-
-Jawabannya bukan hiasan. Keduanya masuk ke `user_preferences` dan dipakai [F09](F09-persona-dan-preferensi.md) untuk menyetel persona awal — seorang freelance yang memakai satsy untuk kerjaan mendapat nada yang berbeda dari mahasiswa yang memakainya untuk urusan pribadi.
-
-**Aturan yang tidak boleh dilanggar: kalau jawabannya tidak dipakai, pertanyaannya dihapus.** Survei onboarding yang jawabannya mengendap di database adalah gesekan tanpa imbalan, dan itu persis jenis kerugian yang bagian 1 peringatkan.
+Pilihan persona langsung menjadi preferensi akun. Jika dilewati, kebutuhan kosong dan persona Sobat. Setelah Telegram terhubung, kebutuhan pertama yang dipilih menentukan satu ajakan mencoba fitur, dalam bahasa akun dan gaya persona. Ajakan unggah file hanya diberikan pada paket yang mendukung media; akun gratis diberi alternatif catatan. Jawaban survei bukan perintah untuk membuat tugas/pengingat otomatis.
 
 ### 4.3 Pemilihan paket
 
@@ -380,11 +369,11 @@ Kode WhatsApp dibuat dari alfabet tanpa karakter ambigu (tanpa `0`, `O`, `1`, `I
 Survei onboarding masuk ke `user_preferences`:
 
 ```sql
-ALTER TABLE user_preferences ADD COLUMN use_case TEXT;  -- 'kerja' | 'pribadi' | 'keduanya'
-ALTER TABLE user_preferences ADD COLUMN role     TEXT;  -- 'karyawan' | 'freelance' | 'usaha' | 'mahasiswa' | 'lainnya'
+ALTER TABLE user_preferences ADD COLUMN needs TEXT[] NOT NULL DEFAULT '{}';
+-- Nilai: reminders, tasks, notes, files. Persona memakai kolom persona yang sudah ada.
 ```
 
-Keduanya nullable — survei bisa dilewati.
+Migrasi `OnboardingNeeds1759000000000` menambah kolom tanpa menimpa persona akun lama. Kolom survei lama tetap dipertahankan untuk kompatibilitas data; formulir baru tidak menulisnya.
 
 ## 7. Edge case
 

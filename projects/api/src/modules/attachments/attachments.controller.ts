@@ -1,4 +1,11 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+} from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiNotFoundResponse,
@@ -15,6 +22,8 @@ import {
 } from './dto/attachment.dto.js';
 import { QueryAttachmentsDto } from './dto/query-attachments.dto.js';
 import { AttachmentsService } from './attachments.service.js';
+import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
+import { canSendMedia } from '../users/plan.js';
 
 /**
  * The "File" page of F10 §5: everything a user has sent that was not text.
@@ -36,6 +45,10 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Query() query: QueryAttachmentsDto,
   ): Promise<AttachmentPageDto> {
+    if (!canSendMedia(user)) {
+      throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
+    }
+
     const limit = query.limit ?? 30;
     const offset = query.offset ?? 0;
     const [rows, total] = await this.attachments.list(user.id, {
@@ -58,6 +71,10 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AttachmentUrlDto> {
+    if (!canSendMedia(user)) {
+      throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
+    }
+
     return this.attachments.downloadUrl(user.id, id);
   }
 }
