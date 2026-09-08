@@ -9,12 +9,11 @@ import { toOffsetIso } from '../local-time.js';
 import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
 
-/**
- * F04 §4.2: at most seven items in a reply. Past that the model is told to
- * summarise and offer a filter, because this is read on a phone screen while
- * walking.
+/** Fetch more than the default seven-item display so an explicit "semua"
+ * request can be answered without another round trip for ordinary lists.
+ * Larger collections expose a cursor and can be continued by the model.
  */
-const MAX_RESULTS = 7;
+const TOOL_PAGE_SIZE = 20;
 const RELAXED_RESULTS_PER_TERM = 21;
 
 /**
@@ -73,6 +72,7 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
       : null,
     lead_minutes: item.leadMinutes,
     priority: item.priority,
+    display_state: displayState(item),
     board_column:
       item.kind === 'task'
         ? (
@@ -86,6 +86,36 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     /** How long a task has sat untouched — F04 §4.2 wants the number, not a phrase. */
     stale_days: item.kind === 'task' ? daysSince(item.updatedAt) : undefined,
   };
+}
+
+function displayState(item: Item): string {
+  if (item.status === 'done') return 'selesai';
+  if (item.status === 'snoozed') return 'ditunda';
+  if (item.kind === 'reminder') {
+    return item.notifiedAt
+      ? 'sudah_dikirim_belum_diselesaikan'
+      : 'terjadwal_belum_dikirim';
+  }
+  if (item.kind === 'task') {
+    return item.status === 'in_progress' ? 'dikerjakan' : 'belum_dimulai';
+  }
+  return 'tersimpan';
+}
+
+function pageOffset(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : 0;
+}
+
+function nextOffset(
+  offset: number,
+  shown: number,
+  total: number,
+): number | null {
+  if (shown === 0) return null;
+  const next = offset + shown;
+  return next < total ? next : null;
 }
 
 function daysSince(date: Date): number {
@@ -154,12 +184,13 @@ export class SearchItemsTool implements AgentTool {
     description:
       'Search the user’s items. Use this before completing, snoozing, changing, ' +
       'or deleting an item identified in words so the exact item is known. ' +
-      'Prefer only title words; extra action and schedule words are tolerated.',
+      'Also use it to list reminders, tasks, events, or contacts. Prefer only ' +
+      'title words; extra action and schedule words are tolerated.',
     strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['query', 'kind', 'status'],
+      required: ['query', 'kind', 'status', 'offset'],
       properties: {
         query: {
           type: ['string', 'null'],
@@ -171,6 +202,12 @@ export class SearchItemsTool implements AgentTool {
           enum: [...ITEM_STATUSES, null],
           description: 'Use null to include active and snoozed items only',
         },
+        offset: {
+          type: ['integer', 'null'],
+          minimum: 0,
+          description:
+            'Start with 0. If the user explicitly asks for all items and next_offset is not null, call again using next_offset.',
+        },
       },
     },
   };
@@ -181,11 +218,13 @@ export class SearchItemsTool implements AgentTool {
   ): Promise<string> {
     try {
       const query = typeof args.query === 'string' ? args.query.trim() : '';
+      const offset = pageOffset(args.offset);
       const filters = {
         kind: typeof args.kind === 'string' ? [args.kind as never] : undefined,
         status:
           typeof args.status === 'string' ? [args.status as never] : undefined,
-        limit: MAX_RESULTS,
+        limit: TOOL_PAGE_SIZE,
+        offset,
       };
       let [items, total] = await this.items.list(context.user.id, {
         ...filters,
@@ -200,10 +239,14 @@ export class SearchItemsTool implements AgentTool {
         );
       }
 
+      const next = nextOffset(offset, items.length, total);
       return JSON.stringify({
         ok: true,
+        offset,
+        shown: items.length,
         total,
-        truncated: total > items.length,
+        truncated: next !== null,
+        next_offset: next,
         items: items.map((item) => describeItem(item, context.user.timezone)),
       });
     } catch (error) {
@@ -223,6 +266,7 @@ export class SearchItemsTool implements AgentTool {
       kind: never[] | undefined;
       status: never[] | undefined;
       limit: number;
+      offset: number;
     },
   ): Promise<[Item[], number]> {
     const terms = itemSearchTerms(query);
@@ -234,15 +278,15 @@ export class SearchItemsTool implements AgentTool {
         ...filters,
         q: term,
         limit: RELAXED_RESULTS_PER_TERM,
+        offset: 0,
       });
       for (const item of matches) candidates.set(item.id, item);
     }
 
     const scored = [...candidates.values()].map((item) => ({
       item,
-      score: terms.filter((term) =>
-        searchableItemText(item).includes(term),
-      ).length,
+      score: terms.filter((term) => searchableItemText(item).includes(term))
+        .length,
     }));
     const strongest = Math.max(0, ...scored.map(({ score }) => score));
     const matches = scored
@@ -254,7 +298,8 @@ export class SearchItemsTool implements AgentTool {
       )
       .map(({ item }) => item);
 
-    return [matches.slice(0, MAX_RESULTS), matches.length];
+    const offset = filters.offset;
+    return [matches.slice(offset, offset + TOOL_PAGE_SIZE), matches.length];
   }
 }
 
@@ -604,7 +649,7 @@ export class GetAgendaTool implements AgentTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['from', 'to'],
+      required: ['from', 'to', 'scheduled_offset', 'task_offset'],
       properties: {
         from: {
           type: 'string',
@@ -613,6 +658,18 @@ export class GetAgendaTool implements AgentTool {
         to: {
           type: 'string',
           description: 'ISO 8601 with the user timezone offset',
+        },
+        scheduled_offset: {
+          type: ['integer', 'null'],
+          minimum: 0,
+          description:
+            'Start with 0. Continue from scheduled_next_offset when the user asks for all agenda items.',
+        },
+        task_offset: {
+          type: ['integer', 'null'],
+          minimum: 0,
+          description:
+            'Start with 0. Continue from task_next_offset when the user asks for all unfinished undated tasks.',
         },
       },
     },
@@ -623,26 +680,50 @@ export class GetAgendaTool implements AgentTool {
     context: ToolContext,
   ): Promise<string> {
     try {
-      const [dated] = await this.items.list(context.user.id, {
-        dueAfter: String(args.from),
-        dueBefore: String(args.to),
-        limit: MAX_RESULTS,
-      });
-      const [openTasks] = await this.items.list(context.user.id, {
-        kind: ['task'],
-        limit: MAX_RESULTS,
-      });
+      const scheduledOffset = pageOffset(args.scheduled_offset);
+      const taskOffset = pageOffset(args.task_offset);
+      const [[dated, scheduledTotal], [taskCandidates, taskCandidateTotal]] =
+        await Promise.all([
+          this.items.list(context.user.id, {
+            dueAfter: String(args.from),
+            dueBefore: String(args.to),
+            limit: TOOL_PAGE_SIZE,
+            offset: scheduledOffset,
+          }),
+          this.items.list(context.user.id, {
+            kind: ['task'],
+            limit: TOOL_PAGE_SIZE,
+            offset: taskOffset,
+          }),
+        ]);
+      const openTasks = taskCandidates.filter((item) => !item.dueAt);
 
       return JSON.stringify({
         ok: true,
+        scheduled_offset: scheduledOffset,
+        scheduled_shown: dated.length,
+        scheduled_total: scheduledTotal,
+        scheduled_next_offset: nextOffset(
+          scheduledOffset,
+          dated.length,
+          scheduledTotal,
+        ),
         scheduled: dated.map((item) =>
           describeItem(item, context.user.timezone),
         ),
         // Undated tasks: the material F04 §4.3 turns into nudges, and the
         // "yang belum kelar" half of the reply.
-        open_tasks: openTasks
-          .filter((item) => !item.dueAt)
-          .map((item) => describeItem(item, context.user.timezone)),
+        task_offset: taskOffset,
+        task_candidates_shown: taskCandidates.length,
+        task_candidates_total: taskCandidateTotal,
+        task_next_offset: nextOffset(
+          taskOffset,
+          taskCandidates.length,
+          taskCandidateTotal,
+        ),
+        open_tasks: openTasks.map((item) =>
+          describeItem(item, context.user.timezone),
+        ),
       });
     } catch (error) {
       return failure(error, this.logger, 'get_agenda');

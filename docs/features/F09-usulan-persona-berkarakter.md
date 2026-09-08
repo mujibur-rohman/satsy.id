@@ -102,7 +102,7 @@ Kenapa Mandor lebih hidup daripada "tegas" atau "pelatih": pelatih memotivasi, m
 
 | Persona | Contoh |
 |---|---|
-| Asisten | Siap. Bayar listrik — besok 09.00, pengingatnya aktif. |
+| Asisten | Siap. Bayar listrik — besok 09.00, pengingatnya terjadwal. |
 | Sobat | Sip Muji, bayar listrik besok jam 9 pagi udah aku pegang. Nggak usah dipikirin lagi. |
 | Mandor | Dicatat: bayar listrik, besok 09.00. Revisi proposal masih diam 5 hari — beresin hari ini. |
 
@@ -126,7 +126,9 @@ Di sini persona paling gampang bocor jadi seragam, jadi bedanya harus ada di **b
 
 ### 4.4 Menampilkan daftar
 
-Maksimum 7 item, tanpa tabel — dibaca di layar ponsel sambil berjalan.
+Default maksimum 7 item dan sebutkan `7 dari N` bila masih ada data. Kalau
+pengguna meminta semua, seluruh halaman diambil dan ditampilkan tanpa tabel;
+channel boleh memecahnya menjadi beberapa pesan.
 
 ```
 Asisten   Tertunda hari ini: 3.

@@ -26,7 +26,7 @@ export const API_ERRORS = {
   invalidTaskBoard: 'Susunan papan tugasnya tidak valid.',
   contactDetailsOnly: 'Email, telepon, dan perusahaan hanya untuk kontak.',
   invalidLeadMinutes:
-    'Ancang-ancangnya harus antara 1 menit dan 7 hari sebelum waktunya.',
+    'Remindernya harus antara 1 menit dan 7 hari sebelum waktunya.',
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',
   noteTitleRequired: 'Catatan perlu judul.',
   dailyQuota: (kind: 'reminder' | 'task', limit: number): string =>

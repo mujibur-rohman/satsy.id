@@ -68,7 +68,9 @@ satsy: Hari ini:
 ```
 
 Aturan format:
-- Maksimum 7 item ditampilkan. Lebih dari itu, ringkas dan tawarkan filter.
+- Default maksimum 7 item ditampilkan. Lebih dari itu, sebutkan `7 dari N`
+  dan tawarkan filter atau lanjutan. Jika pengguna meminta semua, ambil seluruh
+  halaman dan tampilkan semuanya; pesan boleh dipecah oleh channel.
 - Tugas mandek menampilkan umurnya. Angka "5 hari" melakukan pekerjaan yang tidak bisa dilakukan kalimat.
 - Tidak ada tabel, tidak ada emoji berlebihan. Ini dibaca di layar ponsel sambil berjalan.
 

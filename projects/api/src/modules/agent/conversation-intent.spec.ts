@@ -82,6 +82,8 @@ describe('required reminder tool', () => {
 describe('required capture tool', () => {
   it.each([
     'catat nomor meter 12345',
+    'tulis norek saya BCA 9883293923 atas nama Muji',
+    'write down my BCA account number 9883293923',
     'simpan sebagai catatan: ide campaign',
     'buat tugas revisi proposal',
     'tambahkan kontak Budi 08123456789',
@@ -117,6 +119,7 @@ describe('strict product scope', () => {
   it.each([
     'ingatkan besok jam 9 pagi rapat',
     'catat ide produk baru',
+    'tulis norek saya BCA 9883293923 atas nama Muji',
     'apa agenda saya hari ini?',
     'tolong kirim file kontrak',
     'jelaskan politik lalu ingatkan besok jam 10 pagi rapat',

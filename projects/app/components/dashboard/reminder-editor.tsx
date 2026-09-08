@@ -342,7 +342,7 @@ export function ReminderEditor({
               <FieldDescription>
                 {lead > 0
                   ? t(
-                      "Kamu dapat dua pesan: satu ancang-ancang, satu tepat di jamnya.",
+                      "Kamu dapat dua pesan: satu buat reminder, satunya lagi di sesuai jamnya.",
                       "You’ll get two messages: one heads-up and one on time."
                     )
                   : t(

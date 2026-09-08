@@ -1,5 +1,5 @@
 import type { TelegramApi, TelegramUpdate } from './telegram-api.js';
-import { TelegramAdapter } from './telegram.adapter.js';
+import { TelegramAdapter, telegramTextChunks } from './telegram.adapter.js';
 
 const sent: { chatId: string; payload: Record<string, unknown> }[] = [];
 
@@ -203,6 +203,62 @@ describe('TelegramAdapter', () => {
       expect(sent[0].payload.text).toBe(
         'harga <b>5.000</b> (diskon!) &lt; 6.000 &amp; hemat',
       );
+    });
+
+    it('splits a long list into valid Telegram messages without losing entries', async () => {
+      const text = Array.from(
+        { length: 300 },
+        (_, index) => `• Pengingat nomor ${index + 1} & jadwal lengkap`,
+      ).join('\n');
+
+      await adapter.send('12345', {
+        text,
+        buttons: [{ label: 'Selesai', value: 'done:long' }],
+        idempotencyKey: 'long-list',
+      });
+
+      expect(sent.length).toBeGreaterThan(1);
+      expect(
+        sent.every(({ payload }) => String(payload.text).length <= 4096),
+      ).toBe(true);
+      expect(
+        sent.slice(0, -1).every(({ payload }) => !payload.reply_markup),
+      ).toBe(true);
+      expect(sent.at(-1)?.payload.reply_markup).toBeDefined();
+      expect(telegramTextChunks(text).join(' ').replace(/\s+/g, '')).toBe(
+        text.replace(/\s+/g, ''),
+      );
+    });
+
+    it('resumes a partially delivered long reply without duplicating its first part', async () => {
+      const sendMessage = vi
+        .fn()
+        .mockResolvedValueOnce({ message_id: 1 })
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({ message_id: 2 });
+      const retryingAdapter = new TelegramAdapter({
+        sendMessage,
+      } as unknown as TelegramApi);
+      const message = {
+        text: Array.from(
+          { length: 300 },
+          (_, index) =>
+            `• Agenda ${index + 1}: isi yang cukup panjang untuk dibagi`,
+        ).join('\n'),
+        idempotencyKey: 'partial-list',
+      };
+
+      await expect(retryingAdapter.send('12345', message)).rejects.toThrow(
+        'offline',
+      );
+      await retryingAdapter.send('12345', message);
+
+      const firstPayload = sendMessage.mock.calls[0][0].text;
+      expect(
+        sendMessage.mock.calls.filter(
+          ([payload]) => payload.text === firstPayload,
+        ),
+      ).toHaveLength(1);
     });
   });
 });

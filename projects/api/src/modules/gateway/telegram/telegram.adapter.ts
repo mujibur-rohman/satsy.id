@@ -18,8 +18,68 @@ import {
 
 const POLL_TIMEOUT_SECONDS = 30;
 const ERROR_BACKOFF_MS = 3000;
+const TELEGRAM_TEXT_LIMIT = 4096;
 /** Enough to cover a retry storm; Redis replaces this once the queue exists. */
 const SENT_KEYS_KEPT = 2000;
+
+/**
+ * Split before sending rather than dropping the tail of a long agenda. The
+ * limit is measured after HTML escaping because Telegram validates the final
+ * payload, not the source text. Paragraph and line boundaries keep lists
+ * readable; the binary search also handles a single exceptionally long line.
+ */
+export function telegramTextChunks(text: string): string[] {
+  if (telegramHtml(text).length <= TELEGRAM_TEXT_LIMIT) return [text];
+
+  const chunks: string[] = [];
+  let remaining = text;
+
+  while (remaining) {
+    let low = 1;
+    let high = remaining.length;
+    let fitting = 0;
+
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      if (
+        telegramHtml(remaining.slice(0, middle)).length <= TELEGRAM_TEXT_LIMIT
+      ) {
+        fitting = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+
+    // Do not leave half of a surrogate pair at either end of a message.
+    if (
+      fitting > 0 &&
+      fitting < remaining.length &&
+      /[\uD800-\uDBFF]/.test(remaining[fitting - 1])
+    ) {
+      fitting -= 1;
+    }
+
+    let boundary = fitting;
+    const minimumReadableBoundary = Math.floor(fitting / 2);
+    for (const separator of ['\n\n', '\n', ' ']) {
+      const candidate = remaining.lastIndexOf(separator, fitting - 1);
+      if (candidate >= minimumReadableBoundary) {
+        boundary = candidate + separator.length;
+        break;
+      }
+    }
+
+    // Every Unicode character escapes to far fewer than 4096 bytes, so this
+    // is defensive only and guarantees progress for malformed input too.
+    if (boundary <= 0) boundary = Math.max(1, fitting);
+
+    chunks.push(remaining.slice(0, boundary).trimEnd());
+    remaining = remaining.slice(boundary).trimStart();
+  }
+
+  return chunks;
+}
 
 /**
  * Telegram over long polling. `start()` opens the connection itself, unlike
@@ -93,26 +153,46 @@ export class TelegramAdapter implements ChannelAdapter {
       return { channelMessageId: String(sent.message_id), deduplicated: false };
     }
 
-    const sent = await this.api.sendMessage({
-      chat_id: to,
-      text: telegramHtml(message.text),
-      parse_mode: 'HTML',
-      link_preview_options: { is_disabled: true },
-      ...(message.buttons?.length && {
-        reply_markup: {
-          inline_keyboard: [
-            message.buttons.map((button) => ({
-              text: button.label,
-              callback_data: button.value,
-            })),
-          ],
-        },
-      }),
-    });
+    const chunks = telegramTextChunks(message.text);
+    let channelMessageId = '';
+    let sentAny = false;
 
+    for (const [index, chunk] of chunks.entries()) {
+      const chunkKey =
+        chunks.length === 1
+          ? message.idempotencyKey
+          : `${message.idempotencyKey}:part:${index + 1}`;
+      if (this.sentKeys.has(chunkKey)) continue;
+
+      const isLast = index === chunks.length - 1;
+      const sent = await this.api.sendMessage({
+        chat_id: to,
+        text: telegramHtml(chunk),
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        ...(isLast &&
+          message.buttons?.length && {
+            reply_markup: {
+              inline_keyboard: [
+                message.buttons.map((button) => ({
+                  text: button.label,
+                  callback_data: button.value,
+                })),
+              ],
+            },
+          }),
+      });
+
+      channelMessageId = String(sent.message_id);
+      sentAny = true;
+      this.remember(chunkKey);
+    }
+
+    // The parent key means every chunk made it. A retry after a partial
+    // failure sees only the part keys and resumes at the first missing part.
     this.remember(message.idempotencyKey);
 
-    return { channelMessageId: String(sent.message_id), deduplicated: false };
+    return { channelMessageId, deduplicated: !sentAny };
   }
 
   /** Telegram clears this by itself after five seconds, or when a message arrives. */
