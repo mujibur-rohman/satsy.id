@@ -38,6 +38,11 @@ export type ReasoningEffort =
   'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface AgentConfig {
+  routerMode?: 'off' | 'shadow' | 'enforce';
+  routerPercent?: number;
+  routerUsers?: string[];
+  routerModel?: string;
+  routerTimeoutMs?: number;
   apiKey?: string;
   /** Only the fair-use downgrade (F11 §5). Never the normal reply path. */
   degradedModel: string;
@@ -127,6 +132,11 @@ export const configuration = (): Configuration => {
       redisUrl: env.REDIS_URL,
     },
     agent: {
+      routerMode: env.AGENT_ROUTER_MODE,
+      routerPercent: env.AGENT_ROUTER_PERCENT,
+      routerUsers: env.AGENT_ROUTER_USERS.split(',').map((id) => id.trim()).filter(Boolean),
+      routerModel: env.OPENAI_MODEL_ROUTER,
+      routerTimeoutMs: env.AGENT_ROUTER_TIMEOUT_MS,
       apiKey: env.OPENAI_API_KEY,
       degradedModel: env.OPENAI_MODEL_DEGRADED,
       complexModel: env.OPENAI_MODEL_COMPLEX,

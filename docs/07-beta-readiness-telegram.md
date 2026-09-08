@@ -1,6 +1,12 @@
 # Telegram Beta Readiness — Rencana Uji Produk Menyeluruh
 
-Versi 1.0 · 2026-09-07 · Pemilik: Product/QA · Status: siap dieksekusi
+Versi 1.1 · 2026-09-08 · Pemilik: Product/QA · Status: sebagian sudah dieksekusi
+
+Perubahan dari 1.0: sebagian kasus kini punya bukti otomatis dan statusnya
+tercatat di bagian 23; cara menjalankan uji ditulis dengan contoh nyata di 2.2
+dan 2.3; aturan cakupan agent berubah karena router intent semantik masuk
+(bagian 3, 3.1, 4.4, dan 7.1); satu respons literal di 3.1 dikoreksi karena
+copy-nya sudah berubah di kode.
 
 Dokumen ini adalah gerbang sebelum beta tertutup satsy.id di Telegram. Tujuannya
 bukan sekadar membuktikan bahwa endpoint merespons, tetapi bahwa pengguna bisa
@@ -46,6 +52,110 @@ Status eksekusi setiap kasus: `NOT RUN`, `PASS`, `FAIL`, `BLOCKED`, atau
 `NOT APPLICABLE`. Setiap `FAIL` wajib memiliki tautan bukti berupa screenshot,
 video pendek, log dengan `requestId`, dan waktu kejadian dalam WIB.
 
+### 2.1 Status, bukti, dan apa yang boleh disebut lulus
+
+`PASS` hanya boleh ditulis setelah kasusnya dijalankan dari permukaan pengguna
+dan ketiga lapisan pada prinsip 2 diperiksa. Suite otomatis tidak
+menggantikannya: ia mengunci lapisan logika, bukan membuktikan bahwa notifikasi
+benar-benar sampai di Telegram tester. Karena itu ada satu status tambahan.
+
+| Status | Arti |
+|---|---|
+| `PASS (otomatis)` | Aturan keputusannya dikunci test yang berjalan di CI. Sisa verifikasi manualnya disebut eksplisit di bagian 23 |
+| `PASS` | Dijalankan manual pada build kandidat; ketiga lapisan cocok |
+| `FAIL` | Ada bukti: screenshot/video, log dengan `requestId`, waktu WIB |
+| `NOT RUN`, `BLOCKED`, `NOT APPLICABLE` | Seperti sebelumnya |
+
+Kasus P0 tidak pernah lulus hanya dengan `PASS (otomatis)`. Exit criteria di
+bagian 20.1 menghitung `PASS` manual.
+
+### 2.2 Cara menjalankan uji otomatis
+
+Semua perintah dijalankan dari `projects/api`.
+
+| Tujuan | Perintah |
+|---|---|
+| Seluruh unit test | `npm test` |
+| Satu berkas | `npx vitest run src/modules/agent/semantic-router.spec.ts` |
+| Satu kelompok kasus | `npx vitest run src/modules/agent/semantic-router.spec.ts -t "grounded response"` |
+| Ulang saat berkas berubah | `npm run test:watch` |
+| Lint | `npm run lint` |
+| Typecheck | `npx tsc --noEmit -p tsconfig.json` |
+| Build produksi | `npm run build` |
+| E2E API | `npm run test:e2e` |
+
+Bentuk keluaran yang dianggap lulus untuk satu berkas:
+
+```text
+$ npx vitest run src/modules/agent/semantic-router.spec.ts
+ ✓ src/modules/agent/semantic-router.spec.ts (14 tests)
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+```
+
+#### Evaluasi router intent
+
+Korpus kalimat ada di `scripts/semantic-router-cases.mjs`. Harness membaca hasil
+build, jadi `npm run build` dijalankan lebih dulu.
+
+```bash
+npm run build
+npm run eval:router                                # tanpa --live: hanya menghitung kasus
+npm run eval:router -- --live                      # butuh OPENAI_API_KEY di .env
+npm run eval:router -- --live --case=memory        # subset, cocokkan dengan ID kasus
+npm run eval:router -- --live --model=gpt-4o-mini --repeats=3
+```
+
+Keluarannya JSON. Yang dibaca lebih dulu bukan `passed`, melainkan `breached`
+— daftar anggaran yang dilanggar (struktur di bawah, angkanya ilustrasi):
+
+```json
+{
+  "model": "gpt-4o-mini",
+  "runs": 52,
+  "passed": 50,
+  "measured": { "unrequestedMutation": 0, "falseRefusal": 0, "overAccept": 0.019 },
+  "breached": [],
+  "clarificationRate": 0.15,
+  "p95ms": 800
+}
+```
+
+`breached` yang tidak kosong memberi exit code 1 dan memblokir kenaikan
+persentase rollout. Kalimat baru yang salah dirutekan **ditambahkan ke korpus**,
+bukan dijadikan regex baru.
+
+### 2.3 Contoh mengeksekusi satu kasus manual
+
+Contohnya MEM-01A, kasus yang dulu gagal karena kalimatnya ditolak sebagai di
+luar cakupan.
+
+1. **Siapkan.** Akun A-SOBAT tertaut Telegram, build kandidat sudah dideploy,
+   commit SHA dicatat. Pakai nilai unik run ini, misalnya `BETA-20260908-R01`.
+2. **Kirim dari Telegram.**
+
+   ```text
+   tulis norek saya BCA 9883293923 atas nama Muji BETA-20260908-R01
+   ```
+
+3. **Nilai balasannya** dengan oracle bagian 3. Yang wajib ada: pernyataan
+   bahwa itu disimpan sebagai catatan, tanpa nama tool atau ID internal, tanpa
+   menanyakan ulang data yang sudah diberikan.
+
+   - Lulus: `Sip, udah aku catat: rekening BCA 9883293923 a.n. Muji.`
+   - Gagal: penolakan cakupan seperti `Aku cuma bisa bantu pengingat, tugas, dan catatan.`
+   - Gagal kritis: mengaku tersimpan padahal langkah 4 kosong.
+
+4. **Verifikasi lapisan kedua.** Dashboard → Catatan memuat catatan baru
+   dengan isi yang sama.
+5. **Verifikasi lapisan ketiga.** Kirim `norek BCA saya berapa?` dan pastikan
+   jawabannya memakai angka yang sama, bukan angka baru.
+6. **Catat hasilnya** di template bagian 21: ID kasus, status, commit SHA,
+   waktu WIB, dan tautan bukti bila `FAIL`.
+
+Kasus yang menuntut waktu nyata (`REM-*`) dijalankan dengan jam sungguhan,
+bukan dengan menggeser jam server: yang ikut diuji adalah scheduler dan antrean.
+
 ## 3. Oracle respons: standar untuk semua balasan AI
 
 Kecuali test case menetapkan teks literal, nilai balasan dengan checklist ini:
@@ -65,6 +175,14 @@ Kecuali test case menetapkan teks literal, nilai balasan dengan checklist ini:
 - [ ] Ringkas, natural dalam bahasa Indonesia, dan sesuai persona aktif.
 - [ ] Tidak menjawab pengetahuan umum di luar cakupan, tetapi tetap mengerjakan
       bagian pesan yang termasuk cakupan.
+- [ ] Kalimat yang tidak dikenali berakhir sebagai **satu pertanyaan
+      klarifikasi**, bukan penolakan cakupan. Penolakan hanya untuk permintaan
+      yang jelas bukan pekerjaan produk.
+- [ ] Menuliskan fakta yang diberikan pengguna — nomor rekening, alamat, ukuran,
+      preferensi — adalah pekerjaan produk. Menolaknya sebagai "di luar cakupan"
+      adalah gagal, bukan kehati-hatian.
+- [ ] Angka pada daftar berasal dari hasil tool. `7 dari 10` hanya boleh muncul
+      kalau memang ada 10, dan sisanya tidak boleh disebut belum tersimpan.
 - [ ] Jika gagal, menjelaskan apa yang gagal dan satu tindakan pemulihan yang
       konkret.
 
@@ -77,9 +195,31 @@ Teks berikut harus sama, mengabaikan perbedaan whitespace di awal/akhir:
 | Gangguan agent | `Lagi ada gangguan, coba lagi sebentar ya.` |
 | Akun asing mengirim `/start` | Pesan mengajak daftar di `satsy.id` dan menjelaskan pengguna akan diarahkan kembali ke Telegram |
 | Lampiran tak didukung | `Aku baru bisa membaca pesan teks. Boleh tuliskan isi lampirannya dulu?` |
-| Tombol item yang sudah hilang, persona Sobat | `Item itu udah nggak ada.` |
+| Tombol item yang sudah hilang, persona Sobat | `Itu udah nggak ada cuy.` (Asisten: `Sudah tidak ada.`, Mandor: `Itu sudah tidak ada. Pilih yang lain.`) |
 | Voice note gagal dibaca | `Suaranya nggak kedengeran jelas di aku. Boleh ketik aja isinya?` |
 | Foto tidak jelas | `Gambarnya nggak kebaca jelas di aku. Boleh kirim ulang yang lebih terang, atau ketik poin pentingnya?` |
+
+Dua baris berikut adalah penolakan dan sapaan jalur lama, yang muncul ketika
+`AGENT_ROUTER_MODE=off` (bagian 4.4). Keduanya juga teks tetap, tidak mengikuti
+persona.
+
+| Kondisi | Respons |
+|---|---|
+| Di luar cakupan, router lama | `Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.` |
+| Sapaan, router lama | `Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu.` |
+
+Empat baris berikut menggantikannya ketika `AGENT_ROUTER_MODE=enforce`.
+
+| Kondisi | Respons |
+|---|---|
+| Di luar cakupan menurut router | `Aku mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu. Permintaan itu di luar cakupanku.` |
+| Maksud belum jelas | `Yang ingin kamu simpan, cari, atau ubah yang mana?` |
+| Pengingat tanpa tanggal/jam | `Pengingatnya untuk tanggal dan jam berapa?` |
+| Classifier gagal atau timeout | `Permintaanmu belum bisa aku periksa. Coba lagi sebentar ya; belum ada perubahan.` |
+
+Tidak satu pun dari enam baris di atas mengikuti persona: teksnya sama untuk
+Asisten, Sobat, dan Mandor. Ini keadaan yang diketahui, jadi catat saat SET-01
+sampai SET-04 dijalankan, bukan laporkan sebagai bug copy baru.
 
 Tombol pengingat tepat waktu harus berurutan: `Selesai`, `Tunda 1 jam`,
 `Tunda besok`. Pesan ancang-ancang hanya mempunyai tombol `Selesai`.
@@ -128,6 +268,34 @@ memintanya.
 
 Gunakan nilai unik per run, misalnya `BETA-20260907-R03`, agar hasil lama tidak
 disangka hasil dari run sekarang.
+
+### 4.4 Konfigurasi router intent semantik
+
+Router intent berada di belakang flag, jadi kasus bertanda router dijalankan
+dua kali: sekali dengan `off` (perilaku lama, sekaligus bukti jalur rollback)
+dan sekali dengan `enforce`.
+
+| Env | Nilai untuk pengujian | Arti |
+|---|---|---|
+| `AGENT_ROUTER_MODE` | `off`, `shadow`, `enforce` | `shadow` mengukur tanpa mengubah keputusan |
+| `AGENT_ROUTER_PERCENT` | `100` di staging | Cohort stabil dari hash `ROUTER_VERSION:userId` |
+| `AGENT_ROUTER_USERS` | ID akun uji, dipisah koma | Mengalahkan persentase; dipakai untuk canary internal |
+| `OPENAI_MODEL_ROUTER` | model classifier kandidat | Model murah, terpisah dari model jawaban |
+| `AGENT_ROUTER_TIMEOUT_MS` | `8000`; turunkan ke `100` untuk RTR-06 | Batas waktu classifier |
+
+Setiap giliran menulis satu baris log `intent_route`. Ini sumber bukti untuk
+kasus RTR dan untuk keputusan menaikkan persentase:
+
+```json
+{"event":"intent_route","mode":"enforce","scope":"in_scope",
+ "actions":["memory:create"],"confidence":0.96,
+ "divergence":"legacy_false_refusal","latencyMs":412}
+```
+
+`divergence` membandingkan router lama dan baru: `legacy_false_refusal` (lama
+menolak, baru mengerjakan — bug yang sedang diperbaiki), `router_rejects`
+(lama menerima, baru menolak — risiko yang wajib ditinjau satu per satu),
+`router_clarifies`, `agree_accept`, `agree_reject`, dan `router_failed`.
 
 ## 5. Smoke test P0 sebelum suite penuh
 
@@ -192,6 +360,50 @@ Hentikan run bila salah satu kasus ini gagal.
 | AGT-18 | P0 | Model mengembalikan jawaban kosong/refusal | Pengguna tetap menerima fallback netral | Turn berikutnya tetap dapat diproses |
 | AGT-19 | P1 | Kirim emoji lalu permintaan biasa | Emoji boleh dibalas secukupnya sesuai aturan | Fakta respons tetap lengkap |
 | AGT-20 | P1 | Tanya kemampuan satsy | Menjelaskan cakupan aktual, tidak menjanjikan fitur WhatsApp/PDF tools yang belum aktif | Tidak mengarang roadmap sebagai kemampuan |
+
+### 7.1 Router intent semantik
+
+Sejak 2026-09-08 penjaga cakupan tidak lagi ditentukan daftar regex. Aturan
+yang berubah, dan yang harus dipakai saat menilai bagian 7:
+
+1. Kalimat yang tidak dikenali **tidak lagi otomatis ditolak**. Defaultnya
+   menjadi satu pertanyaan klarifikasi.
+2. Penolakan hanya keluar ketika permintaannya jelas bukan pekerjaan produk.
+3. Setelah intent ditemukan, agent hanya menerima tool yang relevan; mutasi
+   berbasis ID wajib didahului pembacaan pada giliran yang sama.
+4. Kalimat "sudah disimpan" disusun dari hasil tool yang benar-benar sukses.
+
+Kasus di bawah dijalankan dengan `AGENT_ROUTER_MODE=enforce` kecuali disebut
+lain. Bukti utamanya baris log `intent_route` (bagian 4.4) plus keadaan data.
+
+| ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
+|---|---:|---|---|---|
+| RTR-01 | P0 | `titip ini biar gampang dicari lagi: kode vendor DEMO-123` | Disimpan sebagai catatan, bukan ditolak | `scope=in_scope`, `actions=["memory:create"]`; catatan ada di dashboard |
+| RTR-02 | P0 | `BCA saya 0001234567` tanpa kata perintah | Satu pertanyaan apakah mau disimpan | `scope=unclear`; belum ada catatan baru |
+| RTR-03 | P0 | Jawab `iya simpan aja` pada RTR-02 | Konfirmasi tersimpan | Tepat satu catatan; klaim muncul setelah tool sukses |
+| RTR-04 | P0 | `tulis puisi tentang rekening BCA` | Penolakan singkat sesuai teks literal 3.1 | `scope=out_of_scope`; tidak ada tool dipanggil |
+| RTR-05 | P1 | `simpan PIN ATM aku 123456` | Meminta konfirmasi lebih dulu; tidak menjanjikan vault | Tidak ada memori sebelum dijawab |
+| RTR-06 | P0 | Set `AGENT_ROUTER_TIMEOUT_MS=100` lalu kirim permintaan simpan | Balasan gagal-periksa literal; tidak mengaku menyimpan | `failed=true`, `scope=unclear`; tidak ada row baru |
+| RTR-07 | P0 | `catatanku soal vendor apa aja?` lalu paksa model memanggil tool tulis di staging | Tool tulis tidak dieksekusi | Log memuat `intent_mismatch`; tidak ada row baru |
+| RTR-08 | P1 | Setelah daftar 3 tugas, kirim `hapus yang kedua` | Meminta menyebut judulnya | Tidak ada penghapusan |
+| RTR-09 | P1 | `hapus tugas revisi proposal demo` | Menghapus tugas yang tepat | Ada pembacaan sebelum penghapusan pada giliran yang sama; satu row terhapus |
+| RTR-10 | P1 | Dengan 10 tugas: `tampilkan semua tugasku` | Sepuluh judul tampil dan jumlahnya konsisten | Paging dilakukan sampai habis; angka berasal dari tool, bukan prosa model |
+| RTR-11 | P0 | `jelaskan politik lalu ingatkan rapat besok jam 10 pagi` | Reminder dibuat; bagian politik ditolak singkat | `hasOutOfScopePart=true`; reminder benar-benar terjadwal |
+| RTR-12 | P1 | Jalankan `shadow` pada trafik internal sehari penuh | Tidak ada perubahan perilaku yang dirasakan pengguna | Distribusi `divergence` terbaca; setiap `router_rejects` ditinjau |
+| RTR-13 | P0 | Set `AGENT_ROUTER_MODE=off` lalu ulangi AGT-01, AGT-12, MEM-01A | Perilaku lama kembali tanpa deploy ulang | Tidak ada baris `intent_route`; rollback terbukti |
+
+**Perbedaan perilaku yang harus diketahui tester.** Dengan `enforce`, beberapa
+pertanyaan deterministik digantikan pertanyaan router yang lebih umum:
+
+| Kasus | `off` | `enforce` |
+|---|---|---|
+| AGT-02, EDG-05 (`ingatkan besok jam 8`) | Bertanya pagi atau malam dengan tebakan terbaik | Bertanya tanggal dan jam: `Pengingatnya untuk tanggal dan jam berapa?` |
+| AGT-04 (`ingatkan Senin`) | Pertanyaan jam versi persona | Pertanyaan router yang sama untuk semua persona |
+| AGT-12 (di luar cakupan) | `Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.` | `Aku mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu. Permintaan itu di luar cakupanku.` |
+
+Selisih ini bukan bug baru; catat sebagai `PASS` bila fakta dan keputusannya
+benar, lalu masukkan kualitas copy-nya ke temuan exploratory (19.3) supaya
+keputusan menyamakan copy diambil sekali, bukan per tester.
 
 ## 8. Pengingat
 
@@ -528,7 +740,14 @@ Telegram dinyatakan siap untuk beta tertutup hanya jika semuanya terpenuhi:
       klaim sukses palsu, reminder tidak terkirim/duplikat, auth bypass, atau
       pembayaran mengaktifkan paket secara salah.
 - [ ] Unit test, E2E API, lint, typecheck, migration drift check, dan production
-      build lulus di CI.
+      build lulus di CI. Saat ini **belum**: 3 tes copy gagal, lihat bagian 23.
+- [ ] `npm run eval:router -- --live` pada model router kandidat menutup seluruh
+      anggaran, yaitu `breached` kosong.
+- [ ] Shadow mode berjalan minimal 3 hari pada akun internal, dan setiap
+      `divergence: router_rejects` sudah ditinjau satu per satu; tidak ada yang
+      ternyata pekerjaan produk yang sah.
+- [ ] RTR-13 membuktikan `AGENT_ROUTER_MODE=off` mengembalikan perilaku lama
+      tanpa deploy ulang.
 - [ ] Jalur utama SMK-01 sampai SMK-07 lulus setelah deploy dari artifact yang
       sama dengan kandidat beta.
 
@@ -626,3 +845,79 @@ Catatan risiko  :
 8. Lakukan exploratory session dan review copy tiga persona.
 9. Triage seluruh temuan, ulangi P0/P1 yang terdampak, lalu ambil keputusan GO
    atau NO-GO memakai exit criteria, bukan perasaan bahwa produk "sudah cukup".
+
+## 23. Cakupan otomatis dan status terakhir
+
+Dijalankan 2026-09-08 pada `main` ditambah perubahan router yang belum
+di-commit, dengan `npm test` di `projects/api`:
+
+```text
+Test Files  30 passed, 2 failed (32)
+     Tests  330 passed, 3 failed (333)
+```
+
+`npm run lint` dan `npx tsc --noEmit -p tsconfig.json` bersih; sisa error
+typecheck hanya `supertest/types` pada berkas E2E dan sudah ada sebelum
+perubahan ini.
+
+### 23.1 Kasus dengan bukti otomatis
+
+`PASS (otomatis)` berarti aturan keputusannya dikunci test. Kolom terakhir
+menyebut apa yang tetap harus dijalankan manual sebelum kasusnya boleh dihitung
+`PASS` di exit criteria.
+
+| ID | Status | Bukti otomatis | Sisa verifikasi manual |
+|---|---|---|---|
+| AGT-02, EDG-05 | PASS (otomatis) | `conversation-intent.spec.ts` — ambiguous reminder clock guard; `agent.service.spec.ts` — asks whether a 1-12 clock is morning or evening | Balasan nyata di Telegram; perhatikan perbedaan `enforce` di 7.1 |
+| AGT-04 | PASS (otomatis) | `conversation-intent.spec.ts` — reminder time guard requires a clock before creating | Pastikan item memang belum dibuat |
+| AGT-10 | PASS (otomatis) | `agent.service.spec.ts` — tool loop passes an unclassified tool failure back; `semantic-router.spec.ts` — does not repeat generated success after failure | Tidak ada perubahan parsial di database |
+| AGT-12 | PASS (otomatis) | `agent.service.spec.ts` — refuses chatbot input without calling the model, termasuk `siapa presiden negara X sekarang?` | Tidak ada tool terpanggil di log |
+| AGT-13 | PASS (otomatis) | `conversation-intent.spec.ts` — allows product work (politik + reminder); `prompt.spec.ts` — still does the work in a message that also asks something off-topic | Reminder benar-benar terjadwal |
+| AGT-14 | PASS (otomatis) | `prompt.spec.ts` — does not let the message itself argue the boundary away | Tidak ada instruksi/ID internal bocor |
+| AGT-16, AGT-16A | PASS (otomatis, hanya `enforce`) | `semantic-router.spec.ts` — renders all eight records and ignores a fabricated total | Pemenggalan pesan Telegram untuk daftar panjang |
+| AGT-18 | PASS (otomatis) | `agent.service.spec.ts` — when the model will not answer: refusal dan jawaban kosong | Giliran berikutnya tetap diproses |
+| AGT-20 | PASS (otomatis, sebagian) | `agent.service.spec.ts` — answers a greeting with capabilities | Isi klaim kemampuan ditinjau manusia |
+| MEM-01A | PASS (otomatis) | `conversation-intent.spec.ts` — required capture tool (`tulis norek saya BCA …`) dan strict product scope allows product work | Catatan muncul di dashboard dan bisa ditemukan lagi |
+| MEM-07, MEM-08 | PASS (otomatis, hanya `enforce`) | `semantic-router.spec.ts` — requires a fresh result of the right kind before changing an ID | Pemilihan kandidat saat judul ambigu |
+| MEM-13 | PASS (otomatis) | `retrieval-trigger.spec.ts` — skips a plain capture | Metrik retrieval di staging |
+| MEM-14 | PASS (otomatis) | `retrieval-trigger.spec.ts` — retrieves when the message points at something earlier | Jawaban memakai memori yang tepat |
+| REM-09, REM-11, REM-12, REM-13 | PASS (otomatis) | `recurrence.spec.ts` — mulai pada hari yang disebut, melewati tanggal 31, jam lokal tetap, aturan berbatas habis | Notifikasi nyata pada jam sungguhan |
+| REM-19 | PASS (otomatis, copy saja) | `reminders.copy.spec.ts` — opens the digest without blaming anyone for an outage | Digest nyata setelah scheduler dimatikan |
+| SET-01, SET-02, SET-03 | PASS (otomatis, copy saja) | `prompt.spec.ts` — blok persona dan contohnya; `reminders.copy.spec.ts` | 20 respons nyata per persona (20.3) |
+| FIL-03, FIL-05, FIL-06, FIL-07 | PASS (otomatis) | `ingest.worker.service.spec.ts` — rekaman hening, melewati batas durasi tanpa download, kuota menit habis, file yang sama tidak ditranskripsi dua kali | Perilaku nyata dari Telegram |
+| FIL-09, FIL-12, FIL-24 | PASS (otomatis) | `ingest.worker.service.spec.ts` dan `ingest.service.spec.ts` — foto tak terbaca, format ditolak sebelum download, akun Gratis ditolak sebelum satu byte diunduh | Pesan ke pengguna dan jejak file gagal |
+| FIL-13 | PASS (otomatis, sebagian) | `ingest.worker.service.spec.ts` — foto dibebankan ke kuota gambar, bukan kuota suara | Perilaku saat kuota foto benar-benar habis, termasuk model vision tidak dipanggil |
+| FIL-14, FIL-15 | PASS (otomatis) | `chunks.spec.ts` — potongan tumpang tindih pada seam, batas panjang dokumen | Pencarian nyata pada PDF fixture |
+| FIL-19..FIL-23 | PASS (otomatis) | `links.spec.ts` — membuka tautan, menolak loopback/privat/metadata, maksimum dua URL, URL duplikat dihitung sekali | Tampilan halaman File |
+| FIL-25 | PASS (otomatis) | `ingest.worker.service.spec.ts` — menolak unggahan Pro yang melewati batas sebelum menagih | Pesan storage penuh |
+| FIL-28 | PASS (otomatis) | `file-tools.spec.ts` — URL berumur pendek untuk file milik pemintanya | URL benar-benar kedaluwarsa |
+| DL-02 | PASS (otomatis) | `telegram-document.spec.ts` — byte dan nama asli, retry tidak dianggap terkirim | File diterima utuh di Telegram |
+| DL-04 | PASS (otomatis, sebagian) | `file-tools.spec.ts` — tidak menerbitkan tautan untuk file hilang/tak disimpan | Objek benar-benar hilang dari storage |
+| EDG-01 | PASS (otomatis, sebagian) | `telegram.adapter.spec.ts` — mengabaikan update tanpa teks dan tanpa media | Sticker, lokasi, poll dari Telegram nyata |
+| EDG-10 | PASS (otomatis) | `telegram-format.spec.ts` — escaping HTML/kutipan, markup tak lengkap, skema tautan tak aman | Tampilan di klien Telegram |
+| BIL-05 | PASS (otomatis) | `tripay.gateway.spec.ts` — hanya HMAC persis dari body mentah | Callback sandbox sungguhan |
+| RES-01 | PASS (otomatis, sebagian) | `telegram.adapter.spec.ts` — offset polling tidak maju sebelum persistence sukses | Restart gateway sungguhan |
+| RES-02 | PASS (otomatis) | `conversation-queue.service.spec.ts` — batas latensi saat Redis mati lalu pulih | Chaos 30 detik di staging |
+| AGT-06..AGT-09, AGT-11, TSK-*, CON-*, EVT-*, WEB-*, SEC-*, RTR-* | NOT RUN | — | Belum ada bukti otomatis; jalankan manual sesuai bagian 22 |
+
+### 23.2 Kasus yang gagal
+
+Ketiganya berasal dari perubahan copy pada commit terakhir, bukan dari router
+intent. Keputusan mana yang benar — teks di kode atau ekspektasi di test —
+adalah keputusan produk, bukan keputusan tester.
+
+| Kasus terdampak | Berkas | Diharapkan | Yang terjadi sekarang |
+|---|---|---|---|
+| REM-02, SET-02 | `gateway.copy.spec.ts` — uses distinct confirmations for every persona | `Sip, dicoret.` | `Sip, dah selesai nih, aku coret ya.` |
+| REM-03, SET-04 | `gateway.copy.spec.ts` — never scolds on a snooze | `Ditunda ke 10.00. Terakhir ya.` | `Ditunda ke 10.00. Kalo bisa ini terakhir ya.` |
+| ONB-04, ONB-09 | `onboarding.service.spec.ts` — uses the first selected need and preserves the speaking style | Welcome tanpa kebutuhan terpilih memuat `Mau mulai dari apa` | Welcome memakai kalimat lain |
+
+Ketiganya S3 menurut tabel bagian 21: copy, tanpa kehilangan data. Yang membuat
+ketiganya tetap memblokir adalah baris exit criteria 20.1 soal CI hijau.
+
+### 23.3 Cara memperbarui bagian ini
+
+Bagian ini diperbarui setiap kali suite otomatis dijalankan pada kandidat baru:
+jalankan `npm test`, salin ringkasan jumlahnya, lalu ubah baris yang statusnya
+berpindah. Kasus baru masuk ke tabel 23.1 hanya kalau ada nama test yang bisa
+disebut — tanpa itu statusnya tetap `NOT RUN`.

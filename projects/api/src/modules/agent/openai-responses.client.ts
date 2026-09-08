@@ -47,7 +47,7 @@ export class OpenAiResponsesClient extends ResponsesClient {
       max_output_tokens: request.maxOutputTokens,
       input: request.input.map(toApiInput) as never,
       tools: request.tools as never,
-      parallel_tool_calls: true,
+      parallel_tool_calls: request.parallelToolCalls ?? true,
       ...(request.toolChoice && { tool_choice: request.toolChoice }),
       prompt_cache_key: request.promptCacheKey,
       ...(request.reasoningEffort && {
@@ -56,7 +56,10 @@ export class OpenAiResponsesClient extends ResponsesClient {
       ...(request.temperature !== undefined && {
         temperature: request.temperature,
       }),
-    } as never);
+    } as never, {
+      ...(request.signal ? { signal: request.signal } : {}),
+      ...(request.timeoutMs ? { timeout: request.timeoutMs, maxRetries: 0 } : {}),
+    });
 
     return this.toResult(response as never);
   }

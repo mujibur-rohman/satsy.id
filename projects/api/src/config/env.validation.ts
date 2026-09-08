@@ -81,6 +81,11 @@ export const envSchema = z
     // (F11 §5), and nothing else. It was called _SIMPLE while it still routed
     // ~70% of turns; the name outlived the behaviour by one commit.
     OPENAI_MODEL_DEGRADED: z.string().default('gpt-4o-mini'),
+    AGENT_ROUTER_MODE: z.enum(['off', 'shadow', 'enforce']).default('off'),
+    AGENT_ROUTER_PERCENT: z.coerce.number().int().min(0).max(100).default(100),
+    AGENT_ROUTER_USERS: z.string().default(''),
+    OPENAI_MODEL_ROUTER: z.string().default('gpt-4o-mini'),
+    AGENT_ROUTER_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(8000),
     OPENAI_MODEL_COMPLEX: z.string().default('gpt-5.6-sol'),
     // Reasoning effort belongs next to the model id, not in the router.
     //

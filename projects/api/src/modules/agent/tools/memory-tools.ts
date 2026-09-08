@@ -148,6 +148,8 @@ export class SaveMemoryTool implements AgentTool {
       return JSON.stringify({
         ok: true,
         id: memory.id,
+        title: memory.summary,
+        kind: memory.kind,
         // Worth telling the model: it should not claim to have saved something
         // new when it in fact refreshed what was already there.
         merged_with_existing: merged,

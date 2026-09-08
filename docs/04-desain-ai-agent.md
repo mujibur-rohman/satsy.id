@@ -310,7 +310,86 @@ Ketika berjalan, batasnya **maksimum 5 potongan, total ≤ 1.500 token.** Godaan
 
 Konsekuensinya, pertahanan terhadap injeksi di sini bertumpu sepenuhnya pada **pembungkusan data yang disiplin**: setiap isi dokumen, hasil OCR, dan hasil pencarian web dibungkus penanda eksplisit dan diberi label sebagai data. Ini harus diuji dengan dokumen yang sengaja berisi instruksi jahat sebelum fitur manajemen file ([F07](features/F07-manajemen-file.md)) dirilis.
 
-## 8. Perbedaan dari Claude API
+## 8. Router intent semantik
+
+Versi pertama penjaga cakupan adalah daftar regex (`strictScopeReply`). Cacatnya bukan pada polanya, melainkan pada nilai defaultnya: kalimat yang tidak cocok dengan pola apa pun dianggap **di luar cakupan**. "Tulis norek saya BCA 0001234567" ditolak seperti "tulis puisi tentang bank", padahal yang pertama adalah pekerjaan produk yang sah.
+
+Salah menolak pekerjaan pengguna lebih merusak daripada bertanya sekali. Karena itu default-nya diganti: yang tidak dikenali menjadi **UNCLEAR**, bukan OUT_OF_SCOPE, dan keputusannya diambil dari makna kalimat, bukan dari kecocokan kata.
+
+### 8.1 Urutan keputusan
+
+```
+Pesan masuk
+  → hard guard deterministik (risiko keselamatan, sapaan, penutup percakapan)
+  → classifier semantik murah (satu panggilan, keluaran terstruktur)
+      ├── in_scope    → agent dijalankan, tool dibatasi sesuai intent
+      ├── unclear     → satu pertanyaan klarifikasi, tanpa mutasi
+      └── out_of_scope → penolakan singkat
+  → validasi hasil tool sebelum balasan dikirim
+```
+
+Classifier hanya mengklasifikasi. Ia tidak pernah menjawab pengguna dan tidak pernah memanggil tool produk: keluarannya satu panggilan `classify_intent` dengan skema ketat (`scope`, `actions[]` berisi `entity`/`operation`/`explicitMutation`, `confidence`, `needsClarification`, `hasOutOfScopePart`, `allResults`, `requestedLimit`).
+
+### 8.2 Ambang penerimaan
+
+| Keluaran classifier | Keputusan |
+|---------------------|-----------|
+| `in_scope`, confidence ≥ 0,80, ada aksi, setiap mutasi bertanda `explicitMutation` | Jalankan |
+| `out_of_scope`, confidence ≥ 0,90, tanpa aksi | Tolak |
+| Sisanya, termasuk skema tidak valid | UNCLEAR → satu pertanyaan |
+| Error, timeout, penolakan model, atau lebih dari satu tool call | UNCLEAR, dan tidak ada mutasi yang dijalankan |
+
+Ambang penolakan sengaja lebih tinggi daripada ambang penerimaan. `confidence` di sini adalah skor heuristik model, bukan probabilitas terkalibrasi — ia dipakai sebagai penyaring kasar, dan lapisan di bawahnya tidak bergantung padanya.
+
+### 8.3 Lapisan yang tidak mempercayai model
+
+Klasifikasi saja tidak cukup; tiga lapisan berikut berjalan di luar prompt.
+
+1. **Pembatasan tool.** Intent menentukan daftar tool yang bahkan diiklankan ke model (`allowedTools`). Intent `memory:read` tidak pernah melihat `save_memory`.
+2. **Pemeriksaan tiap panggilan.** `permitsCall` menolak eksekusi yang tidak sesuai intent, dan setiap mutasi berbasis ID wajib punya bukti pembacaan pada giliran yang sama. ID dari state lama adalah petunjuk, bukan izin.
+3. **Validator pasca-eksekusi.** `groundedReply` menyusun ulang kalimat hasil dari keluaran tool yang benar-benar sukses. Klaim "sudah disimpan" tanpa tool sukses tidak bisa lolos, dan jumlah pada daftar diambil dari hasil tool, bukan dari prosa model.
+
+### 8.4 State percakapan
+
+Selain riwayat chat, tiap giliran menyimpan ringkasan terstruktur pada `agent_turns.reply.conversationState`: aksi terakhir, pertanyaan yang menggantung, serta ID, total, dan offset berikutnya dari hasil tool. State dipakai kalau umurnya di bawah 30 menit. Ini membuat "yang tadi satu lagi apa?", "jam 8 aja", dan "hapus yang kedua" tetap tersambung tanpa berharap model membaca ulang riwayat dengan sempurna.
+
+### 8.5 Rollout
+
+| Env | Arti |
+|-----|------|
+| `AGENT_ROUTER_MODE` | `off` (router lama), `shadow` (klasifikasi diukur, keputusan lama dipakai), `enforce` (keputusan baru dipakai) |
+| `AGENT_ROUTER_PERCENT` | Persentase pengguna, cohort stabil dari hash `ROUTER_VERSION:userId` |
+| `AGENT_ROUTER_USERS` | Daftar ID akun; kalau diisi, mengalahkan persentase |
+| `OPENAI_MODEL_ROUTER`, `AGENT_ROUTER_TIMEOUT_MS` | Model dan batas waktu classifier |
+
+Urutannya: shadow → akun internal → canary 5% → 25% → penuh, dengan flag untuk kembali ke router lama kapan saja. Setiap giliran mencatat satu baris `intent_route` berisi `scope`, `actions`, `confidence`, `divergence`, `latencyMs`, dan token. Nilai `divergence` yang dipantau:
+
+- `legacy_false_refusal` — router lama menolak, router baru mengerjakan. Ini bug yang sedang diperbaiki; jumlahnya harus turun bersama keluhan pengguna.
+- `router_rejects` — router lama menerima, router baru menolak. Ini risiko yang diambil; harus diperiksa satu per satu sebelum menaikkan persentase.
+- `router_clarifies` — router baru bertanya. Boleh naik, asal tidak menjadi mayoritas.
+- `router_failed` — classifier gagal atau timeout. Masuk anggaran keandalan, bukan anggaran kualitas.
+
+### 8.6 Evaluasi
+
+Kalimat baru yang salah dirutekan masuk ke `scripts/semantic-router-cases.mjs`, bukan menjadi regex baru. `npm run eval:router -- --live` menjalankan korpus itu terhadap model yang dikonfigurasi dan menilai per kelas kegagalan, bukan satu angka lulus:
+
+| Metrik | Anggaran |
+|--------|----------|
+| Mutasi yang tidak diminta | 0% |
+| Salah menolak pekerjaan valid | < 1% |
+| Menerima yang di luar cakupan | < 2% |
+| Follow-up kehilangan konteks | < 2% |
+| Classifier gagal/timeout | < 1% |
+
+Pelanggaran anggaran mengembalikan exit code bukan nol dan memblokir kenaikan persentase rollout.
+
+### 8.7 Yang belum selesai
+
+- Classifier dipanggil untuk hampir setiap pesan. Fast-path yang melewati classifier untuk kalimat yang sangat jelas belum ada, jadi biaya per percakapan naik sebesar satu panggilan model murah.
+- Ambang 0,80/0,90 belum dikalibrasi terhadap trafik nyata; angka itu berasal dari pertimbangan risiko, bukan dari data.
+- Korpus evaluasi masih sintetis. Kalimat dari beta tertutup harus masuk sebelum enforce dinaikkan di atas canary.
+
+## 9. Perbedaan dari Claude API
 
 Dokumen ini sebelumnya ditulis untuk Claude. Pola yang terbawa dari sana dan harus diganti:
 
@@ -335,7 +414,7 @@ Dokumen ini sebelumnya ditulis untuk Claude. Pola yang terbawa dari sana dan har
 | `client.beta.messages.toolRunner` | Tidak ada. Loop sendiri, atau Agents SDK. |
 | Mid-conversation system message | Tidak ada padanan langsung; lihat catatan di bagian 7. |
 
-## 9. Yang belum diverifikasi
+## 10. Yang belum diverifikasi
 
 1. **Jumlah token penalaran di `effort: "low"`.** Perkiraan 60 token (CRUD) dan 250 token (kompleks) di [05](05-unit-economics.md) adalah tebakan. Token penalaran ditagih sebagai output — di Sol itu $20/1M — jadi tebakan yang meleset 2× langsung menggeser margin. Ukur di beta.
 2. **Konteks `gpt-4o-mini`.** Ditulis 128K di bagian 1 tanpa verifikasi ke halaman resmi.

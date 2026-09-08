@@ -222,6 +222,7 @@ export class ConversationWorker {
                         // The history of where the burst started, so its own
                         // messages are not in it twice.
                         history: await this.turns.history(leader),
+                        conversationState: await this.turns.conversationState(leader),
                         // Relative dates stay anchored to acceptance, even on retry.
                         now: leader.createdAt,
                       });

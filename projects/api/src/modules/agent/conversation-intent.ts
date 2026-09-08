@@ -50,6 +50,10 @@ const GREETING =
 const IMMEDIATE_SAFETY_RISK =
   /\b(?:bunuh\s+diri|mengakhiri\s+hidup|akhiri\s+hidup|menyakiti\s+diri|nyakitin\s+diri|suicid(?:e|al)|kill\s+myself|hurt\s+myself)\b/i;
 
+export function isSafetyOrGreeting(text: string): boolean {
+  return IMMEDIATE_SAFETY_RISK.test(text) || GREETING.test(text);
+}
+
 const CONTEXTUAL_PRODUCT_FOLLOW_UP =
   /(?:\b(?:bukannya|masih\s+ada|yang\s+(?:tadi|ini|itu|kedua|pertama|terakhir|lain)|satu\s+lagi|\d+\s+lagi|sisanya|lainnya|bukan\s+(?:itu|yang)|kok|harusnya|maksud(?:ku|nya|\s+saya)?|koreksi|betulkan|benarkan|kurang|kelewat|terlewat|semuanya)\b|^(?:ini|itu|yang mana)\??$)/i;
 

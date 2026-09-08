@@ -12,6 +12,7 @@ import {
   continuesProductContext,
   eventStartQuestion,
   isConversationClose,
+  isSafetyOrGreeting,
   needsEventStart,
   needsReminderTime,
   quickReplyFor,
@@ -27,6 +28,8 @@ import {
   type ResponseUsage,
   type ToolDefinition,
 } from './responses-client.js';
+import { classify, cohort, allowedTools, divergenceOf, routerReply, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
+import { permitsCall, decodeResult, groundedReply, stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
 
 /**
  * 04-desain-ai-agent.md §5: a runaway loop is the fastest way to spend one
@@ -50,6 +53,7 @@ const FALLBACK_REPLIES = {
 } as const;
 
 export interface AgentRequest {
+  conversationState?: ConversationState;
   user: User;
   preference: UserPreference | null;
   text: string;
@@ -63,6 +67,7 @@ export interface AgentRequest {
 }
 
 export interface AgentReply {
+  conversationState?: ConversationState;
   text: string;
   model: string;
   usage: ResponseUsage;
@@ -108,7 +113,15 @@ export class AgentService {
       previousAssistantMessage,
     );
 
-    if (isConversationClose(request.text)) {
+    const routerEnabled = this.config.routerMode && this.config.routerMode !== 'off' && cohort(request.user.id, this.config);
+    const enforcing = routerEnabled && this.config.routerMode === 'enforce';
+    const classifierUsage = emptyUsage();
+    let intent: Intent | undefined;
+    const freshState = request.conversationState && request.conversationState.version === 1 &&
+      now.getTime() - new Date(request.conversationState.at).getTime() < 30 * 60_000
+      ? request.conversationState : undefined;
+
+    if ((!enforcing || (!pending && !freshState?.pendingQuestion)) && isConversationClose(request.text)) {
       return {
         text: quickReplyFor(request.user.locale),
         model: 'deterministic',
@@ -123,52 +136,78 @@ export class AgentService {
       pending !== undefined,
       contextualFollowUp,
     );
-    if (scopedReply) {
+    if (routerEnabled && !isSafetyOrGreeting(request.text)) {
+      const started = Date.now();
+      const classified = await classify(this.client, this.config, {
+        userId: request.user.id, text: request.text, history: request.history, state: freshState,
+      });
+      accumulate(classifierUsage, classified.usage);
+      // Shadow mode exists to produce this line: how the two routers differ on
+      // real traffic, per turn, before any percentage of users is moved over.
+      this.logger.log(JSON.stringify({ event: 'intent_route', version: ROUTER_VERSION,
+        mode: this.config.routerMode, scope: classified.intent.scope, failed: classified.failed,
+        actions: classified.intent.actions.map((action) => `${action.entity}:${action.operation}`),
+        confidence: classified.intent.confidence,
+        legacyRejected: !!scopedReply,
+        divergence: divergenceOf(classified, !!scopedReply),
+        latencyMs: Date.now() - started,
+        inputTokens: classified.usage.inputTokens, outputTokens: classified.usage.outputTokens }));
+      if (enforcing) {
+        intent = classified.intent;
+        if (intent.scope !== 'in_scope') {
+          const text = routerReply(intent, locale === 'en-US', classified.failed);
+          return { text, model: this.config.routerModel ?? this.config.degradedModel,
+            usage: classifierUsage, toolCalls: 0,
+            conversationState: stateFromEvidence(intent, [], text, now) };
+        }
+      }
+    }
+    if (scopedReply && (!enforcing || isSafetyOrGreeting(request.text))) {
       return {
         text: scopedReply,
         model: 'deterministic',
-        usage: emptyUsage(),
+        usage: classifierUsage,
         toolCalls: 0,
       };
     }
 
-    const ambiguousClock = ambiguousReminderClock(
+    const ambiguousClock = !intent ? ambiguousReminderClock(
       request.text,
       pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending),
-    );
+    ) : undefined;
     if (ambiguousClock) {
       return {
         text: reminderDayPeriodQuestion(ambiguousClock, request.user.locale),
         model: 'deterministic',
-        usage: emptyUsage(),
+        usage: classifierUsage,
         toolCalls: 0,
       };
     }
 
-    if (needsEventStart(request.text)) {
+    if (!intent && needsEventStart(request.text)) {
       return {
         text: eventStartQuestion(request.user.locale),
         model: 'deterministic',
-        usage: emptyUsage(),
+        usage: classifierUsage,
         toolCalls: 0,
       };
     }
 
-    if (needsReminderTime(request.text)) {
+    if (!intent && needsReminderTime(request.text)) {
       return {
         text: reminderTimeQuestion(
           request.user.locale,
           request.preference?.persona,
         ),
         model: 'deterministic',
-        usage: emptyUsage(),
+        usage: classifierUsage,
         toolCalls: 0,
       };
     }
 
     const answeringTimeQuestion =
       pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending);
-    const requireProductTool = requiresProductTool(
+    const requireProductTool = intent ? allowedTools(intent).size > 0 : requiresProductTool(
       request.text,
       answeringTimeQuestion,
       contextualFollowUp,
@@ -184,6 +223,8 @@ export class AgentService {
     const input: ResponseInput[] = [
       developerInstructions(locale),
       userProfile(request.user, request.preference),
+      ...(intent ? [{ role: 'developer' as const, content:
+        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Work only on these actions. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
       ...(request.history ?? []),
       turnMessage({
         now,
@@ -195,11 +236,14 @@ export class AgentService {
       }),
     ];
 
-    const total: ResponseUsage = {
-      inputTokens: 0,
-      outputTokens: 0,
-      cachedTokens: 0,
-      reasoningTokens: 0,
+    const total: ResponseUsage = { ...classifierUsage };
+    const evidence: ToolEvidence[] = [];
+    const allowed = intent ? allowedTools(intent) : undefined;
+    const finish = (proposed: string): Pick<AgentReply, 'text' | 'conversationState'> => {
+      if (!intent) return { text: proposed };
+      let text = groundedReply(intent, evidence, proposed, locale === 'en-US', request.user.timezone);
+      if (intent.hasOutOfScopePart) text += locale === 'en-US' ? '\nThe unrelated request is outside my scope.' : '\nPermintaan yang tidak terkait pengelolaan datamu di luar cakupanku.';
+      return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
     };
     let toolCalls = 0;
     const attachmentIds: string[] = [];
@@ -213,7 +257,8 @@ export class AgentService {
       const response = await this.client.create({
         model: route.model,
         input,
-        tools: this.definitions,
+        tools: allowed ? this.definitions.filter((tool) => allowed.has(tool.name)) : this.definitions,
+        ...(intent ? { parallelToolCalls: false } : {}),
         maxOutputTokens: this.config.maxOutputTokens,
         ...(turn === 0 && requireProductTool
           ? { toolChoice: 'required' as const }
@@ -229,7 +274,7 @@ export class AgentService {
         this.logger.warn(`Model refused for user ${request.user.id}`);
 
         return {
-          text: fallbackFor(request.user.locale).refusal,
+          ...finish(fallbackFor(request.user.locale).refusal),
           model: route.model,
           usage: total,
           toolCalls,
@@ -238,7 +283,7 @@ export class AgentService {
 
       if (response.toolCalls.length === 0) {
         return {
-          text: response.text?.trim() || fallbackFor(request.user.locale).empty,
+          ...finish(response.text?.trim() || fallbackFor(request.user.locale).empty),
           model: route.model,
           usage: total,
           toolCalls,
@@ -249,20 +294,44 @@ export class AgentService {
       // Parallel calls are on by default from GPT-5 up. Run them together, and
       // return every result before asking again — a missing `call_id` is an
       // error, not a silent gap.
-      const outputs = await Promise.all(
-        response.toolCalls.map(async (call) => ({
+      const execute = async (call: typeof response.toolCalls[number]) => {
+        const args = decodeResult(call.arguments);
+        let output = intent && !permitsCall(intent, call.name, args, evidence)
+          ? JSON.stringify({ ok: false, code: 'intent_mismatch', reason: 'Read the intended item first; only perform the requested operation.' })
+          : await this.runTool(call.name, call.arguments, request.user, now, request.messageId, attachFile);
+        evidence.push({ name: call.name, args, result: decodeResult(output) });
+        if (intent && (intent.allResults || (intent.requestedLimit ?? 0) > 20) && ['search_items', 'get_agenda'].includes(call.name)) {
+          let page = decodeResult(output);
+          const combined = { ...page };
+          let pageArgs = args;
+          for (let count = 1; count < 50 && page.ok === true; count += 1) {
+            const next = page.next_offset;
+            const scheduled = page.scheduled_next_offset;
+            const task = page.task_next_offset;
+            if (next == null && scheduled == null && task == null) break;
+            pageArgs = call.name === 'search_items'
+              ? { ...args, offset: next }
+              : { ...args, scheduled_offset: scheduled ?? page.scheduled_offset, task_offset: task ?? page.task_offset };
+            page = decodeResult(await this.runTool(call.name, JSON.stringify(pageArgs), request.user, now, request.messageId));
+            toolCalls += 1;
+            evidence.push({ name: call.name, args: pageArgs, result: page });
+            for (const key of ['items', 'scheduled', 'open_tasks']) {
+              if (Array.isArray(page[key])) combined[key] = [...new Map([...(Array.isArray(combined[key]) ? combined[key] as Record<string, unknown>[] : []), ...page[key] as Record<string, unknown>[]].map((row) => [row.id, row])).values()];
+            }
+            for (const key of ['next_offset', 'scheduled_next_offset', 'task_next_offset']) combined[key] = page[key];
+          }
+          output = JSON.stringify(combined);
+        }
+        return {
           type: 'function_call_output' as const,
           call_id: call.call_id,
-          output: await this.runTool(
-            call.name,
-            call.arguments,
-            request.user,
-            now,
-            request.messageId,
-            attachFile,
-          ),
-        })),
-      );
+          output,
+        };
+      };
+      const outputs = [];
+      if (intent) {
+        for (const call of response.toolCalls) outputs.push(await execute(call));
+      } else outputs.push(...await Promise.all(response.toolCalls.map(execute)));
 
       toolCalls += response.toolCalls.length;
 
@@ -279,6 +348,7 @@ export class AgentService {
       ) {
         return {
           text: [...new Set(blockingFailures)].join('\n'),
+          ...(intent ? { conversationState: stateFromEvidence(intent, evidence, '', now) } : {}),
           model: route.model,
           usage: total,
           toolCalls,
@@ -295,7 +365,7 @@ export class AgentService {
     );
 
     return {
-      text: fallbackFor(request.user.locale).partial,
+      ...finish(fallbackFor(request.user.locale).partial),
       model: route.model,
       usage: total,
       toolCalls,

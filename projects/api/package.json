@@ -27,6 +27,7 @@
     "db:revert": "node --env-file-if-exists=.env --import tsx ./node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts",
     "db:show": "node --env-file-if-exists=.env --import tsx ./node_modules/typeorm/cli.js migration:show -d src/database/data-source.ts",
     "db:check": "node --env-file-if-exists=.env --import tsx ./node_modules/typeorm/cli.js schema:log -d src/database/data-source.ts",
+    "eval:router": "node --env-file-if-exists=.env scripts/eval-semantic-router.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",

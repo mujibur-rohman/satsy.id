@@ -11,6 +11,7 @@ import { AgentTurn, Message } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 import type { InboundMessage } from '../gateway/channel-adapter.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
+import type { ConversationState } from '../agent/semantic-router.js';
 
 export const HISTORY_TURNS = 20;
 export const HISTORY_CHARACTERS = 12_000;
@@ -152,5 +153,14 @@ export class ConversationsRepository extends ScopedRepository<AgentTurn> {
       count += group.length;
     }
     return selected.flat();
+  }
+
+  async conversationState(turn: AgentTurn): Promise<ConversationState | undefined> {
+    const [previous] = await this.find(turn.userId, {
+      where: { sequence: LessThan(turn.sequence), channel: turn.channel,
+        channelUserId: turn.channelUserId, completedAt: MoreThan(new Date(turn.createdAt.getTime() - 30 * 60_000)) },
+      order: { sequence: 'DESC' }, take: 1,
+    });
+    return previous?.reply?.conversationState;
   }
 }

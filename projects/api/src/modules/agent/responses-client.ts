@@ -55,6 +55,9 @@ export type ResponseInput =
   DeveloperInput | MessageInput | FunctionCallInput | FunctionCallOutputInput;
 
 export interface ResponseRequest {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  parallelToolCalls?: boolean;
   model: string;
   input: ResponseInput[];
   tools: ToolDefinition[];
