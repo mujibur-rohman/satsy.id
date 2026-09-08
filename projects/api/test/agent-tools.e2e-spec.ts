@@ -197,10 +197,7 @@ describe('Agent tools (e2e)', () => {
         primary_channel: null,
       });
 
-      expect(result).toMatchObject({
-        ok: false,
-        code: 'quota_exceeded',
-      });
+      expect(result).toMatchObject({ ok: false });
       expect(String(result.reason)).toContain('Tidak ada preferensi');
     });
 
@@ -294,7 +291,10 @@ describe('Agent tools (e2e)', () => {
 
       // A refusal the model can pass on as a sentence, not an exception it has
       // to guess at: the limit and when it comes back are both in the text.
-      expect(result).toMatchObject({ ok: false });
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'quota_exceeded',
+      });
       expect(String(result.reason)).toContain('3 pengingat');
       expect(String(result.reason)).toContain('Besok');
     });
@@ -323,7 +323,7 @@ describe('Agent tools (e2e)', () => {
 
       expect(
         await run('create_item', { kind: 'contact', title: 'satu lagi', tags: [] }),
-      ).toMatchObject({ ok: false });
+      ).toMatchObject({ ok: false, code: 'quota_exceeded' });
 
       await items.remove(user.id, created[0].id);
 

@@ -48,6 +48,7 @@ export class OpenAiResponsesClient extends ResponsesClient {
       input: request.input.map(toApiInput) as never,
       tools: request.tools as never,
       parallel_tool_calls: true,
+      ...(request.toolChoice && { tool_choice: request.toolChoice }),
       prompt_cache_key: request.promptCacheKey,
       ...(request.reasoningEffort && {
         reasoning: { effort: request.reasoningEffort },

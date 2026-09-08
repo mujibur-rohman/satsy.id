@@ -101,9 +101,13 @@ const build = (
 } => {
   const client = new ScriptedClient(script);
   const invocations: { name: string; args: Record<string, unknown> }[] = [];
-  const tools = ['create_item', 'search_items', 'complete_item'].map((name) =>
-    stubTool(name, invocations, run),
-  );
+  const tools = [
+    'create_item',
+    'search_items',
+    'complete_item',
+    'save_memory',
+    'search_files',
+  ].map((name) => stubTool(name, invocations, run));
 
   const agent = new AgentService(
     client,
@@ -132,11 +136,70 @@ const ask = (
   });
 
 describe('AgentService', () => {
+  it('asks for the missing clock without calling the model or a tool', async () => {
+    const { agent, client, invocations } = build([
+      { text: 'Sudah aku simpan untuk besok.' },
+    ]);
+
+    const reply = await ask(agent, 'buatin pengingat besok pawai');
+
+    expect(reply).toMatchObject({
+      text: 'Jam berapa kamu mau aku ingatkan?',
+      model: 'deterministic',
+      toolCalls: 0,
+    });
+    expect(client.requests).toHaveLength(0);
+    expect(invocations).toHaveLength(0);
+  });
+
+  it('asks whether a 1-12 clock is morning or evening before saving', async () => {
+    const { agent, client, invocations } = build([
+      { text: 'Jam 8 pagi sudah aku simpan.' },
+    ]);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'jam 8',
+      history: [
+        { role: 'user', content: 'buatin pengingat besok pawai' },
+        {
+          role: 'assistant',
+          content: 'Jam berapa kamu mau aku ingatkan?',
+        },
+      ],
+    });
+
+    expect(reply).toMatchObject({
+      text: 'Jam 8 pagi atau malam?',
+      model: 'deterministic',
+      toolCalls: 0,
+    });
+    expect(client.requests).toHaveLength(0);
+    expect(invocations).toHaveLength(0);
+  });
+
+  it('asks for an event start before calling the model or a tool', async () => {
+    const { agent, client, invocations } = build([
+      { text: 'Acaranya sudah dibuat.' },
+    ]);
+
+    const reply = await ask(agent, 'buat acara besok meeting tim');
+
+    expect(reply).toMatchObject({
+      text: 'Acaranya mulai kapan?',
+      model: 'deterministic',
+      toolCalls: 0,
+    });
+    expect(client.requests).toHaveLength(0);
+    expect(invocations).toHaveLength(0);
+  });
+
   describe('prompt layout', () => {
     it('puts the stable prefix first and the clock last', async () => {
       const { agent, client } = build([{ text: 'oke' }]);
 
-      await ask(agent, 'ingetin besok jam 9 meeting');
+      await ask(agent, 'ingetin besok jam 9 pagi meeting');
 
       const input = client.requests[0].input;
       expect(input[0]).toMatchObject({ role: 'developer' });
@@ -214,7 +277,7 @@ describe('AgentService', () => {
       await agent.respond({
         user: { ...user, locale: 'en-US' } as User,
         preference: null,
-        text: 'ingetin besok jam 9 untuk client call',
+        text: 'ingetin besok jam 9 pagi untuk client call',
         now: new Date('2026-09-05T02:00:00Z'),
       });
 
@@ -232,7 +295,7 @@ describe('AgentService', () => {
     it('answers a short statement with the same model as a question, thinking less', async () => {
       const { agent, client } = build([{ text: 'oke' }]);
 
-      await ask(agent, 'ingetin besok jam 9 meeting');
+      await ask(agent, 'ingetin besok jam 9 pagi meeting');
 
       expect(client.requests[0].model).toBe('gpt-5.6-sol');
       expect(client.requests[0].reasoningEffort).toBe('minimal');
@@ -288,7 +351,7 @@ describe('AgentService', () => {
       await agent.respond({
         user,
         preference: null,
-        text: 'ingetin besok jam 9 meeting',
+        text: 'ingetin besok jam 9 pagi meeting',
         cheapModel: true,
       });
 
@@ -331,7 +394,7 @@ describe('AgentService', () => {
       await agent.respond({
         user,
         preference: null,
-        text: 'jam 8 aja',
+        text: 'jam 8 malam aja',
         history: [
           { role: 'user', content: text },
           { role: 'assistant', content: asked },
@@ -369,7 +432,7 @@ describe('AgentService', () => {
         { text: 'Oke, besok jam 9 aku ingetin meeting.' },
       ]);
 
-      const reply = await ask(agent, 'ingetin besok jam 9 meeting');
+      const reply = await ask(agent, 'ingetin besok jam 9 pagi meeting');
 
       expect(invocations[0]).toMatchObject({
         name: 'create_item',
@@ -377,6 +440,8 @@ describe('AgentService', () => {
       });
       expect(reply.text).toBe('Oke, besok jam 9 aku ingetin meeting.');
       expect(reply.toolCalls).toBe(1);
+      expect(client.requests[0].toolChoice).toBe('required');
+      expect(client.requests[1].toolChoice).toBeUndefined();
 
       // The second request carries the call and its result, matched by call_id.
       const second = client.requests[1].input;
@@ -413,7 +478,7 @@ describe('AgentService', () => {
     });
 
     /** §5: a failed tool still returns an output, or the model replies strangely. */
-    it('passes a tool failure back to the model rather than throwing', async () => {
+    it('passes an unclassified tool failure back to the model', async () => {
       const { agent, client } = build(
         [
           { toolCalls: [toolCall('c1', { kind: 'reminder', title: 'x' })] },
@@ -447,6 +512,40 @@ describe('AgentService', () => {
 
       expect(reply.text).toBe(reason);
       expect(reply.toolCalls).toBe(1);
+      expect(client.requests).toHaveLength(1);
+    });
+
+    it('uses the same deterministic quota refusal for notes', async () => {
+      const reason =
+        'Paketmu nyimpen 5 catatan, dan semuanya permanen. Ganti salah satu, atau upgrade buat nambah.';
+      const { agent, client } = build(
+        [
+          {
+            toolCalls: [
+              {
+                type: 'function_call',
+                call_id: 'c1',
+                name: 'save_memory',
+                arguments: JSON.stringify({
+                  title: 'Ide',
+                  content: 'Ide keenam',
+                  kind: 'note',
+                  importance: 3,
+                  tags: [],
+                }),
+              },
+            ],
+          },
+          { text: 'Sudah aku catat.' },
+        ],
+        async () =>
+          JSON.stringify({ ok: false, code: 'quota_exceeded', reason }),
+      );
+
+      const reply = await ask(agent, 'catat ide keenam');
+
+      expect(reply.text).toBe(reason);
+      expect(client.requests[0].toolChoice).toBe('required');
       expect(client.requests).toHaveLength(1);
     });
 

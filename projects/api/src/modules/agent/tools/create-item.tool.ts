@@ -3,6 +3,7 @@ import { translateApiMessage } from '../../../common/copy/api-errors.copy.js';
 import { ITEM_KINDS } from '../../../database/entities/index.js';
 import { ItemsService } from '../../items/items.service.js';
 import { toOffsetIso } from '../local-time.js';
+import { reminderTimeQuestion } from '../conversation-intent.js';
 import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
 
@@ -120,9 +121,18 @@ export class CreateItemTool implements AgentTool {
   ): Promise<string> {
     const kind = String(args.kind ?? 'task');
     const title = String(args.title ?? '').trim();
+    const dueAt = optionalString(args.due_at);
 
     if (!title) {
       return 'Gagal: judul item tidak boleh kosong.';
+    }
+
+    if (kind === 'reminder' && !dueAt) {
+      return JSON.stringify({
+        ok: false,
+        code: 'reminder_time_required',
+        reason: reminderTimeQuestion(context.user.locale),
+      });
     }
 
     try {
@@ -135,7 +145,7 @@ export class CreateItemTool implements AgentTool {
         contactCompany: optionalString(args.contact_company),
         targetContactId: optionalString(args.target_contact_id),
         targetLabel: optionalString(args.target_label),
-        dueAt: optionalString(args.due_at),
+        dueAt,
         recurrence: optionalString(args.recurrence),
         recurrenceUntil: optionalString(args.recurrence_until),
         leadMinutes: optionalNumber(args.lead_minutes),

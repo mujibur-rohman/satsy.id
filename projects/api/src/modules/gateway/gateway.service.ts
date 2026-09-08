@@ -14,7 +14,7 @@ import { UserPreferencesRepository } from '../users/user-preferences.repository.
 import type { InboundMessage } from './channel-adapter.js';
 import { ChannelRegistry } from './channel-registry.js';
 import { GATEWAY_COPY, gatewayCopy } from './gateway.copy.js';
-import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
+import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import { ingestCopy } from '../ingest/ingest.copy.js';
 
 /** F01 §7: an unknown account gets one reply an hour, and nothing else. */
@@ -140,7 +140,7 @@ export class GatewayService {
         inbound,
         hasVoice
           ? ingestCopy(user.locale).voiceNeedsPro
-          : API_ERRORS.mediaNeedsPro,
+          : apiErrors(user.locale).mediaNeedsPro,
       );
 
       return;

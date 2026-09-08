@@ -1,4 +1,5 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { translateApiMessage } from '../../../common/copy/api-errors.copy.js';
 import { MEMORY_KINDS } from '../../../database/entities/index.js';
 import {
   MemoriesService,
@@ -7,7 +8,12 @@ import {
 import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
 
-function failed(error: unknown, logger: Logger, what: string): string {
+function failed(
+  error: unknown,
+  logger: Logger,
+  what: string,
+  locale?: string,
+): string {
   if (error instanceof HttpException) {
     const body = error.getResponse();
     const message =
@@ -17,7 +23,11 @@ function failed(error: unknown, logger: Logger, what: string): string {
 
     return JSON.stringify({
       ok: false,
-      reason: Array.isArray(message) ? message.join('; ') : message,
+      ...(error.getStatus() === 403 ? { code: 'quota_exceeded' } : {}),
+      reason: translateApiMessage(
+        Array.isArray(message) ? message.join('; ') : message,
+        locale,
+      ),
     });
   }
 
@@ -143,7 +153,7 @@ export class SaveMemoryTool implements AgentTool {
         merged_with_existing: merged,
       });
     } catch (error) {
-      return failed(error, this.logger, 'save_memory');
+      return failed(error, this.logger, 'save_memory', context.user.locale);
     }
   }
 }
@@ -212,7 +222,7 @@ export class SearchMemoryTool implements AgentTool {
         })),
       });
     } catch (error) {
-      return failed(error, this.logger, 'search_memory');
+      return failed(error, this.logger, 'search_memory', context.user.locale);
     }
   }
 }
@@ -275,7 +285,7 @@ export class UpdateMemoryTool implements AgentTool {
         kind: memory.kind,
       });
     } catch (error) {
-      return failed(error, this.logger, 'update_memory');
+      return failed(error, this.logger, 'update_memory', context.user.locale);
     }
   }
 }
@@ -312,7 +322,7 @@ export class DeleteMemoryTool implements AgentTool {
       await this.memories.removeNote(context.user.id, id);
       return JSON.stringify({ ok: true, id });
     } catch (error) {
-      return failed(error, this.logger, 'delete_memory');
+      return failed(error, this.logger, 'delete_memory', context.user.locale);
     }
   }
 }

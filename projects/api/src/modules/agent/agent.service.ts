@@ -7,7 +7,17 @@ import { MemoriesService } from '../memories/memories.service.js';
 import { shouldRetrieveMemory } from '../memories/retrieval-trigger.js';
 import { AGENT_TOOLS, type AgentTool } from './tools/agent-tool.js';
 import { routeFor } from './model-router.js';
-import { isConversationClose, quickReplyFor } from './conversation-intent.js';
+import {
+  ambiguousReminderClock,
+  eventStartQuestion,
+  isConversationClose,
+  needsEventStart,
+  needsReminderTime,
+  quickReplyFor,
+  reminderDayPeriodQuestion,
+  reminderTimeQuestion,
+  requiresCaptureTool,
+} from './conversation-intent.js';
 import { developerInstructions, turnMessage, userProfile } from './prompt.js';
 import {
   ResponsesClient,
@@ -86,6 +96,8 @@ export class AgentService {
   async respond(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
     const locale = supportedLocale(request.user.locale);
+    const asked = request.history?.at(-1);
+    const pending = pendingQuestion(request.history);
 
     if (isConversationClose(request.text)) {
       return {
@@ -96,8 +108,47 @@ export class AgentService {
       };
     }
 
-    const asked = request.history?.at(-1);
-    const pending = pendingQuestion(request.history);
+    const ambiguousClock = ambiguousReminderClock(
+      request.text,
+      pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending),
+    );
+    if (ambiguousClock) {
+      return {
+        text: reminderDayPeriodQuestion(ambiguousClock, request.user.locale),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
+
+    if (needsEventStart(request.text)) {
+      return {
+        text: eventStartQuestion(request.user.locale),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
+
+    if (needsReminderTime(request.text)) {
+      return {
+        text: reminderTimeQuestion(
+          request.user.locale,
+          request.preference?.persona,
+        ),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
+
+    const answeringTimeQuestion =
+      pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending);
+    const requireCaptureTool = requiresCaptureTool(
+      request.text,
+      answeringTimeQuestion,
+    );
+
     const route = routeFor(request.text, this.config, {
       answersQuestion:
         asked?.role === 'assistant' && asked.content.trimEnd().endsWith('?'),
@@ -139,6 +190,9 @@ export class AgentService {
         input,
         tools: this.definitions,
         maxOutputTokens: this.config.maxOutputTokens,
+        ...(turn === 0 && requireCaptureTool
+          ? { toolChoice: 'required' as const }
+          : {}),
         promptCacheKey: `user:${request.user.id}:${locale}`,
         reasoningEffort: route.reasoningEffort,
         temperature: route.temperature,
@@ -187,19 +241,19 @@ export class AgentService {
 
       toolCalls += response.toolCalls.length;
 
-      // Quota is a product fact, not prose for the model to reinterpret. For
-      // a request whose tool calls all hit the quota, answer from the service
-      // error directly. This prevents a model from saying "sudah disimpan"
-      // when no row was created (AGT-10), and saves an unnecessary model call.
-      const quotaFailures = outputs
-        .map((output) => quotaFailureReason(output.output))
+      // Quota and missing schedule are product facts, not prose for the model
+      // to reinterpret. Their stable codes mark the reason as safe to return
+      // directly; internal failures still go back through the model so tool
+      // names and implementation details cannot leak.
+      const blockingFailures = outputs
+        .map((output) => blockingFailureReason(output.output))
         .filter((reason): reason is string => reason !== undefined);
       if (
-        quotaFailures.length > 0 &&
-        quotaFailures.length === response.toolCalls.length
+        blockingFailures.length > 0 &&
+        blockingFailures.length === response.toolCalls.length
       ) {
         return {
-          text: [...new Set(quotaFailures)].join('\n'),
+          text: [...new Set(blockingFailures)].join('\n'),
           model: route.model,
           usage: total,
           toolCalls,
@@ -356,7 +410,7 @@ function emptyUsage(): ResponseUsage {
   };
 }
 
-function quotaFailureReason(output: string): string | undefined {
+function blockingFailureReason(output: string): string | undefined {
   try {
     const result = JSON.parse(output) as {
       ok?: unknown;
@@ -365,7 +419,8 @@ function quotaFailureReason(output: string): string | undefined {
     };
 
     return result.ok === false &&
-      result.code === 'quota_exceeded' &&
+      (result.code === 'quota_exceeded' ||
+        result.code === 'reminder_time_required') &&
       typeof result.reason === 'string' &&
       result.reason.trim().length > 0
       ? result.reason.trim()

@@ -59,6 +59,8 @@ export interface ResponseRequest {
   input: ResponseInput[];
   tools: ToolDefinition[];
   maxOutputTokens: number;
+  /** Force an actionable first turn to call a tool instead of claiming success in prose. */
+  toolChoice?: 'required';
   /** Routes a user's requests to the same cache node. */
   promptCacheKey: string;
   /**
