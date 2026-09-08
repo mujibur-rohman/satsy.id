@@ -52,6 +52,10 @@ export class QueryItemsDto {
   @IsDateString()
   dueBefore?: string;
 
+  @IsOptional()
+  @IsDateString()
+  completedAfter?: string;
+
   /** Substring of the title or body. Full semantic search is F06. */
   @IsOptional()
   @IsString()

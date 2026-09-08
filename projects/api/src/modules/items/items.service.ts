@@ -465,6 +465,10 @@ export class ItemsService {
       where.title = ILike(`%${query.q}%`);
     }
 
+    if (query.completedAfter) {
+      where.completedAt = MoreThanOrEqual(new Date(query.completedAfter));
+    }
+
     return where;
   }
 

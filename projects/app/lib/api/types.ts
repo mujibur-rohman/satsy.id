@@ -64,6 +64,7 @@ export interface ItemsQuery {
   tags?: string[]
   dueAfter?: string
   dueBefore?: string
+  completedAfter?: string
   q?: string
   limit?: number
   offset?: number
