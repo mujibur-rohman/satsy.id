@@ -33,10 +33,9 @@ services:
       WHATSAPP_SWAGGER_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:?set WAHA_DASHBOARD_PASSWORD in .env}
 
       # ---- webhooks ---------------------------------------------------------
-      # Empty until the channel gateway exists. WAHA retries failed webhooks,
-      # so pointing this at a route that answers 404 only produces noise.
+      # Gateway verifies HMAC and persists incoming messages to its queue.
       WHATSAPP_HOOK_URL: ${WAHA_HOOK_URL:-}
-      WHATSAPP_HOOK_EVENTS: ${WAHA_HOOK_EVENTS:-message,message.any,session.status}
+      WHATSAPP_HOOK_EVENTS: ${WAHA_HOOK_EVENTS:-message}
       # F12 §7: the webhook carries the entire contents of a user's messages,
       # so the receiver verifies this signature before reading the body.
       WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HOOK_HMAC_KEY:-}
@@ -58,6 +57,8 @@ services:
     volumes:
       - satsy-waha-sessions:/app/.sessions
       - satsy-waha-media:/app/.media
+      # Browser-compatible Basic Auth challenge; credentials remain required.
+      - ./patches/basicAuth.js:/app/dist/core/auth/basicAuth.js:ro
     healthcheck:
       # `/health` is behind the API key like everything else, and the image
       # ships curl but no wget. `$$` passes the dollar through to the

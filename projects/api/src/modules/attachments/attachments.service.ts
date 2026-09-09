@@ -55,6 +55,7 @@ export class AttachmentsService {
       kind: 'document' as const,
       data: await this.storage.get(attachment.storageKey!),
       fileName: attachment.filename,
+      mimeType: attachment.mimeType,
     };
   }
 

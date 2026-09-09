@@ -231,3 +231,22 @@ describe('reminder time guard', () => {
     );
   });
 });
+
+
+describe('personal document retrieval regression', () => {
+  it.each([
+    'bisa kirim ktp gua ga?',
+    'kirimin ktp gua dong',
+    'cariin ktp muji dong',
+    'kirim file ktp dong',
+    'oke kirimin ktpku dong',
+    'carikan paspor saya',
+  ])('routes retrieval through product tools: %s', text => {
+    expect(strictScopeReply(text, 'id')).toBeUndefined();
+    expect(requiresDataLookupTool(text)).toBe(true);
+    expect(isConversationClose(text)).toBe(false);
+  });
+  it('keeps unrelated chat outside the product scope', () => {
+    expect(strictScopeReply('kirimin resep nasi goreng dong', 'id')).toContain('di luar');
+  });
+});

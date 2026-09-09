@@ -3,9 +3,9 @@ import { NestFactory } from '@nestjs/core';
 import { GatewayAppModule } from './gateway.module.js';
 
 /**
- * The channel gateway process. No HTTP server: it holds outbound connections
- * and answers to nobody over the network, so an application context is the
- * whole runtime it needs.
+ * The channel gateway process. Telegram polls outbound; the WAHA adapter
+ * owns a small internal HTTP webhook listener. The REST account controllers
+ * are never mounted here, so the Nest runtime remains an application context.
  */
 async function bootstrap(): Promise<void> {
   // No `bufferLogs`: an application context never flushes them on its own, so

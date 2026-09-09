@@ -13,7 +13,7 @@ const META_CONVERSATION_WORDS =
   /\b(nanti|sebentar|dulu|cek|periksa|pastikan|memastikan|mastiin|pikir|pertimbangkan|lanjut)\b/i;
 
 const ACTION_WORDS =
-  /\b(ingatkan|ingetin|ingat|catat|simpan|buat|bikin|tambah|tulis|ubah|ganti|hapus|selesaikan|selesaikan|tunda|unduh|kirim|cari|tampilkan|jelaskan|rangkum|hubungkan|mulai|jadwalkan|remind|save|create|add|change|delete|complete|snooze|send|find|show|explain)\b/i;
+  /\b(ingatkan|ingetin|ingat|catat|simpan|buat|bikin|tambah|tulis|ubah|ganti|hapus|selesaikan|selesaikan|tunda|unduh|kirim(?:in|kan)?|cari(?:in|kan)?|tampilkan|jelaskan|rangkum|hubungkan|mulai|jadwalkan|remind|save|create|add|change|delete|complete|snooze|send|find|show|explain)\b/i;
 
 const TIME_OR_DATA_WORDS =
   /\b(jam|pukul|besok|lusa|kemarin|hari ini|senin|selasa|rabu|kamis|jumat|sabtu|minggu|pagi|siang|sore|malam|menit|minggu depan|bulan depan|https?:\/\/|www\.)\b/i;
@@ -36,13 +36,13 @@ const SCHEDULED_EVENT_CAPTURE =
   /\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|jadwalkan|create|add|schedule)\s+(?:sebuah\s+|an?\s+)?(?:acara|event)\b/i;
 
 const IN_SCOPE =
-  /(?:<isi-lampiran>|<attachment-content>|\b(?:pengingat|reminders?|ingatkan|ingetin|tugas|tasks?|assignments?|to-?do|kerjaan|acara|events?|jadwal|schedule|agenda|kalender|calendar|catat|catatan|notes?|memori|memor(?:y|ies)|simpan|nyimpen|save|tulis|tuliskan|write\s+down|note\s+down|kontak|contacts?|telepon|nomor|norek|rekening|email|perusahaan|company|files?|berkas|dokumen|documents?|foto|photos?|gambar|images?|pdf|voice|audio|lampiran|attachments?|selesai|complete|done|tunda|snooze|hapus|delete|ubah|update|prioritas|priority|deadline|akun|account|paket|plan|trial|kuota|quota|langganan|subscription|bahasa|language|persona|gaya\s+bicara|timezone|zona\s+waktu|kanal|channel|telegram|whatsapp|hari\s+ini|besok|lusa|tanggal|today|tomorrow|kemampuan|bisa\s+kamu\s+lakukan|bisa\s+bantu\s+apa)\b)/i;
+  /(?:<isi-lampiran>|<attachment-content>|\b(?:pengingat|reminders?|ingatkan|ingetin|tugas|tasks?|assignments?|to-?do|kerjaan|acara|events?|jadwal|schedule|agenda|kalender|calendar|catat|catatan|notes?|memori|memor(?:y|ies)|simpan|nyimpen|save|tulis|tuliskan|write\s+down|note\s+down|kontak|contacts?|telepon|nomor|norek|rekening|email|perusahaan|company|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|gambar|images?|pdf|voice|audio|lampiran|attachments?|selesai|complete|done|tunda|snooze|hapus|delete|ubah|update|prioritas|priority|deadline|akun|account|paket|plan|trial|kuota|quota|langganan|subscription|bahasa|language|persona|gaya\s+bicara|timezone|zona\s+waktu|kanal|channel|telegram|whatsapp|hari\s+ini|besok|lusa|tanggal|today|tomorrow|kemampuan|bisa\s+kamu\s+lakukan|bisa\s+bantu\s+apa)\b)/i;
 
 const PRODUCT_DATA =
-  /\b(?:pengingat|reminders?|tugas|tasks?|assignments?|to-?do|acara|events?|jadwal|agenda|catatan|notes?|memori|memor(?:y|ies)|kontak|contacts?|files?|berkas|dokumen|documents?|foto|photos?|lampiran|attachments?)\b/i;
+  /\b(?:pengingat|reminders?|tugas|tasks?|assignments?|to-?do|acara|events?|jadwal|agenda|catatan|notes?|memori|memor(?:y|ies)|kontak|contacts?|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|lampiran|attachments?)\b/i;
 
 const DATA_LOOKUP =
-  /\b(?:daftar|list|tampilkan|lihat|cek|cari|temukan|mana|apa|siapa|minta|kirim|ambil|unduh|download|show|find|get|send|today|hari\s+ini)\b|\?/i;
+  /\b(?:daftar|list|tampilkan|lihat|cek|cari(?:in|kan)?|temukan|mana|apa|siapa|minta|kirim(?:in|kan)?|ambil|unduh|download|show|find|get|send|today|hari\s+ini)\b|\?/i;
 
 const GREETING =
   /^\s*(?:hai|halo|hello|hi|hey|pagi|siang|sore|malam|ass?alamu(?:'|’)alaikum)[!.,\s]*$/i;
@@ -274,7 +274,7 @@ export function strictScopeReply(
 
 function normalizeProductPossessive(text: string): string {
   return text.replace(
-    /\b(pengingat|reminder|tugas|task|assignment|to-?do|kerjaan|acara|event|jadwal|agenda|catatan|note|memori|memory|kontak|contact|file|berkas|dokumen|foto|gambar|lampiran)(?:ku|mu|nya)\b/gi,
+    /\b(pengingat|reminder|tugas|task|assignment|to-?do|kerjaan|acara|event|jadwal|agenda|catatan|note|memori|memory|kontak|contact|file|berkas|dokumen|ktp|paspor|ijazah|sertifikat|foto|gambar|lampiran)(?:ku|mu|nya)\b/gi,
     '$1',
   );
 }

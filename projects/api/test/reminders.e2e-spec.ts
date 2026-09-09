@@ -456,7 +456,7 @@ describe('Reminder scheduling (e2e)', () => {
       expect(telegram.sent).toHaveLength(0);
     });
 
-    it('falls back to the other channel and says why', async () => {
+    it('does not fall back to an inactive channel', async () => {
       whatsapp.offline = true;
       const item = await items.create(user, {
         kind: 'reminder',
@@ -464,11 +464,10 @@ describe('Reminder scheduling (e2e)', () => {
         dueAt: soon(1000).toISOString(),
       });
 
-      await runDueJob(item.id);
+      await expect(runDueJob(item.id)).rejects.toThrow();
 
       expect(whatsapp.sent).toHaveLength(0);
-      expect(telegram.texts[0]).toContain('⏰ cadangan');
-      expect(telegram.texts[0]).toContain('WhatsApp kamu lagi bermasalah');
+      expect(telegram.sent).toHaveLength(0);
     });
   });
 

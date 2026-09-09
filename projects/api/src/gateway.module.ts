@@ -1,3 +1,5 @@
+import { WahaProcessor } from './modules/gateway/whatsapp/waha.processor.js';
+import { QueueModule } from './modules/queue/queue.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { configuration } from './config/configuration.js';
@@ -18,7 +20,8 @@ import { GatewayRunner } from './modules/gateway/gateway.runner.js';
     }),
     DatabaseModule,
     GatewayModule,
+    QueueModule,
   ],
-  providers: [GatewayRunner],
+  providers: [GatewayRunner, WahaProcessor],
 })
 export class GatewayAppModule {}

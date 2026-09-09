@@ -1,5 +1,6 @@
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsIn,
@@ -39,6 +40,8 @@ export class ChoosePlanDto {
 }
 
 export class ChooseChannelsDto {
+  @ArrayMinSize(1)
+  @ArrayMaxSize(1)
   @IsArray()
   @ArrayUnique()
   @IsIn(CHANNELS, { each: true })

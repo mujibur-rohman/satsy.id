@@ -77,3 +77,16 @@ describe('ChannelLinkingService offers', () => {
     );
   });
 });
+
+describe('WAHA sender discovery', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('discovers the paired number when WHATSAPP_POOL_NUMBER is empty', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'WORKING', me: { id: '628123456789@c.us' } }))));
+    const offer = await build({ wahaApiKey: 'test' }).offerWhatsApp(trialUser);
+    expect(offer.phoneNumber).toBe('+628123456789');
+  });
+  it('does not issue a code before QR pairing succeeds', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'SCAN_QR_CODE' }))));
+    await expect(build({ wahaApiKey: 'test' }).offerWhatsApp(trialUser)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});

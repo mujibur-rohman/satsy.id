@@ -1,5 +1,7 @@
 "use client"
 
+import { ChannelConnections } from "./channel-connections"
+
 import { useMemo, useState } from "react"
 import {
   BellRingIcon,
@@ -213,10 +215,10 @@ function SettingsForm({
 
         <SettingsSection
           icon={<MessageCircleIcon />}
-          title={t("Kanal utama", "Primary channel")}
+          title={t("Kanal aktif", "Active channel")}
           description={t(
-            "Kanal ini menjadi tujuan utama pesan dan pengingat dari Satsy.",
-            "Satsy sends messages and reminders to this channel first."
+            "Hanya satu kanal aktif. Chat dan pengingat dikirim ke kanal pilihanmu; kanal lain tidak digunakan.",
+            "Only one channel is active. Chats and reminders use your selected channel; other channels stay inactive."
           )}
         >
           {linkedChannels.length > 0 ? (
@@ -253,6 +255,7 @@ function SettingsForm({
               )}
             </p>
           )}
+          <ChannelConnections />
         </SettingsSection>
 
         <SettingsSection

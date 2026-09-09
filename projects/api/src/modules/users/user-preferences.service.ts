@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import {
@@ -15,6 +15,8 @@ import type {
   UpdateUserPreferencesDto,
   UserPreferencesDto,
 } from './dto/user-preferences.dto.js';
+
+import { canUseWhatsApp } from './plan.js';
 
 const DEFAULT_PERSONA = 'ramah' as const;
 
@@ -54,6 +56,9 @@ export class UserPreferencesService {
         });
         const preference = await preferences.findOneBy({ userId: actor.id });
         const before = present(current, preference);
+        if (patch.primaryChannel === 'whatsapp' && !canUseWhatsApp(current)) {
+          throw new ForbiddenException(errors.whatsappNeedsPro);
+        }
 
         if (
           patch.primaryChannel !== undefined &&

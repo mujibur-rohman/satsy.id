@@ -268,7 +268,7 @@ describe('Onboarding (e2e)', () => {
   });
 
   /** F01 §4.5: Telegram is instant, so it goes first and WhatsApp waits. */
-  it('holds the WhatsApp offer back when both channels are chosen', async () => {
+  it('rejects selecting two active channels', async () => {
     await api()
       .post('/api/v1/onboarding/plan')
       .set('Cookie', auth)
@@ -278,10 +278,8 @@ describe('Onboarding (e2e)', () => {
       .post('/api/v1/onboarding/channels')
       .set('Cookie', auth)
       .send({ channels: ['telegram', 'whatsapp'] })
-      .expect(201);
+      .expect(400);
 
-    expect(response.body.telegram).not.toBeNull();
-    expect(response.body.whatsapp).toBeNull();
-    expect(response.body.whatsappDeferred).toBe(true);
+    expect(response.body.statusCode).toBe(400);
   });
 });

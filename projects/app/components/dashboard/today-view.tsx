@@ -137,8 +137,8 @@ export function TodayView() {
   const overdue = open.filter(
     (item) => scheduledAt(item) && dayOf(scheduledAt(item)) < today
   )
-  const telegram = channels.data?.find(
-    (channel) => channel.channel === "telegram" && channel.linkedAt
+  const activeChannel = channels.data?.find(
+    (channel) => channel.channel === user?.primaryChannel && channel.linkedAt
   )
   const selectedAgenda = open.filter((item) => dayOf(scheduledAt(item)) === day)
   const filtered = (
@@ -202,17 +202,17 @@ export function TodayView() {
       ),
     },
     {
-      title: t("Koneksi Telegram", "Telegram connection"),
+      title: t("Kanal aktif", "Active channel"),
       icon: <SendIcon className={iconClass} />,
       value: channels.isSuccess
-        ? telegram
+        ? activeChannel
           ? t("Tertaut", "Linked")
           : t("Belum tertaut", "Not linked")
         : null,
       unit: "",
       detail: channels.isError
         ? t("Status belum bisa dimuat", "Could not load status")
-        : (telegram?.maskedIdentity ??
+        : (activeChannel?.maskedIdentity ??
           t("Hubungkan melalui Pengaturan", "Connect in Settings")),
     },
   ]

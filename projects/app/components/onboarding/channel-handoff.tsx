@@ -109,6 +109,12 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
 
           <CopyRow label={t("Nomor", "Number")} value={whatsapp.phoneNumber} />
           <CopyRow label={t("Kode", "Code")} value={whatsapp.code} />
+          <Button
+            nativeButton={false}
+            render={<a href={`https://wa.me/${whatsapp.phoneNumber.replace(/\D/g, "")}?text=${encodeURIComponent(whatsapp.code)}`} target="_blank" rel="noreferrer" />}
+          >
+            {t("Buka satsy di WhatsApp", "Open Satsy in WhatsApp")}
+          </Button>
           <Waiting linked={linked.has("whatsapp")} />
         </section>
       ) : null}

@@ -29,6 +29,12 @@ export interface GoogleConfig {
 }
 
 export interface ChannelsConfig {
+  wahaUrl?: string;
+  wahaApiKey?: string;
+  wahaSession?: string;
+  wahaHookHmacKey?: string;
+  gatewayPort?: number;
+  gatewayHost?: string;
   telegramBotUsername?: string;
   telegramBotToken?: string;
   whatsappPoolNumber?: string;
@@ -129,6 +135,12 @@ export const configuration = (): Configuration => {
       telegramBotUsername: env.TELEGRAM_BOT_USERNAME,
       telegramBotToken: env.TELEGRAM_BOT_TOKEN,
       whatsappPoolNumber: env.WHATSAPP_POOL_NUMBER,
+      wahaUrl: env.WAHA_URL,
+      wahaApiKey: env.WAHA_API_KEY,
+      wahaSession: env.WAHA_SESSION,
+      wahaHookHmacKey: env.WAHA_HOOK_HMAC_KEY,
+      gatewayPort: env.GATEWAY_PORT,
+      gatewayHost: env.GATEWAY_HOST,
     },
     queue: {
       redisUrl: env.REDIS_URL,

@@ -22,7 +22,7 @@ const paint = (color, text) => `${ESC}${color}m${text}${ESC}0m`;
 
 const PROCESSES = {
   api: { entry: 'main', color: 36, about: 'the REST API on :3100' },
-  gateway: { entry: 'gateway', color: 33, about: 'receives Telegram messages' },
+  gateway: { entry: 'gateway', color: 33, about: 'receives Telegram and WAHA webhooks on :3101' },
   agent: { entry: 'agent-worker', color: 35, about: 'answers conversations' },
   ingest: {
     entry: 'ingest-worker',

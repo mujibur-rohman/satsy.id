@@ -68,6 +68,12 @@ export const envSchema = z
     // Optional in development so everything else runs without a key; the
     // agent answers that it is unavailable rather than the process refusing
     // to start.
+    WAHA_URL: z.string().url().default('http://localhost:3200'),
+    WAHA_API_KEY: z.string().optional(),
+    WAHA_SESSION: z.string().min(1).default('default'),
+    WAHA_HOOK_HMAC_KEY: z.string().optional(),
+    GATEWAY_PORT: z.coerce.number().int().min(1).max(65535).default(3101),
+    GATEWAY_HOST: z.string().default('0.0.0.0'),
     OPENAI_API_KEY: z.string().optional(),
     AGENT_AI_PROVIDER: z.enum(['openai', 'kie']).default('openai'),
     KIE_API_KEY: z.string().trim().optional(),
@@ -153,6 +159,9 @@ export const envSchema = z
       .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
+    if (env.WAHA_API_KEY && !env.WAHA_HOOK_HMAC_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['WAHA_HOOK_HMAC_KEY'], message: 'required when WAHA_API_KEY is set' });
+    }
     if (env.AGENT_AI_PROVIDER === 'kie') {
       if (!env.KIE_API_KEY) {
         ctx.addIssue({ code: 'custom', path: ['KIE_API_KEY'], message: 'required when AGENT_AI_PROVIDER=kie' });

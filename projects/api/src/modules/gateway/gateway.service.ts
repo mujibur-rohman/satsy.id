@@ -5,7 +5,6 @@ import { ConversationQueue } from '../conversations/conversation-queue.service.j
 import { IngestQueue } from '../ingest/ingest-queue.service.js';
 import { IngestService } from '../ingest/ingest.service.js';
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import type { Channel } from '../../common/types/channel.type.js';
 import type { User } from '../../database/entities/index.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
@@ -59,14 +58,18 @@ export class GatewayService {
       inbound.channelUserId,
     );
 
-    if (!link?.isActive) {
+    if (link && !link.isActive) return;
+
+    if (!link) {
       await this.refuse(inbound);
 
       return;
     }
 
+    const user = await this.users.findById(link.userId);
+    if (!user || user.primaryChannel !== inbound.channel) return;
+
     if (this.isBareStart(inbound.text)) {
-      const user = await this.users.findById(link.userId);
       await this.reply(inbound, gatewayCopy(user?.locale).alreadyLinked);
 
       return;
@@ -170,12 +173,15 @@ export class GatewayService {
       throw new Error(`No adapter registered for ${inbound.channel}`);
     await adapter.send(inbound.channelUserId, {
       text,
-      idempotencyKey: `gate:${inbound.channel}:${inbound.channelUserId}:${inbound.channelMessageId}:${randomUUID()}`,
+      idempotencyKey: `gate:${inbound.channel}:${inbound.channelUserId}:${inbound.channelMessageId}`,
     });
   }
 
   private startToken(text: string | undefined): string | null {
-    return text ? (START_COMMAND.exec(text.trim())?.[1] ?? null) : null;
+    if (!text) return null;
+    const value = text.trim();
+    if (/^SATSY-[2-9A-HJ-NP-Z]{4}$/i.test(value)) return value.toUpperCase();
+    return START_COMMAND.exec(value)?.[1] ?? null;
   }
 
   private isBareStart(text: string | undefined): boolean {
@@ -187,7 +193,7 @@ export class GatewayService {
     return this.linking
       .identify(channel, channelUserId)
       .then((link) =>
-        link?.isActive ? this.users.findById(link.userId) : null,
+        link?.isActive ? this.users.findById(link.userId).then(user => user?.primaryChannel === channel ? user : null) : null,
       );
   }
 }

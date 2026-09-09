@@ -3,6 +3,7 @@
 import { CheckIcon, TriangleAlertIcon } from "lucide-react"
 
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePreferences } from "@/hooks/use-preferences"
 import { useChannels } from "@/hooks/use-channels"
 import type { Channel } from "@/lib/api/types"
 import { useI18n } from "@/components/locale-provider"
@@ -14,6 +15,7 @@ const CHANNEL_LABELS: Record<Channel, string> = {
 
 export function LinkedChannels() {
   const { t } = useI18n()
+  const preferences = usePreferences()
   const { data: channels, isPending, isError } = useChannels()
 
   if (isPending) {
@@ -58,7 +60,7 @@ export function LinkedChannels() {
           />
           <span className="flex flex-col">
             <span className="text-label text-foreground">
-              {CHANNEL_LABELS[link.channel]} {t("tersambung", "connected")}
+              {CHANNEL_LABELS[link.channel]} — {link.channel === preferences.data?.primaryChannel ? t("aktif", "active") : t("tertaut, tidak aktif", "linked, inactive")}
             </span>
             <span className="text-caption text-muted-foreground">
               {link.maskedIdentity}

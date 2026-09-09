@@ -32,17 +32,9 @@ export class GatewayRunner
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    if (!this.config.telegramBotToken) {
-      // Idle rather than crash-looping: a gateway with no token is a
-      // misconfiguration to fix, not a reason to take the process down.
-      this.logger.warn(
-        'TELEGRAM_BOT_TOKEN is not set — the Telegram channel stays idle',
-      );
-
-      return;
-    }
-
     for (const adapter of this.channels.all()) {
+      if (adapter.channel === 'telegram' && !this.config.telegramBotToken) continue;
+      if (adapter.channel === 'whatsapp' && !this.config.wahaApiKey) continue;
       await this.startAdapter(adapter);
     }
   }

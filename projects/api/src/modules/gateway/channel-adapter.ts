@@ -44,6 +44,7 @@ export interface QuickAction {
 export interface OutboundMedia {
   kind: 'image' | 'audio' | 'document';
   data: Buffer;
+  mimeType?: string;
   fileName: string;
   caption?: string;
 }

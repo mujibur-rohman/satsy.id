@@ -4,21 +4,15 @@ import * as React from "react"
 import { ArrowRightIcon, LockIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
-  Field,
-  FieldContent,
-  FieldDescription,
   FieldError,
   FieldGroup,
-  FieldLabel,
-  FieldTitle,
 } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
 import { useChoosePlan, useChooseChannels } from "@/hooks/use-onboarding"
 import type { Channel, ChannelSelection } from "@/lib/api/types"
-import { cn } from "@/lib/utils"
 import { OnboardingShell } from "./onboarding-shell"
 
 /**
@@ -44,15 +38,6 @@ export function StepChannels({
   const submit = useChooseChannels(onLinked)
   const startTrial = useChoosePlan()
 
-  function toggle(channel: Channel, checked: boolean) {
-    setShowEmptyError(false)
-    setChannels((current) =>
-      checked
-        ? [...current, channel]
-        : current.filter((name) => name !== channel)
-    )
-  }
-
   function onContinue() {
     // Minimal satu kanal wajib: akun tanpa kanal adalah akun yang tidak bisa
     // dipakai sama sekali.
@@ -75,8 +60,8 @@ export function StepChannels({
       description={
         whatsappAvailable
           ? t(
-              "Pilih Telegram, WhatsApp, atau dua-duanya. Semua catatan tetap nyambung.",
-              "Choose Telegram, WhatsApp, or both. Everything stays in sync."
+              "Pilih satu kanal aktif: Telegram atau WhatsApp. Chat dan pengingat hanya dikirim ke kanal pilihanmu.",
+              "Choose one active channel: Telegram or WhatsApp. Chats and reminders only use your selected channel."
             )
           : t(
               "Mulai dari Telegram. Satsy siap bantu langsung dari chat kamu.",
@@ -106,76 +91,30 @@ export function StepChannels({
       largeTitle
     >
       <FieldGroup>
-        <FieldLabel htmlFor="channel-telegram">
-          <Field
-            orientation="horizontal"
-            className={cn(
-              "rounded-xl border-2 p-5 transition-colors sm:p-6",
-              channels.includes("telegram")
-                ? "border-primary bg-[color-mix(in_oklch,var(--card),var(--primary)_5%)]"
-                : "border-border bg-card"
-            )}
-          >
-            <Checkbox
-              id="channel-telegram"
-              className="size-6 translate-y-2 rounded-lg [&_svg]:size-5"
-              disabled={submit.isPending || startTrial.isPending}
-              aria-invalid={showEmptyError}
-              checked={channels.includes("telegram")}
-              onCheckedChange={(checked) => toggle("telegram", checked)}
-            />
-            <FieldContent>
-              <FieldTitle className="text-h3">Telegram</FieldTitle>
-              <FieldDescription>
-                {t(
-                  "Catat, atur, dan ingatkan lewat chat Telegram.",
-                  "Capture, organize, and get reminders through Telegram."
-                )}
-              </FieldDescription>
-            </FieldContent>
-            <span className="hidden shrink-0 self-center text-body font-medium text-primary-text sm:block">
-              {t("Terpilih", "Selected")}
-            </span>
-          </Field>
-        </FieldLabel>
-
-        {whatsappAvailable ? (
-          <FieldLabel htmlFor="channel-whatsapp">
-            <Field
-              orientation="horizontal"
-              className={cn(
-                "rounded-xl border-2 border-border bg-card p-5 transition-colors sm:p-6",
-                channels.includes("whatsapp")
-                  ? "border-primary bg-[color-mix(in_oklch,var(--card),var(--primary)_5%)]"
-                  : null
-              )}
-            >
-              <Checkbox
-                id="channel-whatsapp"
-                className="size-6 translate-y-2 rounded-lg [&_svg]:size-5"
-                disabled={submit.isPending || startTrial.isPending}
-                aria-invalid={showEmptyError}
-                checked={channels.includes("whatsapp")}
-                onCheckedChange={(checked) => toggle("whatsapp", checked)}
-              />
-              <FieldContent>
-                <FieldTitle className="text-h3">WhatsApp</FieldTitle>
-                <FieldDescription>
-                  {t(
-                    "Bawa satsy ke WhatsApp yang kamu pakai tiap hari.",
-                    "Bring Satsy to the WhatsApp you use every day."
-                  )}
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-          </FieldLabel>
-        ) : (
+        <ToggleGroup
+          value={channels}
+          onValueChange={(value) => {
+            if (value.length) {
+              setChannels([value[value.length - 1] as Channel])
+              setShowEmptyError(false)
+            }
+          }}
+          multiple={false}
+          variant="outline"
+          size="lg"
+          disabled={submit.isPending || startTrial.isPending}
+          aria-label={t("Kanal aktif", "Active channel")}
+        >
+          <ToggleGroupItem value="telegram">Telegram</ToggleGroupItem>
+          {whatsappAvailable ? <ToggleGroupItem value="whatsapp">WhatsApp</ToggleGroupItem> : null}
+        </ToggleGroup>
+        {!whatsappAvailable ? (
           <LockedWhatsApp
             trialAvailable={trialAvailable}
             pending={startTrial.isPending}
             onStartTrial={() => startTrial.mutate("trial")}
           />
-        )}
+        ) : null}
 
         {showEmptyError ? (
           <FieldError>

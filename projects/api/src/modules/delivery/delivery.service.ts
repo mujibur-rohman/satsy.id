@@ -1,6 +1,7 @@
+import { DataSource } from 'typeorm';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Channel } from '../../common/types/channel.type.js';
-import type { ProactiveKind, User } from '../../database/entities/index.js';
+import { User, type ProactiveKind } from '../../database/entities/index.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import {
   ChannelUnavailableError,
@@ -20,15 +21,9 @@ export interface DeliveryRequest {
 
 export interface DeliveryResult {
   channel: Channel;
-  /** True when the primary channel could not be reached and a backup was used. */
+  /** Retained for API compatibility; automatic channel fallback is disabled. */
   fellBack: boolean;
 }
-
-/** F03 §5: falling back silently would leave the user wondering why WhatsApp went quiet. */
-const fallbackNotice = (locale: string): string =>
-  locale === 'en-US'
-    ? '\n\n(Your WhatsApp connection is unavailable, so I sent this here instead.)'
-    : '\n\n(WhatsApp kamu lagi bermasalah, jadi aku kirim lewat sini dulu.)';
 
 export class NoChannelAvailableError extends Error {
   constructor(readonly userId: string) {
@@ -37,14 +32,7 @@ export class NoChannelAvailableError extends Error {
   }
 }
 
-/**
- * Sends satsy's own messages, which since the proactive assistant was dropped
- * means reminders.
- *
- * F03 §5 asks for three things at once: the message goes to the primary
- * channel and not to both, a dead primary channel falls back to the other one,
- * and the user is told when that happens.
- */
+/** Delivers only to the selected channel; outages remain retryable failures. */
 @Injectable()
 export class DeliveryService {
   private readonly logger = new Logger(DeliveryService.name);
@@ -53,26 +41,18 @@ export class DeliveryService {
     private readonly channels: ChannelRegistry,
     private readonly linking: ChannelLinkingService,
     private readonly messages: MessagesRepository,
+    private readonly source: DataSource,
   ) {}
 
   async deliver(user: User, request: DeliveryRequest): Promise<DeliveryResult> {
     const links = await this.linking.listChannels(user.id);
 
-    // Primary first, the rest behind it. Sending to every linked channel would
-    // mean the same reminder arriving twice.
-    const ordered = [...links].sort((a, b) =>
-      a.channel === user.primaryChannel
-        ? -1
-        : b.channel === user.primaryChannel
-          ? 1
-          : 0,
-    );
-
-    for (const [index, link] of ordered.entries()) {
-      const fellBack = index > 0;
-      const text = fellBack
-        ? request.text + fallbackNotice(user.locale)
-        : request.text;
+    // Refresh the account: a scheduled job may hold the old selection.
+    const current = await this.source.getRepository(User).findOneBy({ id: user.id });
+    const selected = links.find(link => link.channel === current?.primaryChannel);
+    for (const link of selected ? [selected] : []) {
+      const fellBack = false;
+      const text = request.text;
       const adapter = this.channels.get(link.channel);
 
       if (!adapter) {
@@ -95,10 +75,6 @@ export class DeliveryService {
           proactiveKind: request.proactiveKind ?? null,
           proactiveBatchId: request.proactiveBatchId ?? null,
         });
-
-        if (fellBack) {
-          this.logger.warn(`Fell back to ${link.channel} for user ${user.id}`);
-        }
 
         return { channel: link.channel, fellBack };
       } catch (error) {

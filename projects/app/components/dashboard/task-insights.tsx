@@ -14,6 +14,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/components/locale-provider"
+import { usePreferences } from "@/hooks/use-preferences"
 import { useChannels } from "@/hooks/use-channels"
 import { localInput } from "@/lib/agenda"
 import type { Item } from "@/lib/api/types"
@@ -24,6 +25,7 @@ export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
   const { t } = useI18n()
   const [today, setToday] = useState("")
   const channels = useChannels()
+  const preferences = usePreferences()
   useEffect(() => {
     const tick = () => setToday(localInput(new Date(), zone).slice(0, 10))
     tick()
@@ -52,7 +54,7 @@ export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
   const total = completed + pending
   const percent = total ? Math.round((completed / total) * 100) : 0
   const linked = channels.data?.some(
-    (link) => link.channel === "telegram" && !!link.linkedAt
+    (link) => link.channel === preferences.data?.primaryChannel && !!link.linkedAt
   )
   return (
     <aside className="grid items-start gap-5 lg:grid-cols-2 2xl:grid-cols-1">
@@ -137,20 +139,20 @@ export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
             <SendIcon />
             <AlertTitle>
               {channels.isPending
-                ? t("Memeriksa Telegram…", "Checking Telegram…")
+                ? t("Memeriksa kanal aktif…", "Checking active channel…")
                 : channels.isError
                   ? t(
-                      "Status Telegram belum tersedia",
-                      "Telegram status unavailable"
+                      "Status kanal belum tersedia",
+                      "Channel status unavailable"
                     )
                   : linked
-                    ? t("Telegram tertaut", "Telegram linked")
-                    : t("Telegram belum tertaut", "Telegram not linked")}
+                    ? t("Kanal aktif tertaut", "Active channel linked")
+                    : t("Kanal aktif belum tertaut", "Active channel not linked")}
             </AlertTitle>
             <AlertDescription>
               {t(
-                "Kelola pengingat melalui Telegram. Waktu notifikasi mengikuti jadwal pengingat yang kamu atur.",
-                "Manage reminders through Telegram. Notifications follow the reminder schedule you set."
+                "Kelola pengingat melalui kanal aktif. Waktu notifikasi mengikuti jadwal pengingat yang kamu atur.",
+                "Manage reminders through your active channel. Notifications follow the reminder schedule you set."
               )}
               <Button
                 variant="link"

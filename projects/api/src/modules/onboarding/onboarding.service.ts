@@ -90,8 +90,8 @@ export class OnboardingService {
 
     // F01 §5: satsy lives inside a chat, so an account with no channel is an
     // account that cannot be used at all.
-    if (wanted.size === 0) {
-      throw new BadRequestException(API_ERRORS.pickAtLeastOneChannel);
+    if (choice.channels.length !== 1 || wanted.size !== 1) {
+      throw new BadRequestException('Pilih tepat satu kanal aktif: Telegram atau WhatsApp.');
     }
 
     if (wanted.has('whatsapp') && !canUseWhatsApp(user)) {
@@ -101,9 +101,8 @@ export class OnboardingService {
     const telegram = wanted.has('telegram')
       ? await this.channels.offerTelegram(user.id)
       : null;
-    const bothWanted = wanted.has('telegram') && wanted.has('whatsapp');
     const whatsapp =
-      wanted.has('whatsapp') && !bothWanted
+      wanted.has('whatsapp')
         ? await this.channels.offerWhatsApp(user)
         : null;
 
@@ -119,7 +118,7 @@ export class OnboardingService {
         ...whatsapp,
         expiresAt: whatsapp.expiresAt.toISOString(),
       },
-      whatsappDeferred: bothWanted,
+      whatsappDeferred: false,
     };
   }
 }

@@ -117,7 +117,7 @@ export class ConversationWorker {
         turn.channel,
         turn.channelUserId,
       );
-      if (!user || !link?.isActive || link.userId !== turn.userId) {
+      if (!user || user.primaryChannel !== turn.channel || !link?.isActive || link.userId !== turn.userId) {
         await this.turns.update(
           turn.userId,
           { id: turn.id },
@@ -218,7 +218,7 @@ export class ConversationWorker {
                         preference: await this.preferences.find(leader.userId),
                         text,
                         messageId: inbound.id,
-                        fileDelivery: leader.channel === 'telegram',
+                        fileDelivery: leader.channel === 'telegram' || leader.channel === 'whatsapp',
                         // The history of where the burst started, so its own
                         // messages are not in it twice.
                         history: await this.turns.history(leader),
@@ -287,7 +287,7 @@ export class ConversationWorker {
       if (
         !destination?.isActive ||
         destination.userId !== turn.userId ||
-        !(await this.users.findById(turn.userId))
+        (await this.users.findById(turn.userId))?.primaryChannel !== turn.channel
       ) {
         await this.turns.update(
           turn.userId,
@@ -422,6 +422,7 @@ export class ConversationWorker {
     this.lastTyping.set(turn.id, now);
 
     try {
+      if ((await this.users.findById(turn.userId))?.primaryChannel !== turn.channel) return;
       await this.channels.get(turn.channel)?.typing(turn.channelUserId);
     } catch (error) {
       this.logger.debug(`Could not show typing: ${String(error)}`);

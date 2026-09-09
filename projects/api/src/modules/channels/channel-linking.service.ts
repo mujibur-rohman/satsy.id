@@ -11,7 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import type { Channel } from '../../common/types/channel.type.js';
 import type { ChannelsConfig } from '../../config/configuration.js';
-import { ChannelLink, type User } from '../../database/entities/index.js';
+import { ChannelLink, User } from '../../database/entities/index.js';
 import { canUseWhatsApp } from '../users/plan.js';
 import { ChannelLinkCodesRepository } from './channel-link-codes.repository.js';
 import { ChannelLinksRepository } from './channel-links.repository.js';
@@ -92,7 +92,7 @@ export class ChannelLinkingService {
       throw new ForbiddenException(API_ERRORS.whatsappNeedsPro);
     }
 
-    const phoneNumber = this.config.whatsappPoolNumber;
+    const phoneNumber = this.config.whatsappPoolNumber || await this.wahaPhoneNumber();
 
     if (!phoneNumber) {
       // F01 §7: never hand out a code that will not work.
@@ -108,6 +108,23 @@ export class ChannelLinkingService {
     );
 
     return { code, phoneNumber, expiresAt };
+  }
+
+  /** Resolve the sender after QR pairing without requiring a server restart. */
+  private async wahaPhoneNumber(): Promise<string | undefined> {
+    if (!this.config.wahaApiKey) return undefined;
+    try {
+      const session = encodeURIComponent(this.config.wahaSession ?? 'default');
+      const response = await fetch(new URL(`/api/sessions/${session}`, this.config.wahaUrl ?? 'http://localhost:3200'), {
+        headers: { 'X-Api-Key': this.config.wahaApiKey },
+        signal: AbortSignal.timeout(5000), redirect: 'error',
+      });
+      if (!response.ok) return undefined;
+      const state = await response.json() as { status?: string; me?: { id?: string } };
+      if (state.status !== 'WORKING') return undefined;
+      const match = /^(\d+)@(c\.us|s\.whatsapp\.net)$/.exec(state.me?.id ?? '');
+      return match ? `+${match[1]}` : undefined;
+    } catch { return undefined; }
   }
 
   /**
@@ -131,6 +148,13 @@ export class ChannelLinkingService {
         throw new NotFoundException(API_ERRORS.linkCodeSpent);
       }
 
+      // Serialize channel activation with preference changes for this account.
+      const user = await manager.getRepository(User).findOneOrFail({
+        where: { id: spent.userId }, lock: { mode: 'pessimistic_write' },
+      });
+      if (channel === 'whatsapp' && !canUseWhatsApp(user)) {
+        throw new ForbiddenException(API_ERRORS.whatsappNeedsPro);
+      }
       const repository = manager.getRepository(ChannelLink);
       const existing = await repository.findOne({
         where: { channel, channelUserId },
@@ -164,18 +188,9 @@ export class ChannelLinkingService {
         }),
       );
 
-      // F01 §4.8: a WhatsApp-only account is legitimate, so the first channel
-      // linked becomes the one satsy's own messages go out on.
-      await manager.query(
-        `UPDATE users
-            SET primary_channel = $2
-          WHERE id = $1
-            AND NOT EXISTS (
-              SELECT 1 FROM channel_links
-               WHERE user_id = $1 AND is_active AND id <> $3
-            )`,
-        [spent.userId, channel, link.id],
-      );
+      // Connecting a channel explicitly selects it as the sole active channel.
+      // Other links stay verified so the user can switch back in settings.
+      await manager.getRepository(User).update(spent.userId, { primaryChannel: channel });
 
       this.logger.log(`Linked ${channel} to user ${spent.userId}`);
 

@@ -372,6 +372,24 @@ describe('Channel gateway (e2e)', () => {
       expect(stored).toBe(1);
     });
 
+    it('ignores the old channel after the user selects WhatsApp', async () => {
+      await dataSource.getRepository(User).update(rina.id, { primaryChannel: 'whatsapp' });
+      await gateway.handle(inbound(telegramChat, 'do not process this'));
+      expect(adapter.texts).toEqual([]);
+      expect(await moduleRef.get(ConversationsRepository).firstPending(rina.id)).toBeNull();
+    });
+
+    it('drops a queued reply if the active channel changed before delivery', async () => {
+      await gateway.handle(inbound(telegramChat, 'pending message that should never be delivered'));
+      const turns = moduleRef.get(ConversationsRepository);
+      const turn = await turns.firstPending(rina.id);
+      expect(turn).not.toBeNull();
+      await dataSource.getRepository(User).update(rina.id, { primaryChannel: 'whatsapp' });
+      await moduleRef.get(ConversationWorker).run({ userId: rina.id, turnId: turn!.id });
+      expect(adapter.texts).toEqual([]);
+      expect((await turns.findOneOrFail(rina.id, { id: turn!.id })).completedAt).not.toBeNull();
+    });
+
     it('stops processing once the channel is unlinked', async () => {
       const link = await linking.identify('telegram', telegramChat);
       await linking.unlink(rina.id, link!.id);
@@ -379,7 +397,7 @@ describe('Channel gateway (e2e)', () => {
 
       await handle(inbound(telegramChat, 'masih bisa?'));
 
-      expect(adapter.texts).toEqual([GATEWAY_COPY.signUpGate]);
+      expect(adapter.texts).toEqual([]);
     });
   });
 });

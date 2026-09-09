@@ -6,6 +6,7 @@ import type { QueueConfig } from '../../config/configuration.js';
 export const REMINDERS_QUEUE = 'reminders';
 export const AGENT_QUEUE = 'agent';
 export const INGEST_QUEUE = 'ingest';
+export const WAHA_QUEUE = 'waha-inbox';
 
 /**
  * BullMQ over Redis (02-arsitektur-teknis.md §4).
@@ -40,6 +41,7 @@ export const INGEST_QUEUE = 'ingest';
       { name: REMINDERS_QUEUE },
       { name: AGENT_QUEUE },
       { name: INGEST_QUEUE },
+      { name: WAHA_QUEUE },
     ),
   ],
   exports: [BullModule],
