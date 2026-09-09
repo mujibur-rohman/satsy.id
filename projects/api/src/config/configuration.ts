@@ -38,6 +38,8 @@ export type ReasoningEffort =
   'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface AgentConfig {
+  provider?: 'openai' | 'kie';
+  kieApiKey?: string;
   routerMode?: 'off' | 'shadow' | 'enforce';
   routerPercent?: number;
   routerUsers?: string[];
@@ -138,6 +140,8 @@ export const configuration = (): Configuration => {
       routerModel: env.OPENAI_MODEL_ROUTER,
       routerTimeoutMs: env.AGENT_ROUTER_TIMEOUT_MS,
       apiKey: env.OPENAI_API_KEY,
+      provider: env.AGENT_AI_PROVIDER,
+      kieApiKey: env.KIE_API_KEY,
       degradedModel: env.OPENAI_MODEL_DEGRADED,
       complexModel: env.OPENAI_MODEL_COMPLEX,
       simpleTurnEffort: env.OPENAI_EFFORT_SIMPLE,

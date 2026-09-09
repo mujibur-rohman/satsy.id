@@ -19,25 +19,35 @@ import {
 export class OpenAiResponsesClient extends ResponsesClient {
   private readonly logger = new Logger(OpenAiResponsesClient.name);
   private readonly client: OpenAI | null;
+  private readonly kieClient: OpenAI | null;
+  private readonly provider: 'openai' | 'kie';
 
   constructor(config: ConfigService) {
     super();
 
-    const { apiKey } = config.getOrThrow<AgentConfig>('agent');
+    const { apiKey, kieApiKey, provider = 'openai' } = config.getOrThrow<AgentConfig>('agent');
+    this.provider = provider;
     this.client = apiKey ? new OpenAI({ apiKey }) : null;
+    this.kieClient = kieApiKey ? new OpenAI({
+      apiKey: kieApiKey,
+      baseURL: 'https://api.kie.ai/codex/v1',
+    }) : null;
 
     if (!this.client) {
       this.logger.warn(
-        'OPENAI_API_KEY is not set — satsy cannot understand messages yet',
+        'OPENAI_API_KEY is not set — OpenAI models, embeddings, and media processing are unavailable',
       );
     }
   }
 
   get isConfigured(): boolean {
-    return this.client !== null;
+    return (this.provider === 'kie' ? this.kieClient : this.client) !== null;
   }
 
   async create(request: ResponseRequest): Promise<ResponseResult> {
+    if (this.provider === 'kie' && KIE_MODELS[request.model]) {
+      return this.createKie(request);
+    }
     if (!this.client) {
       throw new ServiceUnavailableException(API_ERRORS.agentNotConfigured);
     }
@@ -62,6 +72,38 @@ export class OpenAiResponsesClient extends ResponsesClient {
     });
 
     return this.toResult(response as never);
+  }
+
+  private async createKie(request: ResponseRequest): Promise<ResponseResult> {
+    if (!this.kieClient) {
+      throw new ServiceUnavailableException(API_ERRORS.agentNotConfigured);
+    }
+    if (request.reasoningEffort && !['low', 'medium', 'high', 'xhigh'].includes(request.reasoningEffort)) {
+      throw new ServiceUnavailableException('Unsupported Kie reasoning effort');
+    }
+    // Kie's documented subset omits cache keys, token limits, strict schemas,
+    // temperature and parallel_tool_calls. Enforce tool requirements locally.
+    const response = await this.kieClient.responses.create({
+      model: KIE_MODELS[request.model],
+      stream: false,
+      input: request.input.map(toApiInput),
+      ...(request.tools.length ? {
+        tools: request.tools.map(({ strict: _strict, ...tool }) => tool),
+        tool_choice: 'auto',
+      } : {}),
+      ...(request.reasoningEffort ? { reasoning: { effort: request.reasoningEffort } } : {}),
+    } as never, {
+      ...(request.signal ? { signal: request.signal } : {}),
+      ...(request.timeoutMs ? { timeout: request.timeoutMs, maxRetries: 0 } : {}),
+    });
+    const result = this.toResult(response as never);
+    if (!result.refusal && request.toolChoice === 'required' && result.toolCalls.length === 0) {
+      throw new ServiceUnavailableException('Kie did not return the required tool call');
+    }
+    if (request.parallelToolCalls === false && result.toolCalls.length > 1) {
+      throw new ServiceUnavailableException('Kie returned multiple tool calls when only one was allowed');
+    }
+    return result;
   }
 
   private toResult(response: {
@@ -128,6 +170,11 @@ export class OpenAiResponsesClient extends ResponsesClient {
     };
   }
 }
+
+const KIE_MODELS: Record<string, string> = {
+  'gpt-5.6-luna': 'gpt-5-6-luna',
+  'gpt-5.6-sol': 'gpt-5-6-sol',
+};
 
 /**
  * Strips the port's own bookkeeping on the way out. Everything else goes over

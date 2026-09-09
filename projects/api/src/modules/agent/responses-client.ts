@@ -1,10 +1,9 @@
 /**
  * The slice of the OpenAI Responses API that satsy uses, behind a port.
  *
- * Not for swapping providers — 04-desain-ai-agent.md §8 shows how far the two
- * shapes differ. It exists so the agent loop can be driven by a scripted
- * client in tests: the loop is where turn limits, refusals and tool failures
- * are handled, and none of that should need a live model to prove.
+ * Shared by the official OpenAI and Kie connectors. Provider-specific request
+ * fields stay in the adapter, so the agent loop and its scripted tests share
+ * the same handling of turn limits, refusals and tool failures.
  */
 import type { ReasoningEffort } from '../../config/configuration.js';
 

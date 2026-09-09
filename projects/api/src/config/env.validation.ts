@@ -69,6 +69,8 @@ export const envSchema = z
     // agent answers that it is unavailable rather than the process refusing
     // to start.
     OPENAI_API_KEY: z.string().optional(),
+    AGENT_AI_PROVIDER: z.enum(['openai', 'kie']).default('openai'),
+    KIE_API_KEY: z.string().trim().optional(),
     // Model ids live in config, not in code: 04-desain-ai-agent.md §1 leaves
     // the routing choice open pending a quality test of Terra, and that is a
     // business decision that should not need a deploy.
@@ -129,7 +131,10 @@ export const envSchema = z
     S3_BUCKET: z.string().optional(),
     S3_REGION: z.string().default('ap-southeast-1'),
     // Set for MinIO in development, or any other S3-compatible store.
-    S3_ENDPOINT: z.string().url().optional(),
+    S3_ENDPOINT: z.preprocess(
+      (value) => value === '' ? undefined : value,
+      z.string().url().optional(),
+    ),
     S3_FORCE_PATH_STYLE: z
       .enum(['true', 'false'])
       .default('false')
@@ -148,6 +153,19 @@ export const envSchema = z
       .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
+    if (env.AGENT_AI_PROVIDER === 'kie') {
+      if (!env.KIE_API_KEY) {
+        ctx.addIssue({ code: 'custom', path: ['KIE_API_KEY'], message: 'required when AGENT_AI_PROVIDER=kie' });
+      }
+      if (!['gpt-5.6-luna', 'gpt-5.6-sol'].includes(env.OPENAI_MODEL_COMPLEX)) {
+        ctx.addIssue({ code: 'custom', path: ['OPENAI_MODEL_COMPLEX'], message: 'Kie connector supports gpt-5.6-luna and gpt-5.6-sol' });
+      }
+      for (const key of ['OPENAI_EFFORT_SIMPLE', 'OPENAI_EFFORT_COMPLEX'] as const) {
+        if (!['low', 'medium', 'high', 'xhigh'].includes(env[key])) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'Kie supports low, medium, high, or xhigh reasoning effort' });
+        }
+      }
+    }
     if (env.NODE_ENV !== 'production') {
       return;
     }
