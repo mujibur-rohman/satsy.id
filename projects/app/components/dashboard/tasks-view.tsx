@@ -1,337 +1,525 @@
 "use client"
 
-import { useDeferredValue, useMemo, useRef, useState } from "react"
 import {
-  CircleDashedIcon,
-  CircleIcon,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type ComponentProps,
+} from "react"
+import { useQuery } from "@tanstack/react-query"
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  pointerWithin,
+  rectIntersection,
+  closestCenter,
+  type DragEndEvent,
+  type CollisionDetection,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  useSortable,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import {
+  CalendarDaysIcon,
+  Columns3Icon,
+  ListTodoIcon,
   PlusIcon,
   SearchIcon,
+  GripVerticalIcon,
+  RefreshCwIcon,
 } from "lucide-react"
-
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+} from "@/components/ui/select"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { Skeleton } from "@/components/ui/skeleton"
-import { useItems, useReorderTasks } from "@/hooks/use-items"
+import { Empty, EmptyHeader, EmptyDescription } from "@/components/ui/empty"
+import { useReorderTasks } from "@/hooks/use-items"
 import { useSession } from "@/hooks/use-session"
-import type { Item, TaskBoardMove, TaskBoardStatus } from "@/lib/api/types"
-import { cn } from "@/lib/utils"
-import { TaskCard } from "./task-card"
-import { TaskEditor } from "./task-editor"
 import { useI18n } from "@/components/locale-provider"
+import type { Item, TaskBoardStatus } from "@/lib/api/types"
+import { queryKeys } from "@/lib/query/keys"
+import { loadTasks } from "@/lib/query/tasks"
+import { taskStatuses, moveTask, changedTaskMoves } from "@/lib/task-board"
+import { cn } from "@/lib/utils"
+import { TaskCard, priorityLabel } from "./task-card"
+import { TaskEditor } from "./task-editor"
+import { AgendaError, AgendaLoading } from "./agenda-feedback"
+import { TaskCalendar } from "./task-calendar"
+import { TaskInsights } from "./task-insights"
 
-const columns: {
-  status: TaskBoardStatus
-  title: [string, string]
-  description: [string, string]
-}[] = [
-  {
-    status: "active",
-    title: ["Belum dimulai", "Not started"],
-    description: ["Siap dikerjakan berikutnya", "Ready to work on next"],
-  },
-  {
-    status: "in_progress",
-    title: ["Dikerjakan", "In progress"],
-    description: ["Sedang kamu fokuskan", "Your current focus"],
-  },
-  {
-    status: "done",
-    title: ["Selesai", "Done"],
-    description: ["Sudah dituntaskan", "Completed"],
-  },
-]
+const titles = {
+  active: ["Belum dimulai", "Not started"],
+  in_progress: ["Dikerjakan", "In progress"],
+  done: ["Selesai", "Done"],
+} as const
+const descriptions = {
+  active: ["Siap dikerjakan berikutnya", "Ready for the next step"],
+  in_progress: ["Sedang kamu fokuskan", "Your current focus"],
+  done: ["Sudah dituntaskan", "Work you have completed"],
+} as const
+const boardCollision: CollisionDetection = (args) => {
+  const hits = args.pointerCoordinates
+    ? pointerWithin(args)
+    : rectIntersection(args)
+  if (!hits.length) return args.pointerCoordinates ? [] : closestCenter(args)
+  const card = hits.find(
+    (hit) => !taskStatuses.includes(hit.id as TaskBoardStatus)
+  )
+  return card ? [card] : hits.slice(0, 1)
+}
 
 export function TasksView() {
   const { locale, t } = useI18n()
   const { user } = useSession()
   const zone = user?.timezone ?? "Asia/Jakarta"
-  const query = useItems({
-    kind: ["task"],
-    status: columns.map((column) => column.status),
-    limit: 200,
+  const query = useQuery({
+    queryKey: [...queryKeys.items.lists(), "task-workspace", user?.id],
+    queryFn: loadTasks,
+    enabled: !!user,
   })
   const reorder = useReorderTasks()
-  const serverCards = useMemo(
+  const [optimistic, setOptimistic] = useState<Item[] | null>(null)
+  const server = useMemo(
     () =>
       [...(query.data?.items ?? [])].sort(
         (a, b) =>
-          a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt)
+          a.sortOrder - b.sortOrder ||
+          a.createdAt.localeCompare(b.createdAt) ||
+          a.id.localeCompare(b.id)
       ),
-    [query.data?.items]
+    [query.data]
   )
-  const [board, setBoard] = useState<{
-    version: number
-    cards: Item[]
-  } | null>(null)
-  const cards =
-    board?.version === query.dataUpdatedAt ? board.cards : serverCards
-  const cardsRef = useRef<Item[]>([])
-  const snapshotRef = useRef<Item[]>([])
-  const draggingRef = useRef<string | null>(null)
-  const dropRef = useRef<{
-    status: TaskBoardStatus
-    beforeId?: string
-  } | null>(null)
-  const [dragging, setDragging] = useState<string | null>(null)
-  const [dropTarget, setDropTarget] = useState<TaskBoardStatus | null>(null)
-  const [announcement, setAnnouncement] = useState("")
+  const cards = optimistic ?? server
+  const lock = useRef(false)
+  const snapshot = useRef<Item[]>([])
+  const [dragging, setDragging] = useState<Item | null>(null)
   const [search, setSearch] = useState("")
+  const searchRef = useRef<HTMLInputElement>(null)
   const deferredSearch = useDeferredValue(
     search.trim().toLocaleLowerCase(locale)
   )
+  const [priority, setPriority] = useState("all")
+  const [tag, setTag] = useState("all")
+  const [sort, setSort] = useState("manual")
+  const [view, setView] = useState("board")
   const [editing, setEditing] = useState<Item | "new" | null>(null)
-
-  const visible = cards.filter(
-    (item) =>
-      !deferredSearch ||
-      `${item.title} ${item.body ?? ""}`
-        .toLocaleLowerCase(locale)
-        .includes(deferredSearch)
+  const [announcement, setAnnouncement] = useState("")
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
-
-  function previewMove(id: string, status: TaskBoardStatus, beforeId?: string) {
-    const next = moveCard(cardsRef.current, id, status, beforeId)
-    cardsRef.current = next
-    setBoard({ version: query.dataUpdatedAt, cards: next })
-    return next
-  }
-
-  async function persist(next: Item[], fallback: Item[]) {
+  const busy = reorder.isPending || !!optimistic
+  const tags = [...new Set(cards.flatMap((item) => item.tags))].sort()
+  const visible = cards
+    .filter(
+      (item) =>
+        (!deferredSearch ||
+          `${item.title} ${item.body ?? ""} ${item.tags.join(" ")}`
+            .toLocaleLowerCase(locale)
+            .includes(deferredSearch)) &&
+        (priority === "all" || (item.priority ?? 3) === Number(priority)) &&
+        (tag === "all" || item.tags.includes(tag))
+    )
+    .sort((a, b) =>
+      sort === "due"
+        ? (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999")
+        : sort === "priority"
+          ? (a.priority ?? 3) - (b.priority ?? 3) || a.sortOrder - b.sortOrder
+          : a.sortOrder - b.sortOrder
+    )
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "f" &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        event.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener("keydown", shortcut)
+    return () => window.removeEventListener("keydown", shortcut)
+  }, [])
+  async function persist(before: Item[], next: Item[]) {
+    if (lock.current) return
+    const moves = changedTaskMoves(before, next)
+    if (!moves.length) return
+    if (moves.length > 600) {
+      toast.error(
+        t(
+          "Perubahan terlalu besar. Pindahkan tugas lebih dekat ke posisi asal.",
+          "This move affects too many tasks. Try a nearer position."
+        )
+      )
+      return
+    }
+    lock.current = true
+    setOptimistic(next)
     try {
-      await reorder.mutateAsync(toMoves(next))
+      await reorder.mutateAsync(moves)
+      setAnnouncement(
+        t("Status dan urutan tugas tersimpan.", "Task status and order saved.")
+      )
     } catch {
-      cardsRef.current = fallback
-      setBoard({ version: query.dataUpdatedAt, cards: fallback })
+      setAnnouncement(
+        t(
+          "Gagal menyimpan. Posisi tugas dikembalikan.",
+          "Save failed. Task position restored."
+        )
+      )
+    } finally {
+      setOptimistic(null)
+      lock.current = false
     }
   }
-
-  function moveFromMenu(id: string, status: TaskBoardStatus) {
-    const fallback = cards
-    cardsRef.current = cards
-    const next = previewMove(id, status)
-    const task = next.find((item) => item.id === id)
-    setAnnouncement(
-      t(
-        `${task?.title ?? "Tugas"} dipindahkan`,
-        `${task?.title ?? "Task"} moved`
-      )
-    )
-    void persist(next, fallback)
+  function move(id: string, status: TaskBoardStatus) {
+    if (busy || dragging) return
+    void persist(cards, moveTask(cards, id, status))
   }
-
-  function pointerStart(event: React.PointerEvent, id: string) {
-    if (deferredSearch || reorder.isPending) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    cardsRef.current = cards
-    snapshotRef.current = cards
-    draggingRef.current = id
-    dropRef.current = null
-    setDragging(id)
-    setDropTarget(null)
-  }
-
-  function pointerMove(event: React.PointerEvent, id: string) {
-    if (draggingRef.current !== id) return
-    const target = document.elementFromPoint(event.clientX, event.clientY)
-    const column = target?.closest<HTMLElement>("[data-board-column]")
-    const status = column?.dataset.boardColumn as TaskBoardStatus | undefined
-    if (!status) return
-    const beforeId =
-      target?.closest<HTMLElement>("[data-card-id]")?.dataset.cardId
-    if (beforeId === id) return
-    dropRef.current = { status, beforeId }
-    setDropTarget(status)
-  }
-
-  function pointerEnd(event: React.PointerEvent, id: string) {
-    if (draggingRef.current !== id) return
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    const drop = dropRef.current
-    const next = drop
-      ? previewMove(id, drop.status, drop.beforeId)
-      : cardsRef.current
-    const task = next.find((item) => item.id === id)
-    draggingRef.current = null
-    dropRef.current = null
+  function drop({ active, over }: DragEndEvent) {
     setDragging(null)
-    setDropTarget(null)
-    setAnnouncement(
-      t(
-        `${task?.title ?? "Tugas"} dipindahkan`,
-        `${task?.title ?? "Task"} moved`
+    if (!over || over.id === active.id) return
+    const before = snapshot.current
+    const target = before.find((item) => item.id === over.id)
+    const status = target?.status ?? over.id
+    if (!taskStatuses.includes(status as TaskBoardStatus)) return
+    const source = before.find((item) => item.id === active.id)
+    const after =
+      !!target &&
+      !!source &&
+      source.status === status &&
+      before.indexOf(source) < before.indexOf(target)
+    void persist(
+      before,
+      moveTask(
+        before,
+        String(active.id),
+        status as TaskBoardStatus,
+        target?.id,
+        after
       )
     )
-    void persist(next, snapshotRef.current)
   }
-
+  const cardProps = {
+    zone,
+    onMove: move,
+    onEdit: setEditing,
+    disabled: busy || !!dragging,
+  }
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-h1">{t("Manajemen Tugas", "Tasks")}</h1>
-          <p className="text-muted-foreground">
-            {t(
-              "Geser tugas mengikuti alur kerjamu.",
-              "Move tasks through your workflow."
-            )}
-          </p>
-        </div>
-        <Button
-          className="min-h-12 w-full sm:w-auto"
-          onClick={() => setEditing("new")}
-        >
-          <PlusIcon data-icon="inline-start" />
-          {t("Tambah tugas", "Add task")}
-        </Button>
-      </header>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <InputGroup className="min-h-12 w-full sm:max-w-sm">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label={t("Cari tugas", "Search tasks")}
-            placeholder={t("Cari tugas…", "Search tasks…")}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-7">
+      <Tabs
+        value={view}
+        onValueChange={(value) => {
+          if (!dragging) setView(String(value))
+        }}
+        className="gap-7"
+      >
+        <header className="flex flex-wrap items-start justify-between gap-5">
+          <div className="flex max-w-xl flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">
+                {t("Ruang pribadi", "Personal workspace")}
+              </Badge>
+              <span className="text-xs text-muted-foreground">
+                {query.dataUpdatedAt
+                  ? t("Diperbarui", "Updated") +
+                    " " +
+                    new Date(query.dataUpdatedAt).toLocaleTimeString(locale, {
+                      timeZone: zone,
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : t("Menghubungkan…", "Connecting…")}
+              </span>
+            </div>
+            <h1 className="text-h1">
+              {t("Manajemen Tugas", "Task management")}
+            </h1>
+            <p className="text-muted-foreground">
+              {t(
+                "Atur prioritas, lacak progres, dan jalani hari satu tugas pada satu waktu.",
+                "Set priorities, track progress, and take your day one task at a time."
+              )}
+            </p>
+          </div>
+          <div className="flex flex-col items-start gap-3">
+            <TabsList className="h-11">
+              <TabsTrigger value="board">
+                <Columns3Icon />
+                {t("Papan Kanban", "Kanban")}
+              </TabsTrigger>
+              <TabsTrigger value="list">
+                <ListTodoIcon />
+                {t("Daftar", "List")}
+              </TabsTrigger>
+              <TabsTrigger value="calendar">
+                <CalendarDaysIcon />
+                {t("Kalender", "Calendar")}
+              </TabsTrigger>
+            </TabsList>
+            <Button
+              onClick={() => setEditing("new")}
+              disabled={busy || !!dragging}
+            >
+              <PlusIcon data-icon="inline-start" />
+              {t("Tambah tugas baru", "Add new task")}
+            </Button>
+          </div>
+        </header>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-secondary/50 p-3">
+          <InputGroup className="min-h-11 min-w-48 flex-1">
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchRef}
+              aria-label={t("Cari tugas atau tag", "Search tasks or tags")}
+              placeholder={t(
+                "Cari tugas atau tag… (⌘/Ctrl+F)",
+                "Search tasks or tags… (⌘/Ctrl+F)"
+              )}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              disabled={!!dragging}
+            />
+          </InputGroup>
+          <FilterSelect
+            label={t("Prioritas", "Priority")}
+            value={priority}
+            onChange={setPriority}
+            disabled={!!dragging}
+            options={[
+              { value: "all", label: t("Semua prioritas", "All priorities") },
+              ...[1, 2, 3, 4].map((p) => ({
+                value: String(p),
+                label: priorityLabel(p, locale),
+              })),
+            ]}
           />
-        </InputGroup>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            `${query.data?.total ?? 0} tugas · Pegang ikon untuk menggeser`,
-            `${query.data?.total ?? 0} tasks · Hold the icon to move`
-          )}
-        </p>
-      </div>
-      <p className="sr-only" aria-live="polite">
-        {announcement}
-      </p>
-      {query.isPending ? (
-        <div className="grid gap-4 md:grid-cols-3">
-          {columns.map((column) => (
-            <Skeleton key={column.status} className="h-96 rounded-2xl" />
-          ))}
-        </div>
-      ) : query.isError ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center">
-          <p className="text-destructive-text">
-            {t(
-              "Papan tugas belum bisa dimuat.",
-              "The task board could not be loaded."
-            )}
-          </p>
+          <FilterSelect
+            label={t("Tag", "Tag")}
+            value={tag}
+            onChange={setTag}
+            disabled={!!dragging}
+            options={[
+              { value: "all", label: t("Semua tag", "All tags") },
+              ...tags.map((value) => ({ value, label: `#${value}` })),
+            ]}
+          />
+          <FilterSelect
+            label={t("Urutan", "Sort order")}
+            value={sort}
+            onChange={setSort}
+            disabled={!!dragging}
+            options={[
+              { value: "manual", label: t("Urutan manual", "Manual order") },
+              {
+                value: "due",
+                label: t("Tenggat terdekat", "Nearest deadline"),
+              },
+              {
+                value: "priority",
+                label: t("Prioritas tertinggi", "Highest priority"),
+              },
+            ]}
+          />
           <Button
             variant="outline"
-            className="mt-4 min-h-11"
+            size="icon"
+            aria-label={t("Muat ulang tugas", "Refresh tasks")}
+            disabled={query.isFetching || busy || !!dragging}
             onClick={() => void query.refetch()}
           >
-            {t("Coba lagi", "Try again")}
+            <RefreshCwIcon />
           </Button>
         </div>
-      ) : (
-        <div className="grid items-start gap-4 md:grid-cols-3">
-          {columns.map((column) => {
-            const items = visible.filter(
-              (item) => item.status === column.status
-            )
-            return (
-              <section
-                key={column.status}
-                data-board-column={column.status}
-                className={cn(
-                  "min-h-64 rounded-2xl bg-muted/60 p-3 transition-[box-shadow,background-color] sm:p-4",
-                  dragging &&
-                    dropTarget === column.status &&
-                    "bg-primary/10 ring-2 ring-primary"
-                )}
-                aria-labelledby={`column-${column.status}`}
-              >
-                <div className="mb-4 flex items-start gap-3">
-                  <span className="mt-1 flex size-8 items-center justify-center rounded-lg bg-background">
-                    {column.status === "done" ? (
-                      <CircleIcon className="size-4 fill-current text-primary-text" />
-                    ) : (
-                      <CircleDashedIcon className="size-4 text-muted-foreground" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h2
-                      id={`column-${column.status}`}
-                      className="font-heading font-semibold"
-                    >
-                      {t(...column.title)}
-                    </h2>
-                    <p className="text-xs text-muted-foreground">
-                      {t(...column.description)}
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-background px-2 py-1 text-xs tabular-nums">
-                    {items.length}
-                  </span>
-                </div>
-                <div className="flex min-h-28 flex-col gap-3">
-                  {items.map((item) => (
-                    <TaskCard
-                      key={item.id}
-                      item={item}
-                      zone={zone}
-                      dragging={dragging === item.id}
-                      onPointerStart={pointerStart}
-                      onPointerMove={pointerMove}
-                      onPointerEnd={pointerEnd}
-                      onMove={moveFromMenu}
-                      onEdit={setEditing}
-                    />
-                  ))}
-                  {!items.length && (
-                    <Empty className="border border-dashed border-border py-8">
-                      <EmptyHeader>
-                        <EmptyMedia variant="icon">
-                          <CircleDashedIcon />
-                        </EmptyMedia>
-                        <EmptyTitle>
-                          {deferredSearch
-                            ? t("Tidak ada yang cocok", "No matches")
-                            : t("Kolom masih kosong", "This column is empty")}
-                        </EmptyTitle>
-                        <EmptyDescription>
-                          {deferredSearch
-                            ? t("Coba kata kunci lain.", "Try another keyword.")
-                            : t("Geser tugas ke sini.", "Move tasks here.")}
-                        </EmptyDescription>
-                      </EmptyHeader>
-                      {column.status === "active" && !deferredSearch && (
-                        <EmptyContent>
+        <p className="sr-only" aria-live="polite">
+          {announcement}
+        </p>
+        {query.isPending ? (
+          <AgendaLoading />
+        ) : query.isError ? (
+          <AgendaError retry={() => void query.refetch()} />
+        ) : (
+          <div className="grid min-w-0 items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="min-w-0">
+              <div className="mb-4 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                <span>
+                  {t(
+                    `${visible.length} dari ${cards.length} tugas`,
+                    `${visible.length} of ${cards.length} tasks`
+                  )}
+                </span>
+                <span>
+                  {busy
+                    ? t("Menyimpan perubahan…", "Saving changes…")
+                    : sort !== "manual"
+                      ? t(
+                          "Pilih urutan manual untuk menggeser kartu.",
+                          "Select manual order to drag cards."
+                        )
+                      : t(
+                          "Geser lewat pegangan · Spasi untuk drag dengan keyboard",
+                          "Drag using the handle · Space for keyboard dragging"
+                        )}
+                </span>
+              </div>
+              <TabsContent value="board">
+                <DndContext
+                  id="tasks-board"
+                  sensors={sensors}
+                  collisionDetection={boardCollision}
+                  onDragStart={({ active }) => {
+                    snapshot.current = cards
+                    setDragging(
+                      cards.find((item) => item.id === active.id) ?? null
+                    )
+                  }}
+                  onDragEnd={drop}
+                  onDragCancel={() => {
+                    setDragging(null)
+                    setAnnouncement(
+                      t("Pemindahan dibatalkan.", "Move cancelled.")
+                    )
+                  }}
+                  accessibility={{
+                    screenReaderInstructions: {
+                      draggable: t(
+                        "Tekan Spasi untuk mengangkat tugas, panah untuk memindahkan, Spasi untuk menjatuhkan, Escape untuk membatalkan.",
+                        "Press Space to pick up, arrows to move, Space to drop, Escape to cancel."
+                      ),
+                    },
+                  }}
+                >
+                  <div className="grid items-start gap-3 md:grid-cols-3">
+                    {taskStatuses.map((status) => (
+                      <BoardColumn
+                        key={status}
+                        status={status}
+                        title={t(titles[status][0], titles[status][1])}
+                        description={t(
+                          descriptions[status][0],
+                          descriptions[status][1]
+                        )}
+                        count={
+                          visible.filter((item) => item.status === status)
+                            .length
+                        }
+                      >
+                        <SortableContext
+                          items={visible
+                            .filter((item) => item.status === status)
+                            .map((item) => item.id)}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          {visible
+                            .filter((item) => item.status === status)
+                            .map((item) => (
+                              <SortableTask
+                                key={item.id}
+                                item={item}
+                                {...cardProps}
+                                dragDisabled={sort !== "manual" || busy}
+                              />
+                            ))}
+                        </SortableContext>
+                        {!visible.some((item) => item.status === status) && (
+                          <Empty className="min-h-36 border border-dashed">
+                            <EmptyHeader>
+                              <EmptyDescription>
+                                {t(
+                                  "Belum ada tugas yang cocok. Kamu bisa memindahkan tugas ke sini.",
+                                  "No matching tasks. You can move a task here."
+                                )}
+                              </EmptyDescription>
+                            </EmptyHeader>
+                          </Empty>
+                        )}
+                        {status === "active" && (
                           <Button
-                            variant="outline"
-                            className="min-h-11"
+                            variant="ghost"
+                            className="w-full"
+                            disabled={busy || !!dragging}
                             onClick={() => setEditing("new")}
                           >
+                            <PlusIcon data-icon="inline-start" />
                             {t("Tambah tugas", "Add task")}
                           </Button>
-                        </EmptyContent>
-                      )}
-                    </Empty>
-                  )}
+                        )}
+                      </BoardColumn>
+                    ))}
+                  </div>
+                  <DragOverlay>
+                    {dragging ? (
+                      <div className="rounded-xl border border-primary bg-card p-5 shadow-card">
+                        <Badge variant="secondary">
+                          {priorityLabel(dragging.priority, locale)}
+                        </Badge>
+                        <p className="mt-3 font-medium break-words">
+                          {dragging.title}
+                        </p>
+                      </div>
+                    ) : null}
+                  </DragOverlay>
+                </DndContext>
+              </TabsContent>
+              <TabsContent value="list">
+                <div className="flex flex-col gap-6">
+                  {taskStatuses.map((status) => (
+                    <section key={status} className="flex flex-col gap-3">
+                      <h2 className="flex items-center gap-2 text-h3">
+                        {t(titles[status][0], titles[status][1])}
+                        <Badge variant="secondary">
+                          {
+                            visible.filter((item) => item.status === status)
+                              .length
+                          }
+                        </Badge>
+                      </h2>
+                      {visible
+                        .filter((item) => item.status === status)
+                        .map((item) => (
+                          <TaskCard key={item.id} item={item} {...cardProps} />
+                        ))}
+                    </section>
+                  ))}
                 </div>
-              </section>
-            )
-          })}
-        </div>
-      )}
+              </TabsContent>
+              <TabsContent value="calendar">
+                <TaskCalendar items={visible} zone={zone} onEdit={setEditing} />
+              </TabsContent>
+            </div>
+            <TaskInsights items={cards} zone={zone} />
+          </div>
+        )}
+      </Tabs>
       {editing && (
         <TaskEditor
           key={editing === "new" ? "new" : editing.id}
@@ -344,30 +532,124 @@ export function TasksView() {
   )
 }
 
-function moveCard(
-  cards: Item[],
-  id: string,
-  status: TaskBoardStatus,
-  beforeId?: string
-) {
-  const card = cards.find((item) => item.id === id)
-  if (!card) return cards
-  const without = cards.filter((item) => item.id !== id)
-  const moved = { ...card, status }
-  if (!beforeId) return [...without, moved]
-  const index = without.findIndex((item) => item.id === beforeId)
-  if (index < 0) return [...without, moved]
-  return [...without.slice(0, index), moved, ...without.slice(index)]
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+  disabled,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: { label: string; value: string }[]
+  disabled?: boolean
+}) {
+  return (
+    <Select
+      items={options}
+      value={value}
+      onValueChange={(next) => next !== null && onChange(next)}
+      disabled={disabled}
+    >
+      <SelectTrigger aria-label={label} className="min-h-11">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
 }
-
-function toMoves(cards: Item[]): TaskBoardMove[] {
-  return columns.flatMap((column) =>
-    cards
-      .filter((item) => item.status === column.status)
-      .map((item, sortOrder) => ({
-        id: item.id,
-        status: column.status,
-        sortOrder,
-      }))
+function BoardColumn({
+  status,
+  title,
+  description,
+  count,
+  children,
+}: {
+  status: TaskBoardStatus
+  title: string
+  description: string
+  count: number
+  children: ReactNode
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: status })
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={title}
+      className={cn(
+        "flex min-h-64 min-w-0 flex-col gap-3 rounded-xl bg-secondary/40 p-3",
+        isOver && "ring-2 ring-primary"
+      )}
+    >
+      <header className="flex items-start gap-2 px-1 py-3">
+        <span
+          className={cn(
+            "mt-1.5 size-3 shrink-0 rounded-full",
+            status === "done"
+              ? "bg-success"
+              : status === "in_progress"
+                ? "bg-primary"
+                : "bg-muted-foreground/40"
+          )}
+        />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-h3">{title}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+        </div>
+        <Badge variant="secondary">{count}</Badge>
+      </header>
+      {children}
+    </section>
+  )
+}
+function SortableTask({
+  item,
+  dragDisabled,
+  ...props
+}: Omit<ComponentProps<typeof TaskCard>, "dragHandle"> & {
+  dragDisabled: boolean
+}) {
+  const { t } = useI18n()
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.id, disabled: dragDisabled })
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(isDragging && "opacity-30")}
+    >
+      <TaskCard
+        item={item}
+        {...props}
+        dragHandle={
+          <button
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            disabled={dragDisabled}
+            aria-label={t(`Seret ${item.title}`, `Drag ${item.title}`)}
+            className="-ml-2 flex size-8 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <GripVerticalIcon className="size-4" />
+          </button>
+        }
+      />
+    </div>
   )
 }

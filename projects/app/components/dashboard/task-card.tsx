@@ -1,10 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
   CalendarClockIcon,
   EllipsisIcon,
-  GripVerticalIcon,
   PencilIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -45,19 +44,15 @@ const destinations: { status: TaskBoardStatus; label: string }[] = [
 export function TaskCard({
   item,
   zone,
-  dragging,
-  onPointerStart,
-  onPointerMove,
-  onPointerEnd,
+  dragHandle,
+  disabled = false,
   onMove,
   onEdit,
 }: {
   item: Item
   zone: string
-  dragging: boolean
-  onPointerStart: (event: React.PointerEvent, id: string) => void
-  onPointerMove: (event: React.PointerEvent, id: string) => void
-  onPointerEnd: (event: React.PointerEvent, id: string) => void
+  dragHandle?: ReactNode
+  disabled?: boolean
   onMove: (id: string, status: TaskBoardStatus) => void
   onEdit: (item: Item) => void
 }) {
@@ -70,25 +65,39 @@ export function TaskCard({
         data-card-id={item.id}
         className={cn(
           "rounded-xl border border-border bg-card p-4 shadow-card",
-          dragging && "opacity-50 ring-2 ring-ring"
+          item.status === "in_progress" && "border-t-4 border-t-primary"
         )}
       >
         <div className="flex items-start gap-2">
-          <button
-            aria-label={t(
-              `Seret tugas: ${item.title}`,
-              `Drag task: ${item.title}`
-            )}
-            className="-ml-2 flex size-11 shrink-0 touch-none items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            onPointerDown={(event) => onPointerStart(event, item.id)}
-            onPointerMove={(event) => onPointerMove(event, item.id)}
-            onPointerUp={(event) => onPointerEnd(event, item.id)}
-            onPointerCancel={(event) => onPointerEnd(event, item.id)}
-          >
-            <GripVerticalIcon className="size-5" />
-          </button>
+          {dragHandle}
           <div className="min-w-0 flex-1">
-            <h3 className="font-medium break-words">{item.title}</h3>
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              <Badge variant={item.priority === 1 ? "default" : "secondary"}>
+                {priorityLabel(item.priority, locale)}
+              </Badge>
+              {item.tags.map((tag) => (
+                <Badge key={tag} variant="outline" className="max-w-full">
+                  <span className="truncate">#{tag}</span>
+                </Badge>
+              ))}
+            </div>
+            <h3
+              className={cn(
+                "font-medium break-words",
+                item.status === "done" && "text-muted-foreground line-through"
+              )}
+            >
+              <button
+                disabled={disabled}
+                onClick={() => onEdit(item)}
+                className={cn(
+                  "text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+                  item.status === "done" && "line-through"
+                )}
+              >
+                {item.title}
+              </button>
+            </h3>
             {item.body && (
               <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
                 {item.body}
@@ -100,6 +109,7 @@ export function TaskCard({
               render={
                 <Button
                   variant="ghost"
+                  disabled={disabled}
                   size="icon"
                   className="size-11 shrink-0"
                   aria-label={t(
@@ -160,14 +170,20 @@ export function TaskCard({
           </DropdownMenu>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant={item.priority === 1 ? "default" : "secondary"}>
-            {priorityLabel(item.priority)}
-          </Badge>
           {item.dueAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClockIcon className="size-3" />
               {displayTime(item.dueAt, zone, locale)}
             </span>
+          )}
+          {item.status === "done" && item.completedAt && (
+            <span>
+              {t("Selesai", "Completed")} ·{" "}
+              {displayTime(item.completedAt, zone, locale)}
+            </span>
+          )}
+          {!item.dueAt && item.status !== "done" && (
+            <span>{t("Tanpa tenggat", "No deadline")}</span>
           )}
         </div>
       </article>
@@ -210,7 +226,14 @@ export function TaskCard({
   )
 }
 
-function priorityLabel(priority: number | null) {
+export function priorityLabel(priority: number | null, locale = "id-ID") {
+  if (locale === "en-US")
+    return (
+      { 1: "Urgent", 2: "High", 3: "Normal", 4: "Low" } as Record<
+        number,
+        string
+      >
+    )[priority ?? 3]
   return (
     { 1: "Mendesak", 2: "Tinggi", 3: "Normal", 4: "Rendah" } as Record<
       number,

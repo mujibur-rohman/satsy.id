@@ -44,6 +44,7 @@ export function TaskEditor({
     item?.dueAt ? localInput(new Date(item.dueAt), zone) : ""
   )
   const [priority, setPriority] = useState(item?.priority ?? 3)
+  const [tags, setTags] = useState(item?.tags.join(", ") ?? "")
   const busy = create.isPending || update.isPending
 
   async function submit(event: React.FormEvent) {
@@ -60,7 +61,30 @@ export function TaskEditor({
       return
     }
     try {
-      const input = { title: title.trim(), body, dueAt, priority }
+      const parsedTags = [
+        ...new Set(
+          tags
+            .split(",")
+            .map((tag) => tag.trim().replace(/^#/, ""))
+            .filter(Boolean)
+        ),
+      ]
+      if (parsedTags.length > 20 || parsedTags.some((tag) => tag.length > 50)) {
+        toast.error(
+          t(
+            "Maksimal 20 tag, masing-masing 50 karakter.",
+            "Use at most 20 tags, up to 50 characters each."
+          )
+        )
+        return
+      }
+      const input = {
+        title: title.trim(),
+        body,
+        dueAt,
+        priority,
+        tags: parsedTags,
+      }
       if (item) await update.mutateAsync({ id: item.id, ...input })
       else await create.mutateAsync({ kind: "task", sortOrder: 0, ...input })
       onClose()
@@ -124,6 +148,26 @@ export function TaskEditor({
                   "A short note to make the task easy to resume"
                 )}
               />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="task-tags">
+                {t("Tag (opsional)", "Tags (optional)")}
+              </FieldLabel>
+              <Input
+                id="task-tags"
+                value={tags}
+                onChange={(event) => setTags(event.target.value)}
+                placeholder={t(
+                  "Kerja, Pribadi, Desain",
+                  "Work, Personal, Design"
+                )}
+              />
+              <FieldDescription>
+                {t(
+                  "Pisahkan dengan koma. Maksimal 20 tag.",
+                  "Separate with commas. Up to 20 tags."
+                )}
+              </FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="task-due">

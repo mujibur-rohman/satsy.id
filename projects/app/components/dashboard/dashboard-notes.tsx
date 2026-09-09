@@ -21,7 +21,13 @@ import type { MemoryNote } from "@/lib/api/types"
 import { NoteEditor } from "./note-editor"
 import { AgendaLoading, AgendaError } from "./agenda-feedback"
 
-export function DashboardNotes({ zone }: { zone: string }) {
+export function DashboardNotes({
+  zone,
+  compact = false,
+}: {
+  zone: string
+  compact?: boolean
+}) {
   const { locale, t } = useI18n()
   const [draft, setDraft] = useState("")
   const [editing, setEditing] = useState<MemoryNote | null>(null)
@@ -107,7 +113,7 @@ export function DashboardNotes({ zone }: { zone: string }) {
             </Button>
           </div>
         </form>
-        {notes.isPending ? (
+        {compact ? null : notes.isPending ? (
           <AgendaLoading />
         ) : notes.isError ? (
           <AgendaError retry={() => void notes.refetch()} />
