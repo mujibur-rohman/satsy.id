@@ -77,9 +77,28 @@ export interface ItemsQuery {
   dueAfter?: string
   dueBefore?: string
   completedAfter?: string
+  /**
+   * Widens the due window from "starts inside it" to "runs through it", so a
+   * multi-day event still appears on every day it covers. Needs both bounds.
+   */
+  overlaps?: boolean
   q?: string
   limit?: number
   offset?: number
+}
+
+export interface ItemTagsQuery {
+  kind?: ItemKind[]
+  status?: ItemStatus[]
+}
+
+export interface ItemTag {
+  tag: string
+  count: number
+}
+
+export interface ItemTagPage {
+  tags: ItemTag[]
 }
 
 export interface CreateItemInput {

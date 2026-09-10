@@ -1,0 +1,326 @@
+/* ---------------------------------------------------------------------------
+   react-big-calendar, dressed in Satsy.
+
+   Semua nilai di sini memakai token dari globals.css — tidak ada hex, tidak ada
+   abu-abu netral. Aturannya sama seperti komponen lain: 1px border, sudut
+   bulat, bayangan hangat, dan oranye hanya sebagai aksen.
+
+   Ditulis sebagai CSS biasa, bukan utility Tailwind, karena selector milik
+   pustaka ini menang secara spesifisitas dan menimpanya satu per satu di JSX
+   akan jauh lebih sulit dijaga.
+--------------------------------------------------------------------------- */
+
+.satsy-calendar .rbc-calendar {
+  font-family: var(--font-sans);
+  color: var(--foreground);
+}
+
+/* ── Rangka dan garis ─────────────────────────────────────────────────── */
+
+.satsy-calendar :is(.rbc-month-view, .rbc-time-view, .rbc-agenda-view) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.satsy-calendar
+  :is(
+    .rbc-header,
+    .rbc-day-bg + .rbc-day-bg,
+    .rbc-month-row + .rbc-month-row,
+    .rbc-time-header-content,
+    .rbc-time-content > * + * > *,
+    .rbc-timeslot-group,
+    .rbc-day-slot .rbc-time-slot,
+    .rbc-agenda-view table.rbc-agenda-table,
+    .rbc-agenda-view table.rbc-agenda-table tbody > tr > td,
+    .rbc-agenda-view table.rbc-agenda-table thead > tr > th
+  ) {
+  border-color: var(--border);
+}
+
+.satsy-calendar .rbc-time-content,
+.satsy-calendar .rbc-time-header.rbc-overflowing,
+.satsy-calendar .rbc-time-view .rbc-allday-cell + .rbc-allday-cell {
+  border-color: var(--border);
+}
+
+.satsy-calendar .rbc-day-slot .rbc-time-slot {
+  border-top-style: dotted;
+}
+
+/* ── Kepala kolom ─────────────────────────────────────────────────────── */
+
+.satsy-calendar .rbc-header {
+  padding: 12px 8px;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border);
+}
+
+.satsy-calendar .rbc-header + .rbc-header {
+  border-left: 1px solid var(--border);
+}
+
+.satsy-calendar .rbc-header a,
+.satsy-calendar .rbc-button-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ── Sel bulan ────────────────────────────────────────────────────────── */
+
+.satsy-calendar .rbc-month-view,
+.satsy-calendar .rbc-time-view {
+  background: var(--card);
+}
+
+.satsy-calendar .rbc-off-range-bg {
+  background: var(--background);
+}
+
+.satsy-calendar .rbc-off-range .rbc-button-link {
+  color: var(--faint-foreground);
+}
+
+.satsy-calendar .rbc-date-cell {
+  padding: 6px 6px 2px;
+  font-size: var(--text-label);
+}
+
+/* Hari ini dan hari terpilih adalah dua hal berbeda: yang satu fakta, yang
+   satu pilihan. Tanggal hari ini memakai pil oranye, hari terpilih memakai
+   latar peach — jadi keduanya bisa muncul bersamaan tanpa bertabrakan. */
+.satsy-calendar .rbc-today,
+.satsy-calendar .rbc-day-bg.rbc-satsy-today {
+  background: transparent;
+}
+
+.satsy-calendar .rbc-day-bg.rbc-satsy-selected,
+.satsy-calendar .rbc-day-slot.rbc-satsy-selected {
+  background: color-mix(in oklab, var(--secondary) 55%, transparent);
+}
+
+.satsy-calendar .rbc-date-cell.rbc-now .rbc-button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-4xl);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+.satsy-calendar .rbc-button-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ── Acara ────────────────────────────────────────────────────────────── */
+
+.satsy-calendar .rbc-event {
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  box-shadow: none;
+}
+
+.satsy-calendar .rbc-event:focus-visible,
+.satsy-calendar .rbc-day-slot .rbc-event:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.satsy-calendar .rbc-event.rbc-selected {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.satsy-calendar .rbc-event-label {
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.satsy-calendar .rbc-day-slot .rbc-event {
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  flex-direction: column;
+}
+
+/* Empat tint yang sama dengan chip di panel agenda, supaya satu kategori
+   punya satu warna di seluruh layar. */
+.satsy-calendar .rbc-event.rbc-tone-peach {
+  background: var(--mint);
+}
+.satsy-calendar .rbc-event.rbc-tone-mint {
+  background: color-mix(in oklab, var(--mint) 18%, var(--card));
+}
+.satsy-calendar .rbc-event.rbc-tone-leaf {
+  background: var(--success-tint);
+}
+.satsy-calendar .rbc-event.rbc-tone-honey {
+  background: var(--mint);
+}
+
+.satsy-calendar .satsy-event {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.satsy-calendar .satsy-event-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.satsy-calendar .satsy-event-mark {
+  flex-shrink: 0;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--primary-text);
+}
+
+.satsy-calendar .satsy-event-category {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: var(--radius-4xl);
+  background: color-mix(in oklab, var(--card) 70%, transparent);
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+/* Kategori hanya muat kalau bloknya cukup lebar; di sel bulan yang sempit
+   judul lebih penting. */
+.satsy-calendar .rbc-row-segment .satsy-event-category {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .satsy-calendar .rbc-row-segment .satsy-event-category {
+    display: inline;
+  }
+}
+
+.satsy-calendar .rbc-show-more {
+  background: transparent;
+  color: var(--primary-text);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.satsy-calendar .rbc-show-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ── Kisi waktu ───────────────────────────────────────────────────────── */
+
+.satsy-calendar .rbc-time-gutter,
+.satsy-calendar .rbc-time-gutter .rbc-timeslot-group {
+  font-size: var(--text-caption);
+  color: var(--faint-foreground);
+  font-variant-numeric: tabular-nums;
+  border-color: var(--border);
+}
+
+.satsy-calendar .rbc-current-time-indicator {
+  height: 2px;
+  background: var(--primary);
+}
+
+.satsy-calendar .rbc-time-header-gutter,
+.satsy-calendar .rbc-allday-cell {
+  background: var(--card);
+}
+
+.satsy-calendar .rbc-slot-selecting .rbc-event,
+.satsy-calendar .rbc-slot-selection {
+  background: color-mix(in oklab, var(--primary) 24%, transparent);
+  color: var(--foreground);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+}
+
+/* ── Agenda ───────────────────────────────────────────────────────────── */
+
+.satsy-calendar .rbc-agenda-view table.rbc-agenda-table {
+  border: none;
+  font-size: var(--text-body);
+}
+
+.satsy-calendar .rbc-agenda-view table.rbc-agenda-table thead > tr > th {
+  padding: 12px;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.satsy-calendar .rbc-agenda-view table.rbc-agenda-table tbody > tr > td {
+  padding: 12px;
+  vertical-align: top;
+}
+
+.satsy-calendar .rbc-agenda-date-cell,
+.satsy-calendar .rbc-agenda-time-cell {
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.satsy-calendar .rbc-agenda-view table.rbc-agenda-table tbody > tr:hover {
+  background: color-mix(in oklab, var(--muted) 40%, transparent);
+}
+
+.satsy-calendar .rbc-agenda-empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+/* ── Popup "lihat lainnya" ────────────────────────────────────────────── */
+
+.satsy-calendar .rbc-overlay {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--popover);
+  box-shadow: var(--shadow-lg);
+  padding: 8px;
+}
+
+.satsy-calendar .rbc-overlay-header {
+  border-bottom: 1px solid var(--border);
+  padding: 4px 8px 8px;
+  font-size: var(--text-caption);
+  color: var(--muted-foreground);
+}
+
+/* ── Geser dan ubah durasi ────────────────────────────────────────────── */
+
+.satsy-calendar .rbc-addons-dnd .rbc-addons-dnd-resize-ns-icon,
+.satsy-calendar .rbc-addons-dnd .rbc-addons-dnd-resize-ew-icon {
+  border-color: color-mix(in oklab, var(--foreground) 40%, transparent);
+}
+
+.satsy-calendar .rbc-addons-dnd-drag-preview {
+  opacity: 0.7;
+}
+
+/* Satu-satunya gerakan di sini adalah respons terhadap tarikan pengguna. */
+@media (prefers-reduced-motion: reduce) {
+  .satsy-calendar * {
+    transition: none !important;
+  }
+}

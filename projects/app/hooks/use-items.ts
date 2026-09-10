@@ -11,14 +11,20 @@ import type {
   Item,
   ItemPage,
   ItemsQuery,
+  ItemTagsQuery,
   UpdateItemInput,
 } from "@/lib/api/types"
 import { queryKeys } from "@/lib/query/keys"
-import { itemQuery, itemsQuery } from "@/lib/query/options"
+import { itemQuery, itemsQuery, itemTagsQuery } from "@/lib/query/options"
 import { useI18n } from "@/components/locale-provider"
 
 export function useItems(query: ItemsQuery = {}) {
   return useQuery(itemsQuery(query))
+}
+
+/** The categories this account actually uses, for filter dropdowns. */
+export function useItemTags(query: ItemTagsQuery = {}) {
+  return useQuery(itemTagsQuery(query))
 }
 
 export function useItem(id: string) {

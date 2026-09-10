@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -22,6 +23,10 @@ import {
 
 const csv = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.split(',').filter(Boolean) : value;
+
+/** Query strings carry `?overlaps=true`, not a JSON boolean. */
+const flag = ({ value }: { value: unknown }): unknown =>
+  value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value;
 
 export class QueryItemsDto {
   @IsOptional()
@@ -56,6 +61,19 @@ export class QueryItemsDto {
   @IsDateString()
   completedAfter?: string;
 
+  /**
+   * Widen the `dueAfter`/`dueBefore` window from "starts inside it" to
+   * "runs through it". A calendar grid asks the second question: a trip that
+   * began last Thursday still belongs on today's column, and filtering on
+   * `due_at` alone drops it from every day but the first.
+   *
+   * Needs both bounds; on its own it does nothing.
+   */
+  @IsOptional()
+  @Transform(flag)
+  @IsBoolean()
+  overlaps?: boolean;
+
   /** Substring of the title or body. Full semantic search is F06. */
   @IsOptional()
   @IsString()
@@ -74,6 +92,25 @@ export class QueryItemsDto {
   @IsInt()
   @Min(0)
   offset?: number;
+}
+
+/**
+ * The tag cloud behind a filter dropdown. Scoped the same way the list is, so
+ * "kategori" in the calendar toolbar can never offer a tag whose items the
+ * grid would then refuse to show.
+ */
+export class QueryItemTagsDto {
+  @IsOptional()
+  @Transform(csv)
+  @IsArray()
+  @IsIn(ITEM_KINDS, { each: true })
+  kind?: ItemKind[];
+
+  @IsOptional()
+  @Transform(csv)
+  @IsArray()
+  @IsIn(ITEM_STATUSES, { each: true })
+  status?: ItemStatus[];
 }
 
 export class BulkItemsDto {

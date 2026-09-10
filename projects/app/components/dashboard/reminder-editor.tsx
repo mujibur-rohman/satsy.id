@@ -44,6 +44,8 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox"
+import { DatePicker } from "./date-picker"
+import { DateTimePicker } from "./date-time-picker"
 import { useI18n } from "@/components/locale-provider"
 
 /**
@@ -93,14 +95,18 @@ export function ReminderEditor({
     item?.targetContactId ?? null
   )
   const contactOptions = useMemo(
-    () => [
-      { value: "none", label: t("Tanpa kontak", "No contact") },
-      ...[...(contacts.data?.items ?? [])]
+    () =>
+      [...(contacts.data?.items ?? [])]
         .sort((a, b) => a.title.localeCompare(b.title, locale))
         .map((contact) => ({ value: contact.id, label: contact.title })),
-    ],
-    [contacts.data?.items, locale, t]
+    [contacts.data?.items, locale]
   )
+  /**
+   * The whole option, not its id: Base UI reads `label` off the selected value
+   * to fill the input, so handing it a bare string shows the contact id.
+   */
+  const selectedContact =
+    contactOptions.find((option) => option.value === targetContactId) ?? null
   const [until, setUntil] = useState(() =>
     item?.recurrenceUntil
       ? localInput(new Date(item.recurrenceUntil), zone).slice(0, 10)
@@ -170,9 +176,6 @@ export function ReminderEditor({
     const changedUntil =
       recurrenceUntil !== (item?.recurrenceUntil ?? null) &&
       !(recurrenceUntil === null && !item?.recurrenceUntil)
-    const selectedContact = contacts.data?.items.find(
-      (contact) => contact.id === targetContactId
-    )
     try {
       const saved = item
         ? await update.mutateAsync({
@@ -186,7 +189,7 @@ export function ReminderEditor({
               ? { leadMinutes }
               : {}),
             targetContactId,
-            targetLabel: selectedContact?.title ?? null,
+            targetLabel: selectedContact?.label ?? null,
           })
         : await create.mutateAsync({
             kind: "reminder",
@@ -197,7 +200,7 @@ export function ReminderEditor({
             recurrenceUntil,
             leadMinutes,
             targetContactId,
-            targetLabel: selectedContact?.title ?? null,
+            targetLabel: selectedContact?.label ?? null,
           })
       // The rule decides the real start date, so show where it landed rather
       // than leaving the form's date as the last thing the user saw.
@@ -262,17 +265,19 @@ export function ReminderEditor({
               </FieldLabel>
               <Combobox
                 items={contactOptions}
-                value={targetContactId ?? "none"}
-                onValueChange={(value) =>
-                  setTargetContactId(
-                    !value || value === "none" ? null : String(value)
-                  )
+                value={selectedContact}
+                onValueChange={(option) =>
+                  setTargetContactId(option?.value ?? null)
+                }
+                isItemEqualToValue={(option, current) =>
+                  option.value === current.value
                 }
               >
                 <ComboboxInput
                   id="reminder-contact"
-                  className="min-h-8 w-full"
-                  placeholder={t("Pilih kontak", "Choose a contact")}
+                  className="min-h-11 w-full"
+                  showClear
+                  placeholder={t("Cari nama kontak", "Search for a contact")}
                 />
                 <ComboboxContent>
                   <ComboboxEmpty>
@@ -280,7 +285,11 @@ export function ReminderEditor({
                   </ComboboxEmpty>
                   <ComboboxList>
                     {(contact: { value: string; label: string }) => (
-                      <ComboboxItem key={contact.value} value={contact.value}>
+                      <ComboboxItem
+                        key={contact.value}
+                        value={contact}
+                        className="min-h-11"
+                      >
                         {contact.label}
                       </ComboboxItem>
                     )}
@@ -298,12 +307,10 @@ export function ReminderEditor({
               <FieldLabel htmlFor="reminder-time">
                 {t("Tanggal dan jam", "Date and time")}
               </FieldLabel>
-              <Input
+              <DateTimePicker
                 id="reminder-time"
-                type="datetime-local"
-                required
                 value={due}
-                onChange={(e) => setDue(e.target.value)}
+                onChange={setDue}
               />
               <FieldDescription>
                 {t("Zona waktu", "Timezone")}: {zone}.
@@ -453,12 +460,13 @@ export function ReminderEditor({
                 <FieldLabel htmlFor="reminder-until">
                   {t("Berhenti setelah (opsional)", "Stop after (optional)")}
                 </FieldLabel>
-                <Input
+                <DatePicker
                   id="reminder-until"
-                  type="date"
                   value={until}
                   min={due.slice(0, 10)}
-                  onChange={(e) => setUntil(e.target.value)}
+                  onChange={setUntil}
+                  placeholder={t("Tanpa batas akhir", "No end date")}
+                  clearable
                 />
                 <FieldDescription>
                   {t(

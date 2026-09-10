@@ -20,52 +20,61 @@ import {
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useI18n } from "@/components/locale-provider"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import { inputToUtc, localInput } from "@/lib/agenda"
 import type { Item } from "@/lib/api/types"
-import { useI18n } from "@/components/locale-provider"
+import {
+  scheduleFromStored,
+  storedFromSchedule,
+  type EventSchedule,
+} from "@/lib/event-schedule"
+import { MAX_TAGS, MAX_TAG_LENGTH, parseTags } from "@/lib/tags"
+import { EventScheduleFields } from "./event-schedule-fields"
+
+export interface EventDraft {
+  /** Wall clock in the account timezone: `YYYY-MM-DDTHH:mm`. */
+  start: string
+  end: string
+  allDay: boolean
+}
 
 export function EventEditor({
   item,
-  day,
+  draft,
   zone,
   onClose,
 }: {
   item?: Item
-  day: string
+  /** Where a new event starts out — usually the range someone dragged. */
+  draft?: EventDraft
   zone: string
   onClose: () => void
 }) {
   const { t } = useI18n()
   const create = useCreateItem()
   const update = useUpdateItem()
-  const startValue = item?.dueAt
-    ? localInput(new Date(item.dueAt), zone)
-    : `${day}T09:00`
-  const endValue = item?.endsAt
-    ? localInput(new Date(item.endsAt), zone)
-    : `${day}T10:00`
+
   const [title, setTitle] = useState(item?.title ?? "")
   const [body, setBody] = useState(item?.body ?? "")
-  const [start, setStart] = useState(startValue)
-  const [end, setEnd] = useState(endValue)
-  const [allDay, setAllDay] = useState(item?.allDay ?? false)
+  const [tags, setTags] = useState(item?.tags.join(", ") ?? "")
   const [leadMinutes, setLeadMinutes] = useState(
     item?.leadMinutes ? String(item.leadMinutes) : ""
+  )
+  const [schedule, setSchedule] = useState(() =>
+    initialSchedule(item, draft, zone)
   )
   const busy = create.isPending || update.isPending
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
+
+    const range = storedFromSchedule(schedule)
     let dueAt: string
     let endsAt: string
     try {
-      dueAt = inputToUtc(allDay ? `${start.slice(0, 10)}T00:00` : start, zone)
-      endsAt = inputToUtc(
-        allDay ? `${nextDay(start.slice(0, 10))}T00:00` : end,
-        zone
-      )
+      dueAt = inputToUtc(range.start, zone)
+      endsAt = inputToUtc(range.end, zone)
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -77,6 +86,7 @@ export function EventEditor({
       )
       return
     }
+
     if (Date.parse(endsAt) <= Date.parse(dueAt)) {
       toast.error(
         t(
@@ -86,6 +96,7 @@ export function EventEditor({
       )
       return
     }
+
     const parsedLead = leadMinutes ? Number(leadMinutes) : null
     if (
       parsedLead !== null &&
@@ -99,20 +110,33 @@ export function EventEditor({
       )
       return
     }
+
+    const parsedTags = parseTags(tags)
+    if (!parsedTags) {
+      toast.error(
+        t(
+          `Maksimal ${MAX_TAGS} kategori, masing-masing ${MAX_TAG_LENGTH} karakter.`,
+          `Use at most ${MAX_TAGS} categories, up to ${MAX_TAG_LENGTH} characters each.`
+        )
+      )
+      return
+    }
+
     try {
       const input = {
         title: title.trim(),
         body,
         dueAt,
         endsAt,
-        allDay,
+        allDay: schedule.allDay,
         leadMinutes: parsedLead,
+        tags: parsedTags,
       }
       if (item) await update.mutateAsync({ id: item.id, ...input })
       else await create.mutateAsync({ kind: "event", ...input })
       onClose()
     } catch {
-      // Mutation hooks already show the API message; preserve the form values.
+      // The mutation hooks keep the draft open and present the API error.
     }
   }
 
@@ -159,68 +183,25 @@ export function EventEditor({
                 )}
               />
             </Field>
+
+            <EventScheduleFields
+              value={schedule}
+              zone={zone}
+              onChange={setSchedule}
+            />
+
             <Field>
-              <FieldLabel>{t("Durasi acara", "Event duration")}</FieldLabel>
-              <ToggleGroup
-                variant="outline"
-                value={[allDay ? "all-day" : "timed"]}
-                onValueChange={(value) =>
-                  value[0] && setAllDay(value[0] === "all-day")
-                }
-                className="w-full"
-              >
-                <ToggleGroupItem value="timed" className="min-h-12 flex-1">
-                  {t("Pakai jam", "Specific time")}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="all-day" className="min-h-12 flex-1">
-                  {t("Sepanjang hari", "All day")}
-                </ToggleGroupItem>
-              </ToggleGroup>
+              <FieldLabel htmlFor="event-category">
+                {t("Kategori (opsional)", "Category (optional)")}
+              </FieldLabel>
+              <Input
+                id="event-category"
+                value={tags}
+                onChange={(event) => setTags(event.target.value)}
+                placeholder={t("Kerja, Pribadi", "Work, Personal")}
+              />
             </Field>
-            {allDay ? (
-              <Field>
-                <FieldLabel htmlFor="event-day">
-                  {t("Tanggal", "Date")}
-                </FieldLabel>
-                <Input
-                  id="event-day"
-                  type="date"
-                  required
-                  value={start.slice(0, 10)}
-                  onChange={(event) => setStart(`${event.target.value}T09:00`)}
-                />
-              </Field>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="event-start">
-                    {t("Mulai", "Starts")}
-                  </FieldLabel>
-                  <Input
-                    id="event-start"
-                    type="datetime-local"
-                    required
-                    value={start}
-                    onChange={(e) => setStart(e.target.value)}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="event-end">
-                    {t("Selesai", "Ends")}
-                  </FieldLabel>
-                  <Input
-                    id="event-end"
-                    type="datetime-local"
-                    required
-                    value={end}
-                    onChange={(e) => setEnd(e.target.value)}
-                  />
-                </Field>
-              </div>
-            )}
-            <FieldDescription>
-              {t("Zona waktu", "Timezone")}: {zone}
-            </FieldDescription>
+
             <Field>
               <FieldLabel htmlFor="event-lead-minutes">
                 {t(
@@ -245,6 +226,7 @@ export function EventEditor({
                 )}
               </FieldDescription>
             </Field>
+
             <Field>
               <FieldLabel htmlFor="event-notes">
                 {t("Catatan (opsional)", "Notes (optional)")}
@@ -261,6 +243,7 @@ export function EventEditor({
               />
             </Field>
           </FieldGroup>
+
           <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
             <Button
               type="button"
@@ -286,8 +269,23 @@ export function EventEditor({
   )
 }
 
-function nextDay(day: string) {
-  const date = new Date(`${day}T00:00:00Z`)
-  date.setUTCDate(date.getUTCDate() + 1)
-  return date.toISOString().slice(0, 10)
+function initialSchedule(
+  item: Item | undefined,
+  draft: EventDraft | undefined,
+  zone: string
+): EventSchedule {
+  if (!item?.dueAt) return scheduleFromStored(draft ?? blankDraft())
+
+  return scheduleFromStored({
+    start: localInput(new Date(item.dueAt), zone),
+    end: item.endsAt
+      ? localInput(new Date(item.endsAt), zone)
+      : localInput(new Date(item.dueAt), zone),
+    allDay: item.allDay,
+  })
+}
+
+function blankDraft(): EventDraft {
+  const day = new Date().toISOString().slice(0, 10)
+  return { start: `${day}T09:00`, end: `${day}T10:00`, allDay: false }
 }

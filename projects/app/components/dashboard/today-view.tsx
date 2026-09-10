@@ -711,7 +711,6 @@ export function TodayView() {
         ) : typeof editing === "object" && editing.kind === "event" ? (
           <EventEditor
             item={editing}
-            day={day}
             zone={zone}
             onClose={() => setEditing(null)}
           />

@@ -32,26 +32,16 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import {
-  CalendarDaysIcon,
   Columns3Icon,
   ListTodoIcon,
   PlusIcon,
   SearchIcon,
   GripVerticalIcon,
-  RefreshCwIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox"
 import {
   InputGroup,
   InputGroupAddon,
@@ -66,10 +56,10 @@ import { queryKeys } from "@/lib/query/keys"
 import { loadTasks } from "@/lib/query/tasks"
 import { taskStatuses, moveTask, changedTaskMoves } from "@/lib/task-board"
 import { cn } from "@/lib/utils"
+import { FilterCombobox } from "./filter-combobox"
 import { TaskCard, priorityLabel } from "./task-card"
 import { TaskEditor } from "./task-editor"
 import { AgendaError, AgendaLoading } from "./agenda-feedback"
-import { TaskCalendar } from "./task-calendar"
 import { TaskInsights } from "./task-insights"
 
 const titles = {
@@ -269,31 +259,18 @@ export function TasksView() {
               )}
             </p>
           </div>
-          <div className="flex flex-col items-start gap-3">
-            <TabsList className="h-11">
-              <TabsTrigger value="board">
-                <Columns3Icon />
-                {t("Papan Kanban", "Kanban")}
-              </TabsTrigger>
-              <TabsTrigger value="list">
-                <ListTodoIcon />
-                {t("Daftar", "List")}
-              </TabsTrigger>
-              <TabsTrigger value="calendar">
-                <CalendarDaysIcon />
-                {t("Kalender", "Calendar")}
-              </TabsTrigger>
-            </TabsList>
-            <Button
-              onClick={() => setEditing("new")}
-              disabled={busy || !!dragging}
-            >
-              <PlusIcon data-icon="inline-start" />
-              {t("Tambah tugas baru", "Add new task")}
-            </Button>
-          </div>
+          <TabsList className="h-11">
+            <TabsTrigger value="board">
+              <Columns3Icon />
+              {t("Papan Kanban", "Kanban")}
+            </TabsTrigger>
+            <TabsTrigger value="list">
+              <ListTodoIcon />
+              {t("Daftar", "List")}
+            </TabsTrigger>
+          </TabsList>
         </header>
-        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-secondary/50 p-3">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card p-3">
           <InputGroup className="min-h-11 min-w-48 flex-1">
             <InputGroupAddon>
               <SearchIcon />
@@ -353,15 +330,6 @@ export function TasksView() {
               },
             ]}
           />
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t("Muat ulang tugas", "Refresh tasks")}
-            disabled={query.isFetching || busy || !!dragging}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCwIcon />
-          </Button>
         </div>
         <p className="sr-only" aria-live="polite">
           {announcement}
@@ -379,19 +347,6 @@ export function TasksView() {
                     `${visible.length} dari ${cards.length} tugas`,
                     `${visible.length} of ${cards.length} tasks`
                   )}
-                </span>
-                <span>
-                  {busy
-                    ? t("Menyimpan perubahan…", "Saving changes…")
-                    : sort !== "manual"
-                      ? t(
-                          "Pilih urutan manual untuk menggeser kartu.",
-                          "Select manual order to drag cards."
-                        )
-                      : t(
-                          "Geser lewat pegangan · Spasi untuk drag dengan keyboard",
-                          "Drag using the handle · Space for keyboard dragging"
-                        )}
                 </span>
               </div>
               <TabsContent value="board">
@@ -515,9 +470,6 @@ export function TasksView() {
                   ))}
                 </div>
               </TabsContent>
-              <TabsContent value="calendar">
-                <TaskCalendar items={visible} zone={zone} onEdit={setEditing} />
-              </TabsContent>
             </div>
             <TaskInsights items={cards} zone={zone} />
           </div>
@@ -535,47 +487,6 @@ export function TasksView() {
   )
 }
 
-function FilterCombobox({
-  label,
-  value,
-  onChange,
-  options,
-  disabled,
-  emptyLabel,
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  options: { label: string; value: string }[]
-  disabled?: boolean
-  emptyLabel: string
-}) {
-  return (
-    <Combobox
-      items={options}
-      value={value}
-      onValueChange={(next) => next !== null && onChange(next)}
-      disabled={disabled}
-    >
-      <ComboboxInput
-        aria-label={label}
-        placeholder={label}
-        disabled={disabled}
-        className="min-h-11 w-full sm:w-44"
-      />
-      <ComboboxContent>
-        <ComboboxEmpty>{emptyLabel}</ComboboxEmpty>
-        <ComboboxList>
-          {(option: { label: string; value: string }) => (
-            <ComboboxItem key={option.value} value={option.value}>
-              {option.label}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
-  )
-}
 function BoardColumn({
   status,
   title,
@@ -595,7 +506,7 @@ function BoardColumn({
       ref={setNodeRef}
       aria-label={title}
       className={cn(
-        "flex min-h-64 min-w-0 flex-col gap-3 rounded-xl bg-secondary/40 p-3",
+        "flex min-h-64 min-w-0 flex-col gap-3 rounded-xl bg-secondary/30 p-3",
         isOver && "ring-2 ring-primary"
       )}
     >

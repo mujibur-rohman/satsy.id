@@ -21,8 +21,10 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { DateTimePicker } from "./date-time-picker"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import { inputToUtc, localInput } from "@/lib/agenda"
+import { MAX_TAGS, MAX_TAG_LENGTH, parseTags } from "@/lib/tags"
 import type { Item } from "@/lib/api/types"
 import { useI18n } from "@/components/locale-provider"
 
@@ -61,19 +63,12 @@ export function TaskEditor({
       return
     }
     try {
-      const parsedTags = [
-        ...new Set(
-          tags
-            .split(",")
-            .map((tag) => tag.trim().replace(/^#/, ""))
-            .filter(Boolean)
-        ),
-      ]
-      if (parsedTags.length > 20 || parsedTags.some((tag) => tag.length > 50)) {
+      const parsedTags = parseTags(tags)
+      if (!parsedTags) {
         toast.error(
           t(
-            "Maksimal 20 tag, masing-masing 50 karakter.",
-            "Use at most 20 tags, up to 50 characters each."
+            `Maksimal ${MAX_TAGS} tag, masing-masing ${MAX_TAG_LENGTH} karakter.`,
+            `Use at most ${MAX_TAGS} tags, up to ${MAX_TAG_LENGTH} characters each.`
           )
         )
         return
@@ -173,11 +168,12 @@ export function TaskEditor({
               <FieldLabel htmlFor="task-due">
                 {t("Tenggat (opsional)", "Deadline (optional)")}
               </FieldLabel>
-              <Input
+              <DateTimePicker
                 id="task-due"
-                type="datetime-local"
                 value={due}
-                onChange={(event) => setDue(event.target.value)}
+                onChange={setDue}
+                placeholder={t("Tanpa tenggat", "No deadline")}
+                clearable
               />
               <FieldDescription>
                 {t("Zona waktu", "Timezone")}: {zone}

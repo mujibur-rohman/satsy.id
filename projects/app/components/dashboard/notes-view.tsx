@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/input-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useNotes } from "@/hooks/use-notes"
+import { cn } from "@/lib/utils"
 import type { MemoryNote } from "@/lib/api/types"
 import { NoteCard } from "./note-card"
 import { NoteEditor } from "./note-editor"
@@ -31,19 +32,38 @@ export function NotesView() {
   const [search, setSearch] = useState("")
   const query = useDeferredValue(search.trim().toLocaleLowerCase(locale))
   const [editing, setEditing] = useState<MemoryNote | "new" | null>(null)
+  const [label, setLabel] = useState("all")
+  const all = useMemo(
+    () =>
+      [...(result.data?.notes ?? [])].sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt)
+      ),
+    [result.data?.notes]
+  )
+  // Every label in use, most used first, so the busiest ones stay reachable
+  // without scrolling past the one-off ones.
+  const labels = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of all) {
+      for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+    }
+    return [...counts.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+    )
+  }, [all])
   const notes = useMemo(
     () =>
-      [...(result.data?.notes ?? [])]
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .filter(
-          (item) =>
-            !query ||
-            `${item.title} ${item.content}`
+      all.filter(
+        (item) =>
+          (!query ||
+            `${item.title} ${item.content} ${item.tags.join(" ")}`
               .toLocaleLowerCase(locale)
-              .includes(query)
-        ),
-    [locale, query, result.data?.notes]
+              .includes(query)) &&
+          (label === "all" || item.tags.includes(label))
+      ),
+    [all, label, locale, query]
   )
+  const filtered = Boolean(query) || label !== "all"
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
@@ -72,10 +92,10 @@ export function NotesView() {
             <SearchIcon />
           </InputGroupAddon>
           <InputGroupInput
-            aria-label={t("Cari catatan", "Search notes")}
+            aria-label={t("Cari catatan atau label", "Search notes or labels")}
             placeholder={t(
-              "Cari judul atau isi catatan…",
-              "Search note titles or content…"
+              "Cari judul, isi, atau label…",
+              "Search titles, content, or labels…"
             )}
             maxLength={200}
             value={search}
@@ -83,7 +103,7 @@ export function NotesView() {
           />
         </InputGroup>
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {query
+          {filtered
             ? t(
                 `${notes.length} catatan ditemukan`,
                 `${notes.length} notes found`
@@ -94,6 +114,32 @@ export function NotesView() {
               )}
         </p>
       </div>
+
+      {labels.length > 0 && (
+        <div
+          className="-mt-3 flex flex-wrap gap-2"
+          role="group"
+          aria-label={t("Saring menurut label", "Filter by label")}
+        >
+          <LabelChip
+            active={label === "all"}
+            count={all.length}
+            onClick={() => setLabel("all")}
+          >
+            {t("Semua", "All")}
+          </LabelChip>
+          {labels.map(([tag, count]) => (
+            <LabelChip
+              key={tag}
+              active={label === tag}
+              count={count}
+              onClick={() => setLabel(label === tag ? "all" : tag)}
+            >
+              #{tag}
+            </LabelChip>
+          ))}
+        </div>
+      )}
 
       {result.isPending ? (
         <div className="columns-1 gap-4 md:columns-2 xl:columns-3">
@@ -130,7 +176,7 @@ export function NotesView() {
             <NoteCard key={item.id} note={item} onEdit={setEditing} />
           ))}
         </section>
-      ) : query ? (
+      ) : filtered ? (
         <Empty className="min-h-80 border border-dashed border-border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -141,14 +187,20 @@ export function NotesView() {
             </EmptyTitle>
             <EmptyDescription>
               {t(
-                "Coba kata lain atau periksa isi pencarianmu.",
-                "Try another term or check your search."
+                "Coba kata lain, atau lepas label yang sedang dipakai.",
+                "Try another term, or drop the label you are filtering by."
               )}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button variant="outline" onClick={() => setSearch("")}>
-              {t("Hapus pencarian", "Clear search")}
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch("")
+                setLabel("all")
+              }}
+            >
+              {t("Hapus filter", "Clear filters")}
             </Button>
           </EmptyContent>
         </Empty>
@@ -183,5 +235,37 @@ export function NotesView() {
         />
       )}
     </div>
+  )
+}
+
+/** One label in the filter row, carrying how many notes it would leave. */
+function LabelChip({
+  active,
+  count,
+  onClick,
+  children,
+}: {
+  active: boolean
+  count: number
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border px-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        active
+          ? "border-transparent bg-primary text-primary-foreground"
+          : "border-border bg-card text-muted-foreground hover:bg-muted"
+      )}
+    >
+      <span className="truncate">{children}</span>
+      <span className={cn("text-xs", !active && "text-faint-foreground")}>
+        {count}
+      </span>
+    </button>
   )
 }

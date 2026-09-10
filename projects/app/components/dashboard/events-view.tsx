@@ -1,163 +1,187 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import {
-  CalendarDaysIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  PlusIcon,
-} from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
+import { toast } from "sonner"
+import type { View } from "react-big-calendar"
 
 import { Button } from "@/components/ui/button"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useItems } from "@/hooks/use-items"
+import { useI18n } from "@/components/locale-provider"
+import { useItems, useUpdateItem } from "@/hooks/use-items"
 import { useSession } from "@/hooks/use-session"
 import type { Item } from "@/lib/api/types"
+import { messageForUser } from "@/lib/api/error"
+import { inputToUtc } from "@/lib/agenda"
 import {
-  calendarDays,
+  dayKey,
   dayLabel,
-  eventDay,
-  monthBounds,
-  monthKey,
+  eventsByDay,
   monthLabel,
-  moveMonth,
-  WEEKDAYS,
+  moveAnchor,
+  viewBounds,
+  weekLabel,
+  type CalendarView,
 } from "@/lib/event-calendar"
-import { cn } from "@/lib/utils"
+import { CalendarBoard, type CalendarRange } from "./calendar-board"
+import { CalendarSyncCard } from "./calendar-sync-card"
+import { ALL_CATEGORIES, CalendarToolbar } from "./calendar-toolbar"
+import { DayAgendaPanel } from "./day-agenda-panel"
 import { EventEditor } from "./event-editor"
-import { EventListItem } from "./event-list-item"
-import { useI18n } from "@/components/locale-provider"
+
+type Editing =
+  | { mode: "edit"; item: Item }
+  | { mode: "new"; range: CalendarRange }
 
 export function EventsView() {
   const { locale, t } = useI18n()
   const { user } = useSession()
   const zone = user?.timezone ?? "Asia/Jakarta"
-  const today = monthKey(new Date(), zone) + localDaySuffix(new Date(), zone)
-  const [month, setMonth] = useState(() => monthKey(new Date(), zone))
+  const today = dayKey(new Date(), zone)
+
+  const [view, setView] = useState<CalendarView>("month")
+  /** The day a view is drawn around; the selected day is the one being read. */
+  const [anchor, setAnchor] = useState(today)
   const [selected, setSelected] = useState(today)
-  const [editing, setEditing] = useState<Item | "new" | null>(null)
-  const bounds = monthBounds(month, zone)
+  const [category, setCategory] = useState(ALL_CATEGORIES)
+  const [editing, setEditing] = useState<Editing | null>(null)
+
   const result = useItems({
     kind: ["event"],
     status: ["active"],
-    ...bounds,
+    ...viewBounds(view, anchor, zone),
+    ...(category === ALL_CATEGORIES ? {} : { tags: [category] }),
     limit: 200,
   })
-  const days = useMemo(() => calendarDays(month), [month])
-  const byDay = useMemo(() => {
-    const grouped = new Map<string, Item[]>()
-    for (const item of result.data?.items ?? []) {
-      const key = eventDay(item, zone)
-      grouped.set(key, [...(grouped.get(key) ?? []), item])
-    }
-    return grouped
-  }, [result.data?.items, zone])
+  const update = useUpdateItem()
+
+  const items = useMemo(() => result.data?.items ?? [], [result.data?.items])
+  const byDay = useMemo(() => eventsByDay(items, zone), [items, zone])
   const selectedEvents = byDay.get(selected) ?? []
 
-  function changeMonth(amount: number) {
-    const next = moveMonth(month, amount)
-    setMonth(next)
-    setSelected(
-      next === monthKey(new Date(), zone)
-        ? monthKey(new Date(), zone) + localDaySuffix(new Date(), zone)
-        : `${next}-01`
-    )
+  function step(amount: number) {
+    const next = moveAnchor(view, anchor, amount)
+    setAnchor(next)
+    // The panel follows the grid rather than staying on a day that is no
+    // longer drawn — for a month that means its first day, for a week the
+    // same weekday one week over.
+    setSelected(next)
   }
 
+  function goToday() {
+    setAnchor(today)
+    setSelected(today)
+  }
+
+  /**
+   * A drag across empty slots opens the editor already filled in, and a drag
+   * of an existing block saves straight away — the grid is the input here, so
+   * asking for confirmation of what someone just did by hand would only get
+   * in the way. `useUpdateItem` reports failures and the list rolls back.
+   */
+  function moveEvent(item: Item, range: CalendarRange) {
+    try {
+      update.mutate({
+        id: item.id,
+        allDay: range.allDay,
+        dueAt: inputToUtc(range.start, zone),
+        endsAt: inputToUtc(range.end, zone),
+      })
+    } catch (error) {
+      toast.error(messageForUser(error))
+    }
+  }
+
+  const periodLabel =
+    view === "month"
+      ? monthLabel(anchor.slice(0, 7), locale)
+      : view === "week"
+        ? weekLabel(anchor, locale)
+        : view === "day"
+          ? dayLabel(anchor, locale)
+          : t("30 hari ke depan", "The next 30 days")
+
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-h1">{t("Acara", "Events")}</h1>
-          <p className="text-muted-foreground">
-            {t(
-              "Lihat jadwal bulanan tanpa kehilangan detail harian.",
-              "See the month without losing the daily details."
-            )}
-          </p>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <header className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-h1">{t("Acara & jadwal", "Events")}</h1>
+            <p className="max-w-[60ch] text-muted-foreground">
+              {t(
+                "Geser acara untuk memindahkannya, tarik di kolom kosong untuk membuat yang baru.",
+                "Drag an event to move it, or drag across empty slots to make a new one."
+              )}
+            </p>
+          </div>
+          <Button
+            className="min-h-12 w-full sm:w-auto"
+            onClick={() => setEditing({ mode: "new", range: draftFor(selected) })}
+          >
+            <PlusIcon data-icon="inline-start" />
+            {t("Tambah acara", "Add event")}
+          </Button>
         </div>
-        <Button
-          className="min-h-12 w-full sm:w-auto"
-          onClick={() => setEditing("new")}
-        >
-          <PlusIcon data-icon="inline-start" />
-          {t("Tambah acara", "Add event")}
-        </Button>
+        <CalendarToolbar
+          view={view}
+          onViewChange={setView}
+          category={category}
+          onCategoryChange={setCategory}
+        />
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section
-          className="overflow-hidden rounded-2xl border border-border bg-card"
-          aria-label={t(
-            `Kalender ${monthLabel(month)}`,
-            `${monthLabel(month, locale)} calendar`
-          )}
+          className="overflow-hidden rounded-xl border border-border bg-card"
+          aria-label={t("Kalender acara", "Event calendar")}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border p-4 sm:p-6">
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label={t("Bulan sebelumnya", "Previous month")}
-              onClick={() => changeMonth(-1)}
-            >
-              <ChevronLeftIcon />
-            </Button>
-            <div className="text-center">
-              <h2 className="text-h3 capitalize">
-                {monthLabel(month, locale)}
-              </h2>
-              <button
-                className="mt-1 text-sm text-primary-text underline-offset-4 hover:underline"
-                onClick={() => {
-                  const current = monthKey(new Date(), zone)
-                  setMonth(current)
-                  setSelected(current + localDaySuffix(new Date(), zone))
-                }}
-              >
-                {t("Kembali ke hari ini", "Back to today")}
-              </button>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
+            <div className="min-w-0">
+              <h2 className="text-h3 capitalize">{periodLabel}</h2>
+              {anchor !== today && (
+                <button
+                  type="button"
+                  className="mt-0.5 text-caption text-primary-text underline-offset-4 hover:underline"
+                  onClick={goToday}
+                >
+                  {t("Kembali ke hari ini", "Back to today")}
+                </button>
+              )}
             </div>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label={t("Bulan berikutnya", "Next month")}
-              onClick={() => changeMonth(1)}
-            >
-              <ChevronRightIcon />
-            </Button>
-          </div>
-          <div className="grid grid-cols-7 px-2 pt-3 sm:px-4">
-            {WEEKDAYS.map((day) => (
-              <span
-                key={day}
-                className="py-2 text-center text-xs text-muted-foreground"
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-11"
+                aria-label={stepLabel(view, -1, t)}
+                onClick={() => step(-1)}
               >
-                {day}
-              </span>
-            ))}
+                <ChevronLeftIcon />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-11"
+                aria-label={stepLabel(view, 1, t)}
+                onClick={() => step(1)}
+              >
+                <ChevronRightIcon />
+              </Button>
+            </div>
           </div>
+
           {result.isPending ? (
-            <div className="grid grid-cols-7 gap-1 p-2 sm:p-4">
-              {Array.from({ length: 42 }, (_, index) => (
-                <Skeleton key={index} className="aspect-square rounded-xl" />
+            <div className="grid grid-cols-7 gap-1 p-4">
+              {Array.from({ length: 35 }, (_, index) => (
+                <Skeleton key={index} className="h-20 rounded-lg" />
               ))}
             </div>
           ) : result.isError ? (
             <div className="p-8 text-center">
               <p className="text-sm text-destructive-text">
                 {t(
-                  "Kalender belum bisa dimuat.",
-                  "The calendar could not be loaded."
+                  "Kalender belum bisa dimuat. Coba lagi.",
+                  "The calendar could not be loaded. Try again."
                 )}
               </p>
               <Button
@@ -169,100 +193,51 @@ export function EventsView() {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-7 gap-1 p-2 pt-0 sm:p-4 sm:pt-0">
-              {days.map((day) => {
-                const count = byDay.get(day.key)?.length ?? 0
-                const active = day.key === selected
-                return (
-                  <button
-                    key={day.key}
-                    aria-label={`${dayLabel(day.key, locale)}${count ? t(`, ${count} acara`, `, ${count} events`) : ""}`}
-                    aria-pressed={active}
-                    onClick={() => {
-                      setSelected(day.key)
-                      if (!day.current) setMonth(day.key.slice(0, 7))
-                    }}
-                    className={cn(
-                      "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:aspect-square",
-                      !day.current && "text-faint-foreground",
-                      day.key === today &&
-                        !active &&
-                        "bg-secondary font-medium",
-                      active && "bg-primary text-primary-foreground"
-                    )}
-                  >
-                    <span>{day.day}</span>
-                    {count > 0 && (
-                      <span
-                        className={cn(
-                          "h-1 w-5 rounded-full bg-primary",
-                          active && "bg-primary-foreground"
-                        )}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+            <CalendarBoard
+              events={items}
+              view={view}
+              date={anchor}
+              today={today}
+              selected={selected}
+              zone={zone}
+              onView={(next: View) => setView(next as CalendarView)}
+              onNavigate={(day) => {
+                setAnchor(day)
+                setSelected(day)
+              }}
+              onSelectDay={setSelected}
+              onOpenEvent={(item) => setEditing({ mode: "edit", item })}
+              onDraftRange={(range) => setEditing({ mode: "new", range })}
+              onMoveEvent={moveEvent}
+            />
           )}
         </section>
 
-        <section
-          className="overflow-hidden rounded-2xl border border-border bg-card"
-          aria-labelledby="selected-day-title"
-        >
-          <div className="border-b border-border p-5">
-            <p className="text-sm text-muted-foreground">
-              {t("Agenda", "Agenda")}
-            </p>
-            <h2 id="selected-day-title" className="mt-1 text-h3 capitalize">
-              {dayLabel(selected, locale)}
-            </h2>
-          </div>
-          {selectedEvents.length ? (
-            <ul className="flex flex-col p-2">
-              {selectedEvents.map((item) => (
-                <EventListItem
-                  key={item.id}
-                  item={item}
-                  zone={zone}
-                  onEdit={setEditing}
-                />
-              ))}
-            </ul>
-          ) : (
-            <Empty className="py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <CalendarDaysIcon />
-                </EmptyMedia>
-                <EmptyTitle>{t("Belum ada acara", "No events yet")}</EmptyTitle>
-                <EmptyDescription>
-                  {t(
-                    "Hari ini masih terbuka untuk rencana baru.",
-                    "This day is still open for a new plan."
-                  )}
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => setEditing("new")}
-                >
-                  {t("Tambah di tanggal ini", "Add on this date")}
-                </Button>
-              </EmptyContent>
-            </Empty>
+        {/* The panel belongs to the grids that only hint at an event. The day
+            and agenda views already read one out in full. */}
+        <aside className="flex flex-col gap-6">
+          {(view === "month" || view === "week") && (
+            <DayAgendaPanel
+              day={selected}
+              events={selectedEvents}
+              zone={zone}
+              today={today}
+              category={category === ALL_CATEGORIES ? null : category}
+              onEdit={(item) => setEditing({ mode: "edit", item })}
+              onAdd={() =>
+                setEditing({ mode: "new", range: draftFor(selected) })
+              }
+            />
           )}
-        </section>
+          <CalendarSyncCard />
+        </aside>
       </div>
+
       {editing && (
         <EventEditor
-          key={editing === "new" ? selected : editing.id}
-          item={editing === "new" ? undefined : editing}
-          day={editing === "new" ? selected : eventDay(editing, zone)}
+          key={editing.mode === "new" ? editing.range.start : editing.item.id}
+          item={editing.mode === "edit" ? editing.item : undefined}
+          draft={editing.mode === "new" ? editing.range : undefined}
           zone={zone}
           onClose={() => setEditing(null)}
         />
@@ -271,6 +246,30 @@ export function EventsView() {
   )
 }
 
-function localDaySuffix(date: Date, zone: string) {
-  return `-${new Intl.DateTimeFormat("en-CA", { timeZone: zone, day: "2-digit" }).format(date)}`
+/** The shape a brand new event takes when nobody dragged a range for it. */
+function draftFor(day: string): CalendarRange {
+  return { start: `${day}T09:00`, end: `${day}T10:00`, allDay: false }
+}
+
+function stepLabel(
+  view: CalendarView,
+  direction: 1 | -1,
+  t: (a: string, b: string) => string
+) {
+  const back = direction === -1
+  if (view === "month")
+    return back
+      ? t("Bulan sebelumnya", "Previous month")
+      : t("Bulan berikutnya", "Next month")
+  if (view === "week")
+    return back
+      ? t("Minggu sebelumnya", "Previous week")
+      : t("Minggu berikutnya", "Next week")
+  if (view === "day")
+    return back
+      ? t("Hari sebelumnya", "Previous day")
+      : t("Hari berikutnya", "Next day")
+  return back
+    ? t("30 hari sebelumnya", "Previous 30 days")
+    : t("30 hari berikutnya", "Next 30 days")
 }

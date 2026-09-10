@@ -24,10 +24,16 @@ import {
 import type { User } from '../../database/entities/index.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { CreateItemDto } from './dto/create-item.dto.js';
-import { ItemDto, ItemPageDto, toItemDto } from './dto/item.dto.js';
+import {
+  ItemDto,
+  ItemPageDto,
+  ItemTagPageDto,
+  toItemDto,
+} from './dto/item.dto.js';
 import {
   BulkItemsDto,
   QueryItemsDto,
+  QueryItemTagsDto,
   ReorderTasksDto,
 } from './dto/query-items.dto.js';
 import { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
@@ -100,6 +106,16 @@ export class ItemsController {
       conflicts: conflicts.map(toScheduleConflictDto),
       total: conflicts.length,
     };
+  }
+
+  @Get('tags')
+  @ApiOperation({ summary: 'Tags this account uses, most used first' })
+  @ApiOkResponse({ type: ItemTagPageDto })
+  async tags(
+    @CurrentUser() user: User,
+    @Query() query: QueryItemTagsDto,
+  ): Promise<ItemTagPageDto> {
+    return { tags: await this.items.tags(user.id, query) };
   }
 
   @Get(':id')

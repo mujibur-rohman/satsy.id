@@ -177,7 +177,7 @@ export function AgendaActionDialog({
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <dl className="flex flex-col gap-3 rounded-xl bg-muted p-4 text-sm">
+            <dl className="flex flex-col gap-3 rounded-xl bg-secondary p-4 text-sm">
               <div>
                 <dt className="text-muted-foreground">
                   {t("Jadwal sekarang", "Current schedule")}

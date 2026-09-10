@@ -12,6 +12,7 @@ import { preferencesApi } from "@/lib/api/preferences"
 import type {
   AttachmentsQuery,
   ItemsQuery,
+  ItemTagsQuery,
   MemoryNotesQuery,
 } from "@/lib/api/types"
 import { queryKeys } from "./keys"
@@ -34,6 +35,17 @@ export const itemsQuery = (query: ItemsQuery = {}) =>
   queryOptions({
     queryKey: queryKeys.items.list(query),
     queryFn: () => itemsApi.list(query),
+  })
+
+/**
+ * The filter dropdown outlives any one month, so the tag list is kept fresh
+ * for a minute rather than refetched on every arrow press through the grid.
+ */
+export const itemTagsQuery = (query: ItemTagsQuery = {}) =>
+  queryOptions({
+    queryKey: queryKeys.items.tags(query),
+    queryFn: () => itemsApi.tags(query),
+    staleTime: 60 * 1000,
   })
 
 export const itemQuery = (id: string) =>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -10,11 +11,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { useCreateNote, useUpdateNote } from "@/hooks/use-notes"
+import { useCreateNote, useNotes, useUpdateNote } from "@/hooks/use-notes"
+import { MAX_TAGS, MAX_TAG_LENGTH, parseTags } from "@/lib/tags"
 import type { MemoryNote } from "@/lib/api/types"
 import { useI18n } from "@/components/locale-provider"
 
@@ -28,13 +35,38 @@ export function NoteEditor({
   const { t } = useI18n()
   const create = useCreateNote()
   const update = useUpdateNote()
+  const known = useNotes({ limit: 200 })
   const [title, setTitle] = useState(note?.title ?? "")
   const [content, setContent] = useState(note?.content ?? "")
+  const [labels, setLabels] = useState(note?.tags.join(", ") ?? "")
   const busy = create.isPending || update.isPending
+  // The labels already in use, so a second note reuses one instead of coining
+  // a near duplicate. Only the ones not on this note are worth offering.
+  const chosen = new Set(parseTags(labels) ?? [])
+  const suggestions = [
+    ...new Set((known.data?.notes ?? []).flatMap((item) => item.tags)),
+  ]
+    .filter((tag) => !chosen.has(tag))
+    .sort()
+    .slice(0, 8)
+
+  function addLabel(tag: string) {
+    setLabels((current) => (current.trim() ? `${current}, ${tag}` : tag))
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    const input = { title: title.trim(), content }
+    const tags = parseTags(labels)
+    if (!tags) {
+      toast.error(
+        t(
+          `Maksimal ${MAX_TAGS} label, masing-masing ${MAX_TAG_LENGTH} karakter.`,
+          `Use at most ${MAX_TAGS} labels, up to ${MAX_TAG_LENGTH} characters each.`
+        )
+      )
+      return
+    }
+    const input = { title: title.trim(), content, tags }
 
     try {
       if (note) await update.mutateAsync({ id: note.id, ...input })
@@ -103,6 +135,39 @@ export function NoteEditor({
                 )}
                 className="min-h-64 resize-y leading-relaxed sm:min-h-80"
               />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="note-labels">
+                {t("Label (opsional)", "Labels (optional)")}
+              </FieldLabel>
+              <Input
+                id="note-labels"
+                value={labels}
+                onChange={(event) => setLabels(event.target.value)}
+                placeholder={t("Fakta, Keuangan, Ide", "Fact, Finance, Idea")}
+              />
+              <FieldDescription>
+                {t(
+                  `Pisahkan dengan koma. Maksimal ${MAX_TAGS} label.`,
+                  `Separate with commas. Up to ${MAX_TAGS} labels.`
+                )}
+              </FieldDescription>
+              {suggestions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {suggestions.map((tag) => (
+                    <Button
+                      key={tag}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 rounded-full px-3 text-xs font-normal"
+                      onClick={() => addLabel(tag)}
+                    >
+                      #{tag}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </Field>
           </FieldGroup>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">

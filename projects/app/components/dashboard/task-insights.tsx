@@ -54,7 +54,8 @@ export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
   const total = completed + pending
   const percent = total ? Math.round((completed / total) * 100) : 0
   const linked = channels.data?.some(
-    (link) => link.channel === preferences.data?.primaryChannel && !!link.linkedAt
+    (link) =>
+      link.channel === preferences.data?.primaryChannel && !!link.linkedAt
   )
   return (
     <aside className="grid items-start gap-5 lg:grid-cols-2 2xl:grid-cols-1">
@@ -134,35 +135,6 @@ export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
               </div>
             </dl>
           </div>
-          <Separator />
-          <Alert>
-            <SendIcon />
-            <AlertTitle>
-              {channels.isPending
-                ? t("Memeriksa kanal aktif…", "Checking active channel…")
-                : channels.isError
-                  ? t(
-                      "Status kanal belum tersedia",
-                      "Channel status unavailable"
-                    )
-                  : linked
-                    ? t("Kanal aktif tertaut", "Active channel linked")
-                    : t("Kanal aktif belum tertaut", "Active channel not linked")}
-            </AlertTitle>
-            <AlertDescription>
-              {t(
-                "Kelola pengingat melalui kanal aktif. Waktu notifikasi mengikuti jadwal pengingat yang kamu atur.",
-                "Manage reminders through your active channel. Notifications follow the reminder schedule you set."
-              )}
-              <Button
-                variant="link"
-                nativeButton={false}
-                render={<Link href={ROUTES.settings} />}
-              >
-                {t("Atur koneksi", "Manage connection")}
-              </Button>
-            </AlertDescription>
-          </Alert>
         </CardContent>
       </Card>
       <DashboardNotes zone={zone} compact />

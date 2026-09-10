@@ -1,6 +1,7 @@
 import type {
   AttachmentsQuery,
   ItemsQuery,
+  ItemTagsQuery,
   MemoryNotesQuery,
 } from "@/lib/api/types"
 
@@ -22,6 +23,8 @@ export const queryKeys = {
       [...queryKeys.items.lists(), normalize(query)] as const,
     details: () => [...queryKeys.items.all, "detail"] as const,
     detail: (id: string) => [...queryKeys.items.details(), id] as const,
+    tags: (query: ItemTagsQuery = {}) =>
+      [...queryKeys.items.all, "tags", normalize(query)] as const,
   },
 
   channels: {
@@ -72,7 +75,7 @@ export const queryKeys = {
  * dan yang kosong dibuang.
  */
 function normalize(
-  query: ItemsQuery | AttachmentsQuery | MemoryNotesQuery
+  query: ItemsQuery | ItemTagsQuery | AttachmentsQuery | MemoryNotesQuery
 ): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(query)

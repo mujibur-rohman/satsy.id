@@ -9,7 +9,9 @@ import {
   ArrayOverlap,
   ILike,
   In,
+  LessThan,
   LessThanOrEqual,
+  MoreThan,
   MoreThanOrEqual,
 } from 'typeorm';
 import type { FindOptionsWhere } from 'typeorm';
@@ -22,6 +24,7 @@ import { contactLimit } from '../users/plan.js';
 import type {
   BulkItemsDto,
   QueryItemsDto,
+  QueryItemTagsDto,
   ReorderTasksDto,
 } from './dto/query-items.dto.js';
 import type { CreateItemDto } from './dto/create-item.dto.js';
@@ -162,6 +165,40 @@ export class ItemsService {
       take: limit,
       skip: offset,
     });
+  }
+
+  /**
+   * Every tag the account actually uses, most used first.
+   *
+   * Postgres does the unnesting so only one short column crosses the wire;
+   * the counting is done here because grouping a set-returning select would
+   * need a wrapper query for no gain at this size.
+   */
+  async tags(
+    userId: string,
+    query: QueryItemTagsDto,
+  ): Promise<{ tag: string; count: number }[]> {
+    const builder = this.items
+      .scopedQueryBuilder(userId, 'item')
+      .select('unnest(item.tags)', 'tag')
+      .andWhere('item.status IN (:...statuses)', {
+        statuses: query.status ?? OPEN_STATUSES,
+      });
+
+    if (query.kind?.length) {
+      builder.andWhere('item.kind IN (:...kinds)', { kinds: query.kind });
+    }
+
+    const rows = await builder.getRawMany<{ tag: string }>();
+    const counts = new Map<string, number>();
+
+    for (const { tag } of rows) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+
+    return [...counts]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
 
   async update(userId: string, id: string, dto: UpdateItemDto): Promise<Item> {
@@ -468,7 +505,9 @@ export class ItemsService {
     return { affected };
   }
 
-  private buildWhere(query: QueryItemsDto): FindOptionsWhere<Item> {
+  private buildWhere(
+    query: QueryItemsDto,
+  ): FindOptionsWhere<Item> | FindOptionsWhere<Item>[] {
     const where: FindOptionsWhere<Item> = {
       status: In(query.status ?? OPEN_STATUSES),
     };
@@ -479,6 +518,22 @@ export class ItemsService {
 
     if (query.tags?.length) {
       where.tags = ArrayOverlap(query.tags);
+    }
+
+    if (query.q) {
+      where.title = ILike(`%${query.q}%`);
+    }
+
+    if (query.completedAfter) {
+      where.completedAt = MoreThanOrEqual(new Date(query.completedAfter));
+    }
+
+    if (query.overlaps && query.dueAfter && query.dueBefore) {
+      return this.spanningWindow(
+        where,
+        new Date(query.dueAfter),
+        new Date(query.dueBefore),
+      );
     }
 
     if (query.dueAfter && query.dueBefore) {
@@ -492,15 +547,29 @@ export class ItemsService {
       where.dueAt = LessThanOrEqual(new Date(query.dueBefore));
     }
 
-    if (query.q) {
-      where.title = ILike(`%${query.q}%`);
-    }
-
-    if (query.completedAfter) {
-      where.completedAt = MoreThanOrEqual(new Date(query.completedAfter));
-    }
-
     return where;
+  }
+
+  /**
+   * Everything that starts inside the window, plus everything that started
+   * earlier and is still running when it opens. The union is what a calendar
+   * grid actually asks for, and splitting it in two is what lets an item
+   * without an end date answer as a point in time.
+   *
+   * Intervals are half-open: an event that finishes exactly when the window
+   * opens is over, and one that starts exactly when the window closes belongs
+   * to the next one. `items.repository.scheduleConflicts` reads them the same
+   * way, so a week grid and an overlap warning never disagree.
+   */
+  private spanningWindow(
+    base: FindOptionsWhere<Item>,
+    after: Date,
+    before: Date,
+  ): FindOptionsWhere<Item>[] {
+    return [
+      { ...base, dueAt: And(MoreThanOrEqual(after), LessThan(before)) },
+      { ...base, dueAt: LessThan(after), endsAt: MoreThan(after) },
+    ];
   }
 
   /**

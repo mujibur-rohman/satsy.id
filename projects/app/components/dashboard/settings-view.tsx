@@ -58,10 +58,12 @@ const CHANNEL_LABELS: Record<Channel, string> = {
   telegram: "Telegram",
 }
 
-const LOCALE_OPTIONS = [
+/** Annotated rather than `as const`: every entry has to share one type, or the
+ *  combobox infers its value from the first option alone. */
+const LOCALE_OPTIONS: { value: UserPreferences["locale"]; label: string }[] = [
   { value: "id-ID", label: "Bahasa Indonesia" },
   { value: "en-US", label: "English (United States)" },
-] as const
+]
 
 type Option = { value: string; label: string }
 
@@ -129,6 +131,16 @@ function SettingsForm({
       })),
     [linkedChannels]
   )
+  // The whole option, not its id: Base UI reads `label` off the selected value
+  // to fill the input, so a bare string leaves "id-ID" where "Bahasa Indonesia"
+  // belongs.
+  const selectedTimezone =
+    timezoneOptions.find((option) => option.value === draft.timezone) ?? null
+  const selectedChannel =
+    channelOptions.find((option) => option.value === draft.primaryChannel) ??
+    null
+  const selectedLocale =
+    LOCALE_OPTIONS.find((option) => option.value === draft.locale) ?? null
 
   function set<K extends keyof UserPreferences>(
     key: K,
@@ -215,8 +227,13 @@ function SettingsForm({
           >
             <Combobox
               items={timezoneOptions}
-              value={draft.timezone}
-              onValueChange={(value) => value && set("timezone", value)}
+              value={selectedTimezone}
+              onValueChange={(option) =>
+                option && set("timezone", option.value)
+              }
+              isItemEqualToValue={(option, current) =>
+                option.value === current.value
+              }
             >
               <ComboboxInput
                 id="settings-timezone"
@@ -229,7 +246,11 @@ function SettingsForm({
                 </ComboboxEmpty>
                 <ComboboxList>
                   {(zone: Option) => (
-                    <ComboboxItem key={zone.value} value={zone.value}>
+                    <ComboboxItem
+                      key={zone.value}
+                      value={zone}
+                      className="min-h-11"
+                    >
                       {zone.label}
                     </ComboboxItem>
                   )}
@@ -262,9 +283,12 @@ function SettingsForm({
             >
               <Combobox
                 items={channelOptions}
-                value={draft.primaryChannel}
-                onValueChange={(value) =>
-                  value && set("primaryChannel", value as Channel)
+                value={selectedChannel}
+                onValueChange={(option) =>
+                  option && set("primaryChannel", option.value)
+                }
+                isItemEqualToValue={(option, current) =>
+                  option.value === current.value
                 }
               >
                 <ComboboxInput
@@ -278,7 +302,11 @@ function SettingsForm({
                   </ComboboxEmpty>
                   <ComboboxList>
                     {(channel: Option) => (
-                      <ComboboxItem key={channel.value} value={channel.value}>
+                      <ComboboxItem
+                        key={channel.value}
+                        value={channel}
+                        className="min-h-11"
+                      >
                         {channel.label}
                       </ComboboxItem>
                     )}
@@ -311,9 +339,10 @@ function SettingsForm({
           >
             <Combobox
               items={LOCALE_OPTIONS}
-              value={draft.locale}
-              onValueChange={(value) =>
-                value && set("locale", value as UserPreferences["locale"])
+              value={selectedLocale}
+              onValueChange={(option) => option && set("locale", option.value)}
+              isItemEqualToValue={(option, current) =>
+                option.value === current.value
               }
             >
               <ComboboxInput
@@ -327,7 +356,11 @@ function SettingsForm({
                 </ComboboxEmpty>
                 <ComboboxList>
                   {(option: Option) => (
-                    <ComboboxItem key={option.value} value={option.value}>
+                    <ComboboxItem
+                      key={option.value}
+                      value={option}
+                      className="min-h-11"
+                    >
                       {option.label}
                     </ComboboxItem>
                   )}

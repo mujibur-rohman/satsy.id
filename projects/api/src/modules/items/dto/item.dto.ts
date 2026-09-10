@@ -20,6 +20,8 @@ export class ItemDto {
   allDay: boolean;
   recurrence: string | null;
   recurrenceUntil: string | null;
+  /** Minutes before `dueAt` for the heads-up; null means no advance notice. */
+  leadMinutes: number | null;
   priority: number | null;
   tags: string[];
   targetContactId: string | null;
@@ -40,6 +42,16 @@ export class ItemPageDto {
   offset: number;
 }
 
+export class ItemTagDto {
+  tag: string;
+  /** How many of the caller's items carry it, for ordering the list. */
+  count: number;
+}
+
+export class ItemTagPageDto {
+  tags: ItemTagDto[];
+}
+
 export function toItemDto(item: Item): ItemDto {
   return {
     id: item.id,
@@ -56,6 +68,7 @@ export function toItemDto(item: Item): ItemDto {
     allDay: item.allDay,
     recurrence: item.recurrence,
     recurrenceUntil: item.recurrenceUntil?.toISOString() ?? null,
+    leadMinutes: item.leadMinutes,
     priority: item.priority,
     tags: item.tags,
     targetContactId: item.targetContactId,

@@ -75,6 +75,15 @@ export function NoteCard({
                 : MEMORY_KIND_LABELS[note.kind]}
             </Badge>
           </div>
+          {note.tags.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {note.tags.map((tag) => (
+                <Badge key={tag} variant="outline" className="max-w-full">
+                  <span className="truncate">#{tag}</span>
+                </Badge>
+              ))}
+            </div>
+          )}
           {note.content && note.content.trim() !== note.title.trim() ? (
             <p className="mt-3 line-clamp-8 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
               {note.content}

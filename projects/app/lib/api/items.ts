@@ -6,6 +6,8 @@ import type {
   ItemMutation,
   ItemPage,
   ItemsQuery,
+  ItemTagPage,
+  ItemTagsQuery,
   TaskBoardMove,
   UpdateItemInput,
 } from "./types"
@@ -15,6 +17,9 @@ export const itemsApi = {
     api.get<ItemPage>("/items", { params: { ...query } }),
 
   findOne: (id: string) => api.get<Item>(`/items/${id}`),
+
+  tags: (query: ItemTagsQuery = {}) =>
+    api.get<ItemTagPage>("/items/tags", { params: { ...query } }),
 
   create: (input: CreateItemInput) => api.post<ItemMutation>("/items", input),
 

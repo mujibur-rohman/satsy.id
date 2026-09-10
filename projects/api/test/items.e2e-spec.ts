@@ -117,6 +117,25 @@ describe('Items (e2e)', () => {
         endsAt: soon(2 * HOUR),
       }).expect(400);
     });
+    it('returns the advance notice it was given', async () => {
+      const response = await create({
+        kind: 'event',
+        title: 'rapat dengan ancang-ancang',
+        dueAt: soon(2 * HOUR),
+        endsAt: soon(3 * HOUR),
+        leadMinutes: 15,
+      }).expect(201);
+
+      expect(response.body.leadMinutes).toBe(15);
+
+      const reread = await api()
+        .get(`/api/v1/items/${response.body.id}`)
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(reread.body.leadMinutes).toBe(15);
+    });
+
     it('creates a task with no time at all', async () => {
       const response = await create({
         kind: 'task',
@@ -505,6 +524,132 @@ describe('Items (e2e)', () => {
         .expect(200);
 
       expect(response.body.total).toBe(0);
+    });
+  });
+
+  describe('spanning a window', () => {
+    /** A trip that starts before the window opens and ends after it closes. */
+    const trip = () =>
+      create({
+        kind: 'event',
+        title: 'workshop tiga hari',
+        dueAt: soon(HOUR),
+        endsAt: soon(4 * DAY),
+        allDay: false,
+      });
+
+    it('leaves a running event out of a plain due-date window', async () => {
+      await trip().expect(201);
+
+      const response = await api()
+        .get(
+          `/api/v1/items?kind=event&dueAfter=${soon(2 * DAY)}&dueBefore=${soon(3 * DAY)}`,
+        )
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(response.body.total).toBe(0);
+    });
+
+    it('finds it once the window asks what runs through it', async () => {
+      await trip().expect(201);
+
+      const response = await api()
+        .get(
+          `/api/v1/items?kind=event&overlaps=true&dueAfter=${soon(2 * DAY)}&dueBefore=${soon(3 * DAY)}`,
+        )
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(response.body.items).toHaveLength(1);
+      expect(response.body.items[0].title).toBe('workshop tiga hari');
+    });
+
+    it('still returns what merely starts inside the window', async () => {
+      await create({
+        kind: 'event',
+        title: 'rapat singkat',
+        dueAt: soon(2 * DAY + HOUR),
+        endsAt: soon(2 * DAY + 2 * HOUR),
+        allDay: false,
+      }).expect(201);
+
+      const response = await api()
+        .get(
+          `/api/v1/items?kind=event&overlaps=true&dueAfter=${soon(2 * DAY)}&dueBefore=${soon(3 * DAY)}`,
+        )
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(response.body.items).toHaveLength(1);
+      expect(response.body.items[0].title).toBe('rapat singkat');
+    });
+
+    it('excludes an event that finished before the window opened', async () => {
+      await trip().expect(201);
+
+      const response = await api()
+        .get(
+          `/api/v1/items?kind=event&overlaps=true&dueAfter=${soon(5 * DAY)}&dueBefore=${soon(6 * DAY)}`,
+        )
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(response.body.total).toBe(0);
+    });
+  });
+
+  describe('tags', () => {
+    it('counts the tags this account uses, most used first', async () => {
+      await create({ kind: 'task', title: 'a', tags: ['kerja', 'desain'] });
+      await create({ kind: 'task', title: 'b', tags: ['kerja'] });
+      await create({
+        kind: 'event',
+        title: 'c',
+        dueAt: soon(HOUR),
+        endsAt: soon(2 * HOUR),
+        tags: ['pribadi'],
+      });
+
+      const response = await api()
+        .get('/api/v1/items/tags')
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(response.body.tags).toEqual([
+        { tag: 'kerja', count: 2 },
+        { tag: 'desain', count: 1 },
+        { tag: 'pribadi', count: 1 },
+      ]);
+    });
+
+    it('narrows to one kind when asked', async () => {
+      await create({ kind: 'task', title: 'a', tags: ['kerja'] });
+      await create({
+        kind: 'event',
+        title: 'c',
+        dueAt: soon(HOUR),
+        endsAt: soon(2 * HOUR),
+        tags: ['pribadi'],
+      });
+
+      const response = await api()
+        .get('/api/v1/items/tags?kind=event')
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(response.body.tags).toEqual([{ tag: 'pribadi', count: 1 }]);
+    });
+
+    it('shows nothing belonging to another account', async () => {
+      await create({ kind: 'task', title: 'a', tags: ['kerja'] });
+
+      const response = await api()
+        .get('/api/v1/items/tags')
+        .set('Cookie', `${SESSION_COOKIE}=${sessions.mintToken(dimas.id)}`)
+        .expect(200);
+
+      expect(response.body.tags).toEqual([]);
     });
   });
 
