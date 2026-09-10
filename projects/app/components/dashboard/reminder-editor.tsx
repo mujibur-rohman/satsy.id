@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { useCreateItem, useItems, useUpdateItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
@@ -37,12 +37,13 @@ import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
 import { useI18n } from "@/components/locale-provider"
 
 /**
@@ -90,6 +91,15 @@ export function ReminderEditor({
   const [lead, setLead] = useState(item?.leadMinutes ?? 0)
   const [targetContactId, setTargetContactId] = useState<string | null>(
     item?.targetContactId ?? null
+  )
+  const contactOptions = useMemo(
+    () => [
+      { value: "none", label: t("Tanpa kontak", "No contact") },
+      ...[...(contacts.data?.items ?? [])]
+        .sort((a, b) => a.title.localeCompare(b.title, locale))
+        .map((contact) => ({ value: contact.id, label: contact.title })),
+    ],
+    [contacts.data?.items, locale, t]
   )
   const [until, setUntil] = useState(() =>
     item?.recurrenceUntil
@@ -250,33 +260,33 @@ export function ReminderEditor({
               <FieldLabel htmlFor="reminder-contact">
                 {t("Orang terkait (opsional)", "Related person (optional)")}
               </FieldLabel>
-              <Select
+              <Combobox
+                items={contactOptions}
                 value={targetContactId ?? "none"}
                 onValueChange={(value) =>
-                  setTargetContactId(value === "none" ? null : String(value))
+                  setTargetContactId(
+                    !value || value === "none" ? null : String(value)
+                  )
                 }
               >
-                <SelectTrigger
+                <ComboboxInput
                   id="reminder-contact"
-                  className="min-h-12 w-full"
-                >
-                  <SelectValue
-                    placeholder={t("Pilih kontak", "Choose a contact")}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">
-                    {t("Tanpa kontak", "No contact")}
-                  </SelectItem>
-                  {[...(contacts.data?.items ?? [])]
-                    .sort((a, b) => a.title.localeCompare(b.title, locale))
-                    .map((contact) => (
-                      <SelectItem key={contact.id} value={contact.id}>
-                        {contact.title}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+                  className="min-h-8 w-full"
+                  placeholder={t("Pilih kontak", "Choose a contact")}
+                />
+                <ComboboxContent>
+                  <ComboboxEmpty>
+                    {t("Kontak tidak ditemukan.", "No contact found.")}
+                  </ComboboxEmpty>
+                  <ComboboxList>
+                    {(contact: { value: string; label: string }) => (
+                      <ComboboxItem key={contact.value} value={contact.value}>
+                        {contact.label}
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
               <FieldDescription>
                 {t(
                   "Membantu Satsy mengenali siapa yang dimaksud saat mengingatkan.",

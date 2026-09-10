@@ -201,25 +201,6 @@ export function TodayView() {
         `${tasks.filter((item) => item.status === "in_progress").length} in progress`
       ),
     },
-    {
-      title: t("Kanal aktif", "Active channel"),
-      icon: <SendIcon className={iconClass} />,
-      value: channels.isSuccess
-        ? activeChannel
-          ? t("Tertaut", "Linked")
-          : t("Belum tertaut", "Not linked")
-        : null,
-      unit: "",
-      detail: channels.isError
-        ? t("Status belum bisa dimuat", "Could not load status")
-        : activeChannel
-          ? (activeChannel.displayIdentity ??
-            t(
-              "Identitas kanal belum tersedia",
-              "Channel identity is not available yet"
-            ))
-          : t("Hubungkan melalui Pengaturan", "Connect in Settings"),
-    },
   ]
   const filters = [
     {
@@ -317,7 +298,7 @@ export function TodayView() {
         </div>
       </header>
       <section
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         aria-label={t("Ringkasan dashboard", "Dashboard summary")}
       >
         {stats.map((stat) => (

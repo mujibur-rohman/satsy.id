@@ -1,0 +1,58 @@
+# TLS otomatis dari Let's Encrypt. Verifikasinya HTTP-01 ke ketiga nama di
+# bawah, jadi A record harus sudah menyebar sebelum kontainer ini pertama kali
+# dijalankan — percobaan gagal berulang kena rate limit yang dihitung mingguan.
+
+{
+	email {$ACME_EMAIL}
+	# Caddy menulis log akses ke stdout; rotasinya diurus log-driver Docker.
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+(keamanan) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# ---- dashboard & landing ------------------------------------------------------
+satsy.alunika.id {
+	import keamanan
+	header X-Frame-Options DENY
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# ---- REST API -----------------------------------------------------------------
+api.satsy.alunika.id {
+	import keamanan
+	encode zstd gzip
+
+	# Unggahan lampiran lewat di sini (F02). Batasnya dipasang di proxy supaya
+	# body raksasa ditolak sebelum menyentuh proses Node di mesin 1.9 GB.
+	request_body {
+		max_size 25MB
+	}
+
+	reverse_proxy api:3100
+}
+
+# ---- WAHA: dashboard & Swagger ------------------------------------------------
+# Dikunci basic-auth milik WAHA sendiri (WAHA_DASHBOARD_USERNAME/PASSWORD), dan
+# setiap panggilan REST-nya tetap menuntut X-Api-Key. Yang publik di sini hanya
+# antarmukanya — bukan aksesnya.
+waha.satsy.alunika.id {
+	import keamanan
+	header X-Frame-Options DENY
+	encode zstd gzip
+
+	request_body {
+		max_size 25MB
+	}
+
+	reverse_proxy waha:3000
+}

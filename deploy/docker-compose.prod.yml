@@ -1,0 +1,222 @@
+# Produksi. Disalin ke /opt/satsy/docker-compose.yml oleh deploy.sh.
+#
+# Berbeda dari docker-compose.yml di root repo — yang itu milik pengembangan
+# lokal dan tidak boleh dipakai ulang di sini. Perbedaan yang paling penting:
+# di berkas ini hanya Caddy yang punya `ports:`. Aturan yang ditulis Docker
+# masuk ke rantai DOCKER-USER dan melewati UFW, jadi memetakan Postgres ke host
+# di mesin ini berarti membukanya ke internet. Akses dari laptop lewat SSH
+# tunnel, bukan lewat port yang dibuka.
+#
+# `mem_limit` di tiap servis berasal dari anggaran memori di
+# docs/08-deployment.md bagian 4. Angkanya perkiraan awal, bukan hasil
+# pengukuran — tugasnya menahan satu proses yang bocor supaya tidak menyeret
+# yang lain, bukan mengklaim tahu konsumsi sebenarnya.
+
+name: satsy
+
+x-api-image: &api-image ghcr.io/mujibur-rohman/satsy-api:${IMAGE_TAG:?IMAGE_TAG belum diisi di .env}
+
+# Kelima proses Nest berbagi image, env, dan ketergantungan yang sama.
+x-api-common: &api-common
+  image: *api-image
+  restart: unless-stopped
+  env_file: ./env/api.env
+  environment:
+    # V8 memilih GC lebih agresif daripada tumbuh sampai kena mem_limit dan
+    # dibunuh kernel tanpa sempat menutup koneksi.
+    NODE_OPTIONS: --max-old-space-size=160
+    TZ: Asia/Jakarta
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  networks: [satsy]
+
+services:
+  # ---- reverse proxy ---------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    container_name: satsy-caddy
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL belum diisi di .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Sertifikat hidup di volume: kehilangannya berarti meminta ulang ke
+      # Let's Encrypt setiap restart, dan rate limit-nya per minggu.
+      - satsy-caddy-data:/data
+      - satsy-caddy-config:/config
+    mem_limit: 64m
+    networks: [satsy]
+    depends_on: [web, api, waha]
+
+  # ---- data ------------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: satsy-postgres
+    restart: unless-stopped
+    env_file: ./env/postgres.env
+    # Ditulis sebagai flag, bukan postgres.conf yang di-mount: sebuah conf file
+    # menggantikan seluruh berkas bawaan image, jadi satu setelan yang lupa
+    # disalin menjadi perubahan diam-diam. max_connections dihitung dari lima
+    # proses Nest yang masing-masing memegang pool TypeORM, bukan dibiarkan 100.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=96MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - max_connections=40
+    volumes:
+      - satsy-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U satsy -d satsy']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 320m
+    networks: [satsy]
+
+  redis:
+    image: redis:7-alpine
+    container_name: satsy-redis
+    restart: unless-stopped
+    # BullMQ memegang delayed job pengingat di sini, dan job yang hilang adalah
+    # pengingat yang tidak pernah berbunyi. maxmemory-policy noeviction supaya
+    # Redis menolak tulisan baru saat penuh alih-alih membuang job diam-diam.
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - satsy-redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    mem_limit: 96m
+    networks: [satsy]
+
+  # ---- aplikasi --------------------------------------------------------------
+  api:
+    <<: *api-common
+    container_name: satsy-api
+    command: ['node', 'dist/main']
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:3100/api/v1/health/live || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    mem_limit: 256m
+
+  gateway:
+    <<: *api-common
+    container_name: satsy-gateway
+    command: ['node', 'dist/gateway']
+    # Penerimaan kanal harus tunggal (docs/02 bagian 6): dua gateway berarti
+    # dua poller Telegram dan pesan yang diproses dua kali.
+    healthcheck:
+      # Satu-satunya rute yang ada adalah POST /webhooks/waha; GET apa pun
+      # menjawab 404. 404 sudah membuktikan proses hidup dan mendengarkan —
+      # yang ingin dibedakan di sini adalah "hidup" dari "connection refused".
+      test: ['CMD-SHELL', 'curl -sf -o /dev/null http://localhost:3101/ || test $$? -eq 22']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    mem_limit: 224m
+
+  scheduler:
+    <<: *api-common
+    container_name: satsy-scheduler
+    command: ['node', 'dist/scheduler']
+    # Satu instance saja — lihat docs/02 bagian 6. Tanpa healthcheck: prosesnya
+    # tidak membuka port apa pun, dan mengarang endpoint kesehatan hanya untuk
+    # bisa diperiksa compose menambah permukaan tanpa menambah informasi.
+    # `restart: unless-stopped` menangani proses yang mati.
+    mem_limit: 224m
+
+  agent-worker:
+    <<: *api-common
+    container_name: satsy-agent-worker
+    command: ['node', 'dist/agent-worker']
+    mem_limit: 256m
+
+  ingest-worker:
+    <<: *api-common
+    container_name: satsy-ingest-worker
+    command: ['node', 'dist/ingest-worker']
+    mem_limit: 224m
+
+  web:
+    image: ghcr.io/mujibur-rohman/satsy-web:${IMAGE_TAG:?IMAGE_TAG belum diisi di .env}
+    container_name: satsy-web
+    restart: unless-stopped
+    environment:
+      NODE_OPTIONS: --max-old-space-size=160
+      TZ: Asia/Jakarta
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:3000/ || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 256m
+    networks: [satsy]
+
+  # ---- kanal WhatsApp --------------------------------------------------------
+  waha:
+    image: ${WAHA_IMAGE:-devlikeapro/waha:noweb}
+    container_name: satsy-waha
+    restart: unless-stopped
+    env_file: ./env/waha.env
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WAHA_DASHBOARD_ENABLED: 'true'
+      WHATSAPP_SWAGGER_ENABLED: 'true'
+      WAHA_PRINT_QR: 'false'
+      WHATSAPP_RESTART_ALL_SESSIONS: 'true'
+      # Gateway dipanggil lewat jaringan internal. Endpoint yang membawa isi
+      # pesan pengguna tidak punya alasan untuk bisa dijangkau dari internet.
+      WHATSAPP_HOOK_URL: http://gateway:3101/webhooks/waha
+      WHATSAPP_HOOK_EVENTS: message
+      WAHA_LOG_FORMAT: JSON
+      TZ: Asia/Jakarta
+    volumes:
+      - satsy-waha-sessions:/app/.sessions
+      - satsy-waha-media:/app/.media
+      - ./waha-patches/basicAuth.js:/app/dist/core/auth/basicAuth.js:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf -H "X-Api-Key: $$WAHA_API_KEY" http://localhost:3000/health || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 448m
+    networks: [satsy]
+
+networks:
+  satsy:
+    name: satsy
+
+volumes:
+  satsy-postgres-data:
+  satsy-redis-data:
+  satsy-waha-sessions:
+  satsy-waha-media:
+  satsy-caddy-data:
+  satsy-caddy-config:

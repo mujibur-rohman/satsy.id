@@ -1,0 +1,44 @@
+# Lint dan test. Dipanggil dua kali: oleh ci.yml untuk setiap PR, dan oleh
+# deploy.yml sebelum apa pun dibangun. Reusable supaya tidak ada dua salinan
+# yang bisa saling melenceng.
+name: Checks
+
+on:
+  workflow_call:
+
+jobs:
+  api:
+    name: API — lint & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: projects/api/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # Unit test saja. `test:e2e` butuh Postgres dan Redis hidup; ia menyusul
+      # sebagai job terpisah dengan `services:` setelah pipeline ini stabil.
+      - run: npm run test
+
+  web:
+    name: Web — lint & typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: projects/app/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck

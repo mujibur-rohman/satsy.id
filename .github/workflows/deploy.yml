@@ -1,0 +1,116 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # Untuk mengulang deploy tanpa commit baru — mis. setelah memperbaiki .env
+  # di VPS.
+  workflow_dispatch:
+
+# Dua deploy yang berjalan bersamaan akan saling menimpa IMAGE_TAG di VPS dan
+# membuat rollback menunjuk ke tag yang salah. `cancel-in-progress: false`
+# karena membatalkan deploy di tengah migrasi lebih buruk daripada menunggu.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  API_IMAGE: ghcr.io/${{ github.repository_owner }}/satsy-api
+  WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/satsy-web
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: api
+            context: projects/api
+            image_var: API_IMAGE
+          - name: web
+            context: projects/app
+            image_var: WEB_IMAGE
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: |
+            ${{ env[matrix.image_var] }}:${{ github.sha }}
+            ${{ env[matrix.image_var] }}:latest
+          # NEXT_PUBLIC_* dipanggang saat build (docs/08 bagian 5). Dibaca
+          # sebagai build arg oleh Dockerfile web; Dockerfile api mengabaikannya.
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.satsy.alunika.id/api/v1
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }},mode=max
+
+  deploy:
+    name: Deploy ke VPS
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Siapkan SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          # Host key dari secret, bukan ssh-keyscan. Memindai host key setiap
+          # kali berarti mempercayai apa pun yang menjawab di alamat itu.
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Susun berkas deploy
+        run: |
+          mkdir -p stage
+          cp deploy/docker-compose.prod.yml stage/docker-compose.yml
+          cp deploy/Caddyfile deploy/deploy.sh deploy/backup.sh stage/
+          # Satu sumber kebenaran untuk patch WAHA: berkasnya tetap tinggal di
+          # projects/waha/patches dan disalin di sini, bukan diduplikasi ke repo.
+          mkdir -p stage/waha-patches
+          cp projects/waha/patches/basicAuth.js stage/waha-patches/
+
+      - name: Kirim ke VPS
+        run: |
+          # --exclude env/ dan .env: rahasia hidup di VPS dan tidak boleh
+          # tersentuh deploy. Tanpa --delete, karena direktori tujuan juga
+          # berisi backups/ dan env/ yang bukan milik repo.
+          rsync -az --checksum \
+            -e "ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes" \
+            stage/ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/satsy/
+
+      - name: Login registry di VPS & jalankan deploy
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            "echo '$GHCR_TOKEN' | docker login ghcr.io -u ${{ github.actor }} --password-stdin \
+             && chmod +x /opt/satsy/deploy.sh /opt/satsy/backup.sh \
+             && bash /opt/satsy/deploy.sh ${{ github.sha }}"

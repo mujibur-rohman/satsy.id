@@ -45,13 +45,13 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-} from "@/components/ui/select"
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
 import {
   InputGroup,
   InputGroupAddon,
@@ -310,8 +310,9 @@ export function TasksView() {
               disabled={!!dragging}
             />
           </InputGroup>
-          <FilterSelect
+          <FilterCombobox
             label={t("Prioritas", "Priority")}
+            emptyLabel={t("Tidak ada pilihan cocok.", "No matching option.")}
             value={priority}
             onChange={setPriority}
             disabled={!!dragging}
@@ -323,8 +324,9 @@ export function TasksView() {
               })),
             ]}
           />
-          <FilterSelect
+          <FilterCombobox
             label={t("Tag", "Tag")}
+            emptyLabel={t("Tidak ada pilihan cocok.", "No matching option.")}
             value={tag}
             onChange={setTag}
             disabled={!!dragging}
@@ -333,8 +335,9 @@ export function TasksView() {
               ...tags.map((value) => ({ value, label: `#${value}` })),
             ]}
           />
-          <FilterSelect
+          <FilterCombobox
             label={t("Urutan", "Sort order")}
+            emptyLabel={t("Tidak ada pilihan cocok.", "No matching option.")}
             value={sort}
             onChange={setSort}
             disabled={!!dragging}
@@ -532,39 +535,45 @@ export function TasksView() {
   )
 }
 
-function FilterSelect({
+function FilterCombobox({
   label,
   value,
   onChange,
   options,
   disabled,
+  emptyLabel,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   options: { label: string; value: string }[]
   disabled?: boolean
+  emptyLabel: string
 }) {
   return (
-    <Select
+    <Combobox
       items={options}
       value={value}
       onValueChange={(next) => next !== null && onChange(next)}
       disabled={disabled}
     >
-      <SelectTrigger aria-label={label} className="min-h-11">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
+      <ComboboxInput
+        aria-label={label}
+        placeholder={label}
+        disabled={disabled}
+        className="min-h-11 w-full sm:w-44"
+      />
+      <ComboboxContent>
+        <ComboboxEmpty>{emptyLabel}</ComboboxEmpty>
+        <ComboboxList>
+          {(option: { label: string; value: string }) => (
+            <ComboboxItem key={option.value} value={option.value}>
               {option.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   )
 }
 function BoardColumn({

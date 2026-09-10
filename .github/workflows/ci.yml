@@ -1,0 +1,11 @@
+name: CI
+
+on:
+  pull_request:
+  # Supaya branch selain main tetap diperiksa tanpa memicu deploy.
+  push:
+    branches-ignore: [main]
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml

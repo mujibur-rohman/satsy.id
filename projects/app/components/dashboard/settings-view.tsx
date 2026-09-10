@@ -28,12 +28,13 @@ import { Button } from "@/components/ui/button"
 import { useI18n } from "@/components/locale-provider"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
 import { useChannels } from "@/hooks/use-channels"
 import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences"
 import type { Channel, UserPreferences } from "@/lib/api/types"
@@ -56,6 +57,13 @@ const CHANNEL_LABELS: Record<Channel, string> = {
   whatsapp: "WhatsApp",
   telegram: "Telegram",
 }
+
+const LOCALE_OPTIONS = [
+  { value: "id-ID", label: "Bahasa Indonesia" },
+  { value: "en-US", label: "English (United States)" },
+] as const
+
+type Option = { value: string; label: string }
 
 export function SettingsView() {
   const { t } = useI18n()
@@ -113,6 +121,14 @@ function SettingsForm({
     }
     return [{ value: draft.timezone, label: draft.timezone }, ...TIMEZONES]
   }, [draft.timezone])
+  const channelOptions = useMemo(
+    () =>
+      linkedChannels.map((channel) => ({
+        value: channel,
+        label: CHANNEL_LABELS[channel],
+      })),
+    [linkedChannels]
+  )
 
   function set<K extends keyof UserPreferences>(
     key: K,
@@ -197,24 +213,29 @@ function SettingsForm({
             label={t("Zona waktu", "Timezone")}
             htmlFor="settings-timezone"
           >
-            <Select
+            <Combobox
+              items={timezoneOptions}
               value={draft.timezone}
               onValueChange={(value) => value && set("timezone", value)}
             >
-              <SelectTrigger
+              <ComboboxInput
                 id="settings-timezone"
                 className="h-12 w-full sm:w-72"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {timezoneOptions.map((zone) => (
-                  <SelectItem key={zone.value} value={zone.value}>
-                    {zone.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                placeholder={t("Cari zona waktu", "Search timezone")}
+              />
+              <ComboboxContent>
+                <ComboboxEmpty>
+                  {t("Zona waktu tidak ditemukan.", "No timezone found.")}
+                </ComboboxEmpty>
+                <ComboboxList>
+                  {(zone: Option) => (
+                    <ComboboxItem key={zone.value} value={zone.value}>
+                      {zone.label}
+                    </ComboboxItem>
+                  )}
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
           </SettingRow>
           {timezoneChanged ? (
             <p className="mt-3 rounded-lg bg-warning/15 px-3 py-2 text-caption text-warning-text">
@@ -239,26 +260,31 @@ function SettingsForm({
               label={t("Kirim melalui", "Send through")}
               htmlFor="settings-channel"
             >
-              <Select
+              <Combobox
+                items={channelOptions}
                 value={draft.primaryChannel}
                 onValueChange={(value) =>
                   value && set("primaryChannel", value as Channel)
                 }
               >
-                <SelectTrigger
+                <ComboboxInput
                   id="settings-channel"
                   className="h-12 w-full sm:w-72"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {linkedChannels.map((channel) => (
-                    <SelectItem key={channel} value={channel}>
-                      {CHANNEL_LABELS[channel]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                  placeholder={t("Cari kanal", "Search channel")}
+                />
+                <ComboboxContent>
+                  <ComboboxEmpty>
+                    {t("Kanal tidak ditemukan.", "No channel found.")}
+                  </ComboboxEmpty>
+                  <ComboboxList>
+                    {(channel: Option) => (
+                      <ComboboxItem key={channel.value} value={channel.value}>
+                        {channel.label}
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
             </SettingRow>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -283,23 +309,31 @@ function SettingsForm({
             label={t("Bahasa aplikasi", "App language")}
             htmlFor="settings-language"
           >
-            <Select
+            <Combobox
+              items={LOCALE_OPTIONS}
               value={draft.locale}
               onValueChange={(value) =>
                 value && set("locale", value as UserPreferences["locale"])
               }
             >
-              <SelectTrigger
+              <ComboboxInput
                 id="settings-language"
                 className="h-12 w-full sm:w-72"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="id-ID">Bahasa Indonesia</SelectItem>
-                <SelectItem value="en-US">English (United States)</SelectItem>
-              </SelectContent>
-            </Select>
+                placeholder={t("Cari bahasa", "Search language")}
+              />
+              <ComboboxContent>
+                <ComboboxEmpty>
+                  {t("Bahasa tidak ditemukan.", "No language found.")}
+                </ComboboxEmpty>
+                <ComboboxList>
+                  {(option: Option) => (
+                    <ComboboxItem key={option.value} value={option.value}>
+                      {option.label}
+                    </ComboboxItem>
+                  )}
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
           </SettingRow>
           <p className="mt-2 text-caption text-muted-foreground">
             {t(

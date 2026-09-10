@@ -24,6 +24,7 @@
     "lint": "oxlint src/ test/",
     "db:up": "docker compose -f ../../docker-compose.yml up -d",
     "db:migrate": "node --env-file-if-exists=.env --import tsx ./node_modules/typeorm/cli.js migration:run -d src/database/data-source.ts",
+    "db:migrate:prod": "node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "db:revert": "node --env-file-if-exists=.env --import tsx ./node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts",
     "db:show": "node --env-file-if-exists=.env --import tsx ./node_modules/typeorm/cli.js migration:show -d src/database/data-source.ts",
     "db:check": "node --env-file-if-exists=.env --import tsx ./node_modules/typeorm/cli.js schema:log -d src/database/data-source.ts",
