@@ -3,6 +3,7 @@ import type {
   BulkItemsInput,
   CreateItemInput,
   Item,
+  ItemMutation,
   ItemPage,
   ItemsQuery,
   TaskBoardMove,
@@ -15,10 +16,10 @@ export const itemsApi = {
 
   findOne: (id: string) => api.get<Item>(`/items/${id}`),
 
-  create: (input: CreateItemInput) => api.post<Item>("/items", input),
+  create: (input: CreateItemInput) => api.post<ItemMutation>("/items", input),
 
   update: (id: string, input: UpdateItemInput) =>
-    api.patch<Item>(`/items/${id}`, input),
+    api.patch<ItemMutation>(`/items/${id}`, input),
 
   complete: (id: string) => api.post<Item>(`/items/${id}/complete`),
 

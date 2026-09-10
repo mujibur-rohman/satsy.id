@@ -35,6 +35,7 @@ import {
   nextOccurrence,
 } from './recurrence.js';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
+import { CalendarQueue } from '../calendar/calendar-queue.service.js';
 
 const DEFAULT_LIMIT = 50;
 const OPEN_STATUSES: ItemStatus[] = ['active', 'in_progress', 'snoozed'];
@@ -59,6 +60,7 @@ export class ItemsService {
     private readonly usage: UsageService,
     private readonly reminders: ReminderSchedulerService,
     private readonly attachments: AttachmentsRepository,
+    private readonly calendarQueue: CalendarQueue,
   ) {}
 
   async create(user: User, dto: CreateItemDto): Promise<Item> {
@@ -111,6 +113,7 @@ export class ItemsService {
 
     await this.reminders.sync(created);
     await this.adoptAttachments(created);
+    this.queueCalendarSync(created);
 
     return created;
   }
@@ -127,6 +130,23 @@ export class ItemsService {
 
   findOne(userId: string, id: string): Promise<Item> {
     return this.items.findOneOrFail(userId, { id });
+  }
+
+  findScheduleConflicts(
+    userId: string,
+    startsAt: Date,
+    endsAt: Date,
+    excludeId?: string,
+  ): Promise<Item[]> {
+    this.validateEventSchedule('event', startsAt, endsAt);
+    return this.items.scheduleConflicts(userId, startsAt, endsAt, excludeId);
+  }
+
+  conflictsFor(userId: string, item: Item): Promise<Item[]> {
+    if (item.kind !== 'event' || !item.dueAt || !item.endsAt) {
+      return Promise.resolve([]);
+    }
+    return this.findScheduleConflicts(userId, item.dueAt, item.endsAt, item.id);
   }
 
   async list(userId: string, query: QueryItemsDto): Promise<[Item[], number]> {
@@ -164,10 +184,7 @@ export class ItemsService {
       touchesSchedule || touchesContactDetails || dto.status !== undefined
         ? await this.findOne(userId, id)
         : null;
-    if (
-      touchesContactDetails &&
-      (dto.kind ?? current?.kind) !== 'contact'
-    ) {
+    if (touchesContactDetails && (dto.kind ?? current?.kind) !== 'contact') {
       throw new BadRequestException(API_ERRORS.contactDetailsOnly);
     }
     const leavesContact =
@@ -260,13 +277,18 @@ export class ItemsService {
           completedAt:
             current?.status === 'done' ? current.completedAt : new Date(),
         }),
-        ...(dto.status !== undefined && dto.status !== 'done' && {
-          completedAt: null,
-        }),
+        ...(dto.status !== undefined &&
+          dto.status !== 'done' && {
+            completedAt: null,
+          }),
       },
     );
 
-    return this.synced(userId, id);
+    const updated = await this.synced(userId, id);
+    if (current?.kind === 'event' && updated.kind !== 'event') {
+      void this.calendarQueue.enqueueSync(userId);
+    }
+    return updated;
   }
 
   /**
@@ -377,9 +399,11 @@ export class ItemsService {
 
   /** Soft delete. 03-model-data.md makes `deleted_at` the only undo a chat user has. */
   async remove(userId: string, id: string): Promise<void> {
+    const item = await this.findOne(userId, id);
     await this.items.softDelete(userId, { id });
     // F03 §7: deleting an item cancels the job, or a deleted reminder still fires.
     await this.reminders.cancel(id);
+    this.queueCalendarSync(item);
   }
 
   async restore(userId: string, id: string): Promise<void> {
@@ -395,8 +419,15 @@ export class ItemsService {
   private async synced(userId: string, id: string): Promise<Item> {
     const item = await this.findOne(userId, id);
     await this.reminders.sync(item);
+    this.queueCalendarSync(item);
 
     return item;
+  }
+
+  private queueCalendarSync(item: Item): void {
+    if (item.kind === 'event') {
+      void this.calendarQueue.enqueueSync(item.userId);
+    }
   }
 
   /**

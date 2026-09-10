@@ -7,6 +7,7 @@ export const REMINDERS_QUEUE = 'reminders';
 export const AGENT_QUEUE = 'agent';
 export const INGEST_QUEUE = 'ingest';
 export const WAHA_QUEUE = 'waha-inbox';
+export const CALENDAR_QUEUE = 'calendar-sync';
 
 /**
  * BullMQ over Redis (02-arsitektur-teknis.md §4).
@@ -42,6 +43,7 @@ export const WAHA_QUEUE = 'waha-inbox';
       { name: AGENT_QUEUE },
       { name: INGEST_QUEUE },
       { name: WAHA_QUEUE },
+      { name: CALENDAR_QUEUE },
     ),
   ],
   exports: [BullModule],

@@ -43,6 +43,8 @@ export class CreateItemTool implements AgentTool {
         'target_contact_id',
         'target_label',
         'due_at',
+        'ends_at',
+        'all_day',
         'recurrence',
         'recurrence_until',
         'lead_minutes',
@@ -84,6 +86,16 @@ export class CreateItemTool implements AgentTool {
             'time in the last message. For recurring items this is the event ' +
             'time; the date is adjusted to the first matching occurrence.',
         },
+        ends_at: {
+          type: ['string', 'null'],
+          description:
+            'Event end as ISO 8601 with the user timezone offset. If omitted by ' +
+            'the user, use one hour after due_at. Null for non-events.',
+        },
+        all_day: {
+          type: ['boolean', 'null'],
+          description: 'True only for an all-day event; null for non-events.',
+        },
         recurrence: {
           type: ['string', 'null'],
           description:
@@ -122,6 +134,12 @@ export class CreateItemTool implements AgentTool {
     const kind = String(args.kind ?? 'task');
     const title = String(args.title ?? '').trim();
     const dueAt = optionalString(args.due_at);
+    const endsAt = eventEnd(
+      kind,
+      dueAt,
+      optionalString(args.ends_at),
+      args.all_day === true,
+    );
 
     if (!title) {
       return 'Gagal: judul item tidak boleh kosong.';
@@ -146,6 +164,8 @@ export class CreateItemTool implements AgentTool {
         targetContactId: optionalString(args.target_contact_id),
         targetLabel: optionalString(args.target_label),
         dueAt,
+        endsAt,
+        allDay: kind === 'event' && args.all_day === true,
         recurrence: optionalString(args.recurrence),
         recurrenceUntil: optionalString(args.recurrence_until),
         leadMinutes: optionalNumber(args.lead_minutes),
@@ -153,6 +173,7 @@ export class CreateItemTool implements AgentTool {
         tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
         sourceMessageId: context.messageId,
       });
+      const conflicts = await this.items.conflictsFor(context.user.id, item);
 
       return JSON.stringify({
         ok: true,
@@ -169,11 +190,22 @@ export class CreateItemTool implements AgentTool {
         due_at: item.dueAt
           ? toOffsetIso(item.dueAt, context.user.timezone)
           : null,
+        ends_at: item.endsAt
+          ? toOffsetIso(item.endsAt, context.user.timezone)
+          : null,
+        all_day: item.allDay,
         recurrence: item.recurrence,
         recurrence_until: item.recurrenceUntil
           ? toOffsetIso(item.recurrenceUntil, context.user.timezone)
           : null,
         lead_minutes: item.leadMinutes,
+        conflicts: conflicts.map((conflict) => ({
+          id: conflict.id,
+          title: conflict.title,
+          due_at: toOffsetIso(conflict.dueAt!, context.user.timezone),
+          ends_at: toOffsetIso(conflict.endsAt!, context.user.timezone),
+          all_day: conflict.allDay,
+        })),
       });
     } catch (error) {
       // The quota refusal and the past-due refusal both arrive here. The model
@@ -216,6 +248,19 @@ function optionalString(value: unknown): string | undefined {
 
 function optionalNumber(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
+}
+
+function eventEnd(
+  kind: string,
+  dueAt: string | undefined,
+  endsAt: string | undefined,
+  allDay: boolean,
+): string | undefined {
+  if (kind !== 'event' || endsAt || !dueAt) return endsAt;
+  const startsAt = new Date(dueAt);
+  if (Number.isNaN(startsAt.getTime())) return undefined;
+  const duration = allDay ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000;
+  return new Date(startsAt.getTime() + duration).toISOString();
 }
 
 function describe(error: HttpException): string {

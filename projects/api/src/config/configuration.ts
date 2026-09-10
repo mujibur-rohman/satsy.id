@@ -26,6 +26,9 @@ export interface GoogleConfig {
   clientId?: string;
   clientSecret?: string;
   callbackUrl?: string;
+  calendarCallbackUrl?: string;
+  calendarTokenKey?: string;
+  calendarWebhookUrl?: string;
 }
 
 export interface ChannelsConfig {
@@ -130,6 +133,9 @@ export const configuration = (): Configuration => {
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
       callbackUrl: env.GOOGLE_CALLBACK_URL,
+      calendarCallbackUrl: env.GOOGLE_CALENDAR_CALLBACK_URL,
+      calendarTokenKey: env.GOOGLE_CALENDAR_TOKEN_KEY,
+      calendarWebhookUrl: env.GOOGLE_CALENDAR_WEBHOOK_URL,
     },
     channels: {
       telegramBotUsername: env.TELEGRAM_BOT_USERNAME,
@@ -148,7 +154,9 @@ export const configuration = (): Configuration => {
     agent: {
       routerMode: env.AGENT_ROUTER_MODE,
       routerPercent: env.AGENT_ROUTER_PERCENT,
-      routerUsers: env.AGENT_ROUTER_USERS.split(',').map((id) => id.trim()).filter(Boolean),
+      routerUsers: env.AGENT_ROUTER_USERS.split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
       routerModel: env.OPENAI_MODEL_ROUTER,
       routerTimeoutMs: env.AGENT_ROUTER_TIMEOUT_MS,
       apiKey: env.OPENAI_API_KEY,

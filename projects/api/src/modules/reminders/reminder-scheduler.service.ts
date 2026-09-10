@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import type { Item } from '../../database/entities/index.js';
 import { deferUntilCommit } from '../../database/transaction-context.js';
+import { firstOccurrence } from '../items/recurrence.js';
 import { REMINDERS_QUEUE } from '../queue/queue.module.js';
 import {
   MISSED_DIGEST_JOB,
@@ -35,7 +36,7 @@ export class ReminderSchedulerService {
   /** Schedules, reschedules or cancels according to the item's current state. */
   async sync(item: Item, now = new Date()): Promise<void> {
     if (deferUntilCommit(`reminder:${item.id}`, () => this.sync(item))) return;
-    const shouldFire =
+    const shouldFireDue =
       item.kind === 'reminder' &&
       item.status !== 'done' &&
       item.status !== 'cancelled' &&
@@ -45,13 +46,22 @@ export class ReminderSchedulerService {
 
     const fireAt = item.status === 'snoozed' ? item.snoozedUntil : item.dueAt;
 
-    if (!shouldFire || !fireAt) {
-      await this.cancel(item.id);
-
-      return;
+    if (!shouldFireDue || !fireAt) {
+      await this.cancelDue(item.id);
+    } else {
+      await this.schedule(item.id, item.userId, fireAt, now);
     }
 
-    await this.schedule(item.id, item.userId, fireAt, now);
+    await this.scheduleHeadsUp(item, now);
+  }
+
+  /** Public so recovery and a recurring due job can restore the next lead. */
+  async scheduleHeadsUp(item: Item, now = new Date()): Promise<void> {
+    const fireAt = leadOccurrence(item, now);
+    if (!fireAt) {
+      await this.cancelLead(item.id);
+      return;
+    }
     await this.scheduleLead(item, fireAt, now);
   }
 
@@ -102,6 +112,11 @@ export class ReminderSchedulerService {
   async cancel(itemId: string): Promise<void> {
     if (deferUntilCommit(`reminder:${itemId}`, () => this.cancel(itemId)))
       return;
+    await this.cancelDue(itemId);
+    await this.cancelLead(itemId);
+  }
+
+  private async cancelDue(itemId: string): Promise<void> {
     try {
       await this.queue.remove(reminderJobId(itemId));
     } catch (error) {
@@ -109,7 +124,6 @@ export class ReminderSchedulerService {
         `Could not cancel job for item ${itemId}: ${String(error)}`,
       );
     }
-    await this.cancelLead(itemId);
   }
 
   private async cancelLead(itemId: string): Promise<void> {
@@ -162,4 +176,28 @@ export class ReminderSchedulerService {
       this.logger.error(`Could not schedule item ${itemId}: ${String(error)}`);
     }
   }
+}
+
+function leadOccurrence(item: Item, now: Date): Date | null {
+  const active =
+    (item.kind === 'reminder' || item.kind === 'event') &&
+    item.status !== 'done' &&
+    item.status !== 'cancelled' &&
+    item.status !== 'archived' &&
+    !item.deletedAt;
+  if (!active) return null;
+
+  const fireAt = item.status === 'snoozed' ? item.snoozedUntil : item.dueAt;
+  if (!fireAt || item.kind !== 'event' || !item.recurrence) return fireAt;
+
+  const lead = item.leadMinutes ?? 0;
+  const earliest = new Date(now.getTime() + lead * 60_000 + 1);
+  const occurrence = firstOccurrence(item.recurrence, fireAt, earliest);
+  if (
+    !occurrence ||
+    (item.recurrenceUntil && occurrence > item.recurrenceUntil)
+  ) {
+    return null;
+  }
+  return occurrence;
 }

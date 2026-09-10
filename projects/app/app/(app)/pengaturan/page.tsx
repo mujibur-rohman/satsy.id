@@ -3,7 +3,11 @@ import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 import { SettingsView } from "@/components/dashboard/settings-view"
 import { Localized } from "@/components/localized"
 import { getQueryClient } from "@/lib/query/client"
-import { channelsQuery, preferencesQuery } from "@/lib/query/options"
+import {
+  calendarConnectionQuery,
+  channelsQuery,
+  preferencesQuery,
+} from "@/lib/query/options"
 import { localizedAccountMetadata } from "@/lib/metadata"
 
 export const generateMetadata = () =>
@@ -15,6 +19,7 @@ export default async function Page() {
   await Promise.all([
     queryClient.prefetchQuery(preferencesQuery()),
     queryClient.prefetchQuery(channelsQuery()),
+    queryClient.prefetchQuery(calendarConnectionQuery()),
   ])
 
   return (

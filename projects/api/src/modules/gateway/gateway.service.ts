@@ -66,6 +66,18 @@ export class GatewayService {
       return;
     }
 
+    if (
+      inbound.channel === 'telegram' &&
+      inbound.channelUsername &&
+      link.channelUsername !== inbound.channelUsername
+    ) {
+      await this.linking.rememberTelegramUsername(
+        link.userId,
+        link.id,
+        inbound.channelUsername,
+      );
+    }
+
     const user = await this.users.findById(link.userId);
     if (!user || user.primaryChannel !== inbound.channel) return;
 
@@ -85,6 +97,9 @@ export class GatewayService {
         code,
         channel: inbound.channel,
         channelUserId: inbound.channelUserId,
+        ...(inbound.channelUsername && {
+          channelUsername: inbound.channelUsername,
+        }),
       });
 
       // The survey runs before channel linking, so the persona is already

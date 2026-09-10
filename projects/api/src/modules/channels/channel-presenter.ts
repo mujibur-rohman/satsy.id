@@ -1,22 +1,21 @@
 import type { ChannelLink } from '../../database/entities/index.js';
 import type { ChannelLinkDto } from './dto/channel-link.dto.js';
 
-/**
- * A Telegram chat id or a WhatsApp JID identifies a person outside satsy, so
- * only enough of it goes to the browser to tell two accounts apart.
- */
-export function maskIdentity(channelUserId: string): string {
-  const digits = channelUserId.replace(/[^\d]/g, '');
-  const tail = (digits || channelUserId).slice(-4);
+export function displayIdentity(link: ChannelLink): string | null {
+  if (link.channel === 'telegram') {
+    return link.channelUsername ? `@${link.channelUsername}` : null;
+  }
 
-  return `••••${tail}`;
+  const phone = /^(\d+)@(c\.us|s\.whatsapp\.net)$/.exec(link.channelUserId);
+
+  return phone ? `+${phone[1]}` : null;
 }
 
 export function toChannelLinkDto(link: ChannelLink): ChannelLinkDto {
   return {
     id: link.id,
     channel: link.channel,
-    maskedIdentity: maskIdentity(link.channelUserId),
+    displayIdentity: displayIdentity(link),
     linkedAt: link.verifiedAt?.toISOString() ?? null,
   };
 }

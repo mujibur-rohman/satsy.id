@@ -31,6 +31,13 @@ import {
   ReorderTasksDto,
 } from './dto/query-items.dto.js';
 import { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
+import {
+  ItemMutationDto,
+  ScheduleConflictPageDto,
+  ScheduleConflictsQueryDto,
+  toItemMutationDto,
+  toScheduleConflictDto,
+} from './dto/schedule-conflict.dto.js';
 import { ItemsService } from './items.service.js';
 
 /**
@@ -48,13 +55,15 @@ export class ItemsController {
 
   @Post()
   @ApiOperation({ summary: 'Create an item' })
-  @ApiCreatedResponse({ type: ItemDto })
+  @ApiCreatedResponse({ type: ItemMutationDto })
   @ApiForbiddenResponse({ description: 'The free plan reminder limit is full' })
   async create(
     @CurrentUser() user: User,
     @Body() body: CreateItemDto,
-  ): Promise<ItemDto> {
-    return toItemDto(await this.items.create(user, body));
+  ): Promise<ItemMutationDto> {
+    const item = await this.items.create(user, body);
+    const conflicts = await this.items.conflictsFor(user.id, item);
+    return toItemMutationDto(item, conflicts);
   }
 
   @Get()
@@ -71,6 +80,25 @@ export class ItemsController {
       total,
       limit: query.limit ?? items.length,
       offset: query.offset ?? 0,
+    };
+  }
+
+  @Get('conflicts')
+  @ApiOperation({ summary: 'Find events overlapping a proposed interval' })
+  @ApiOkResponse({ type: ScheduleConflictPageDto })
+  async conflicts(
+    @CurrentUser() user: User,
+    @Query() query: ScheduleConflictsQueryDto,
+  ): Promise<ScheduleConflictPageDto> {
+    const conflicts = await this.items.findScheduleConflicts(
+      user.id,
+      new Date(query.startsAt),
+      new Date(query.endsAt),
+      query.excludeId,
+    );
+    return {
+      conflicts: conflicts.map(toScheduleConflictDto),
+      total: conflicts.length,
     };
   }
 
@@ -98,13 +126,15 @@ export class ItemsController {
   @ApiOperation({
     summary: 'Change an item, including its kind and schedule',
   })
-  @ApiOkResponse({ type: ItemDto })
+  @ApiOkResponse({ type: ItemMutationDto })
   async update(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateItemDto,
-  ): Promise<ItemDto> {
-    return toItemDto(await this.items.update(user.id, id, body));
+  ): Promise<ItemMutationDto> {
+    const item = await this.items.update(user.id, id, body);
+    const conflicts = await this.items.conflictsFor(user.id, item);
+    return toItemMutationDto(item, conflicts);
   }
 
   @Post(':id/complete')

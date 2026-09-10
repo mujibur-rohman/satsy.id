@@ -4,6 +4,7 @@ import { attachmentsApi } from "@/lib/api/attachments"
 import { authApi } from "@/lib/api/auth"
 import { billingApi } from "@/lib/api/billing"
 import { channelsApi } from "@/lib/api/channels"
+import { calendarApi } from "@/lib/api/calendar"
 import { itemsApi } from "@/lib/api/items"
 import { memoriesApi } from "@/lib/api/memories"
 import { onboardingApi } from "@/lib/api/onboarding"
@@ -55,6 +56,12 @@ export const channelsQuery = () =>
   queryOptions({
     queryKey: queryKeys.channels.list(),
     queryFn: () => channelsApi.list(),
+  })
+
+export const calendarConnectionQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.calendar.connection(),
+    queryFn: () => calendarApi.connection(),
   })
 
 export const preferencesQuery = () =>

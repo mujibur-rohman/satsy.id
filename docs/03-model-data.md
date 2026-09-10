@@ -42,6 +42,7 @@ CREATE TABLE channel_links (
   user_id           UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
   channel           TEXT NOT NULL,          -- telegram | whatsapp
   channel_user_id   TEXT NOT NULL,          -- chat id TG, atau JID WA
+  channel_username  TEXT,                   -- username publik Telegram
   wa_number_id      UUID REFERENCES wa_numbers(id),  -- nomor pool yang melayani
   verified_at       TIMESTAMPTZ,
   is_active         BOOLEAN NOT NULL DEFAULT true,

@@ -60,10 +60,22 @@ export function LinkedChannels() {
           />
           <span className="flex flex-col">
             <span className="text-label text-foreground">
-              {CHANNEL_LABELS[link.channel]} — {link.channel === preferences.data?.primaryChannel ? t("aktif", "active") : t("tertaut, tidak aktif", "linked, inactive")}
+              {CHANNEL_LABELS[link.channel]} —{" "}
+              {link.channel === preferences.data?.primaryChannel
+                ? t("aktif", "active")
+                : t("tertaut, tidak aktif", "linked, inactive")}
             </span>
             <span className="text-caption text-muted-foreground">
-              {link.maskedIdentity}
+              {link.displayIdentity ??
+                (link.channel === "telegram"
+                  ? t(
+                      "Username Telegram belum tersedia",
+                      "Telegram username is not available yet"
+                    )
+                  : t(
+                      "Nomor WhatsApp belum tersedia",
+                      "WhatsApp number is not available yet"
+                    ))}
             </span>
           </span>
         </li>

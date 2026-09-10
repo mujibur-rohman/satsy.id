@@ -10,6 +10,7 @@ import { AttachmentsModule } from './modules/attachments/attachments.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ChannelsModule } from './modules/channels/channels.module.js';
+import { CalendarModule } from './modules/calendar/calendar.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ItemsModule } from './modules/items/items.module.js';
 import { MemoriesModule } from './modules/memories/memories.module.js';
@@ -32,6 +33,7 @@ import { UsersModule } from './modules/users/users.module.js';
     UsersModule,
     AuditModule,
     ChannelsModule,
+    CalendarModule,
     OnboardingModule,
     HealthModule,
     ItemsModule,

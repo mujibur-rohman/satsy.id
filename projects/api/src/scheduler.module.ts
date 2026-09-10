@@ -4,6 +4,7 @@ import { configuration } from './config/configuration.js';
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { RemindersWorkerModule } from './modules/reminders/reminders-worker.module.js';
+import { CalendarWorkerModule } from './modules/calendar/calendar-worker.module.js';
 
 /**
  * Root module of the scheduler process.
@@ -23,6 +24,7 @@ import { RemindersWorkerModule } from './modules/reminders/reminders-worker.modu
     }),
     DatabaseModule,
     RemindersWorkerModule,
+    CalendarWorkerModule,
   ],
 })
 export class SchedulerAppModule {}

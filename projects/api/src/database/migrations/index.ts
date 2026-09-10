@@ -1,4 +1,8 @@
 import { OnboardingNeeds1759000000000 } from './1759000000000-OnboardingNeeds.js';
+import { CalendarConnections1759100000000 } from './1759100000000-CalendarConnections.js';
+import { CalendarWatch1759200000000 } from './1759200000000-CalendarWatch.js';
+import { CalendarWriteSync1759300000000 } from './1759300000000-CalendarWriteSync.js';
+import { ChannelUsername1759400000000 } from './1759400000000-ChannelUsername.js';
 import { RemoveDocumentVault1758800000000 } from './1758800000000-RemoveDocumentVault.js';
 import { PlanTiers1758900000000 } from './1758900000000-PlanTiers.js';
 import { FileReads1758000000000 } from './1758000000000-FileReads.js';
@@ -46,4 +50,8 @@ export const migrations = [
   RemoveDocumentVault1758800000000,
   PlanTiers1758900000000,
   OnboardingNeeds1759000000000,
+  CalendarConnections1759100000000,
+  CalendarWatch1759200000000,
+  CalendarWriteSync1759300000000,
+  ChannelUsername1759400000000,
 ];

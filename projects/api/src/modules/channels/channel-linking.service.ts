@@ -40,6 +40,7 @@ export interface RedeemRequest {
   code: string;
   channel: Channel;
   channelUserId: string;
+  channelUsername?: string;
 }
 
 /**
@@ -135,7 +136,7 @@ export class ChannelLinkingService {
   async redeem(
     request: RedeemRequest,
   ): Promise<{ userId: string; link: ChannelLink }> {
-    const { code, channel, channelUserId } = request;
+    const { code, channel, channelUserId, channelUsername } = request;
 
     if (!code || !channelUserId) {
       throw new BadRequestException(API_ERRORS.linkRequestIncomplete);
@@ -183,6 +184,9 @@ export class ChannelLinkingService {
           userId: spent.userId,
           channel,
           channelUserId,
+          ...(channel === 'telegram' && channelUsername
+            ? { channelUsername: normalizeTelegramUsername(channelUsername) }
+            : {}),
           isActive: true,
           verifiedAt: new Date(),
         }),
@@ -202,6 +206,22 @@ export class ChannelLinkingService {
     return this.links.listActive(userId);
   }
 
+  async rememberTelegramUsername(
+    userId: string,
+    linkId: string,
+    username: string,
+  ): Promise<void> {
+    const channelUsername = normalizeTelegramUsername(username);
+
+    if (!channelUsername) return;
+
+    await this.links.update(
+      userId,
+      { id: linkId, channel: 'telegram', isActive: true },
+      { channelUsername },
+    );
+  }
+
   /** F01 §4.9: losing a phone or a Telegram account is fixed from the web. */
   async unlink(userId: string, linkId: string): Promise<void> {
     await this.links.update(
@@ -218,4 +238,10 @@ export class ChannelLinkingService {
   ): Promise<ChannelLink | null> {
     return this.links.findByIdentity(channel, channelUserId);
   }
+}
+
+function normalizeTelegramUsername(username: string): string | undefined {
+  const value = username.trim().replace(/^@/, '');
+
+  return /^[A-Za-z0-9_]{1,64}$/.test(value) ? value : undefined;
 }

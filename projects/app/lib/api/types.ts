@@ -50,6 +50,18 @@ export interface Item {
   updatedAt: string
 }
 
+export interface ScheduleConflict {
+  id: string
+  title: string
+  dueAt: string
+  endsAt: string
+  allDay: boolean
+}
+
+export interface ItemMutation extends Item {
+  conflicts: ScheduleConflict[]
+}
+
 export interface ItemPage {
   items: Item[]
   /** Baris yang cocok dengan filter, bukan baris yang dikembalikan. */
@@ -206,9 +218,19 @@ export interface ChannelSelection {
 export interface ChannelLink {
   id: string
   channel: Channel
-  /** Disamarkan: dashboard menampilkan akun mana yang tertaut, bukan id penuhnya. */
-  maskedIdentity: string
+  /** Nomor WhatsApp atau username publik Telegram, jika tersedia. */
+  displayIdentity: string | null
   linkedAt: string | null
+}
+
+export interface CalendarConnection {
+  available: boolean
+  entitled: boolean
+  connected: boolean
+  writeEnabled: boolean
+  accountEmail: string | null
+  status: "active" | "needs_reauth" | "disconnected" | "paused" | null
+  lastSyncedAt: string | null
 }
 
 /* ── Lampiran (F10 §5, "File") ─────────────────────────────────────────── */

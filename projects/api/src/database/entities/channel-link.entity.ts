@@ -41,6 +41,10 @@ export class ChannelLink {
   @Column({ type: 'text' })
   channelUserId: string;
 
+  /** Public Telegram username when the account has one. Never used for delivery. */
+  @Column({ type: 'text', nullable: true })
+  channelUsername: string | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   verifiedAt: Date | null;
 

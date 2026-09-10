@@ -33,6 +33,16 @@ export function useCreateItem() {
     mutationFn: (input: CreateItemInput) => itemsApi.create(input),
     onSuccess: (item) => {
       invalidateLists()
+      if (item.conflicts.length > 0) {
+        toast.warning(
+          t(
+            labelFor(item.kind) + " tersimpan, tetapi waktunya bentrok.",
+            labelFor(item.kind, locale) + " saved, but its time overlaps."
+          ),
+          { description: conflictDescription(item.conflicts, locale) }
+        )
+        return
+      }
       toast.success(
         t(
           `${labelFor(item.kind)} tersimpan`,
@@ -45,7 +55,7 @@ export function useCreateItem() {
 }
 
 export function useUpdateItem() {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const queryClient = useQueryClient()
   const invalidateLists = useInvalidateLists()
 
@@ -55,6 +65,16 @@ export function useUpdateItem() {
     onSuccess: (item) => {
       queryClient.setQueryData(queryKeys.items.detail(item.id), item)
       invalidateLists()
+      if (item.conflicts.length > 0) {
+        toast.warning(
+          t(
+            "Perubahan tersimpan, tetapi waktunya bentrok.",
+            "Changes saved, but the time overlaps."
+          ),
+          { description: conflictDescription(item.conflicts, locale) }
+        )
+        return
+      }
       toast.success(t("Perubahan tersimpan", "Changes saved"))
     },
     onError: (error) => toast.error(messageForUser(error)),
@@ -206,6 +226,18 @@ function labelFor(kind: Item["kind"], locale = "id-ID"): string {
     event: "Acara",
     contact: "Kontak",
   }[kind]
+}
+
+function conflictDescription(
+  conflicts: Array<{ title: string }>,
+  locale: string
+): string {
+  const shown = conflicts.slice(0, 2).map(({ title }) => title)
+  const remaining = conflicts.length - shown.length
+  if (remaining === 0) return shown.join(", ")
+  return locale === "en-US"
+    ? shown.join(", ") + " and " + remaining + " more"
+    : shown.join(", ") + " dan " + remaining + " lainnya"
 }
 
 function bulkLabel(action: BulkItemsInput["action"], locale = "id-ID"): string {

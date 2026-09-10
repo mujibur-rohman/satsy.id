@@ -51,6 +51,9 @@ export function EventEditor({
   const [start, setStart] = useState(startValue)
   const [end, setEnd] = useState(endValue)
   const [allDay, setAllDay] = useState(item?.allDay ?? false)
+  const [leadMinutes, setLeadMinutes] = useState(
+    item?.leadMinutes ? String(item.leadMinutes) : ""
+  )
   const busy = create.isPending || update.isPending
 
   async function submit(event: React.FormEvent) {
@@ -83,8 +86,28 @@ export function EventEditor({
       )
       return
     }
+    const parsedLead = leadMinutes ? Number(leadMinutes) : null
+    if (
+      parsedLead !== null &&
+      (!Number.isInteger(parsedLead) || parsedLead < 1 || parsedLead > 10080)
+    ) {
+      toast.error(
+        t(
+          "Ancang-ancang harus antara 1 menit dan 7 hari.",
+          "Advance notice must be between 1 minute and 7 days."
+        )
+      )
+      return
+    }
     try {
-      const input = { title: title.trim(), body, dueAt, endsAt, allDay }
+      const input = {
+        title: title.trim(),
+        body,
+        dueAt,
+        endsAt,
+        allDay,
+        leadMinutes: parsedLead,
+      }
       if (item) await update.mutateAsync({ id: item.id, ...input })
       else await create.mutateAsync({ kind: "event", ...input })
       onClose()
@@ -198,6 +221,30 @@ export function EventEditor({
             <FieldDescription>
               {t("Zona waktu", "Timezone")}: {zone}
             </FieldDescription>
+            <Field>
+              <FieldLabel htmlFor="event-lead-minutes">
+                {t(
+                  "Ingatkan sebelum mulai (opsional)",
+                  "Remind before start (optional)"
+                )}
+              </FieldLabel>
+              <Input
+                id="event-lead-minutes"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={10080}
+                value={leadMinutes}
+                onChange={(event) => setLeadMinutes(event.target.value)}
+                placeholder={t("Menit, misalnya 15", "Minutes, for example 15")}
+              />
+              <FieldDescription>
+                {t(
+                  "Kosongkan jika tidak perlu notifikasi sebelum acara.",
+                  "Leave empty if no advance notification is needed."
+                )}
+              </FieldDescription>
+            </Field>
             <Field>
               <FieldLabel htmlFor="event-notes">
                 {t("Catatan (opsional)", "Notes (optional)")}

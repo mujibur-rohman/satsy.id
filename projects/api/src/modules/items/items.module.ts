@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Item } from '../../database/entities/index.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { RemindersModule } from '../reminders/reminders.module.js';
+import { CalendarModule } from '../calendar/calendar.module.js';
 import { ItemsController } from './items.controller.js';
 import { ItemsRepository } from './items.repository.js';
 import { ItemsService } from './items.service.js';
@@ -20,6 +21,7 @@ import { ItemsService } from './items.service.js';
     TypeOrmModule.forFeature([Item]),
     RemindersModule,
     AttachmentsModule,
+    CalendarModule,
   ],
   controllers: [ItemsController],
   providers: [ItemsService, ItemsRepository],

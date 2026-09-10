@@ -49,6 +49,31 @@ export const envSchema = z
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     GOOGLE_CALLBACK_URL: z.string().url().optional(),
+    GOOGLE_CALENDAR_CALLBACK_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().url().optional(),
+    ),
+    GOOGLE_CALENDAR_TOKEN_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .refine(
+          (value) => Buffer.from(value, 'base64').length === 32,
+          'must be a base64-encoded 32-byte key',
+        )
+        .optional(),
+    ),
+    GOOGLE_CALENDAR_WEBHOOK_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .url()
+        .refine(
+          (value) => new URL(value).protocol === 'https:',
+          'must use HTTPS',
+        )
+        .optional(),
+    ),
 
     // Builds the `https://t.me/<bot>?start=lnk_...` deep link of F01 §4.6.
     TELEGRAM_BOT_USERNAME: z.string().optional(),
@@ -93,7 +118,12 @@ export const envSchema = z
     AGENT_ROUTER_PERCENT: z.coerce.number().int().min(0).max(100).default(100),
     AGENT_ROUTER_USERS: z.string().default(''),
     OPENAI_MODEL_ROUTER: z.string().default('gpt-4o-mini'),
-    AGENT_ROUTER_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(8000),
+    AGENT_ROUTER_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(100)
+      .max(30000)
+      .default(8000),
     OPENAI_MODEL_COMPLEX: z.string().default('gpt-5.6-sol'),
     // Reasoning effort belongs next to the model id, not in the router.
     //
@@ -138,7 +168,7 @@ export const envSchema = z
     S3_REGION: z.string().default('ap-southeast-1'),
     // Set for MinIO in development, or any other S3-compatible store.
     S3_ENDPOINT: z.preprocess(
-      (value) => value === '' ? undefined : value,
+      (value) => (value === '' ? undefined : value),
       z.string().url().optional(),
     ),
     S3_FORCE_PATH_STYLE: z
@@ -159,19 +189,50 @@ export const envSchema = z
       .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
+    if (
+      Boolean(env.GOOGLE_CALENDAR_CALLBACK_URL) !==
+      Boolean(env.GOOGLE_CALENDAR_TOKEN_KEY)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_CALENDAR_CALLBACK_URL'],
+        message:
+          'GOOGLE_CALENDAR_CALLBACK_URL and GOOGLE_CALENDAR_TOKEN_KEY must be configured together',
+      });
+    }
     if (env.WAHA_API_KEY && !env.WAHA_HOOK_HMAC_KEY) {
-      ctx.addIssue({ code: 'custom', path: ['WAHA_HOOK_HMAC_KEY'], message: 'required when WAHA_API_KEY is set' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WAHA_HOOK_HMAC_KEY'],
+        message: 'required when WAHA_API_KEY is set',
+      });
     }
     if (env.AGENT_AI_PROVIDER === 'kie') {
       if (!env.KIE_API_KEY) {
-        ctx.addIssue({ code: 'custom', path: ['KIE_API_KEY'], message: 'required when AGENT_AI_PROVIDER=kie' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['KIE_API_KEY'],
+          message: 'required when AGENT_AI_PROVIDER=kie',
+        });
       }
       if (!['gpt-5.6-luna', 'gpt-5.6-sol'].includes(env.OPENAI_MODEL_COMPLEX)) {
-        ctx.addIssue({ code: 'custom', path: ['OPENAI_MODEL_COMPLEX'], message: 'Kie connector supports gpt-5.6-luna and gpt-5.6-sol' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['OPENAI_MODEL_COMPLEX'],
+          message: 'Kie connector supports gpt-5.6-luna and gpt-5.6-sol',
+        });
       }
-      for (const key of ['OPENAI_EFFORT_SIMPLE', 'OPENAI_EFFORT_COMPLEX'] as const) {
+      for (const key of [
+        'OPENAI_EFFORT_SIMPLE',
+        'OPENAI_EFFORT_COMPLEX',
+      ] as const) {
         if (!['low', 'medium', 'high', 'xhigh'].includes(env[key])) {
-          ctx.addIssue({ code: 'custom', path: [key], message: 'Kie supports low, medium, high, or xhigh reasoning effort' });
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message:
+              'Kie supports low, medium, high, or xhigh reasoning effort',
+          });
         }
       }
     }

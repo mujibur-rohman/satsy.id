@@ -24,6 +24,9 @@ export interface ReminderLeadJob {
   /** The occurrence it belongs to, not the moment it is sent. */
   dueAt: string;
   leadMinutes: number;
+  /** A recurring lead job is reused, so each occurrence gets fresh retries. */
+  attemptsAtOccurrenceStart?: number;
+  attemptsPerOccurrence?: number;
 }
 
 export interface MissedDigestJob {

@@ -25,6 +25,8 @@ export interface InboundMessage {
   channel: Channel;
   /** Telegram chat id, or WhatsApp JID. */
   channelUserId: string;
+  /** Public handle supplied by a channel, currently the Telegram username. */
+  channelUsername?: string;
   channelMessageId: string;
   receivedAt: Date;
   text?: string;

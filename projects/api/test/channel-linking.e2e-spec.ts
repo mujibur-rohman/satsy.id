@@ -75,12 +75,14 @@ describe('Channel linking (e2e)', () => {
       code: await codeFor(rina.id),
       channel: 'telegram',
       channelUserId,
+      channelUsername: 'rina_satsy',
     });
 
     expect(userId).toBe(rina.id);
     expect(link).toMatchObject({
       channel: 'telegram',
       channelUserId,
+      channelUsername: 'rina_satsy',
       isActive: true,
     });
     expect(link.verifiedAt).not.toBeNull();

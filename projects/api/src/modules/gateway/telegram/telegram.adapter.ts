@@ -266,6 +266,7 @@ export class TelegramAdapter implements ChannelAdapter {
       return {
         channel: 'telegram',
         channelUserId: String(query.message.chat.id),
+        ...(query.from.username && { channelUsername: query.from.username }),
         channelMessageId: `cb:${query.id}`,
         receivedAt: new Date(),
         text: query.data,
@@ -289,6 +290,9 @@ export class TelegramAdapter implements ChannelAdapter {
     return {
       channel: 'telegram',
       channelUserId: String(message.chat.id),
+      ...(message.from?.username && {
+        channelUsername: message.from.username,
+      }),
       channelMessageId: String(message.message_id),
       receivedAt: new Date(message.date * 1000),
       text: message.text ?? message.caption,

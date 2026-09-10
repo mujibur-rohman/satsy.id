@@ -5,7 +5,7 @@ import { DelayedError, type Job } from 'bullmq';
 import type { Item } from '../../database/entities/index.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
 import { ItemsRepository } from '../items/items.repository.js';
-import { nextOccurrence } from '../items/recurrence.js';
+import { firstOccurrence, nextOccurrence } from '../items/recurrence.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { REMINDERS_QUEUE } from '../queue/queue.module.js';
@@ -74,6 +74,7 @@ export class RemindersProcessor extends WorkerHost {
       });
       const nextAt = current && pendingFireAt(current);
       if (current && nextAt && nextAt.toISOString() !== data.dueAt) {
+        await this.scheduler.scheduleHeadsUp(current);
         if (await job.isActive()) {
           await job.updateData({
             ...data,
@@ -90,7 +91,36 @@ export class RemindersProcessor extends WorkerHost {
     }
 
     if (job.name === REMINDER_LEAD_JOB) {
-      await this.headsUp(job.data as ReminderLeadJob);
+      const data = job.data as ReminderLeadJob;
+      const attemptsPerOccurrence =
+        data.attemptsPerOccurrence ?? job.opts.attempts ?? 0;
+      job.opts.attempts =
+        attemptsPerOccurrence + (data.attemptsAtOccurrenceStart ?? 0);
+      const leadAt = Date.parse(data.dueAt) - data.leadMinutes * 60_000;
+      // updateData may have succeeded while moveToDelayed failed. On retry,
+      // keep the next occurrence asleep instead of sending its lead early.
+      if ((await job.isActive()) && leadAt > Date.now()) {
+        await job.moveToDelayed(leadAt, token);
+        throw new DelayedError();
+      }
+      const item = await this.headsUp(data);
+      const nextAt = item && nextEventLead(item, data.dueAt, new Date());
+      if (item && nextAt) {
+        if (await job.isActive()) {
+          await job.updateData({
+            ...data,
+            dueAt: nextAt.toISOString(),
+            attemptsPerOccurrence,
+            attemptsAtOccurrenceStart: job.attemptsMade,
+          });
+          await job.moveToDelayed(
+            nextAt.getTime() - data.leadMinutes * 60_000,
+            token,
+          );
+          throw new DelayedError();
+        }
+        await this.scheduler.scheduleHeadsUp(item);
+      }
 
       return;
     }
@@ -111,24 +141,26 @@ export class RemindersProcessor extends WorkerHost {
   private async headsUp(
     data: ReminderLeadJob,
     now = new Date(),
-  ): Promise<void> {
+  ): Promise<Item | null> {
     const user = await this.users.findById(data.userId);
-    if (!user) return;
+    if (!user) return null;
     const persona = (await this.preferences.find(user.id))?.persona ?? 'ramah';
     const copy = reminderCopy(user.locale);
 
     const item = await this.items.findOne(data.userId, { id: data.itemId });
-    const fireAt = item && pendingFireAt(item);
+    const fireAt = item && pendingLeadAt(item, data.dueAt);
 
-    if (!item || !fireAt || fireAt.toISOString() !== data.dueAt) return;
-    if (now >= fireAt) return;
+    if (!item || !fireAt || fireAt.toISOString() !== data.dueAt) return null;
+    if (item.leadMinutes !== data.leadMinutes) return null;
+    if (now >= fireAt) return item;
 
     await this.delivery.deliver(user, {
       text: copy.soon(item.title, data.leadMinutes, persona),
-      buttons: copy.leadButtons(item.id),
+      buttons: item.kind === 'reminder' ? copy.leadButtons(item.id) : undefined,
       proactiveKind: 'due',
       idempotencyKey: `lead:${item.id}:${fireAt.toISOString()}`,
     });
+    return item;
   }
 
   private async fire(data: ReminderDueJob, now = new Date()): Promise<void> {
@@ -293,4 +325,45 @@ function pendingFireAt(item: Item): Date | null {
   )
     return null;
   return item.status === 'snoozed' ? item.snoozedUntil : item.dueAt;
+}
+
+function pendingLeadAt(item: Item, scheduledAt: string): Date | null {
+  if (item.kind === 'reminder') return pendingFireAt(item);
+  if (
+    item.kind !== 'event' ||
+    item.deletedAt ||
+    (item.status !== 'active' && item.status !== 'in_progress')
+  ) {
+    return null;
+  }
+  if (!item.dueAt) return null;
+  if (!item.recurrence) return item.dueAt;
+
+  const candidate = new Date(scheduledAt);
+  if (Number.isNaN(candidate.getTime())) return null;
+  const occurrence = firstOccurrence(item.recurrence, item.dueAt, candidate);
+  if (
+    !occurrence ||
+    occurrence.getTime() !== candidate.getTime() ||
+    (item.recurrenceUntil && occurrence > item.recurrenceUntil)
+  ) {
+    return null;
+  }
+  return occurrence;
+}
+
+function nextEventLead(item: Item, after: string, now: Date): Date | null {
+  if (item.kind !== 'event' || !item.recurrence || !item.dueAt) return null;
+  const previous = new Date(after);
+  if (Number.isNaN(previous.getTime())) return null;
+  const earliest = new Date(
+    Math.max(
+      previous.getTime(),
+      now.getTime() + (item.leadMinutes ?? 0) * 60_000,
+    ),
+  );
+  const next = nextOccurrence(item.recurrence, item.dueAt, earliest);
+  if (!next || (item.recurrenceUntil && next > item.recurrenceUntil))
+    return null;
+  return next;
 }

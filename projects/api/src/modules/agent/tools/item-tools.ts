@@ -66,6 +66,8 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     target_contact_id: item.targetContactId,
     target_label: item.targetLabel,
     due_at: item.dueAt ? toOffsetIso(item.dueAt, timezone) : null,
+    ends_at: item.endsAt ? toOffsetIso(item.endsAt, timezone) : null,
+    all_day: item.allDay,
     recurrence: item.recurrence,
     recurrence_until: item.recurrenceUntil
       ? toOffsetIso(item.recurrenceUntil, timezone)
@@ -466,6 +468,8 @@ export class UpdateItemTool implements AgentTool {
         'target_contact_id',
         'target_label',
         'due_at',
+        'ends_at',
+        'all_day',
         'recurrence',
         'recurrence_until',
         'lead_minutes',
@@ -502,6 +506,15 @@ export class UpdateItemTool implements AgentTool {
         due_at: {
           type: ['string', 'null'],
           description: 'ISO 8601 with the user timezone offset',
+        },
+        ends_at: {
+          type: ['string', 'null'],
+          description:
+            'New event end as ISO 8601 with the user timezone offset; null when unchanged.',
+        },
+        all_day: {
+          type: ['boolean', 'null'],
+          description: 'New all-day state; null when unchanged.',
         },
         recurrence: {
           type: ['string', 'null'],
@@ -561,6 +574,8 @@ export class UpdateItemTool implements AgentTool {
           targetLabel: clearableString(args.target_label),
         }),
         ...(typeof args.due_at === 'string' && { dueAt: args.due_at }),
+        ...(typeof args.ends_at === 'string' && { endsAt: args.ends_at }),
+        ...(typeof args.all_day === 'boolean' && { allDay: args.all_day }),
         ...(typeof args.recurrence === 'string' && {
           recurrence: args.recurrence === 'none' ? null : args.recurrence,
         }),
@@ -577,10 +592,14 @@ export class UpdateItemTool implements AgentTool {
           status: args.status as 'active' | 'in_progress',
         }),
       });
+      const conflicts = await this.items.conflictsFor(context.user.id, item);
 
       return JSON.stringify({
         ok: true,
         ...describeItem(item, context.user.timezone),
+        conflicts: conflicts.map((conflict) =>
+          describeItem(conflict, context.user.timezone),
+        ),
       });
     } catch (error) {
       return failure(error, this.logger, 'update_item');

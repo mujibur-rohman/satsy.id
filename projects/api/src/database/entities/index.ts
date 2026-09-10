@@ -11,6 +11,8 @@ import { Memory } from './memory.entity.js';
 import { Message } from './message.entity.js';
 import { UserPreference } from './user-preference.entity.js';
 import { User } from './user.entity.js';
+import { CalendarConnection } from './calendar-connection.entity.js';
+import { CalendarEventLink } from './calendar-event-link.entity.js';
 
 /**
  * Listed by hand rather than by glob: a glob resolves differently between
@@ -31,6 +33,8 @@ export const entities = [
   Item,
   Attachment,
   Memory,
+  CalendarConnection,
+  CalendarEventLink,
 ];
 
 export * from './audit-log.entity.js';
@@ -41,6 +45,8 @@ export * from './memory.entity.js';
 export * from './message.entity.js';
 export * from './user-preference.entity.js';
 export * from './user.entity.js';
+export * from './calendar-connection.entity.js';
+export * from './calendar-event-link.entity.js';
 
 export * from './agent-turn.entity.js';
 

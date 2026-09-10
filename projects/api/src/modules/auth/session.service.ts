@@ -10,6 +10,7 @@ export const SESSION_COOKIE = 'satsy_session';
 
 const SESSION_TOKEN_TYPE = 'session';
 const STATE_TOKEN_TYPE = 'oauth_state';
+const CALENDAR_STATE_TOKEN_TYPE = 'calendar_oauth_state';
 const STATE_TTL = '10m';
 
 interface SessionClaims {
@@ -21,6 +22,12 @@ interface StateClaims {
   typ: typeof STATE_TOKEN_TYPE;
   timezone: string;
   locale: SupportedLocale;
+}
+
+interface CalendarStateClaims {
+  typ: typeof CALENDAR_STATE_TOKEN_TYPE;
+  sub: string;
+  access: 'read' | 'write';
 }
 
 /**
@@ -114,6 +121,40 @@ export class SessionService {
     }
 
     if (claims.typ !== STATE_TOKEN_TYPE) {
+      throw new UnauthorizedException(API_ERRORS.signInAttemptExpired);
+    }
+
+    return claims;
+  }
+
+  issueCalendarState(
+    userId: string,
+    access: 'read' | 'write' = 'read',
+  ): string {
+    return this.jwt.sign(
+      {
+        typ: CALENDAR_STATE_TOKEN_TYPE,
+        sub: userId,
+        access,
+      } satisfies CalendarStateClaims,
+      { expiresIn: STATE_TTL },
+    );
+  }
+
+  readCalendarState(state: string): CalendarStateClaims {
+    let claims: CalendarStateClaims;
+
+    try {
+      claims = this.jwt.verify<CalendarStateClaims>(state);
+    } catch {
+      throw new UnauthorizedException(API_ERRORS.signInAttemptExpired);
+    }
+
+    if (
+      claims.typ !== CALENDAR_STATE_TOKEN_TYPE ||
+      !claims.sub ||
+      !['read', 'write'].includes(claims.access)
+    ) {
       throw new UnauthorizedException(API_ERRORS.signInAttemptExpired);
     }
 

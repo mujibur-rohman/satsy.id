@@ -14,7 +14,7 @@ async function bootstrap(): Promise<void> {
 
   app.enableShutdownHooks();
 
-  new Logger('Scheduler').log('Reminder scheduler started');
+  new Logger('Scheduler').log('Reminder and calendar scheduler started');
 }
 
 await bootstrap();

@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
+import {
+  In,
+  IsNull,
+  LessThan,
+  LessThanOrEqual,
+  MoreThan,
+  Not,
+  Repository,
+} from 'typeorm';
 import { Item } from '../../database/entities/index.js';
 import type { TaskBoardMoveDto } from './dto/query-items.dto.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
@@ -82,6 +90,26 @@ export class ItemsRepository extends ScopedRepository<Item> {
     });
   }
 
+  /** Half-open intervals: an event ending exactly when another starts is free. */
+  scheduleConflicts(
+    userId: string,
+    startsAt: Date,
+    endsAt: Date,
+    excludeId?: string,
+  ): Promise<Item[]> {
+    return this.find(userId, {
+      where: {
+        kind: 'event',
+        status: In(['active', 'in_progress', 'snoozed']),
+        dueAt: LessThan(endsAt),
+        endsAt: MoreThan(startsAt),
+        ...(excludeId ? { id: Not(excludeId) } : {}),
+      },
+      order: { dueAt: 'ASC', id: 'ASC' },
+      take: 20,
+    });
+  }
+
   /**
    * Reminders that came due and were never delivered, across every account.
    *
@@ -97,6 +125,36 @@ export class ItemsRepository extends ScopedRepository<Item> {
     });
 
     return [...new Set(rows.map((row) => row.userId))];
+  }
+
+  /**
+   * Database-backed recovery for delayed jobs after Redis is flushed.
+   * This query is intentionally cross-account: the scheduler needs the owner
+   * id in each row to rebuild that owner's stable queue job.
+   */
+  futureScheduleCandidates(after: Date): Promise<Item[]> {
+    return this.repository.find({
+      where: [
+        {
+          kind: 'reminder',
+          status: 'active',
+          notifiedAt: IsNull(),
+          dueAt: MoreThan(after),
+        },
+        {
+          kind: 'reminder',
+          status: 'snoozed',
+          notifiedAt: IsNull(),
+          snoozedUntil: MoreThan(after),
+        },
+        {
+          kind: 'event',
+          status: In(['active', 'in_progress']),
+          leadMinutes: Not(IsNull()),
+        },
+      ],
+      order: { dueAt: 'ASC', id: 'ASC' },
+    });
   }
 }
 

@@ -1,10 +1,12 @@
 "use client"
 
 import { ChannelConnections } from "./channel-connections"
+import { CalendarConnection } from "./calendar-connection"
 
 import { useMemo, useState } from "react"
 import {
   BellRingIcon,
+  CalendarDaysIcon,
   CheckIcon,
   LanguagesIcon,
   MessageCircleIcon,
@@ -173,6 +175,17 @@ function SettingsForm({
         </SettingsSection>
 
         <SettingsSection
+          icon={<CalendarDaysIcon />}
+          title={t("Google Calendar", "Google Calendar")}
+          description={t(
+            "Hubungkan kalender utama agar agenda Satsy tetap lengkap.",
+            "Connect your primary calendar so Satsy has your complete schedule."
+          )}
+        >
+          <CalendarConnection />
+        </SettingsSection>
+
+        <SettingsSection
           icon={<BellRingIcon />}
           title={t("Waktu dan pengingat", "Time and reminders")}
           description={t(
@@ -255,7 +268,7 @@ function SettingsForm({
               )}
             </p>
           )}
-          <ChannelConnections />
+          <ChannelConnections primaryChannel={initial.primaryChannel} />
         </SettingsSection>
 
         <SettingsSection

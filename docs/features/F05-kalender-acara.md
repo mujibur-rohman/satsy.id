@@ -2,6 +2,32 @@
 
 Fase 2 · Versi 0.2 · 2026-09-07
 
+## Status implementasi
+
+- Tahap 1 selesai: OAuth Calendar terpisah dari login, refresh token terenkripsi,
+  entitlement Pro/Max, status koneksi, dan disconnect.
+- Tahap 2 selesai: initial sync, pagination, incremental `syncToken`, pemulihan
+  otomatis dari token `410 Gone`, upsert idempotent, cancellation, all-day event,
+  serta tombol sinkron manual di Pengaturan.
+- Tahap 3 selesai: webhook tervalidasi, job sinkron idempotent, renewal channel
+  sebelum kedaluwarsa, dan fallback sync tiap 15 menit.
+- Tahap 4 selesai: izin tulis progresif, create/update/delete Satsy → Google,
+  identitas event idempotent, aturan konflik berdasarkan asal event, dan enqueue
+  segera setiap event lokal berubah.
+- Tahap 5 selesai: deteksi interval bentrok untuk create/update, respons API dan
+  tool chat membawa acara yang bertabrakan, dashboard memberi peringatan tanpa
+  membatalkan penyimpanan, dan durasi default acara chat adalah satu jam.
+- Tahap 6 selesai: acara dengan `lead_minutes` mendapat notifikasi sebelum
+  mulai, perubahan jadwal mengganti job lama, penghapusan membatalkannya, dan
+  editor acara menyediakan pengaturan ancang-ancang opsional.
+- Tahap 7 selesai: bootstrap scheduler membangun ulang job mendatang dari
+  database setelah Redis kehilangan data, dan job acara berulang berpindah ke
+  occurrence berikutnya tanpa menggeser waktu dasar seri di Google. Retry tiap
+  occurrence mendapat anggaran baru dan tidak dapat mengirim notifikasi terlalu
+  awal jika pemindahan job sempat gagal.
+- Inti F05 selesai. Berikutnya: uji end-to-end dengan akun Google sandbox serta
+  metrik dan alert kegagalan sinkronisasi di lingkungan staging.
+
 ## 1. Masalah
 
 Acara berbeda dari pengingat: ia punya durasi, sering melibatkan orang lain, dan hampir selalu sudah ada di kalender lain. Asisten perlu mengetahui isi Google Calendar agar jawaban tentang agenda lengkap dan tidak melewatkan acara.
@@ -47,17 +73,30 @@ Memoris mengiklankan "online meeting tanpa batas dengan undangan otomatis". Fitu
 
 Konflik diselesaikan dengan aturan **Google menang** untuk acara yang berasal dari Google, dan **satsy menang** untuk acara yang dibuatnya sendiri. Aturan yang lebih pintar dari itu akan menghasilkan bug yang sulit dijelaskan ke pengguna.
 
-Kolom tambahan pada `items`:
+Metadata grant dan cursor tidak disimpan di `items`. Ia dipisah supaya token
+tidak pernah ikut ke jalur query agenda, dan supaya provider lain bisa masuk
+tanpa menambah kolom baru lagi:
 
 ```sql
-ALTER TABLE items
-  ADD COLUMN external_source   TEXT,        -- google_calendar | NULL
-  ADD COLUMN external_id       TEXT,
-  ADD COLUMN external_synced_at TIMESTAMPTZ;
+CREATE TABLE calendar_connections (
+  user_id                 UUID NOT NULL REFERENCES users(id),
+  provider                TEXT NOT NULL,
+  encrypted_refresh_token TEXT NOT NULL,
+  sync_token              TEXT,
+  status                  TEXT NOT NULL,
+  last_synced_at          TIMESTAMPTZ,
+  UNIQUE (user_id, provider)
+);
 
-CREATE UNIQUE INDEX idx_items_external
-  ON items (user_id, external_source, external_id)
-  WHERE external_source IS NOT NULL;
+CREATE TABLE calendar_event_links (
+  user_id           UUID NOT NULL REFERENCES users(id),
+  connection_id     UUID NOT NULL REFERENCES calendar_connections(id),
+  item_id           UUID NOT NULL UNIQUE REFERENCES items(id),
+  external_event_id TEXT NOT NULL,
+  external_etag     TEXT,
+  origin            TEXT NOT NULL,
+  UNIQUE (connection_id, external_event_id)
+);
 ```
 
 Indeks unik itu yang mencegah masalah paling umum di sinkronisasi kalender: acara yang sama tergandakan setiap kali sinkronisasi berjalan.

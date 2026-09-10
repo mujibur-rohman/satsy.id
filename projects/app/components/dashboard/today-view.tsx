@@ -212,8 +212,13 @@ export function TodayView() {
       unit: "",
       detail: channels.isError
         ? t("Status belum bisa dimuat", "Could not load status")
-        : (activeChannel?.maskedIdentity ??
-          t("Hubungkan melalui Pengaturan", "Connect in Settings")),
+        : activeChannel
+          ? (activeChannel.displayIdentity ??
+            t(
+              "Identitas kanal belum tersedia",
+              "Channel identity is not available yet"
+            ))
+          : t("Hubungkan melalui Pengaturan", "Connect in Settings"),
     },
   ]
   const filters = [

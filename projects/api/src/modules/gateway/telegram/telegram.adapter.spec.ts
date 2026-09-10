@@ -18,7 +18,12 @@ const textUpdate = (text: string): TelegramUpdate => ({
   update_id: 1,
   message: {
     message_id: 7,
-    from: { id: 99, is_bot: false, first_name: 'Rina' },
+    from: {
+      id: 99,
+      is_bot: false,
+      first_name: 'Rina',
+      username: 'rina_satsy',
+    },
     chat: { id: 12345, type: 'private' },
     date: 1_788_000_000,
     text,
@@ -39,6 +44,7 @@ describe('TelegramAdapter', () => {
       expect(inbound).toMatchObject({
         channel: 'telegram',
         channelUserId: '12345',
+        channelUsername: 'rina_satsy',
         channelMessageId: '7',
         text: 'ingetin besok jam 9 meeting',
       });

@@ -27,18 +27,30 @@ export class RemindersRecovery implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    const owed = await this.items.usersOwedReminders(new Date());
+    const now = new Date();
+    const [owed, scheduled] = await Promise.all([
+      this.items.usersOwedReminders(now),
+      this.items.futureScheduleCandidates(now),
+    ]);
 
-    if (owed.length === 0) {
-      return;
+    for (const item of scheduled) {
+      await this.scheduler.sync(item, now);
+    }
+    if (scheduled.length > 0) {
+      this.logger.log(`Rebuilt ${scheduled.length} scheduled item job(s)`);
     }
 
-    this.logger.log(
-      `${owed.length} account(s) missed reminders while the scheduler was down`,
-    );
+    if (owed.length > 0) {
+      this.logger.log(
+        `${owed.length} account(s) missed reminders while the scheduler was down`,
+      );
 
-    for (const userId of owed) {
-      await this.scheduler.requestMissedDigest(userId, STARTUP_DIGEST_DELAY_MS);
+      for (const userId of owed) {
+        await this.scheduler.requestMissedDigest(
+          userId,
+          STARTUP_DIGEST_DELAY_MS,
+        );
+      }
     }
   }
 }
