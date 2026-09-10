@@ -83,7 +83,7 @@ Penjagaan terhadap penyalahgunaan, karena tidak ada gesekan pembayaran di depan:
 
 | Penjagaan | Nilai | Alasan |
 |-----------|-------|--------|
-| Satu trial per akun Google | `users.trial_used_at`, tidak direset oleh penghapusan akun | Google OAuth membuat pembuatan akun massal jauh lebih mahal daripada email |
+| Satu trial per akun aktif | `users.trial_used_at`; hapus akun menghapus identitas dan seluruh baris pengguna | Google OAuth membuat pembuatan akun massal lebih mahal daripada email, tetapi penghapusan data tetap utuh |
 | Batas giliran AI selama trial | 150 | Pemakaian normal 7 hari ~90 giliran; longgar untuk pengguna asli, mengikat untuk penyalahguna |
 | Biaya satu trial penuh | ~Rp3.500 | Pada target konversi 25%, biaya akuisisi lewat trial ~Rp14.000 per pembayar |
 
@@ -151,12 +151,23 @@ Alur ini berlaku sama untuk akhir trial dan akhir periode berlangganan — kedua
 | H-3 sebelum berakhir | Pengingat di chat dengan tautan bayar |
 | H-0 | Pengingat kedua |
 | H+1 sampai H+3 | Masa tenggang. Layanan penuh tetap jalan. |
-| H+4 | Turun ke paket gratis. Data tidak dihapus. |
-| H+4 dan seterusnya | Seluruh data dipertahankan penuh; upgrade mengembalikan aksesnya seketika |
+| H+4 | Turun ke paket gratis. Countdown penyimpanan file 7 hari dimulai dan peringatan dikirim. |
+| H+10 | Peringatan terakhir bahwa file akan dihapus dalam satu hari |
+| H+11 | Objek file di penyimpanan dihapus; histori dan metadata tetap ada |
 
-**Data tidak pernah dihapus karena tidak membayar.** Pengguna yang berhenti sebulan lalu kembali harus menemukan semuanya utuh. Menghapus data pengguna yang berhenti membayar adalah cara memastikan mereka tidak pernah kembali.
+**Data terstruktur tidak dihapus karena tidak membayar.** Item, catatan, kontak,
+pesan, transkrip, dan histori tetap tersedia. Objek file adalah pengecualian
+karena paket Gratis tidak memiliki kuota penyimpanan. File dipertahankan selama
+7 hari sejak paket efektif menjadi Gratis dan dapat diunduh selama masa itu.
+Upgrade sebelum tenggat membatalkan penghapusan.
 
-Karena itu penurunan paket bekerja sebagai **kelebihan yang jadi baca-saja, bukan yang dihapus.** Pengguna Pro dengan 40 catatan yang turun ke Gratis tetap punya 40 catatan, semuanya tetap bisa dicari dan dibaca; yang berhenti adalah pembuatan catatan baru sampai jumlahnya kembali di bawah 5. Hal yang sama berlaku untuk kontak dan file: file lama tetap bisa diunduh selama masih dalam kuota penyimpanan, kontak lama tetap terpakai untuk pengingat yang sudah ada.
+Karena itu penurunan paket bekerja sebagai **kelebihan yang jadi baca-saja,
+bukan yang dihapus**, kecuali objek file. Pengguna Pro dengan 40 catatan yang
+turun ke Gratis tetap punya 40 catatan, semuanya tetap bisa dicari dan dibaca;
+yang berhenti adalah pembuatan catatan baru sampai jumlahnya kembali di bawah
+5. Kontak lama juga tetap terpakai untuk pengingat yang sudah ada. File lama
+tetap dapat diunduh selama countdown 7 hari, lalu objek aslinya dihapus dan
+entri histori ditampilkan sebagai file yang sudah tidak tersedia.
 
 Satu pengecualian yang harus dinyatakan jujur: **WhatsApp mati saat turun ke Gratis.** Ini bukan pilihan produk melainkan biaya nyata — nomor pool dan lisensi WAHA dibayar per pengguna aktif ([05 §4](../05-unit-economics.md#4-biaya-lain-per-pengguna-pro-per-bulan)). Pengguna WhatsApp-saja diperingatkan sejak H-3, dengan tawaran menautkan Telegram supaya akunnya tidak kehilangan seluruh kanal sekaligus ([F01](F01-onboarding-dan-kanal.md#8-edge-case)).
 
@@ -210,11 +221,21 @@ Skenario: Masa tenggang menjaga layanan
   Maka layanan Pro tetap berjalan penuh
   Dan satsy mengingatkan sekali, tidak setiap pesan
 
-Skenario: Penurunan paket tidak menghapus data
+Skenario: Penurunan paket mempertahankan data terstruktur
   Diberikan pengguna Pro dengan 40 catatan turun ke paket gratis
   Ketika penurunan diterapkan
   Maka keempat puluh catatan tetap ada dan bisa dicari
   Dan hanya pembuatan baru yang ditolak sampai jumlahnya di bawah 5
+
+Skenario: File dihapus tujuh hari setelah efektif turun ke Gratis
+  Diberikan pengguna Pro memiliki file tersimpan
+  Ketika paketnya efektif berubah menjadi Gratis setelah masa tenggang pembayaran
+  Maka tanggal penghapusan file ditetapkan tujuh hari kemudian
+  Dan peringatan dikirim saat countdown dimulai dan satu hari sebelum penghapusan
+  Dan file tetap dapat diunduh selama countdown
+  Dan upgrade sebelum tenggat membatalkan penghapusan
+  Dan setelah tenggat objek file dihapus permanen dari penyimpanan
+  Dan histori lampiran tetap ada tanpa tautan unduh
 
 Skenario: Batas wajar pakai diberitahukan, bukan diblokir diam-diam
   Diberikan pengguna Pro mencapai 400 giliran AI bulan ini

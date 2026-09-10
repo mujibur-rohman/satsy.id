@@ -3,7 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import {
@@ -202,20 +202,15 @@ describe('Data privacy (e2e)', () => {
     expect(
       await source.getRepository(Memory).count({ where: { userId: user.id } }),
     ).toBe(0);
-    const tombstone = await source.getRepository(User).findOne({
+    const deletedUser = await source.getRepository(User).findOne({
       where: { id: user.id },
       withDeleted: true,
     });
-    expect(tombstone).toMatchObject({
-      email: `deleted+${user.id}@deleted.invalid`,
-      displayName: null,
-      trialUsedAt: new Date('2026-01-01T00:00:00.000Z'),
-    });
-    expect(tombstone?.deletedAt).not.toBeNull();
+    expect(deletedUser).toBeNull();
     await api().get('/api/v1/auth/me').set('Cookie', auth).expect(401);
     await expect(
       source.getRepository(AuditLog).findOneBy({
-        userId: user.id,
+        userId: IsNull(),
         action: 'data_delete',
       }),
     ).resolves.not.toBeNull();

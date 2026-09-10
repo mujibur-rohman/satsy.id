@@ -116,8 +116,8 @@ Skenario: Ekspor lengkap dan bisa diunduh
 Skenario: Hapus akun memerlukan konfirmasi dua langkah
   Ketika pengguna meminta hapus akun
   Maka konfirmasi diminta di dashboard dan sekali lagi di chat
-  Dan setelah keduanya, penghapusan dijadwalkan
-  Dan seluruh data termasuk objek S3 hilang dalam 7 hari
+  Dan setelah keduanya, akun serta seluruh data aplikasi dihapus langsung
+  Dan seluruh objek S3 milik akun ikut dihapus
 
 ```
 

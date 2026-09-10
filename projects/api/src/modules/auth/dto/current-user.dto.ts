@@ -16,6 +16,8 @@ export class CurrentUserDto {
   locale: string;
   plan: UserPlan;
   planExpiresAt: string | null;
+  /** Existing files remain downloadable until this deadline. */
+  storagePurgeAt: string | null;
   primaryChannel: Channel;
   /** Null while the user is still in onboarding (F01 §4). */
   onboardedAt: string | null;

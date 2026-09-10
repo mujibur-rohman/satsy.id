@@ -113,14 +113,14 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
 export const TRIAL_AI_TURNS = 150;
 
 type PlanUser = Pick<User, 'plan' | 'planExpiresAt'>;
+type StoredFileAccessUser = PlanUser & Pick<User, 'storagePurgeAt'>;
 
 /**
  * Which tier's limits apply right now.
  *
- * A paid plan whose period ended keeps working through the 3-day grace of F11
- * §4 and only then falls back to free. Nothing is deleted at that point —
- * what a downgrade takes away is the ability to create more, never what was
- * already created.
+ * A paid plan whose period ended keeps working through the 3-day billing
+ * grace and only then falls back to free. Structured data stays available;
+ * stored file objects enter the separate 7-day retention window.
  */
 export function planTier(user: PlanUser, now = new Date()): PlanTier {
   const graceEndsAt = user.planExpiresAt
@@ -170,11 +170,27 @@ export function canSendMedia(user: PlanUser, now = new Date()): boolean {
   return planLimits(user, now).files;
 }
 
+/**
+ * A user who has just returned to Free cannot upload new media, but can still
+ * retrieve previously stored objects until the seven-day retention deadline.
+ * Paid access wins regardless of whether a stale deadline is present; every
+ * upgrade path clears that deadline as well.
+ */
+export function canAccessStoredFiles(
+  user: StoredFileAccessUser,
+  now = new Date(),
+): boolean {
+  return (
+    canSendMedia(user, now) ||
+    (user.storagePurgeAt !== null && user.storagePurgeAt > now)
+  );
+}
+
 export function canUseVoice(user: PlanUser, now = new Date()): boolean {
   return planLimits(user, now).voice;
 }
 
-/** F11 §2: one trial per Google account, and deleting the account does not reset it. */
+/** A live account can start its trial only once. */
 export function canStartTrial(user: Pick<User, 'trialUsedAt'>): boolean {
   return user.trialUsedAt === null;
 }

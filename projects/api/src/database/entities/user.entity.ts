@@ -53,7 +53,17 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   planExpiresAt: Date | null;
 
-  /** Null means the 7-day trial was never used. Survives account deletion by design (F01 §4.3). */
+  /** Free-plan file retention deadline. Null while storage is retained. */
+  @Column({ type: 'timestamptz', nullable: true })
+  storagePurgeAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  storagePurgeWarnedAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  storagePurgeFinalWarningAt: Date | null;
+
+  /** Null means the 7-day trial was never used by this live account. */
   @Column({ type: 'timestamptz', nullable: true })
   trialUsedAt: Date | null;
 

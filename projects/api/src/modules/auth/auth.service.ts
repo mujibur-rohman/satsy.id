@@ -85,20 +85,12 @@ export class AuthService {
       return this.users.create(profile, timezone, locale);
     }
 
-    // Signing back in after deleting the account. The row has to be revived
-    // rather than replaced: `google_sub` is unique across deleted rows too, and
-    // `trial_used_at` is meant to survive deletion (F01 §4.3).
-    if (existing.deletedAt) {
-      this.logger.log(`Restoring deleted account ${existing.id}`);
-      await this.users.restore(existing.id);
-    }
-
     // The timezone is deliberately not refreshed: the user may have moved it
     // on purpose, and a laptop in another country for a week should not
     // reschedule their reminders.
     await this.users.refreshProfile(existing.id, profile);
 
-    return { ...existing, ...profile, deletedAt: null };
+    return { ...existing, ...profile };
   }
 
   /**

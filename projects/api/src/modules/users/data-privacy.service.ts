@@ -4,6 +4,7 @@ import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import {
   AgentTurn,
   Attachment,
+  AuditLog,
   ChannelLink,
   ChannelLinkCode,
   Item,
@@ -96,8 +97,9 @@ export class DataPrivacyService {
     });
 
     await this.source.transaction(async (manager) => {
-      // Dependants go first. The minimal soft-deleted user tombstone keeps the
-      // Google identity and trial marker from being reset on a later sign-in.
+      // Dependants go first so their contents are removed explicitly. The
+      // final hard delete also cascades to newer user-owned tables (for
+      // example calendar connections) that may not need custom cleanup here.
       await manager.delete(AgentTurn, { userId: user.id });
       await manager.delete(Memory, { userId: user.id });
       await manager.delete(Attachment, { userId: user.id });
@@ -109,25 +111,17 @@ export class DataPrivacyService {
       await manager.delete(ChannelLinkCode, { userId: user.id });
       await manager.delete(ChannelLink, { userId: user.id });
       await manager.delete(UserPreference, { userId: user.id });
-      await manager.getRepository(User).update(user.id, {
-        email: `deleted+${user.id}@deleted.invalid`,
-        displayName: null,
-        timezone: 'Asia/Jakarta',
-        locale: 'id-ID',
-        plan: 'free',
-        planExpiresAt: null,
-        primaryChannel: 'telegram',
-        onboardingStep: null,
-        onboardedAt: null,
-      });
-      await manager.getRepository(User).softDelete(user.id);
+      await manager.delete(AuditLog, { userId: user.id });
+      await manager.delete(User, { id: user.id });
     });
 
     await Promise.all(
       reminderIds.map((reminder) => this.reminders.cancel(reminder.id)),
     );
     await this.audit.record({
-      userId: user.id,
+      // Keep proof that a deletion happened without retaining a link back to
+      // the deleted account or its Google identity.
+      userId: null,
       actor: 'user',
       action: 'data_delete',
       target: 'account',

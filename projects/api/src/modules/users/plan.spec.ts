@@ -1,4 +1,5 @@
 import {
+  canAccessStoredFiles,
   canSendMedia,
   canStartTrial,
   canUseVoice,
@@ -103,13 +104,45 @@ describe('plan rules', () => {
     expect(storageLimitBytes(free, now)).toBe(0);
   });
 
+  it('keeps old files downloadable during the storage retention window', () => {
+    expect(
+      canAccessStoredFiles(
+        {
+          plan: 'free',
+          planExpiresAt: null,
+          storagePurgeAt: inAWeek,
+        },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      canAccessStoredFiles(
+        {
+          plan: 'free',
+          planExpiresAt: null,
+          storagePurgeAt: yesterday,
+        },
+        now,
+      ),
+    ).toBe(false);
+  });
+
+  it('allows paid users to access files without a retention deadline', () => {
+    expect(
+      canAccessStoredFiles(
+        { plan: 'pro', planExpiresAt: null, storagePurgeAt: null },
+        now,
+      ),
+    ).toBe(true);
+  });
+
   it('scales storage with the tier', () => {
     expect(storageLimitBytes({ plan: 'pro', planExpiresAt: null }, now)).toBe(
       15 * 1024 ** 3,
     );
-    expect(storageLimitBytes({ plan: 'max', planExpiresAt: inAWeek }, now)).toBe(
-      35 * 1024 ** 3,
-    );
+    expect(
+      storageLimitBytes({ plan: 'max', planExpiresAt: inAWeek }, now),
+    ).toBe(35 * 1024 ** 3);
   });
 
   it('keeps group chat and calendar sync where F11 §2 puts them', () => {

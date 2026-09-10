@@ -97,9 +97,9 @@ Harus diumumkan di kebijakan privasi, dengan lokasi pemrosesan.
 | Item terhapus (soft delete) | 30 hari, lalu dihapus permanen |
 | Pesan | 12 bulan, kecuali jadi asal-usul item atau memori yang masih hidup |
 | Memori dan catatan, semua paket | Selama akun hidup. Batas paket adalah jumlah, bukan umur ([F11](features/F11-langganan-dan-pembayaran.md#2-paket)) |
-| Lampiran | Mengikuti item induknya. Tidak diterima sama sekali di paket gratis, sehingga tidak ada objek yang perlu diretensi ([F07](features/F07-manajemen-file.md#penyimpanan)) |
+| Lampiran | Selama paket berbayar aktif; saat efektif turun ke Gratis, dapat diunduh selama 7 hari lalu objeknya dihapus permanen. Upload baru dari paket Gratis ditolak ([F07](features/F07-manajemen-file.md#penyimpanan)) |
 | `audit_log` | 24 bulan |
-| Data setelah akun dihapus | Dihapus dalam 7 hari, kecuali yang wajib disimpan untuk kewajiban pajak atau hukum |
+| Data setelah akun dihapus | Data aplikasi dan objek S3 dihapus langsung. Bukti audit tanpa email/Google ID serta data yang wajib disimpan untuk kewajiban pajak atau hukum mengikuti retensi hukumnya |
 
 ## 8. Kontrol akses internal
 

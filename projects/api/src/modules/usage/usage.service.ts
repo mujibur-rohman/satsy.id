@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
-import { User, UsageCounter } from '../../database/entities/index.js';
+import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
+import {
+  Attachment,
+  User,
+  UsageCounter,
+} from '../../database/entities/index.js';
 import type { UsagePeriodKind } from '../../database/entities/index.js';
 import {
   inTransaction,
@@ -13,6 +17,7 @@ import {
   type PlanTier,
 } from '../users/plan.js';
 import { isEnglishLocale } from '../../common/types/locale.type.js';
+import { storagePurgeDate } from '../storage-retention/storage-retention.policy.js';
 
 export { TRIAL_AI_TURNS };
 
@@ -122,12 +127,23 @@ export class UsageService {
         .getRepository(User)
         .findOneOrFail({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (user.plan !== 'free' && planTier(user) === 'free') {
+        const hasStoredFiles = await manager.getRepository(Attachment).exists({
+          where: { userId: user.id, storageKey: Not(IsNull()) },
+          withDeleted: true,
+        });
+        const purgeAt = hasStoredFiles ? storagePurgeDate() : null;
         await manager.getRepository(User).update(user.id, {
           plan: 'free',
           planExpiresAt: null,
+          storagePurgeAt: purgeAt,
+          storagePurgeWarnedAt: null,
+          storagePurgeFinalWarningAt: null,
         });
         user.plan = 'free';
         user.planExpiresAt = null;
+        user.storagePurgeAt = purgeAt;
+        user.storagePurgeWarnedAt = null;
+        user.storagePurgeFinalWarningAt = null;
       }
       return work(user, manager);
     };

@@ -1,22 +1,26 @@
 "use client"
 
 import Link from "next/link"
-import { LockKeyholeIcon } from "lucide-react"
+import { LockKeyholeIcon, TriangleAlertIcon } from "lucide-react"
 
 import { AttachmentList } from "@/components/dashboard/attachment-list"
 import { Localized } from "@/components/localized"
 import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useSession } from "@/hooks/use-session"
+import { useI18n } from "@/components/locale-provider"
+import { formatDate } from "@/lib/format"
 import { ROUTES } from "@/lib/routes"
 
 export function FileAccessView() {
   const { user, isPending } = useSession()
+  const { locale, t } = useI18n()
 
   if (isPending) return <Skeleton className="h-48 w-full rounded-xl" />
 
-  if (user?.plan === "free") {
+  if (user?.plan === "free" && !user.storagePurgeAt) {
     return (
       <Card>
         <CardContent className="flex flex-col items-start gap-4 py-10">
@@ -62,6 +66,23 @@ export function FileAccessView() {
           />
         </p>
       </header>
+      {user?.storagePurgeAt ? (
+        <Alert variant="destructive">
+          <TriangleAlertIcon />
+          <AlertTitle>
+            {t(
+              "Masa tenggang penyimpanan aktif",
+              "Storage grace period active"
+            )}
+          </AlertTitle>
+          <AlertDescription>
+            {t(
+              `File lama masih bisa diunduh sampai ${formatDate(user.storagePurgeAt, user.timezone)}. Upload baru tidak tersedia di paket Free. Setelah tanggal tersebut, file dihapus permanen.`,
+              `Existing files remain downloadable until ${formatDate(user.storagePurgeAt, user.timezone, locale)}. New uploads are unavailable on Free. After that date, the files are permanently deleted.`
+            )}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <AttachmentList />
     </>
   )

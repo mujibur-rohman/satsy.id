@@ -131,6 +131,8 @@ export interface CurrentUser {
   locale: string
   plan: UserPlan
   planExpiresAt: string | null
+  /** File lama tetap dapat diunduh sampai batas retensi ini. */
+  storagePurgeAt: string | null
   primaryChannel: Channel
   /** Null selama pengguna masih di onboarding (F01 §4). */
   onboardedAt: string | null
@@ -386,5 +388,7 @@ export interface BillingSummary {
   configured: boolean
   prices: Record<BillingPlan, number>
   subscription: Subscription | null
+  /** Batas waktu file lama sebelum dihapus setelah akun turun ke Gratis. */
+  storagePurgeAt: string | null
   usage: Usage
 }

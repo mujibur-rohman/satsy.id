@@ -94,7 +94,7 @@ Ini menukar konversi otomatis dengan jangkauan pasar, dan itu pertukaran yang be
 
 Karena tidak ada pembayaran di depan, trial harus dijaga dari penyalahgunaan:
 
-- **Satu trial per akun Google, selamanya.** Ditandai di `users.trial_used_at`, tidak direset oleh penghapusan akun.
+- **Satu trial per akun yang masih hidup.** Ditandai di `users.trial_used_at`. Hapus akun menghapus identitas Google dan seluruh baris pengguna, sehingga daftar ulang diperlakukan sebagai akun baru.
 - **Batas pemakaian selama trial: 150 giliran AI.** Pemakaian normal 7 hari ada di ~90 giliran ([05](../05-unit-economics.md#3-biaya-ai-percakapan-per-bulan)), jadi batas ini longgar untuk pengguna asli dan mengikat untuk yang menyalahgunakan. Biaya satu trial penuh ~Rp3.500.
 - **WhatsApp aktif selama trial.** Menahannya menghapus alasan utama orang mencoba Pro.
 

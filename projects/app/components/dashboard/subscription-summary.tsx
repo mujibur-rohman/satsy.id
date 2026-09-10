@@ -1,6 +1,9 @@
 "use client"
 
+import { TriangleAlertIcon } from "lucide-react"
+
 import { UsageMeters } from "@/components/dashboard/usage-meters"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
@@ -44,6 +47,24 @@ export function SubscriptionSummary() {
 
   return (
     <div className="flex flex-col gap-6">
+      {billing.storagePurgeAt ? (
+        <Alert variant="destructive">
+          <TriangleAlertIcon />
+          <AlertTitle>
+            {t(
+              "File akan dihapus dalam masa tenggang",
+              "Files scheduled for deletion"
+            )}
+          </AlertTitle>
+          <AlertDescription>
+            {t(
+              `File lama masih bisa diunduh sampai ${formatDate(billing.storagePurgeAt, user?.timezone)}. Setelah itu file dihapus permanen dari penyimpanan. Upgrade sebelum tanggal tersebut untuk mempertahankannya.`,
+              `Existing files remain downloadable until ${formatDate(billing.storagePurgeAt, user?.timezone, locale)}. After that, they are permanently deleted from storage. Upgrade before that date to keep them.`
+            )}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center gap-3">

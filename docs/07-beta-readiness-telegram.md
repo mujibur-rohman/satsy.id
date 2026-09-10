@@ -595,7 +595,7 @@ Gunakan gateway pembayaran sandbox.
 | BIL-05 | P0 | Callback signature salah | Ditolak | Paket tidak berubah |
 | BIL-06 | P1 | QRIS kedaluwarsa | Status jelas dan bisa membuat checkout baru | Payment lama tidak diaktifkan |
 | BIL-07 | P0 | Trial habis tetapi masih dalam grace 3 hari | Hak Pro sesuai rancangan tetap ada | Tanggal grace ditampilkan konsisten |
-| BIL-08 | P0 | Lewat grace | Turun ke Gratis; data tidak dihapus | Batas harian reminder/tugas kembali aktif, WhatsApp dinonaktifkan |
+| BIL-08 | P0 | Lewat grace pembayaran | Turun ke Gratis; file masuk grace penyimpanan 7 hari | Batas harian aktif, warning tampil, WhatsApp dinonaktifkan |
 | BIL-09 | P0 | Giliran AI Gratis ke-61 dalam bulan | Pesan tetap tersimpan di riwayat, batas dijelaskan | Tidak ada giliran AI yang dibelanjakan untuk menolak |
 | BIL-14 | P0 | Akun Gratis membuat acara ke-4 pada 28 September, lalu satu lagi pada 1 Oktober | Yang keempat ditolak, yang 1 Oktober berhasil | Kuota acara pulih di awal bulan kalender, bukan 30 hari berjalan |
 | BIL-15 | P0 | Akun Pro membuat tugas ke-16 dalam sehari | Ditolak dengan batas 15/hari dan tawaran Max | Tidak membuat row ke-16 |

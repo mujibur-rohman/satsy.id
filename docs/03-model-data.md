@@ -6,7 +6,7 @@ Versi 0.1 · 2026-09-04 · PostgreSQL 16 + pgvector
 
 1. **Semua timestamp `timestamptz`, disimpan UTC.** Zona waktu pengguna hanya dipakai saat menampilkan dan menjadwalkan.
 2. **Satu tabel `items` untuk pengingat, tugas, catatan, dan acara.** Keempatnya berbagi 80% kolom dan sering berubah bentuk ("catatan ini jadikan tugas"). Empat tabel terpisah akan memaksa perpindahan data untuk operasi yang seharusnya satu `UPDATE`.
-3. **Soft delete di mana-mana.** Pengguna sering salah hapus lewat chat, dan tanpa UI untuk membatalkan, `deleted_at` adalah satu-satunya jaring pengaman.
+3. **Soft delete untuk data yang bisa dipulihkan, bukan akun.** Pengguna sering salah hapus item lewat chat, sehingga `deleted_at` menjadi jaring pengaman. Hapus akun tetap hard-delete agar identitas dan seluruh data benar-benar hilang.
 4. **Setiap baris tahu asalnya.** Kolom `source_message_id` supaya pengguna bisa bertanya "ini dari mana?" dan satsy bisa menjawab.
 
 ## Skema
@@ -23,6 +23,9 @@ CREATE TABLE users (
   locale            TEXT NOT NULL DEFAULT 'id-ID',
   plan              TEXT NOT NULL DEFAULT 'free',          -- free | trial | pro | max
   plan_expires_at   TIMESTAMPTZ,
+  storage_purge_at  TIMESTAMPTZ,             -- 7 hari setelah efektif Free
+  storage_purge_warned_at TIMESTAMPTZ,
+  storage_purge_final_warning_at TIMESTAMPTZ,
   trial_used_at     TIMESTAMPTZ,                           -- null = belum pernah trial
   primary_channel   TEXT NOT NULL DEFAULT 'telegram',      -- telegram | whatsapp
   onboarded_at      TIMESTAMPTZ,

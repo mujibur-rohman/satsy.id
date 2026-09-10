@@ -23,7 +23,7 @@ import {
 import { QueryAttachmentsDto } from './dto/query-attachments.dto.js';
 import { AttachmentsService } from './attachments.service.js';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
-import { canSendMedia } from '../users/plan.js';
+import { canAccessStoredFiles } from '../users/plan.js';
 
 /**
  * The "File" page of F10 §5: everything a user has sent that was not text.
@@ -45,7 +45,7 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Query() query: QueryAttachmentsDto,
   ): Promise<AttachmentPageDto> {
-    if (!canSendMedia(user)) {
+    if (!canAccessStoredFiles(user)) {
       throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
     }
 
@@ -71,7 +71,7 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AttachmentUrlDto> {
-    if (!canSendMedia(user)) {
+    if (!canAccessStoredFiles(user)) {
       throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
     }
 

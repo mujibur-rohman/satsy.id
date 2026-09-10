@@ -7,8 +7,9 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull, Not } from 'typeorm';
 import {
+  Attachment,
   Payment,
   Subscription,
   tierOfBillingPlan,
@@ -17,6 +18,7 @@ import {
 } from '../../database/entities/index.js';
 import { UsageService } from '../usage/usage.service.js';
 import { planTier } from '../users/plan.js';
+import { storagePurgeDate } from '../storage-retention/storage-retention.policy.js';
 import { PaymentGateway, type GatewayStatus } from './payment-gateway.js';
 /**
  * F11 §2. The yearly prices are the monthly ones less roughly 28%, which is
@@ -74,6 +76,7 @@ export class BillingService {
         configured: this.gateway.configured,
         prices: BILLING_PRICES,
         subscription,
+        storagePurgeAt: current.storagePurgeAt?.toISOString() ?? null,
         usage: await this.usage.summary(current),
       };
     });
@@ -118,6 +121,11 @@ export class BillingService {
       const now = new Date();
 
       if (tier === 'free') {
+        const hasStoredFiles = await manager.getRepository(Attachment).exists({
+          where: { userId: current.id, storageKey: Not(IsNull()) },
+          withDeleted: true,
+        });
+        const storagePurgeAt = hasStoredFiles ? storagePurgeDate(now) : null;
         if (existing) {
           Object.assign(existing, {
             status: 'expired' as const,
@@ -128,10 +136,20 @@ export class BillingService {
         await manager.update(
           'users',
           { id: current.id },
-          { plan: 'free', planExpiresAt: null },
+          {
+            plan: 'free',
+            planExpiresAt: null,
+            storagePurgeAt,
+            storagePurgeWarnedAt: null,
+            storagePurgeFinalWarningAt: null,
+          },
         );
 
-        return { plan: 'free' as const, planExpiresAt: null };
+        return {
+          plan: 'free' as const,
+          planExpiresAt: null,
+          storagePurgeAt: storagePurgeAt?.toISOString() ?? null,
+        };
       }
 
       const billingPlan = `${tier}_monthly` as BillingPlan;
@@ -151,7 +169,13 @@ export class BillingService {
       await manager.update(
         'users',
         { id: current.id },
-        { plan: tier, planExpiresAt: end },
+        {
+          plan: tier,
+          planExpiresAt: end,
+          storagePurgeAt: null,
+          storagePurgeWarnedAt: null,
+          storagePurgeFinalWarningAt: null,
+        },
       );
 
       return { plan: tier, planExpiresAt: end.toISOString() };
@@ -300,7 +324,13 @@ export class BillingService {
         await manager.update(
           'users',
           { id: user.id },
-          { plan: tier, planExpiresAt: end },
+          {
+            plan: tier,
+            planExpiresAt: end,
+            storagePurgeAt: null,
+            storagePurgeWarnedAt: null,
+            storagePurgeFinalWarningAt: null,
+          },
         );
         current.subscriptionId = sub.id;
         current.status = 'paid';

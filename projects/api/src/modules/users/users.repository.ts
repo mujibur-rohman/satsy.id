@@ -28,14 +28,8 @@ export class UsersRepository {
     return this.repository.findOne({ where: { id } });
   }
 
-  /**
-   * `withDeleted` on purpose. `google_sub` is UNIQUE across live and
-   * soft-deleted rows alike, so a deleted account still holds its identity —
-   * finding it is what lets the same person sign back in instead of colliding
-   * with their own tombstone.
-   */
   findByGoogleSub(googleSub: string): Promise<User | null> {
-    return this.repository.findOne({ where: { googleSub }, withDeleted: true });
+    return this.repository.findOneBy({ googleSub });
   }
 
   create(
@@ -54,10 +48,6 @@ export class UsersRepository {
       email: profile.email,
       displayName: profile.displayName,
     });
-  }
-
-  async restore(id: string): Promise<void> {
-    await this.repository.restore(id);
   }
 
   async markOnboarded(id: string): Promise<void> {

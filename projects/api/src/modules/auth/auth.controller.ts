@@ -88,6 +88,7 @@ export class AuthController {
       locale: user.locale,
       plan: user.plan,
       planExpiresAt: user.planExpiresAt?.toISOString() ?? null,
+      storagePurgeAt: user.storagePurgeAt?.toISOString() ?? null,
       primaryChannel: user.primaryChannel,
       onboardedAt: user.onboardedAt?.toISOString() ?? null,
     };

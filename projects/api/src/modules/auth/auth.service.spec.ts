@@ -41,7 +41,6 @@ function setup(existing: User | null = null) {
       }),
     ),
     refreshProfile: vi.fn().mockResolvedValue(undefined),
-    restore: vi.fn().mockResolvedValue(undefined),
   } as unknown as UsersRepository;
   const config = {
     getOrThrow: vi.fn().mockReturnValue(sessionConfig),
