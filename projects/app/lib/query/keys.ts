@@ -21,6 +21,8 @@ export const queryKeys = {
     lists: () => [...queryKeys.items.all, "list"] as const,
     list: (query: ItemsQuery = {}) =>
       [...queryKeys.items.lists(), normalize(query)] as const,
+    navigationCounts: () =>
+      [...queryKeys.items.all, "navigation-counts"] as const,
     details: () => [...queryKeys.items.all, "detail"] as const,
     detail: (id: string) => [...queryKeys.items.details(), id] as const,
     tags: (query: ItemTagsQuery = {}) =>

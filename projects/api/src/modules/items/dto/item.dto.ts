@@ -52,6 +52,13 @@ export class ItemTagPageDto {
   tags: ItemTagDto[];
 }
 
+/** Small aggregate used by the persistent dashboard navigation. */
+export class ItemNavigationCountsDto {
+  today: number;
+  reminders: number;
+  tasks: number;
+}
+
 export function toItemDto(item: Item): ItemDto {
   return {
     id: item.id,

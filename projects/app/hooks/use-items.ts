@@ -15,11 +15,20 @@ import type {
   UpdateItemInput,
 } from "@/lib/api/types"
 import { queryKeys } from "@/lib/query/keys"
-import { itemQuery, itemsQuery, itemTagsQuery } from "@/lib/query/options"
+import {
+  itemNavigationCountsQuery,
+  itemQuery,
+  itemsQuery,
+  itemTagsQuery,
+} from "@/lib/query/options"
 import { useI18n } from "@/components/locale-provider"
 
 export function useItems(query: ItemsQuery = {}) {
   return useQuery(itemsQuery(query))
+}
+
+export function useItemNavigationCounts() {
+  return useQuery(itemNavigationCountsQuery())
 }
 
 /** The categories this account actually uses, for filter dropdowns. */
@@ -215,7 +224,12 @@ function useInvalidateLists() {
   const queryClient = useQueryClient()
 
   return () =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.items.lists() })
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.items.lists() }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.items.navigationCounts(),
+      }),
+    ])
 }
 
 function labelFor(kind: Item["kind"], locale = "id-ID"): string {

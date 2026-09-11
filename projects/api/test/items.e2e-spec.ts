@@ -527,6 +527,82 @@ describe('Items (e2e)', () => {
     });
   });
 
+  describe('navigation counts', () => {
+    /** Noon in Jakarta on the local day containing `now`, safely away from DST boundaries. */
+    const jakartaNoon = (dayOffset = 0): Date => {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+      }).formatToParts(new Date());
+      const value = (type: Intl.DateTimeFormatPartTypes) =>
+        Number(parts.find((part) => part.type === type)?.value);
+
+      return new Date(
+        Date.UTC(
+          value('year'),
+          value('month') - 1,
+          value('day') + dayOffset,
+          5,
+        ),
+      );
+    };
+
+    it('returns open totals and resolves today in the account timezone', async () => {
+      const repository = dataSource.getRepository(Item);
+      await repository.save([
+        repository.create({
+          userId: rina.id,
+          kind: 'reminder',
+          title: 'pengingat hari ini',
+          dueAt: jakartaNoon(),
+        }),
+        repository.create({
+          userId: rina.id,
+          kind: 'reminder',
+          title: 'pengingat besok',
+          dueAt: jakartaNoon(1),
+        }),
+        repository.create({
+          userId: rina.id,
+          kind: 'task',
+          title: 'tugas hari ini',
+          dueAt: jakartaNoon(),
+        }),
+        repository.create({
+          userId: rina.id,
+          kind: 'event',
+          status: 'snoozed',
+          title: 'acara yang ditunda ke hari ini',
+          dueAt: jakartaNoon(1),
+          endsAt: jakartaNoon(2),
+          snoozedUntil: jakartaNoon(),
+        }),
+        repository.create({
+          userId: rina.id,
+          kind: 'reminder',
+          status: 'done',
+          title: 'selesai tidak dihitung',
+          dueAt: jakartaNoon(),
+        }),
+        repository.create({
+          userId: dimas.id,
+          kind: 'task',
+          title: 'milik akun lain',
+          dueAt: jakartaNoon(),
+        }),
+      ]);
+
+      const response = await api()
+        .get('/api/v1/items/navigation-counts')
+        .set('Cookie', auth)
+        .expect(200);
+
+      expect(response.body).toEqual({ today: 3, reminders: 2, tasks: 1 });
+    });
+  });
+
   describe('spanning a window', () => {
     /** A trip that starts before the window opens and ends after it closes. */
     const trip = () =>

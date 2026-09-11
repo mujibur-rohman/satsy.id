@@ -3,6 +3,7 @@ import type {
   BulkItemsInput,
   CreateItemInput,
   Item,
+  ItemNavigationCounts,
   ItemMutation,
   ItemPage,
   ItemsQuery,
@@ -13,6 +14,9 @@ import type {
 } from "./types"
 
 export const itemsApi = {
+  navigationCounts: () =>
+    api.get<ItemNavigationCounts>("/items/navigation-counts"),
+
   list: (query: ItemsQuery = {}) =>
     api.get<ItemPage>("/items", { params: { ...query } }),
 

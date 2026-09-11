@@ -107,30 +107,6 @@ export function DataPrivacyView() {
         </div>
       </section>
 
-      <section className="grid gap-5 border-b border-border pb-10 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-12">
-        <SectionHeading
-          icon={<DatabaseIcon />}
-          title={t("Siapa yang memproses data", "Who processes your data")}
-          description={t(
-            "Layanan yang membantu Satsy menjalankan fitur inti.",
-            "Services that help Satsy run its core features."
-          )}
-        />
-        <dl className="divide-y divide-border rounded-xl border border-border bg-card px-4">
-          {SUBPROCESSORS.map(([name, purpose, purposeEn]) => (
-            <div
-              key={name}
-              className="grid gap-1 py-4 sm:grid-cols-[9rem_1fr] sm:gap-5"
-            >
-              <dt className="text-label text-foreground">{name}</dt>
-              <dd className="text-caption text-muted-foreground">
-                {t(purpose, purposeEn)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
       <section className="grid gap-5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-12">
         <SectionHeading
           icon={<LockKeyholeIcon />}

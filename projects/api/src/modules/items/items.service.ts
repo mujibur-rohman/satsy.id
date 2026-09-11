@@ -31,6 +31,7 @@ import type { CreateItemDto } from './dto/create-item.dto.js';
 import type { SnoozeItemDto, UpdateItemDto } from './dto/update-item.dto.js';
 import { AttachmentsRepository } from '../attachments/attachments.repository.js';
 import { ItemsRepository } from './items.repository.js';
+import type { ItemNavigationCounts } from './items.repository.js';
 import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
 import {
   firstOccurrence,
@@ -165,6 +166,10 @@ export class ItemsService {
       take: limit,
       skip: offset,
     });
+  }
+
+  navigationCounts(user: User): Promise<ItemNavigationCounts> {
+    return this.items.navigationCounts(user.id, user.timezone);
   }
 
   /**

@@ -13,6 +13,12 @@ import { Item } from '../../database/entities/index.js';
 import type { TaskBoardMoveDto } from './dto/query-items.dto.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 
+export interface ItemNavigationCounts {
+  today: number;
+  reminders: number;
+  tasks: number;
+}
+
 /**
  * Reminders, tasks, events and contacts all live in `items`
  * (03-model-data.md §items), so this one repository serves F03, F04, F05 and
@@ -29,6 +35,42 @@ export class ItemsRepository extends ScopedRepository<Item> {
 
   protected override get resourceLabel(): string {
     return 'Item';
+  }
+
+  /**
+   * All three sidebar numbers in one round trip. "Today" follows the user's
+   * IANA timezone and uses the snoozed time while an item is postponed.
+   */
+  async navigationCounts(
+    userId: string,
+    timezone: string,
+    now = new Date(),
+  ): Promise<ItemNavigationCounts> {
+    const effectiveSchedule = `COALESCE(
+      CASE WHEN "item"."status" = 'snoozed' THEN "item"."snoozed_until" END,
+      "item"."due_at"
+    )`;
+    const row = await this.scopedQueryBuilder(userId, 'item')
+      .select(
+        `COUNT(*) FILTER (
+          WHERE (${effectiveSchedule} AT TIME ZONE :timezone)::date =
+            (CAST(:now AS timestamptz) AT TIME ZONE :timezone)::date
+        )`,
+        'today',
+      )
+      .addSelect(`COUNT(*) FILTER (WHERE item.kind = 'reminder')`, 'reminders')
+      .addSelect(`COUNT(*) FILTER (WHERE item.kind = 'task')`, 'tasks')
+      .andWhere('item.status IN (:...statuses)', {
+        statuses: ['active', 'in_progress', 'snoozed'],
+      })
+      .setParameters({ timezone, now })
+      .getRawOne<{ today: string; reminders: string; tasks: string }>();
+
+    return {
+      today: Number(row?.today ?? 0),
+      reminders: Number(row?.reminders ?? 0),
+      tasks: Number(row?.tasks ?? 0),
+    };
   }
 
   async reorderTasks(userId: string, moves: TaskBoardMoveDto[]): Promise<void> {

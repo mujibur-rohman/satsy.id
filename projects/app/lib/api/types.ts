@@ -101,6 +101,12 @@ export interface ItemTagPage {
   tags: ItemTag[]
 }
 
+export interface ItemNavigationCounts {
+  today: number
+  reminders: number
+  tasks: number
+}
+
 export interface CreateItemInput {
   kind: ItemKind
   title: string

@@ -31,13 +31,18 @@ import {
 import { DashboardUser } from "@/components/dashboard/dashboard-user"
 import { useI18n } from "@/components/locale-provider"
 import { useSession } from "@/hooks/use-session"
+import { useItemNavigationCounts } from "@/hooks/use-items"
+import { planName } from "@/lib/plans"
 import { ROUTES } from "@/lib/routes"
+
+type NavBadge = "today" | "reminders" | "tasks" | "plan"
 
 interface NavItem {
   label: [indonesian: string, english: string]
   icon: LucideIcon
   /** Belum ada rutenya — halamannya menyusul (F10 §5). */
   href?: string
+  badge?: NavBadge
 }
 
 const WORK: NavItem[] = [
@@ -45,12 +50,19 @@ const WORK: NavItem[] = [
     label: ["Hari Ini", "Today"],
     icon: CalendarCheckIcon,
     href: ROUTES.dashboard,
+    badge: "today",
   },
-  { label: ["Pengingat", "Reminders"], icon: BellIcon, href: ROUTES.reminders },
+  {
+    label: ["Pengingat", "Reminders"],
+    icon: BellIcon,
+    href: ROUTES.reminders,
+    badge: "reminders",
+  },
   {
     label: ["Manajemen Tugas", "Tasks"],
     icon: ListTodoIcon,
     href: ROUTES.tasks,
+    badge: "tasks",
   },
   { label: ["Catatan", "Notes"], icon: NotebookPenIcon, href: ROUTES.notes },
   { label: ["Acara", "Events"], icon: CalendarDaysIcon, href: ROUTES.events },
@@ -76,6 +88,7 @@ const ACCOUNT: NavItem[] = [
     label: ["Langganan", "Subscription"],
     icon: CreditCardIcon,
     href: ROUTES.subscription,
+    badge: "plan",
   },
   {
     label: ["Data & Privasi", "Data & Privacy"],
@@ -86,8 +99,15 @@ const ACCOUNT: NavItem[] = [
 
 export function DashboardSidebar() {
   const pathname = usePathname()
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const { user } = useSession()
+  const { data: counts } = useItemNavigationCounts()
+  const badges: Partial<Record<NavBadge, string | number>> = {
+    today: counts?.today,
+    reminders: counts?.reminders,
+    tasks: counts?.tasks,
+    plan: planName(user?.plan, locale),
+  }
   const visibleWork =
     user?.plan === "free"
       ? WORK.filter((item) => item.href !== ROUTES.files)
@@ -109,11 +129,13 @@ export function DashboardSidebar() {
           label={t("Pekerjaan", "Workspace")}
           items={visibleWork}
           pathname={pathname}
+          badges={badges}
         />
         <NavGroup
           label={t("Akun", "Account")}
           items={ACCOUNT}
           pathname={pathname}
+          badges={badges}
         />
       </SidebarContent>
 
@@ -126,10 +148,12 @@ function NavGroup({
   label,
   items,
   pathname,
+  badges,
 }: {
   label: string
   items: NavItem[]
   pathname: string
+  badges: Partial<Record<NavBadge, string | number>>
 }) {
   const { t } = useI18n()
 
@@ -138,7 +162,7 @@ function NavGroup({
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          {items.map(({ label: item, icon: Icon, href }) => (
+          {items.map(({ label: item, icon: Icon, href, badge }) => (
             <SidebarMenuItem key={item[0]}>
               {href ? (
                 <SidebarMenuButton
@@ -159,6 +183,24 @@ function NavGroup({
                   </SidebarMenuBadge>
                 </>
               )}
+              {href && badge && badges[badge] !== undefined ? (
+                <SidebarMenuBadge
+                  className={
+                    badge === "plan"
+                      ? "bg-success-tint px-2 text-success-text"
+                      : "bg-background/80"
+                  }
+                  aria-label={
+                    badge === "plan"
+                      ? t(`Paket ${badges[badge]}`, `${badges[badge]} plan`)
+                      : t(`${badges[badge]} item`, `${badges[badge]} items`)
+                  }
+                >
+                  {typeof badges[badge] === "number" && badges[badge] > 99
+                    ? "99+"
+                    : badges[badge]}
+                </SidebarMenuBadge>
+              ) : null}
             </SidebarMenuItem>
           ))}
         </SidebarMenu>

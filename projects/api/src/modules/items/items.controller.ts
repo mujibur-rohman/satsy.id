@@ -26,6 +26,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { CreateItemDto } from './dto/create-item.dto.js';
 import {
   ItemDto,
+  ItemNavigationCountsDto,
   ItemPageDto,
   ItemTagPageDto,
   toItemDto,
@@ -87,6 +88,15 @@ export class ItemsController {
       limit: query.limit ?? items.length,
       offset: query.offset ?? 0,
     };
+  }
+
+  @Get('navigation-counts')
+  @ApiOperation({ summary: 'Counts shown in the dashboard navigation' })
+  @ApiOkResponse({ type: ItemNavigationCountsDto })
+  navigationCounts(
+    @CurrentUser() user: User,
+  ): Promise<ItemNavigationCountsDto> {
+    return this.items.navigationCounts(user);
   }
 
   @Get('conflicts')

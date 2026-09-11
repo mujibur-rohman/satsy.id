@@ -38,6 +38,13 @@ export const itemsQuery = (query: ItemsQuery = {}) =>
     queryFn: () => itemsApi.list(query),
   })
 
+export const itemNavigationCountsQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.items.navigationCounts(),
+    queryFn: () => itemsApi.navigationCounts(),
+    staleTime: 30 * 1000,
+  })
+
 /**
  * The filter dropdown outlives any one month, so the tag list is kept fresh
  * for a minute rather than refetched on every arrow press through the grid.
