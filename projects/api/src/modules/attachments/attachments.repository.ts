@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  And,
   IsNull,
-  Like,
   Not,
   Repository,
   type FindOptionsWhere,
+  type SelectQueryBuilder,
 } from 'typeorm';
 import type {
   AttachmentGroup,
@@ -62,25 +61,148 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
    * `size_bytes` is a bigint, which arrives as a string — sorting on it in SQL
    * rather than in JavaScript is what keeps "largest first" true across pages
    * instead of only within one.
+   *
+   * `folderId` is three-valued on purpose: absent lists everything the account
+   * has, a uuid lists one folder, and the literal `'root'` lists the loose
+   * files that belong to no folder — rows from before folders existed, which
+   * would otherwise be reachable from nowhere.
    */
   page(
     userId: string,
     query: {
       kind?: AttachmentGroup;
+      folderId?: string | 'root';
+      search?: string;
       sort?: AttachmentSort;
       limit: number;
       offset: number;
     },
   ): Promise<[Attachment[], number]> {
-    return this.findAndCount(userId, {
-      where: whereFor(query.kind),
-      order:
-        query.sort === 'largest'
-          ? { sizeBytes: 'DESC', createdAt: 'DESC' }
-          : { createdAt: query.sort === 'oldest' ? 'ASC' : 'DESC' },
-      take: query.limit,
-      skip: query.offset,
+    const builder = this.scopedQueryBuilder(userId, 'attachment')
+      .andWhere('attachment.deletedAt IS NULL')
+      .take(query.limit)
+      .skip(query.offset);
+
+    applyKind(builder, query.kind);
+
+    if (query.folderId === 'root') {
+      builder.andWhere('attachment.folderId IS NULL');
+    } else if (query.folderId) {
+      builder.andWhere('attachment.folderId = :folderId', {
+        folderId: query.folderId,
+      });
+    }
+
+    if (query.search?.trim()) {
+      const term = `%${query.search.trim().replace(/[\\%_]/g, '\\$&')}%`;
+
+      builder.andWhere(
+        '(attachment.filename ILIKE :term OR attachment.extractedText ILIKE :term)',
+        { term },
+      );
+    }
+
+    if (query.sort === 'largest') {
+      builder
+        .orderBy('attachment.sizeBytes', 'DESC')
+        .addOrderBy('attachment.createdAt', 'DESC');
+    } else if (query.sort === 'name') {
+      builder.orderBy('lower(attachment.filename)', 'ASC');
+    } else {
+      builder.orderBy(
+        'attachment.createdAt',
+        query.sort === 'oldest' ? 'ASC' : 'DESC',
+      );
+    }
+
+    return builder.getManyAndCount();
+  }
+
+  /**
+   * What is in the trash, without what merely came along with a trashed
+   * folder — the same rule the folder listing follows, for the same reason:
+   * restoring a file into a folder that is itself deleted is not a restore.
+   */
+  trashed(userId: string, limit: number): Promise<Attachment[]> {
+    return this.scopedQueryBuilder(userId, 'attachment')
+      .withDeleted()
+      .leftJoin(
+        'folders',
+        'folder',
+        'folder.id = attachment.folder_id AND folder.user_id = attachment.user_id',
+      )
+      .andWhere('attachment.deletedAt IS NOT NULL')
+      .andWhere(
+        '(attachment.folderId IS NULL OR folder.deleted_at IS NULL OR folder.deleted_at <> attachment.deletedAt)',
+      )
+      .orderBy('attachment.deletedAt', 'DESC')
+      .take(limit)
+      .getMany();
+  }
+
+  /** The owner-free lookup a share link needs; scoping would defeat the point. */
+  findByShareToken(token: string): Promise<Attachment | null> {
+    return this.repository.findOne({
+      where: { shareToken: token } as FindOptionsWhere<Attachment>,
     });
+  }
+
+  /**
+   * Whether any other live row still points at the same object.
+   *
+   * Deduplication (F02 §9) means one object can back several rows, so deleting
+   * the bytes because one of them went away would break the others. This is
+   * the check that keeps a permanent delete from taking somebody's other file
+   * with it.
+   */
+  async sharesStorage(
+    userId: string,
+    sha256: string,
+    exceptId: string,
+  ): Promise<boolean> {
+    return this.repository
+      .createQueryBuilder('attachment')
+      .withDeleted()
+      .where('attachment.userId = :userId', { userId })
+      .andWhere('attachment.sha256 = :sha256', { sha256 })
+      .andWhere('attachment.id <> :exceptId', { exceptId })
+      .getExists();
+  }
+
+  /** Everything filed directly under a folder, live only. */
+  inFolder(userId: string, folderId: string): Promise<Attachment[]> {
+    return this.find(userId, { where: { folderId } });
+  }
+
+  /** Moves several files at once, which is what a drag of a selection is. */
+  async moveMany(
+    userId: string,
+    ids: string[],
+    folderId: string | null,
+  ): Promise<number> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update(Attachment)
+      .set({ folderId })
+      .where('user_id = :userId', { userId })
+      .andWhere('deleted_at IS NULL')
+      .andWhere('id IN (:...ids)', { ids })
+      .execute();
+
+    return result.affected ?? 0;
+  }
+
+  /** The row as it is, trashed or not — what a restore and a purge both need. */
+  findIncludingTrashed(
+    userId: string,
+    id: string,
+  ): Promise<Attachment | null> {
+    return this.findOne(userId, { id }, { withDeleted: true });
+  }
+
+  /** Gone for good. The bytes are the caller's problem; this is only the row. */
+  async hardDelete(userId: string, id: string): Promise<void> {
+    await this.repository.delete({ id, userId } as FindOptionsWhere<Attachment>);
   }
 
   /** Search files belonging to the current user. */
@@ -203,28 +325,35 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
  * The list groups by what a person would call the thing, and the MIME type is
  * what says so — there is no column for "kind" and adding one would be a
  * second source of the same truth.
+ *
+ * Folders are where a file *lives*; this stays a filter over what it *is*, and
+ * the two are now independent: a scanned contract can sit in "Dokumen" while
+ * still being an image.
  */
-function whereFor(
+function applyKind(
+  builder: SelectQueryBuilder<Attachment>,
   kind: AttachmentGroup | undefined,
-): FindOptionsWhere<Attachment> | undefined {
+): void {
   switch (kind) {
     case 'audio':
-      return { mimeType: Like('audio/%') };
+      builder.andWhere("attachment.mimeType LIKE 'audio/%'");
+      break;
     case 'image':
-      return { mimeType: Like('image/%') };
+      builder.andWhere("attachment.mimeType LIKE 'image/%'");
+      break;
     case 'link':
-      return { mimeType: 'text/uri-list' };
+      builder.andWhere("attachment.mimeType = 'text/uri-list'");
+      break;
     case 'document':
       // Everything that is not one of the other three, so a format satsy
       // refused to read still shows up somewhere.
-      return {
-        mimeType: And(
-          Not(Like('audio/%')),
-          Not(Like('image/%')),
-          Not('text/uri-list'),
-        ),
-      };
+      builder.andWhere(
+        `(attachment.mimeType NOT LIKE 'audio/%'
+          AND attachment.mimeType NOT LIKE 'image/%'
+          AND attachment.mimeType <> 'text/uri-list')`,
+      );
+      break;
     default:
-      return undefined;
+      break;
   }
 }

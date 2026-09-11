@@ -9,6 +9,7 @@ import type {
 } from '../../database/entities/index.js';
 import { AttachmentsRepository } from '../attachments/attachments.repository.js';
 import { ObjectStorage, attachmentKey } from '../attachments/object-storage.js';
+import { FoldersService } from '../attachments/folders.service.js';
 import type { MediaRef } from '../gateway/channel-adapter.js';
 import { ChannelRegistry } from '../gateway/channel-registry.js';
 import { MemoriesService } from '../memories/memories.service.js';
@@ -74,6 +75,7 @@ export class IngestWorker {
     private readonly files: FileReader,
     private readonly links: LinkReader,
     private readonly memories: MemoriesService,
+    private readonly folders: FoldersService,
   ) {}
 
   async run(job: IngestJob): Promise<void> {
@@ -172,6 +174,7 @@ export class IngestWorker {
       : '';
 
     await this.save(message.userId, existing, {
+      folderId: await this.folders.systemFolderId(message.userId, 'link'),
       channelMediaId: url,
       sourceMessageId: message.id,
       filename: hostOf(url),
@@ -195,8 +198,19 @@ export class IngestWorker {
     existing: Attachment | undefined,
   ): Promise<void> {
     const { mimeType, extension, maxBytes } = describeMedia(ref);
+    // Every arrival lands in the folder for its kind. A file with no place is
+    // a file nobody finds again, and the four system folders exist precisely
+    // so this decision never has to be made per message.
+    const folderId = await this.folders.systemFolderId(
+      user.id,
+      // `isIngestible` never lets video through, but the folder has to be a
+      // real one for whatever does arrive — "not audio and not a picture" is
+      // a document, the same rule the list has always grouped by.
+      ref.kind === 'audio' || ref.kind === 'image' ? ref.kind : 'document',
+    );
     const record = (patch: QueryDeepPartialEntity<Attachment>) =>
       this.save(user.id, existing, {
+        folderId,
         channelMediaId: ref.id,
         sourceMessageId: message.id,
         filename: ref.fileName ?? `${ref.kind}${extension}`,

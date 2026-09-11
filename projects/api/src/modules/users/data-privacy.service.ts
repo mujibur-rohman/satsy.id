@@ -7,6 +7,7 @@ import {
   AuditLog,
   ChannelLink,
   ChannelLinkCode,
+  Folder,
   Item,
   Memory,
   Message,
@@ -61,6 +62,7 @@ export class DataPrivacyService {
         itemCount: data.items.length,
         memoryCount: data.memories.length,
         attachmentCount: data.attachments.length,
+        folderCount: data.folders.length,
       },
     });
 
@@ -103,6 +105,9 @@ export class DataPrivacyService {
       await manager.delete(AgentTurn, { userId: user.id });
       await manager.delete(Memory, { userId: user.id });
       await manager.delete(Attachment, { userId: user.id });
+      // After the attachments that point at them, so the SET NULL on
+      // `folder_id` never has to fire.
+      await manager.delete(Folder, { userId: user.id });
       await manager.delete(Item, { userId: user.id });
       await manager.delete(Message, { userId: user.id });
       await manager.delete(Payment, { userId: user.id });
@@ -140,6 +145,7 @@ export class DataPrivacyService {
       memories,
       messages,
       attachments,
+      folders,
       subscription,
       payments,
       usage,
@@ -163,6 +169,11 @@ export class DataPrivacyService {
         order: { createdAt: 'ASC' },
       }),
       this.source.getRepository(Attachment).find({
+        where: { userId: user.id },
+        withDeleted: true,
+        order: { createdAt: 'ASC' },
+      }),
+      this.source.getRepository(Folder).find({
         where: { userId: user.id },
         withDeleted: true,
         order: { createdAt: 'ASC' },
@@ -198,9 +209,14 @@ export class DataPrivacyService {
       items,
       memories: memories.map(({ embedding: _embedding, ...memory }) => memory),
       messages,
+      // The object key and the share token are infrastructure secrets, not
+      // the user's data: one names a private bucket path, the other *is* the
+      // permission on a link, and an export is a file that gets emailed on.
       attachments: attachments.map(
-        ({ storageKey: _storageKey, ...file }) => file,
+        ({ storageKey: _storageKey, shareToken: _shareToken, ...file }) =>
+          file,
       ),
+      folders,
       subscription,
       payments,
       usage,

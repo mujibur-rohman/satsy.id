@@ -3,6 +3,7 @@ import { Payment } from './payment.entity.js';
 import { UsageCounter } from './usage-counter.entity.js';
 import { AgentTurn } from './agent-turn.entity.js';
 import { Attachment } from './attachment.entity.js';
+import { Folder } from './folder.entity.js';
 import { AuditLog } from './audit-log.entity.js';
 import { ChannelLink } from './channel-link.entity.js';
 import { ChannelLinkCode } from './channel-link-code.entity.js';
@@ -31,6 +32,7 @@ export const entities = [
   ChannelLinkCode,
   Message,
   Item,
+  Folder,
   Attachment,
   Memory,
   CalendarConnection,
@@ -49,6 +51,8 @@ export * from './calendar-connection.entity.js';
 export * from './calendar-event-link.entity.js';
 
 export * from './agent-turn.entity.js';
+
+export * from './folder.entity.js';
 
 export * from './attachment.entity.js';
 

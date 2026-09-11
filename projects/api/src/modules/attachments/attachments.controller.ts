@@ -1,13 +1,25 @@
 import {
+  Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
+  Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ApiBody,
+  ApiConsumes,
   ApiCookieAuth,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -15,18 +27,37 @@ import {
 } from '@nestjs/swagger';
 import type { User } from '../../database/entities/index.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { Public } from '../auth/decorators/public.decorator.js';
 import {
+  AttachmentDto,
   AttachmentPageDto,
   AttachmentUrlDto,
+  MoveAttachmentsDto,
+  ShareLinkDto,
+  SharedFileDto,
+  UpdateAttachmentDto,
+  UploadAttachmentDto,
   toAttachmentDto,
 } from './dto/attachment.dto.js';
 import { QueryAttachmentsDto } from './dto/query-attachments.dto.js';
-import { AttachmentsService } from './attachments.service.js';
+import {
+  AttachmentsService,
+  MAX_UPLOAD_BYTES,
+} from './attachments.service.js';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import { canAccessStoredFiles } from '../users/plan.js';
 
+/** What multer hands over, without taking on its type package for four fields. */
+interface UploadedFileLike {
+  originalname: string;
+  mimetype: string;
+  buffer: Buffer;
+  size: number;
+}
+
 /**
- * The "File" page of F10 §5: everything a user has sent that was not text.
+ * The "File" page of F10 §5, which is a file manager now: folders to file
+ * things into, files that can be renamed, moved, shared and thrown away.
  *
  * Refused files are in the list too, with the reason they were refused. That
  * is the point of keeping their rows — a capture that became nothing is
@@ -45,9 +76,7 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Query() query: QueryAttachmentsDto,
   ): Promise<AttachmentPageDto> {
-    if (!canAccessStoredFiles(user)) {
-      throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
-    }
+    this.assertAllowed(user);
 
     const limit = query.limit ?? 30;
     const offset = query.offset ?? 0;
@@ -57,7 +86,103 @@ export class AttachmentsController {
       offset,
     });
 
-    return { attachments: rows.map(toAttachmentDto), total, limit, offset };
+    return {
+      attachments: rows.map((row) =>
+        toAttachmentDto(row, this.attachments.shareBaseUrl),
+      ),
+      total,
+      limit,
+      offset,
+    };
+  }
+
+  @Get('trash')
+  @ApiOperation({ summary: 'Files in the trash, most recently thrown first' })
+  @ApiOkResponse({ type: AttachmentPageDto })
+  async trash(@CurrentUser() user: User): Promise<AttachmentPageDto> {
+    this.assertAllowed(user);
+
+    const rows = await this.attachments.trashed(user.id);
+
+    return {
+      attachments: rows.map((row) =>
+        toAttachmentDto(row, this.attachments.shareBaseUrl),
+      ),
+      total: rows.length,
+      limit: rows.length,
+      offset: 0,
+    };
+  }
+
+  /**
+   * Declared above `:id` on purpose: a token is not a uuid, and route order is
+   * what keeps `/attachments/shared/abc` from being parsed as an id.
+   */
+  @Public()
+  @Get('shared/:token')
+  @ApiOperation({ summary: 'What a share link reveals about the file' })
+  @ApiOkResponse({ type: SharedFileDto })
+  @ApiNotFoundResponse({ description: 'No such link, or it was revoked' })
+  shared(@Param('token') token: string): Promise<SharedFileDto> {
+    return this.attachments.sharedFile(token);
+  }
+
+  @Public()
+  @Get('shared/:token/url')
+  @ApiOperation({ summary: 'A short-lived download link for a shared file' })
+  @ApiOkResponse({ type: AttachmentUrlDto })
+  sharedUrl(@Param('token') token: string): Promise<AttachmentUrlDto> {
+    return this.attachments.sharedDownloadUrl(token);
+  }
+
+  @Post('upload')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        folderId: { type: 'string', nullable: true },
+      },
+    },
+  })
+  @ApiOperation({ summary: 'Store a file uploaded from the dashboard' })
+  @ApiOkResponse({ type: AttachmentDto })
+  async upload(
+    @CurrentUser() user: User,
+    @UploadedFile() file: UploadedFileLike | undefined,
+    @Body() body: UploadAttachmentDto,
+  ): Promise<AttachmentDto> {
+    this.assertAllowed(user);
+
+    const stored = await this.attachments.upload(
+      user,
+      file ?? { originalname: '', mimetype: '', buffer: Buffer.alloc(0) },
+      body.folderId ?? null,
+    );
+
+    return toAttachmentDto(stored, this.attachments.shareBaseUrl);
+  }
+
+  @Post('move')
+  @ApiOperation({ summary: 'Move a selection of files into one folder' })
+  @ApiOkResponse({ schema: { properties: { moved: { type: 'number' } } } })
+  async move(
+    @CurrentUser() user: User,
+    @Body() body: MoveAttachmentsDto,
+  ): Promise<{ moved: number }> {
+    this.assertAllowed(user);
+
+    return {
+      moved: await this.attachments.move(
+        user.id,
+        body.ids,
+        body.folderId ?? null,
+      ),
+    };
   }
 
   @Get(':id/url')
@@ -71,10 +196,89 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AttachmentUrlDto> {
+    this.assertAllowed(user);
+
+    return this.attachments.downloadUrl(user.id, id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Rename a file, move it, or both' })
+  @ApiOkResponse({ type: AttachmentDto })
+  async update(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateAttachmentDto,
+  ): Promise<AttachmentDto> {
+    this.assertAllowed(user);
+
+    const updated = await this.attachments.update(user.id, id, body);
+
+    return toAttachmentDto(updated, this.attachments.shareBaseUrl);
+  }
+
+  @Post(':id/share')
+  @ApiOperation({ summary: 'Mint a link anybody holding it can download from' })
+  @ApiOkResponse({ type: ShareLinkDto })
+  share(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ShareLinkDto> {
+    this.assertAllowed(user);
+
+    return this.attachments.share(user.id, id);
+  }
+
+  @Delete(':id/share')
+  @ApiOperation({ summary: 'Revoke the share link, invalidating every copy' })
+  @ApiOkResponse({ type: ShareLinkDto })
+  unshare(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ShareLinkDto> {
+    this.assertAllowed(user);
+
+    return this.attachments.unshare(user.id, id);
+  }
+
+  @Post(':id/restore')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Take a file back out of the trash' })
+  @ApiNoContentResponse()
+  async restore(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    this.assertAllowed(user);
+    await this.attachments.restore(user.id, id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Move a file to the trash' })
+  @ApiNoContentResponse()
+  async remove(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    this.assertAllowed(user);
+    await this.attachments.trash(user.id, id);
+  }
+
+  @Delete(':id/permanent')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a file and its bytes for good' })
+  @ApiNoContentResponse()
+  async purge(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    this.assertAllowed(user);
+    await this.attachments.purge(user.id, id);
+  }
+
+  private assertAllowed(user: User): void {
     if (!canAccessStoredFiles(user)) {
       throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
     }
-
-    return this.attachments.downloadUrl(user.id, id);
   }
 }

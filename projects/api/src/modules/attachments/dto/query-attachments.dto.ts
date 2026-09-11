@@ -1,7 +1,15 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
-export const ATTACHMENT_SORTS = ['newest', 'oldest', 'largest'] as const;
+export const ATTACHMENT_SORTS = ['newest', 'oldest', 'largest', 'name'] as const;
 export type AttachmentSort = (typeof ATTACHMENT_SORTS)[number];
 
 export const ATTACHMENT_GROUPS = [
@@ -12,11 +20,28 @@ export const ATTACHMENT_GROUPS = [
 ] as const;
 export type AttachmentGroup = (typeof ATTACHMENT_GROUPS)[number];
 
-/** F10 §5: the file list is sortable by size and by date. */
+/** The listing is filterable by folder and by kind, and sortable four ways. */
 export class QueryAttachmentsDto {
   @IsOptional()
   @IsIn(ATTACHMENT_GROUPS)
   kind?: AttachmentGroup;
+
+  /**
+   * A folder id, or the literal `root` for files that belong to no folder.
+   * Left out, the listing spans the whole account — the "all files" view.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  folderId?: string;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(200)
+  search?: string;
 
   @IsOptional()
   @IsIn(ATTACHMENT_SORTS)

@@ -1,3 +1,4 @@
+import type { FoldersService } from '../attachments/folders.service.js';
 import { createHash } from 'node:crypto';
 import type {
   Attachment,
@@ -157,6 +158,7 @@ const setup = (
     { isConfigured: true, read } as unknown as FileReader,
     { read: follow } as unknown as LinkReader,
     { isConfigured: true, save } as unknown as MemoriesService,
+    { systemFolderId: async () => 'folder-1' } as unknown as FoldersService,
   );
 
   return {

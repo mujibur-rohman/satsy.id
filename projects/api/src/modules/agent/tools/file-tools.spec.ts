@@ -5,6 +5,8 @@ import type { AttachmentsRepository } from '../../attachments/attachments.reposi
 import { AttachmentsService } from '../../attachments/attachments.service.js';
 import type { ObjectStorage } from '../../attachments/object-storage.js';
 import { DownloadFileTool, SearchFilesTool } from './file-tools.js';
+import type { ConfigService } from '@nestjs/config';
+import type { FoldersService } from '../../attachments/folders.service.js';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const context = { user: { id: 'user-1' } as User, now: new Date() };
@@ -43,7 +45,9 @@ describe('file retrieval through chat', () => {
       .mockResolvedValue('https://storage.example/signed');
     const service = new AttachmentsService(
       { findOneOrFail } as unknown as AttachmentsRepository,
+      {} as unknown as FoldersService,
       { isConfigured: true, signedUrl } as unknown as ObjectStorage,
+      { get: () => ({ webAppUrl: 'https://satsy.test' }) } as unknown as ConfigService,
     );
     return { tool: new DownloadFileTool(service), signedUrl, findOneOrFail };
   }

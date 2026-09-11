@@ -4,9 +4,9 @@ import { localizedAccountMetadata } from "@/lib/metadata"
 export const generateMetadata = () => localizedAccountMetadata("File", "Files")
 
 /**
- * F10 §5. Bukan pengelola berkas — daftar ini menampilkan apa yang Satsy
- * dengar dan baca dari tiap lampiran, termasuk yang gagal dibaca beserta
- * alasannya.
+ * F10 §5. Manajer berkas: folder bawaan tempat Satsy menaruh kiriman baru,
+ * plus folder buatan sendiri di dalamnya. Halaman ini adalah akarnya — semua
+ * berkas akun, tanpa disaring folder.
  */
 export default function Page() {
   return <FileAccessView />

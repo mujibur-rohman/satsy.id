@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { LockKeyholeIcon, TriangleAlertIcon } from "lucide-react"
 
-import { AttachmentList } from "@/components/dashboard/attachment-list"
+import { FileManager } from "@/components/dashboard/file-manager"
 import { Localized } from "@/components/localized"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -53,6 +53,8 @@ export function FileAccessView() {
     )
   }
 
+  const canUpload = !user?.storagePurgeAt
+
   return (
     <>
       <header className="flex flex-col gap-2">
@@ -61,8 +63,8 @@ export function FileAccessView() {
         </h1>
         <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
           <Localized
-            id="Semua yang pernah kamu kirim selain teks: voice note, foto, dokumen, dan tautan — lengkap dengan isi yang berhasil dibaca."
-            en="Everything you have sent besides text: voice notes, photos, documents, and links — including any content Satsy could read."
+            id="Pengelolaan file yang kamu kirim lewat chat. Semua file tersimpan dengan rapi."
+            en="Manage the files you have sent through chat. All files are neatly organized."
           />
         </p>
       </header>
@@ -83,7 +85,7 @@ export function FileAccessView() {
           </AlertDescription>
         </Alert>
       ) : null}
-      <AttachmentList />
+      <FileManager canUpload={canUpload} />
     </>
   )
 }

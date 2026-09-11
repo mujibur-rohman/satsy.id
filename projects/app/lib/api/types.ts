@@ -147,7 +147,7 @@ export interface CurrentUser {
   displayName: string | null
   /** Zona waktu IANA, misalnya `Asia/Jakarta`. */
   timezone: string
-  locale: string
+  locale: SupportedLocale
   plan: UserPlan
   planExpiresAt: string | null
   /** File lama tetap dapat diunduh sampai batas retensi ini. */
@@ -155,6 +155,15 @@ export interface CurrentUser {
   primaryChannel: Channel
   /** Null selama pengguna masih di onboarding (F01 §4). */
   onboardedAt: string | null
+}
+
+export interface UserAccount {
+  email: string
+  displayName: string | null
+}
+
+export interface UpdateUserAccountInput {
+  displayName: string
 }
 
 export const USER_PERSONAS = ["ringkas", "ramah", "tegas"] as const
@@ -259,14 +268,46 @@ export interface CalendarConnection {
 export const ATTACHMENT_KINDS = ["audio", "image", "document", "link"] as const
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number]
 
-export const ATTACHMENT_SORTS = ["newest", "oldest", "largest"] as const
+export const ATTACHMENT_SORTS = [
+  "newest",
+  "oldest",
+  "largest",
+  "name",
+] as const
 export type AttachmentSort = (typeof ATTACHMENT_SORTS)[number]
 
 export type ExtractionStatus = "pending" | "done" | "failed" | "skipped"
 
+/** Empat folder yang selalu ada — tempat Satsy menaruh kiriman baru. */
+export const SYSTEM_FOLDERS = ["audio", "image", "document", "link"] as const
+export type SystemFolder = (typeof SYSTEM_FOLDERS)[number]
+
+export interface Folder {
+  id: string
+  name: string
+  parentId: string | null
+  /** Terisi pada empat folder bawaan; folder itu tidak bisa diubah. */
+  systemKind: SystemFolder | null
+  /** Berkas yang langsung ada di folder ini, tidak termasuk subfolder. */
+  fileCount: number
+  createdAt: string
+  updatedAt: string
+  /** Hanya terisi di daftar sampah. */
+  deletedAt: string | null
+}
+
+export interface FolderList {
+  folders: Folder[]
+}
+
 export interface Attachment {
   id: string
   kind: AttachmentKind
+  /** Folder tempat berkas ini disimpan. */
+  folderId: string | null
+  /** Tautan berbagi, kalau sudah dibuat. Null berarti privat. */
+  shareUrl: string | null
+  sharedAt: string | null
   filename: string
   mimeType: string
   /** Nol untuk tautan, yang tidak punya berkas di mana pun. */
@@ -295,9 +336,26 @@ export interface AttachmentPage {
 
 export interface AttachmentsQuery {
   kind?: AttachmentKind
+  /** Id folder, atau "root" untuk berkas yang tidak ada di folder mana pun. */
+  folderId?: string
+  search?: string
   sort?: AttachmentSort
   limit?: number
   offset?: number
+}
+
+export interface ShareLink {
+  url: string | null
+  sharedAt: string | null
+}
+
+/** Yang dilihat orang yang cuma pegang tautannya. */
+export interface SharedFile {
+  filename: string
+  kind: AttachmentKind
+  mimeType: string
+  sizeBytes: number
+  sharedAt: string
 }
 
 export interface AttachmentUrl {

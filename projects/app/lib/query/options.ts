@@ -4,6 +4,7 @@ import { attachmentsApi } from "@/lib/api/attachments"
 import { authApi } from "@/lib/api/auth"
 import { billingApi } from "@/lib/api/billing"
 import { channelsApi } from "@/lib/api/channels"
+import { foldersApi } from "@/lib/api/folders"
 import { calendarApi } from "@/lib/api/calendar"
 import { itemsApi } from "@/lib/api/items"
 import { memoriesApi } from "@/lib/api/memories"
@@ -86,6 +87,29 @@ export const attachmentsQuery = (query: AttachmentsQuery = {}) =>
   queryOptions({
     queryKey: queryKeys.attachments.list(query),
     queryFn: () => attachmentsApi.list(query),
+  })
+
+export const attachmentsTrashQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.attachments.trash(),
+    queryFn: () => attachmentsApi.trashed(),
+  })
+
+/**
+ * Seluruh pohon folder sekaligus. Daftarnya kecil, dan breadcrumb maupun
+ * dialog pindah butuh bentuk pohonnya sebelum bisa menggambar apa pun —
+ * mengambilnya per tingkat berarti satu permintaan per klik.
+ */
+export const foldersQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.folders.list(),
+    queryFn: () => foldersApi.list(),
+  })
+
+export const foldersTrashQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.folders.trash(),
+    queryFn: () => foldersApi.trashed(),
   })
 
 /**

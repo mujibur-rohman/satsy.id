@@ -20,11 +20,17 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
   params?: Record<string, QueryValue>
   /** Objek apa pun akan di-JSON-kan beserta header Content-Type-nya. */
   body?: unknown
+  /**
+   * Badan permintaan yang dikirim apa adanya — dipakai unggahan `FormData`.
+   * `content-type` sengaja tidak diisi: browser yang menuliskannya lengkap
+   * dengan boundary multipart, dan menimpanya membuat server gagal membaca.
+   */
+  rawBody?: BodyInit
 }
 
 export async function apiFetch<T>(
   path: string,
-  { params, body, headers, ...init }: RequestOptions = {}
+  { params, body, rawBody, headers, ...init }: RequestOptions = {}
 ): Promise<T> {
   const url = BASE_URL + path + toQueryString(params)
 
@@ -33,11 +39,13 @@ export async function apiFetch<T>(
     credentials: "include",
     headers: {
       accept: "application/json",
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(body === undefined || rawBody !== undefined
+        ? {}
+        : { "content-type": "application/json" }),
       ...(await forwardedCookieHeader()),
       ...headers,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
   })
 
   if (!response.ok) {

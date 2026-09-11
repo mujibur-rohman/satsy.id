@@ -28,12 +28,6 @@ export default async function Page() {
         <h1 className="text-h1 text-foreground">
           <Localized id="Pengaturan" en="Settings" />
         </h1>
-        <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
-          <Localized
-            id="Atur cara Satsy berbicara, membaca waktu, dan mengirim pengingat."
-            en="Choose how Satsy speaks, reads time, and sends reminders."
-          />
-        </p>
       </header>
       <SettingsView />
     </HydrationBoundary>

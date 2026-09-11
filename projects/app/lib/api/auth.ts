@@ -1,6 +1,6 @@
 import { api } from "./client"
 import { ApiError } from "./error"
-import type { CurrentUser } from "./types"
+import type { CurrentUser, UpdateUserAccountInput, UserAccount } from "./types"
 import type { SupportedLocale } from "@/lib/i18n"
 
 export const authApi = {
@@ -19,6 +19,9 @@ export const authApi = {
   },
 
   logout: () => api.post<void>("/auth/logout"),
+
+  updateAccount: (input: UpdateUserAccountInput) =>
+    api.patch<UserAccount>("/users/account", input),
 }
 
 /** Google OAuth, satu-satunya jalan masuk (F10 §4). Tidak ada kata sandi. */

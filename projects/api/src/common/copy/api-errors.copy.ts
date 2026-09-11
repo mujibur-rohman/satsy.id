@@ -29,6 +29,21 @@ export const API_ERRORS = {
     'Remindernya harus antara 1 menit dan 7 hari sebelum waktunya.',
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',
   noteTitleRequired: 'Catatan perlu judul.',
+  systemFolderLocked:
+    'Folder Suara, Foto, Dokumen, dan Tautan nggak bisa diubah — satsy nyimpen file baru ke situ.',
+  folderNameTaken: (name: string): string =>
+    `Sudah ada folder bernama ${name} di sini. Pakai nama lain ya.`,
+  folderIntoItself: 'Folder nggak bisa dipindah ke dalam dirinya sendiri.',
+  folderTooDeep: (depth: number): string =>
+    `Folder cuma bisa bersarang sampai ${depth} tingkat.`,
+  fileNameRequired: 'File perlu nama.',
+  uploadEmpty: 'Filenya kosong.',
+  uploadTooLarge: (limit: string): string =>
+    `File ini lebih dari ${limit}. Kecilkan dulu atau pecah jadi beberapa file.`,
+  storageFull:
+    'Penyimpananmu penuh. Hapus file yang nggak kepakai dulu, atau upgrade paket.',
+  linkHasNoFile: 'Tautan nggak punya file buat dibagikan.',
+  shareLinkInvalid: 'Tautan berbaginya sudah nggak berlaku.',
   dailyQuota: (kind: 'reminder' | 'task', limit: number): string =>
     kind === 'reminder'
       ? `Jatah ${limit} pengingat hari ini sudah kepakai. Besok pagi penuh lagi, atau upgrade biar nggak dibatasi.`
@@ -102,6 +117,21 @@ export const API_ERRORS_EN: ApiErrors = {
   invalidLeadMinutes: 'An advance warning must be between 1 minute and 7 days.',
   recurrenceExhausted: 'That recurrence has no future occurrences.',
   noteTitleRequired: 'A note needs a title.',
+  systemFolderLocked:
+    'The Audio, Photos, Documents, and Links folders cannot be changed — satsy files new arrivals there.',
+  folderNameTaken: (name: string): string =>
+    `A folder named ${name} already exists here. Pick another name.`,
+  folderIntoItself: 'A folder cannot be moved inside itself.',
+  folderTooDeep: (depth: number): string =>
+    `Folders can only nest ${depth} levels deep.`,
+  fileNameRequired: 'A file needs a name.',
+  uploadEmpty: 'That file is empty.',
+  uploadTooLarge: (limit: string): string =>
+    `This file is larger than ${limit}. Shrink it or split it up first.`,
+  storageFull:
+    'Your storage is full. Delete files you no longer need, or upgrade your plan.',
+  linkHasNoFile: 'A link has no file to share.',
+  shareLinkInvalid: 'That share link is no longer valid.',
   dailyQuota: (kind: 'reminder' | 'task', limit: number): string =>
     kind === 'reminder'
       ? `You have used today's ${limit} reminders. They refill tomorrow morning, or upgrade to remove the cap.`
@@ -203,6 +233,15 @@ export function translateApiMessage(
   const notes = /^Paketmu nyimpen (\d+) catatan,/.exec(message);
   if (notes) return API_ERRORS_EN.noteLimit(Number(notes[1]));
 
+  const folderTaken = /^Sudah ada folder bernama (.+) di sini\./.exec(message);
+  if (folderTaken) return API_ERRORS_EN.folderNameTaken(folderTaken[1]);
+
+  const deep = /^Folder cuma bisa bersarang sampai (\d+) tingkat\.$/.exec(message);
+  if (deep) return API_ERRORS_EN.folderTooDeep(Number(deep[1]));
+
+  const tooLarge = /^File ini lebih dari (.+)\. Kecilkan/.exec(message);
+  if (tooLarge) return API_ERRORS_EN.uploadTooLarge(tooLarge[1]);
+
   const linked = /^Akun (.+) ini sudah tertaut ke akun satsy yang lain\.$/.exec(
     message,
   );
@@ -215,6 +254,7 @@ function englishResource(resource: string): string {
   return (
     {
       Berkas: 'File',
+      Folder: 'Folder',
       Catatan: 'Note',
       Item: 'Item',
       Kanal: 'Channel',

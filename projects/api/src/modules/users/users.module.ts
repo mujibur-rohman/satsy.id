@@ -10,6 +10,8 @@ import { DataPrivacyController } from './data-privacy.controller.js';
 import { DataPrivacyService } from './data-privacy.service.js';
 import { UserPreferencesController } from './user-preferences.controller.js';
 import { UserPreferencesService } from './user-preferences.service.js';
+import { UserAccountController } from './user-account.controller.js';
+import { UserAccountService } from './user-account.service.js';
 
 @Module({
   imports: [
@@ -18,9 +20,14 @@ import { UserPreferencesService } from './user-preferences.service.js';
     AttachmentsModule,
     RemindersModule,
   ],
-  controllers: [UserPreferencesController, DataPrivacyController],
+  controllers: [
+    UserAccountController,
+    UserPreferencesController,
+    DataPrivacyController,
+  ],
   providers: [
     UsersRepository,
+    UserAccountService,
     UserPreferencesRepository,
     UserPreferencesService,
     DataPrivacyService,

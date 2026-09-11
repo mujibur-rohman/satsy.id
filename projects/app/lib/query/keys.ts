@@ -47,6 +47,13 @@ export const queryKeys = {
     lists: () => [...queryKeys.attachments.all, "list"] as const,
     list: (query: AttachmentsQuery = {}) =>
       [...queryKeys.attachments.lists(), normalize(query)] as const,
+    trash: () => [...queryKeys.attachments.all, "trash"] as const,
+  },
+
+  folders: {
+    all: ["folders"] as const,
+    list: () => [...queryKeys.folders.all, "list"] as const,
+    trash: () => [...queryKeys.folders.all, "trash"] as const,
   },
 
   memories: {

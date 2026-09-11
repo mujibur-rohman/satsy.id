@@ -78,6 +78,7 @@ describe('AuthService locale handoff', () => {
     const existing = {
       id: 'user-1',
       ...profile,
+      displayName: 'Nama Pilihan',
       timezone: 'Asia/Jakarta',
       locale: 'id-ID',
       deletedAt: null,
@@ -88,6 +89,7 @@ describe('AuthService locale handoff', () => {
 
     expect(users.create).not.toHaveBeenCalled();
     expect(users.refreshProfile).toHaveBeenCalledWith(existing.id, profile);
+    expect(user.displayName).toBe('Nama Pilihan');
     expect(user.locale).toBe('id-ID');
   });
 });

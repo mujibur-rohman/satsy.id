@@ -42,12 +42,13 @@ export class UsersRepository {
     );
   }
 
-  /** Name and address can change on the Google side; the subject id cannot. */
+  /** Email follows Google; display name becomes user-managed after sign-up. */
   async refreshProfile(id: string, profile: GoogleProfile): Promise<void> {
-    await this.repository.update(id, {
-      email: profile.email,
-      displayName: profile.displayName,
-    });
+    await this.repository.update(id, { email: profile.email });
+  }
+
+  async updateDisplayName(id: string, displayName: string): Promise<void> {
+    await this.repository.update(id, { displayName });
   }
 
   async markOnboarded(id: string): Promise<void> {

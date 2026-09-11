@@ -8,6 +8,7 @@ import {
   BellRingIcon,
   CalendarDaysIcon,
   CheckIcon,
+  CircleUserRoundIcon,
   LanguagesIcon,
   MessageCircleIcon,
   TriangleAlertIcon,
@@ -26,7 +27,16 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/components/locale-provider"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Combobox,
   ComboboxContent,
@@ -37,21 +47,10 @@ import {
 } from "@/components/ui/combobox"
 import { useChannels } from "@/hooks/use-channels"
 import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences"
-import type { Channel, UserPreferences } from "@/lib/api/types"
+import { useSession, useUpdateAccount } from "@/hooks/use-session"
+import type { Channel, CurrentUser, UserPreferences } from "@/lib/api/types"
 import { personaRoleList } from "@/lib/persona"
-
-const TIMEZONES = [
-  { value: "Asia/Jakarta", label: "Jakarta · WIB (UTC+7)" },
-  { value: "Asia/Makassar", label: "Makassar · WITA (UTC+8)" },
-  { value: "Asia/Jayapura", label: "Jayapura · WIT (UTC+9)" },
-  { value: "Asia/Singapore", label: "Singapura (UTC+8)" },
-  { value: "Asia/Kuala_Lumpur", label: "Kuala Lumpur (UTC+8)" },
-  { value: "Asia/Tokyo", label: "Tokyo (UTC+9)" },
-  { value: "Asia/Dubai", label: "Dubai (UTC+4)" },
-  { value: "Europe/London", label: "London" },
-  { value: "America/New_York", label: "New York" },
-  { value: "Australia/Sydney", label: "Sydney" },
-] as const
+import { timeZoneOptions as buildTimeZoneOptions } from "@/lib/timezones"
 
 const CHANNEL_LABELS: Record<Channel, string> = {
   whatsapp: "WhatsApp",
@@ -71,12 +70,18 @@ export function SettingsView() {
   const { t } = useI18n()
   const preferences = usePreferences()
   const channels = useChannels()
+  const session = useSession()
 
-  if (preferences.isPending || channels.isPending) {
+  if (preferences.isPending || channels.isPending || session.isPending) {
     return <SettingsSkeleton />
   }
 
-  if (preferences.isError || channels.isError) {
+  if (
+    preferences.isError ||
+    channels.isError ||
+    session.isError ||
+    !session.user
+  ) {
     return (
       <div className="flex max-w-2xl items-start gap-3 rounded-xl border border-destructive/30 bg-destructive-tint p-4 text-destructive-text">
         <TriangleAlertIcon className="mt-0.5 size-5 shrink-0" />
@@ -96,11 +101,95 @@ export function SettingsView() {
   }
 
   return (
-    <SettingsForm
-      key={JSON.stringify(preferences.data)}
-      initial={preferences.data}
-      linkedChannels={[...new Set(channels.data.map((link) => link.channel))]}
-    />
+    <div className="flex max-w-3xl flex-col gap-8">
+      <AccountSettings
+        key={`${session.user.id}:${session.user.displayName ?? ""}`}
+        initial={session.user}
+      />
+      <SettingsForm
+        key={JSON.stringify(preferences.data)}
+        initial={preferences.data}
+        linkedChannels={[...new Set(channels.data.map((link) => link.channel))]}
+      />
+    </div>
+  )
+}
+
+function AccountSettings({ initial }: { initial: CurrentUser }) {
+  const { t } = useI18n()
+  const update = useUpdateAccount()
+  const [displayName, setDisplayName] = useState(initial.displayName ?? "")
+  const name = displayName.trim()
+  const changed = name !== (initial.displayName ?? "")
+  const invalid = displayName.length > 0 && name.length === 0
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (changed && name) update.mutate({ displayName: name })
+      }}
+    >
+      <SettingsSection
+        icon={<CircleUserRoundIcon />}
+        title={t("Akun", "Account")}
+        description={t(
+          "Atur nama yang dipakai Satsy untuk mengenali dan menyapa kamu.",
+          "Set the name Satsy uses to recognize and address you."
+        )}
+      >
+        <FieldGroup>
+          <Field data-invalid={invalid}>
+            <FieldLabel htmlFor="settings-display-name">
+              {t("Nama", "Name")}
+            </FieldLabel>
+            <Input
+              id="settings-display-name"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              maxLength={100}
+              autoComplete="name"
+              aria-invalid={invalid}
+              disabled={update.isPending}
+            />
+            <FieldDescription>
+              {t(
+                "Nama ini tampil di aplikasi dan dipakai saat Satsy menyapa kamu.",
+                "This name appears in the app and is used when Satsy addresses you."
+              )}
+            </FieldDescription>
+            {invalid ? (
+              <FieldError>
+                {t("Nama tidak boleh kosong.", "Name cannot be empty.")}
+              </FieldError>
+            ) : null}
+          </Field>
+
+          <Field>
+            <FieldLabel htmlFor="settings-email">Email</FieldLabel>
+            <Input
+              id="settings-email"
+              disabled
+              type="email"
+              value={initial.email}
+              readOnly
+              aria-readonly="true"
+            />
+          </Field>
+
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              className="min-h-12 sm:min-w-36"
+              disabled={!changed || !name || update.isPending}
+            >
+              {update.isPending ? <Spinner data-icon="inline-start" /> : null}
+              {t("Simpan nama", "Save name")}
+            </Button>
+          </div>
+        </FieldGroup>
+      </SettingsSection>
+    </form>
   )
 }
 
@@ -117,12 +206,10 @@ function SettingsForm({
   const [confirmSave, setConfirmSave] = useState(false)
   const changed = JSON.stringify(draft) !== JSON.stringify(initial)
   const timezoneChanged = draft.timezone !== initial.timezone
-  const timezoneOptions = useMemo(() => {
-    if (TIMEZONES.some((zone) => zone.value === draft.timezone)) {
-      return TIMEZONES
-    }
-    return [{ value: draft.timezone, label: draft.timezone }, ...TIMEZONES]
-  }, [draft.timezone])
+  const timezoneOptions = useMemo(
+    () => buildTimeZoneOptions(locale, draft.timezone),
+    [draft.timezone, locale]
+  )
   const channelOptions = useMemo(
     () =>
       linkedChannels.map((channel) => ({
@@ -193,9 +280,6 @@ function SettingsForm({
                   <span className="mt-2 block text-caption text-muted-foreground">
                     {persona.description}
                   </span>
-                  <span className="mt-2 block text-caption text-muted-foreground italic">
-                    &ldquo;{persona.sample}&rdquo;
-                  </span>
                 </button>
               )
             })}
@@ -237,8 +321,11 @@ function SettingsForm({
             >
               <ComboboxInput
                 id="settings-timezone"
-                className="h-12 w-full sm:w-72"
-                placeholder={t("Cari zona waktu", "Search timezone")}
+                className="h-12 w-full sm:w-96"
+                placeholder={t(
+                  "Cari kota atau zona waktu",
+                  "Search city or timezone"
+                )}
               />
               <ComboboxContent>
                 <ComboboxEmpty>
@@ -495,7 +582,7 @@ function SettingsSkeleton() {
       className="flex max-w-3xl flex-col gap-8"
       aria-label={t("Memuat pengaturan", "Loading settings")}
     >
-      {[0, 1, 2, 3].map((item) => (
+      {[0, 1, 2, 3, 4].map((item) => (
         <div
           key={item}
           className="grid gap-5 border-b border-border pb-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-10"

@@ -8,6 +8,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Folder } from './folder.entity.js';
 import { Item } from './item.entity.js';
 import { Message } from './message.entity.js';
 import { User } from './user.entity.js';
@@ -86,6 +87,21 @@ export class Attachment {
   item?: Item | null;
 
   /**
+   * Which folder it is filed under. Null only for rows written before folders
+   * existed and for the brief moment between a refusal and its row — the
+   * ingest worker files everything it keeps into one of the system folders.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  folderId: string | null;
+
+  @ManyToOne(() => Folder, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({
+    name: 'folder_id',
+    foreignKeyConstraintName: 'fk_attachments_folder',
+  })
+  folder?: Folder | null;
+
+  /**
    * Where the bytes live in the object store, or null when they were never
    * uploaded — a refused file still gets a row, it just has nothing behind it.
    */
@@ -142,6 +158,18 @@ export class Attachment {
     foreignKeyConstraintName: 'fk_attachments_source_message',
   })
   sourceMessage?: Message | null;
+
+  /**
+   * The secret half of a share link, minted on demand and thrown away when the
+   * link is revoked. Unguessable rather than merely unlisted: the link is the
+   * whole of the permission, so it has to be worth as much as a password and
+   * as cheap to change.
+   */
+  @Column({ type: 'text', nullable: true, unique: true })
+  shareToken: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  sharedAt: Date | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

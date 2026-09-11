@@ -90,7 +90,7 @@ export class AuthService {
     // reschedule their reminders.
     await this.users.refreshProfile(existing.id, profile);
 
-    return { ...existing, ...profile };
+    return { ...existing, email: profile.email };
   }
 
   /**
