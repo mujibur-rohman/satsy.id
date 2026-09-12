@@ -78,7 +78,7 @@ describe('needs and speaking style onboarding', () => {
       'Add a task',
     );
     expect(firstActionWelcome('id-ID', 'ramah', [])).toContain(
-      'Mau mulai dari apa',
+      'Mau mulai apa hari ini',
     );
   });
   it('does not invite free accounts to upload unsupported files', () => {

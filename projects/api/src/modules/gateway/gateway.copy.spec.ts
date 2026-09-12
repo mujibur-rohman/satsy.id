@@ -6,8 +6,8 @@ const PERSONAS = ['ringkas', 'ramah', 'tegas'] as const;
 describe('GATEWAY_COPY persona actions', () => {
   it('uses distinct confirmations for every persona', () => {
     expect(GATEWAY_COPY.actionDone('ringkas')).toBe('Selesai.');
-    expect(GATEWAY_COPY.actionDone('ramah')).toBe('Sip, dicoret.');
-    expect(GATEWAY_COPY.actionDone('tegas')).toBe('Kelar. Berikutnya.');
+    expect(GATEWAY_COPY.actionDone('ramah')).toBe('Sip, dah selesai nih, aku coret ya.');
+    expect(GATEWAY_COPY.actionDone('tegas')).toBe('Sudah selesai.');
   });
 
   it('keeps the snooze time visible in every persona', () => {
@@ -29,7 +29,7 @@ describe('GATEWAY_COPY persona actions', () => {
     }
 
     expect(GATEWAY_COPY.actionSnoozed('10.00', 'tegas')).toBe(
-      'Ditunda ke 10.00. Terakhir ya.',
+      'Ditunda ke 10.00. Kalo bisa ini terakhir ya.',
     );
   });
 
