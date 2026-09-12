@@ -196,7 +196,15 @@ services:
       WHATSAPP_HOOK_EVENTS: message
       WAHA_LOG_FORMAT: JSON
       TZ: Asia/Jakarta
+      # WHATSAPP_SESSIONS_POSTGRESQL_URL sengaja TIDAK ditaruh di sini. Ia
+      # membawa password database, dan `${...}` di blok ini dibaca dari
+      # /opt/satsy/.env — bukan dari env_file. Nilainya diisi langsung di
+      # env/waha.env supaya rahasianya duduk di satu tempat bersama yang lain.
     volumes:
+      # Volume sesi dipertahankan sebagai jaring pengaman selama peralihan ke
+      # PostgreSQL. Setelah sesi baru terbukti bertahan lintas restart, ia bisa
+      # dilepas — WAHA tidak lagi menulis ke sini saat SESSIONS_POSTGRESQL_URL
+      # terisi.
       - satsy-waha-sessions:/app/.sessions
       - satsy-waha-media:/app/.media
       - ./waha-patches/basicAuth.js:/app/dist/core/auth/basicAuth.js:ro

@@ -2,7 +2,7 @@
 #
 #   cp .env.example .env && docker compose up -d
 #
-# Runs on its own, with sessions on a local volume. Switching to WAHA Plus and
+# Runs on its own, with sessions on a local volume. Switching session storage to
 # PostgreSQL session storage is two env vars — see README.md.
 name: satsy-waha
 
@@ -10,7 +10,7 @@ services:
   waha:
     # `noweb-arm` on Apple Silicon, `noweb` on x86. The NOWEB engine runs no
     # browser, which is what makes a pool of numbers affordable on one host
-    # (F12 §3.2). WAHA Plus replaces this image; the tag stays the same shape.
+    # (F12 §3.2). Core carries every feature since 2026.6.1 — no Plus image needed.
     image: ${WAHA_IMAGE:-devlikeapro/waha:noweb-arm}
     container_name: satsy-waha
     restart: unless-stopped
@@ -43,7 +43,7 @@ services:
       # ---- sessions ---------------------------------------------------------
       WAHA_PRINT_QR: 'false'
       WHATSAPP_RESTART_ALL_SESSIONS: 'true'
-      # Set WAHA_SESSIONS_POSTGRESQL_URL (Plus only) to move session state off
+      # Set WAHA_SESSIONS_POSTGRESQL_URL to move session state off
       # the volume and into PostgreSQL — see README.md.
       WHATSAPP_SESSIONS_POSTGRESQL_URL: ${WAHA_SESSIONS_POSTGRESQL_URL:-}
 

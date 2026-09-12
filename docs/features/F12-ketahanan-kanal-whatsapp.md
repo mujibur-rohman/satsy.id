@@ -1,6 +1,6 @@
 # F12 — Kanal WhatsApp (WAHA) & Ketahanannya
 
-Fase 1 · Versi 0.2 · 2026-09-04
+Fase 1 · Versi 0.3 · 2026-09-12
 
 ## 1. Konteks
 
@@ -21,24 +21,25 @@ Implementasinya memakai **WAHA (WhatsApp HTTP API)** — server self-hosted berb
 
 ### 3.1 Edisi yang dibutuhkan
 
-| Edisi | Harga | Sesi | Kirim media | Penyimpanan sesi |
-|-------|-------|------|-------------|------------------|
-| Core | Gratis, open source | **1** | **Tidak bisa** (terima media bisa sejak rilis 2024.10) | File saja |
-| **Plus** | **~$19/bulan** | Tak terbatas | Bisa | File, PostgreSQL, MongoDB |
-| PRO | ~$99/bulan | Tak terbatas | Bisa | File, PostgreSQL, MongoDB |
+**Tidak ada. Sejak rilis 2026.6.1, seluruh fitur yang dulu berbayar ada di WAHA Core, gratis dan open source.**
 
-**satsy membutuhkan Plus, minimum.** Dua alasan yang mengikat:
+| | Core | Community |
+|---|---|---|
+| Harga | Gratis | $5/bulan, sukarela |
+| Sesi | **Tak terbatas** | sama |
+| Kirim media | Bisa | sama |
+| Penyimpanan sesi | File, PostgreSQL, MongoDB | sama |
 
-1. **Pool nomor mustahil di Core** — Core dibatasi satu sesi, sementara seluruh strategi ketahanan di dokumen ini bertumpu pada beberapa nomor.
-2. **satsy perlu mengirim media** — gambar QRIS saat pembayaran ([F11](F11-langganan-dan-pembayaran.md)), dan mengembalikan dokumen yang tersimpan ketika pengguna memintanya ([F07](F07-manajemen-file.md)).
+Tier Community tidak memberi fitur tambahan apa pun — ia murni cara mendukung proyeknya. Image yang dipakai cukup `devlikeapro/waha`; `devlikeapro/waha-plus` masih diterbitkan sementara supaya pemasangan lama tidak rusak, tapi menuntut login Docker dan tidak perlu dipakai untuk pemasangan baru.
 
-Penyimpanan sesi ke PostgreSQL juga hanya ada di Plus, dan itu yang membuat bagian 7 mungkin.
+Dua hal yang dulu ditulis di sini sebagai pengekang sudah tidak berlaku, dan keduanya kebetulan yang paling menentukan bentuk dokumen ini:
 
-PRO direkomendasikan oleh WAHA untuk 100+ sesi. Pada rasio ~50 pengguna per nomor, itu setara ~5.000 pengguna WhatsApp. Mulai dari Plus, dan tinjau ulang saat pool melewati ~60 nomor.
+- **Pool nomor bukan lagi soal lisensi.** Core melayani sesi tak terbatas, jadi seluruh strategi di bagian 4 bisa dibangun tanpa membeli apa pun.
+- **Penyimpanan sesi ke PostgreSQL tersedia di Core**, jadi bagian 7 tidak lagi menunggu langganan.
 
-**Biaya lisensi praktis nol per pengguna.** $19/bulan ≈ Rp313.500 dibagi 1.000 pengguna = **~Rp314/pengguna/bulan**, dan angka itu turun terus seiring pertumbuhan karena harganya tetap, bukan per sesi.
+**Yang benar-benar mengekang sekarang adalah memori, bukan uang.** Satu sesi NOWEB terukur ~324 MB di beta. Rasio sesi per host itulah anggaran yang nyata, dan ia dibayar dengan ukuran VPS — lihat catatan konsumsi memori di bagian 3.2. Pengekang berikutnya adalah jumlah HP dan SIM yang harus dikelola (bagian 13), bukan tier perangkat lunak.
 
-Model lisensinya berbasis donasi: tidak ada pemeriksaan lisensi di dalam image Docker dan tidak ada tanggal kedaluwarsa pada instance yang sudah berjalan. Ada juga tier komunitas $5/bulan. Karena ketentuan tier pernah berubah — fitur terima media pindah dari Plus ke Core pada rilis 2024.10, dan ada sumber yang menyebut perubahan lebih lanjut — **verifikasi tier dan batasannya di halaman resmi WAHA saat berlangganan**, jangan pakai tabel ini sebagai kebenaran final.
+Karena ketentuan tier pernah berubah dua kali — terima media pindah ke Core pada 2024.10, lalu seluruh fitur Plus pindah ke Core pada 2026.6.1 — **verifikasi ulang di halaman resmi WAHA sebelum mengambil keputusan arsitektur**, jangan pakai tabel ini sebagai kebenaran final. Versi 0.2 dokumen ini menyatakan "satsy membutuhkan Plus, minimum" dan itu sempat dipakai sebagai dasar menunda pool nomor; klaim itu sudah salah sejak 2026.6.1.
 
 ### 3.2 Pemilihan engine
 
@@ -209,7 +210,7 @@ Endpoint webhook menerima seluruh isi pesan pengguna. Ia harus:
 
 ### Penyimpanan state sesi
 
-State sesi disimpan di PostgreSQL lewat dukungan penyimpanan WAHA Plus, bukan di volume file.
+State sesi disimpan di PostgreSQL lewat dukungan penyimpanan WAHA, bukan di volume file. Tersedia di Core sejak 2026.6.1 (bagian 3.1); variabelnya `WHATSAPP_SESSIONS_POSTGRESQL_URL`.
 
 Alasannya: state di disk mengikat sesi ke satu host. Kalau host mati, sesi hilang dan nomor harus dipindai QR ulang — yang selain merepotkan juga terlihat mencurigakan bagi Meta kalau sering terjadi. State di database membuat kontainer bisa pindah host tanpa kehilangan sesi.
 
@@ -364,7 +365,7 @@ Lapisan abstraksi kanal ([02](../02-arsitektur-teknis.md#31-channel-gateway)) di
 | Aspek | WAHA (tidak resmi) | API resmi |
 |-------|--------------------|-----------|
 | Biaya per balasan | Rp0 | ~Rp396 (Rp356,65 + PPN 11%) setelah 1 Okt 2026 |
-| Biaya tetap | ~$19/bulan lisensi, untuk seluruh sistem | Biaya platform BSP |
+| Biaya tetap | Rp0 — WAHA Core gratis (bagian 3.1); biayanya HP, SIM, dan VPS | Biaya platform BSP |
 | Tombol interaktif | Terbatas — diturunkan jadi daftar bernomor | Native |
 | Risiko blokir | Tinggi | Rendah |
 | Risiko kebijakan | — | Meta punya kebijakan tarif khusus "AI Provider" yang pernah diberlakukan di Brasil, Italia, dan Eropa (Feb–Mei 2026), dengan kategori pelacakan `AI_BOT`. Belum berlaku di Indonesia. |
@@ -491,7 +492,7 @@ Batas 4 linked device per nomor memberi ruang untuk satu sesi WAHA cadangan di k
 
 ## 14. Yang harus disiapkan di luar kode
 
-- Langganan WAHA Plus, dan verifikasi ulang batasan tier saat berlangganan
+- Verifikasi ulang batasan tier WAHA di halaman resmi sebelum keputusan arsitektur — tidak ada langganan yang perlu dibeli sejak 2026.6.1 (bagian 3.1)
 - HP dan kartu SIM sesuai tabel di bagian 13, dengan proses pengadaan yang bisa diulang
 - Lokasi fisik tetap untuk rak HP, dengan daya dan WiFi yang andal
 - Sistem heartbeat per perangkat, terpisah dari pemantauan sesi WAHA
@@ -504,7 +505,9 @@ Batas 4 linked device per nomor memberi ruang untuk satu sesi WAHA cadangan di k
 
 - [WAHA — situs resmi](https://waha.devlike.pro/)
 - [WAHA — perbandingan engine](https://waha.devlike.pro/docs/how-to/engines/)
-- [WAHA Core vs Plus vs PRO — DeepWiki](https://deepwiki.com/devlikeapro/waha-docs/7.1-waha-core-vs-plus-vs-pro)
+- [WAHA — Support Us (tier dan harga terkini)](https://waha.devlike.pro/support-us/)
+- [WAHA 2026.6 — semua fitur Plus pindah ke Core](https://waha.devlike.pro/blog/waha-community/)
+- [WAHA — penyimpanan sesi](https://waha.devlike.pro/docs/how-to/storages/)
 - [Meta — kebijakan tarif untuk AI Providers](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/ai-providers/)
 - [Meta — Pricing on the WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)
 - [WhatsApp multi-device dan batas 14 hari — Polser](https://blog.polser.io/whatsapp-multi-device-support-2024-guide/)

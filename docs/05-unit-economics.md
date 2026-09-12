@@ -1,6 +1,6 @@
 # Unit Economics
 
-Versi 0.3 · 2026-09-07
+Versi 0.4 · 2026-09-12
 
 ## Asumsi
 
@@ -82,7 +82,7 @@ Angka-angka ini mengasumsikan caching prompt bekerja. Kalau caching rusak — da
 | Embedding | Rp100 | ~200 potongan × 300 token |
 | Penyimpanan S3 | Rp150 | ~500 MB rata-rata. **Perlu dihitung ulang** — angka ini mengasumsikan egress gratis ala R2, sementara S3 menagihnya. Selama lampiran hanya dibaca oleh worker di region yang sama, egress-nya mendekati nol; yang mengubahnya adalah unduhan lewat dashboard ([F10](features/F10-dashboard-web.md)) |
 | Infrastruktur (VPS, Redis, Postgres) | Rp1.500 | ~$90/bulan dibagi 1.000 pengguna |
-| Lisensi WAHA Plus | Rp314 | $19/bulan untuk seluruh sistem, dibagi 1.000 pengguna. Turun terus seiring pertumbuhan karena harganya tetap, bukan per sesi. |
+| Lisensi WAHA | Rp0 | Seluruh fitur pindah ke WAHA Core pada rilis 2026.6.1 — sesi tak terbatas, media, dan penyimpanan PostgreSQL, gratis ([F12 §3.1](features/F12-ketahanan-kanal-whatsapp.md#31-edisi-yang-dibutuhkan)). Versi sebelumnya membebankan Rp314 untuk lisensi Plus ~$19/bulan. Tier Community $5/bulan bersifat sukarela dan tidak menambah fitur; kalau diambil, biayanya ~Rp83/pengguna pada 1.000 pengguna. |
 | HP & SIM pool WhatsApp | Rp750 | ~50 pengguna per nomor, 2 nomor per HP. Hampir linear terhadap jumlah pengguna, jadi tidak membaik dengan skala. **Konservatif:** tanpa pesan proaktif, modelnya memberi ruang sampai ~69 pengguna per nomor, tapi rasio 50 sengaja dipertahankan sampai ada data pemblokiran nyata. Rincian di [F12](features/F12-ketahanan-kanal-whatsapp.md#13-fondasi-fisik-perangkat--sim) |
 | Payment gateway — QRIS Tripay | Rp953 (Pro) · Rp1.093 (Max) | Rp750 + MDR 0,7% dari harga paket |
 | Payment gateway — Virtual Account Tripay | Rp4.250 | Biaya tetap per transaksi |
@@ -100,26 +100,25 @@ Skenario: **Rp29.000/bulan, routing 4o mini + Sol, pembayaran QRIS.**
 | STT | (1.500) | (1.500) | (1.500) |
 | Embedding + penyimpanan | (250) | (250) | (250) |
 | Infrastruktur | (1.500) | (1.500) | (1.500) |
-| Lisensi WAHA Plus | (314) | (314) | (314) |
 | HP & SIM pool | (750) | (750) | (750) |
 | Payment gateway | (953) | (953) | (953) |
-| **Total biaya** | **(10.611)** | **(19.518)** | **(40.895)** |
-| **Laba kotor** | **Rp18.389** | **Rp9.482** | **(Rp11.895)** |
-| **Margin** | **63%** | **33%** | **-41%** |
+| **Total biaya** | **(10.297)** | **(19.204)** | **(40.581)** |
+| **Laba kotor** | **Rp18.703** | **Rp9.796** | **(Rp11.581)** |
+| **Margin** | **64%** | **34%** | **-40%** |
 
 ### Titik impas
 
-Biaya yang tidak bergantung pemakaian berjumlah **Rp5.267**. Sisanya, **Rp23.733**, adalah anggaran untuk AI percakapan.
+Biaya yang tidak bergantung pemakaian berjumlah **Rp4.953**. Sisanya, **Rp24.047**, adalah anggaran untuk AI percakapan.
 
 Pada Rp59/giliran, itu berarti:
 
 | Ambang | Giliran/bulan |
 |--------|---------------|
-| Margin 50% | 156 |
-| Margin 25% | 279 |
-| **Titik impas (margin 0%)** | **~402** |
+| Margin 50% | 162 |
+| Margin 25% | 285 |
+| **Titik impas (margin 0%)** | **~407** |
 
-**Setiap pengguna di atas ~402 giliran/bulan merugi dengan routing dasar.** Setelah batas wajar, routing harus berpindah ke model yang lebih hemat agar layanan tetap berjalan tanpa menambah kerugian.
+**Setiap pengguna di atas ~407 giliran/bulan merugi dengan routing dasar.** Setelah batas wajar, routing harus berpindah ke model yang lebih hemat agar layanan tetap berjalan tanpa menambah kerugian.
 
 Inilah asal batas wajar pakai 400 giliran/bulan di [F11](features/F11-langganan-dan-pembayaran.md#batas-wajar-pakai) — bukan angka pemasaran, melainkan titik impas dikurangi margin keamanan tipis.
 
@@ -161,23 +160,23 @@ Skenario: **Rp49.000/bulan, routing 4o mini + Sol, pembayaran QRIS.** Biaya non-
 | Embedding | Rp100 | Rp250 | Catatan dan memori tanpa batas |
 | Penyimpanan S3 | Rp150 | Rp900 | Kuota 35 GB; asumsi terpakai rata-rata ~3 GB, bukan 35 |
 | Infrastruktur | Rp1.500 | Rp1.500 | Sama |
-| Lisensi WAHA Plus | Rp314 | Rp314 | Sama |
+| Lisensi WAHA | Rp0 | Rp0 | Gratis di Core sejak 2026.6.1 |
 | HP & SIM pool | Rp750 | Rp750 | Sama |
 | Payment gateway | Rp953 | Rp1.093 | MDR 0,7% dari harga yang lebih tinggi |
-| **Total non-AI** | **Rp5.267** | **Rp6.807** | |
+| **Total non-AI** | **Rp4.953** | **Rp6.493** | |
 
 | | Sedang (240) | Berat (600) | Sangat berat (900) |
 |---|---|---|---|
 | Pendapatan | Rp49.000 | Rp49.000 | Rp49.000 |
 | AI percakapan | (14.251) | (35.628) | (53.442) |
-| Biaya non-AI | (6.807) | (6.807) | (6.807) |
-| **Total biaya** | **(21.058)** | **(42.435)** | **(60.249)** |
-| **Laba kotor** | **Rp27.942** | **Rp6.565** | **(Rp11.249)** |
-| **Margin** | **57%** | **13%** | **-23%** |
+| Biaya non-AI | (6.493) | (6.493) | (6.493) |
+| **Total biaya** | **(20.744)** | **(42.121)** | **(59.935)** |
+| **Laba kotor** | **Rp28.256** | **Rp6.879** | **(Rp10.935)** |
+| **Margin** | **58%** | **14%** | **-22%** |
 
-Titik impas Max: anggaran AI-nya Rp49.000 − Rp6.807 = **Rp42.193**, yang pada Rp59/giliran berarti **~715 giliran/bulan**. Batas wajar pakai 700 di [F11](features/F11-langganan-dan-pembayaran.md#batas-wajar-pakai) diturunkan langsung dari angka itu.
+Titik impas Max: anggaran AI-nya Rp49.000 − Rp6.493 = **Rp42.507**, yang pada Rp59/giliran berarti **~720 giliran/bulan**. Batas wajar pakai 700 di [F11](features/F11-langganan-dan-pembayaran.md#batas-wajar-pakai) diturunkan langsung dari angka itu.
 
-**Yang perlu diperhatikan: Max tidak otomatis lebih untung daripada Pro.** Ia lebih untung per pengguna hanya selama pemakaian tidak ikut naik sebanding harganya. Tambahan Rp20.000 membeli sekitar 313 giliran ekstra — dan orang yang membeli Max justru orang yang paling mungkin memakainya. Kalau pengguna Max rata-rata ternyata berada di intensitas berat, marginnya 13%, jauh di bawah Pro pada intensitas sedang. Ini asumsi paling rapuh di seluruh tingkat Max dan masuk ke daftar §9.
+**Yang perlu diperhatikan: Max tidak otomatis lebih untung daripada Pro.** Ia lebih untung per pengguna hanya selama pemakaian tidak ikut naik sebanding harganya. Tambahan Rp20.000 membeli sekitar 313 giliran ekstra — dan orang yang membeli Max justru orang yang paling mungkin memakainya. Kalau pengguna Max rata-rata ternyata berada di intensitas berat, marginnya 14%, jauh di bawah Pro pada intensitas sedang. Ini asumsi paling rapuh di seluruh tingkat Max dan masuk ke daftar §9.
 
 Penyimpanan adalah risiko kedua yang bentuknya berbeda: 35 GB terpakai penuh berbiaya sekitar Rp10.500/bulan pada asumsi harga yang sama, yang sendirian memakan 21% dari harga paket. Rata-rata 3 GB adalah tebakan, dan tebakan ini harus diganti dengan pengukuran sebelum kuota 35 GB dijanjikan ke banyak orang.
 

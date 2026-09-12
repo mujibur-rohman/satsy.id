@@ -246,8 +246,8 @@ Delayed job jatuh tempo untuk satu item
 
 ```
 VPS
-  ├─ kontainer waha-1     (WAHA Plus, 10–20 sesi nomor)
-  ├─ kontainer waha-2     (WAHA Plus, 10–20 sesi nomor)
+  ├─ kontainer waha-1     (WAHA Core, 10–20 sesi nomor)
+  ├─ kontainer waha-2     (WAHA Core, 10–20 sesi nomor)
   ├─ proses api           (REST API, bisa banyak di belakang reverse proxy)
   ├─ proses gateway       (adapter TG + penerima webhook WAHA)
   ├─ proses agent-worker  (bisa banyak, stateless)
@@ -264,7 +264,7 @@ Vercel
 
 WAHA sanggup menjalankan banyak sesi dalam satu kontainer, tapi sengaja dibatasi 10–20 per kontainer: satu kontainer yang memegang semua sesi adalah titik kegagalan tunggal yang mematikan seluruh WhatsApp sekaligus saat restart.
 
-State sesi disimpan di PostgreSQL lewat dukungan penyimpanan WAHA Plus, bukan di volume file, supaya kontainer bisa pindah host tanpa memindai QR ulang.
+State sesi disimpan di PostgreSQL lewat dukungan penyimpanan WAHA, bukan di volume file, supaya kontainer bisa pindah host tanpa memindai QR ulang. Tersedia di Core sejak rilis 2026.6.1 ([F12 §3.1](features/F12-ketahanan-kanal-whatsapp.md)).
 
 Ukuran VPS sengaja tidak dicantumkan. Konsumsi memori per sesi WhatsApp bervariasi terlalu jauh antar engine dan beban untuk direncanakan dari angka yang beredar di internet — ukur sendiri di beta ([F12](features/F12-ketahanan-kanal-whatsapp.md#32-pemilihan-engine)).
 

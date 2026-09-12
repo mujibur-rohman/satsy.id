@@ -97,40 +97,32 @@ Silicon, `devlikeapro/waha:noweb` di x86. Diatur lewat `WAHA_IMAGE`.
 
 ## Core sekarang, Plus sebelum beta
 
-Yang berjalan di sini **WAHA Core** — gratis, tapi **satu sesi saja, dan tidak
-bisa mengirim media.** Itu cukup untuk membangun adapter dan menguji alur
-penautan dengan satu nomor, dan tidak cukup untuk produk.
+Yang berjalan di sini **WAHA Core**, dan sejak rilis **2026.6.1** itu sudah
+mencakup semuanya: sesi tak terbatas, kirim media, dan penyimpanan sesi ke
+PostgreSQL atau MongoDB. Gratis, open source, tanpa image terpisah
+([F12 §3.1](../../docs/features/F12-ketahanan-kanal-whatsapp.md#31-edisi-yang-dibutuhkan)).
 
-satsy butuh **Plus**, karena dua hal yang mengikat
-([F12 §3.1](../../docs/features/F12-ketahanan-kanal-whatsapp.md#31-edisi-yang-dibutuhkan)):
+Tidak ada yang perlu dibeli. Tier Community $5/bulan ada sebagai dukungan
+sukarela dan tidak memberi fitur tambahan. Image `devlikeapro/waha-plus` masih
+diterbitkan sementara supaya pemasangan lama tidak rusak, tapi menuntut login
+Docker dan tidak perlu dipakai untuk pemasangan baru.
 
-1. **Pool nomor mustahil di Core.** Seluruh strategi ketahanan F12 bertumpu
-   pada beberapa nomor; Core dibatasi satu sesi.
-2. **satsy perlu mengirim media** — gambar QRIS saat pembayaran (F11) dan
-   dokumen yang dikembalikan dari Manajemen File (F07).
+Yang mengekang jumlah nomor sekarang adalah **memori**, bukan lisensi: satu
+sesi NOWEB terukur ~324 MB di beta.
 
-Penyimpanan sesi ke PostgreSQL juga hanya ada di Plus.
+Ketentuan tier WAHA sudah berubah dua kali — terima media pindah ke Core pada
+rilis 2024.10, lalu seluruh fitur Plus pindah ke Core pada 2026.6.1. Verifikasi
+di halaman resmi sebelum mengambil keputusan arsitektur, jangan pakai catatan
+ini sebagai kebenaran final.
 
-Pindah ke Plus:
-
-```bash
-# 1. Ambil image dan perintah login dari https://portal.devlike.pro/docker-image
-# 2. Ganti WAHA_IMAGE di .env dengan image Plus
-# 3. docker compose up -d
-```
-
-Ketentuan tier WAHA pernah berubah — fitur terima media pindah dari Plus ke
-Core pada rilis 2024.10. Verifikasi batasan tier di halaman resmi saat
-berlangganan, jangan pakai catatan ini sebagai kebenaran final.
-
-## State sesi: volume sekarang, PostgreSQL nanti
+## State sesi: volume sekarang, PostgreSQL berikutnya
 
 Sekarang sesi tersimpan di volume Docker `satsy-waha-sessions`. Itu mengikat
 sesi ke satu host: kalau host mati, sesi hilang dan nomornya harus dipindai QR
 ulang — selain merepotkan, itu juga terlihat mencurigakan bagi Meta kalau
 sering terjadi.
 
-Dengan Plus, isi `WAHA_SESSIONS_POSTGRESQL_URL` supaya state pindah ke
+Isi `WAHA_SESSIONS_POSTGRESQL_URL` supaya state pindah ke
 PostgreSQL dan kontainer bisa berpindah host tanpa memindai ulang
 ([F12 §7](../../docs/features/F12-ketahanan-kanal-whatsapp.md#penyimpanan-state-sesi)).
 Dari dalam Docker di macOS, database lokal ada di
