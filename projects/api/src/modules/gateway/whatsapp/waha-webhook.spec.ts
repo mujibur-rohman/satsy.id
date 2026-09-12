@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { ConfigService } from '@nestjs/config';
 import { WahaApi } from './waha-api.js';
 import { WahaAdapter } from './waha.adapter.js';
+import type { WhatsAppPacer } from './whatsapp-pacer.service.js';
 
 describe('WAHA HTTP ingress', () => {
   let adapter: WahaAdapter;
@@ -13,7 +14,7 @@ describe('WAHA HTTP ingress', () => {
     add.mockReset().mockResolvedValue({ id: 'job' });
     adapter = new WahaAdapter(new WahaApi(new ConfigService({ channels: {
       wahaApiKey: 'test-key', wahaHookHmacKey: 'test-hmac', gatewayPort: 0, gatewayHost: '127.0.0.1',
-    } })), { add } as never);
+    } })), { add } as never, { pace: async () => null } as unknown as WhatsAppPacer);
     await adapter.start(vi.fn());
     const server = (adapter as unknown as { server: Server }).server;
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/webhooks/waha`;

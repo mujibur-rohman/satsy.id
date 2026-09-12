@@ -1,5 +1,6 @@
 import { WahaApi } from './whatsapp/waha-api.js';
 import { WahaAdapter } from './whatsapp/waha.adapter.js';
+import { WhatsAppPacer } from './whatsapp/whatsapp-pacer.service.js';
 import { QueueModule } from '../queue/queue.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -50,6 +51,7 @@ import { TelegramAdapter } from './telegram/telegram.adapter.js';
     TelegramAdapter,
     WahaApi,
     WahaAdapter,
+    WhatsAppPacer,
   ],
   exports: [GatewayService, ChannelRegistry],
 })

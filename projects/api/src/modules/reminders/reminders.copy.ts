@@ -85,6 +85,25 @@ function buildReminderCopy(english: boolean) {
         value: `snooze1d:${itemId}`,
       },
     ],
+    /**
+     * The one message sent before reminders go quiet (F12 §6). It has to say
+     * what stopped and exactly how to restart it — a pause the user never
+     * learns about reads as satsy quietly breaking.
+     */
+    paused: (days: number, persona: Persona = 'ramah'): string => {
+      if (!english) {
+        if (persona === 'ringkas')
+          return `Pengingat dijeda: tidak ada aktivitas ${days} hari terakhir. Balas pesan ini untuk mengaktifkan kembali.`;
+        if (persona === 'tegas')
+          return `Pengingat aku jeda. ${days} hari nggak ada kabar. Balas apa aja kalau mau dilanjut.`;
+        return `Aku jeda pengingat kamu dulu ya — udah ${days} hari nggak ada kabar 🙂\n\nBalas apa aja kalau mau aku nyalain lagi.`;
+      }
+      if (persona === 'ringkas')
+        return `Reminders paused: no activity for ${days} days. Reply to this message to turn them back on.`;
+      if (persona === 'tegas')
+        return `Reminders paused. ${days} days of silence. Reply and I'll pick them back up.`;
+      return `I've paused your reminders for now — it's been ${days} days 🙂\n\nReply with anything and I'll switch them back on.`;
+    },
     missedDigest: (titles: string[], persona: Persona = 'ramah'): string =>
       [
         digestOpening(titles.length, persona),

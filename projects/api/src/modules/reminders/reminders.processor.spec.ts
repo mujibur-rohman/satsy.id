@@ -5,7 +5,16 @@ import type { ItemsRepository } from '../items/items.repository.js';
 import type { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import type { UsersRepository } from '../users/users.repository.js';
 import { REMINDER_LEAD_JOB, type ReminderLeadJob } from './reminder-job.js';
+import type { InactivityPolicy } from './inactivity.policy.js';
 import type { ReminderSchedulerService } from './reminder-scheduler.service.js';
+
+/** Existing cases predate the pause; the gate is exercised in its own spec. */
+const activePolicy = {
+  days: 30,
+  gate: async () => 'send' as const,
+  pause: async () => undefined,
+  resume: async () => undefined,
+} as unknown as InactivityPolicy;
 import { RemindersProcessor } from './reminders.processor.js';
 
 describe('RemindersProcessor event heads-up', () => {
@@ -38,6 +47,7 @@ describe('RemindersProcessor event heads-up', () => {
       } as unknown as UserPreferencesRepository,
       { deliver } as unknown as DeliveryService,
       {} as ReminderSchedulerService,
+      activePolicy,
     );
     const data: ReminderLeadJob = {
       itemId: item.id,
@@ -97,6 +107,7 @@ describe('RemindersProcessor event heads-up', () => {
         deliver: vi.fn().mockResolvedValue(undefined),
       } as unknown as DeliveryService,
       {} as ReminderSchedulerService,
+      activePolicy,
     );
     const data: ReminderLeadJob = {
       itemId: item.id,
@@ -140,6 +151,7 @@ describe('RemindersProcessor event heads-up', () => {
       {} as UserPreferencesRepository,
       { deliver } as unknown as DeliveryService,
       {} as ReminderSchedulerService,
+      activePolicy,
     );
     const data: ReminderLeadJob = {
       itemId: 'event-1',
@@ -168,5 +180,106 @@ describe('RemindersProcessor event heads-up', () => {
     );
     expect(findOne).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * F12 §6. The behaviour worth pinning is not "a quiet user gets no reminder" —
+ * it is that the occurrence is still consumed. Leaving it pending would keep
+ * rescheduling it and funnel every paused occurrence into the missed digest,
+ * which then lands as one wall of text the moment the user comes back.
+ */
+describe('RemindersProcessor inactivity pause', () => {
+  const reminder = {
+    id: 'item-1',
+    userId: 'user-1',
+    kind: 'reminder',
+    status: 'active',
+    title: 'Bayar listrik',
+    dueAt: new Date('2026-09-12T09:00:00Z'),
+    notifiedAt: null,
+    deletedAt: null,
+    recurrence: null,
+  } as Item;
+
+  function build(gate: 'send' | 'pause-now' | 'already-paused') {
+    const deliver = vi.fn().mockResolvedValue(undefined);
+    const update = vi.fn().mockResolvedValue(undefined);
+    const pause = vi.fn().mockResolvedValue(undefined);
+    const items = {
+      findOne: vi.fn().mockResolvedValue(reminder),
+      update,
+      create: vi.fn().mockResolvedValue(undefined),
+      withLockedItems: vi.fn(
+        async (
+          _userId: string,
+          _ids: string[],
+          work: (rows: Item[], repo: unknown) => Promise<unknown>,
+        ) => work([reminder], { update, create: vi.fn() }),
+      ),
+    } as unknown as ItemsRepository;
+    const processor = new RemindersProcessor(
+      items,
+      {
+        findById: vi
+          .fn()
+          .mockResolvedValue({ id: 'user-1', locale: 'id-ID', timezone: 'Asia/Jakarta' } as User),
+      } as unknown as UsersRepository,
+      { find: vi.fn().mockResolvedValue(null) } as unknown as UserPreferencesRepository,
+      { deliver } as unknown as DeliveryService,
+      { scheduleHeadsUp: vi.fn(), sync: vi.fn() } as unknown as ReminderSchedulerService,
+      {
+        days: 30,
+        gate: async () => gate,
+        pause,
+        resume: async () => undefined,
+      } as unknown as InactivityPolicy,
+    );
+    return { processor, deliver, update, pause };
+  }
+
+  const job = (dueAt: string) =>
+    ({
+      name: 'reminder.due',
+      data: { userId: 'user-1', itemId: 'item-1', dueAt },
+      opts: {},
+      attemptsMade: 0,
+      isActive: async () => false,
+    }) as unknown as Job;
+
+  it('sends one farewell instead of the reminder, then consumes the occurrence', async () => {
+    const { processor, deliver, update, pause } = build('pause-now');
+    await processor.process(job('2026-09-12T09:00:00.000Z'));
+
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(deliver.mock.calls[0][1].text).toContain('30');
+    expect(deliver.mock.calls[0][1].idempotencyKey).toMatch(/^paused:user-1:/);
+    expect(pause).toHaveBeenCalledWith('user-1', expect.any(Date));
+    expect(update).toHaveBeenCalledWith(
+      'user-1',
+      { id: 'item-1' },
+      expect.objectContaining({ notifiedAt: expect.any(Date) }),
+    );
+  });
+
+  it('stays silent for an account already paused, and still consumes it', async () => {
+    const { processor, deliver, update, pause } = build('already-paused');
+    await processor.process(job('2026-09-12T09:00:00.000Z'));
+
+    expect(deliver).not.toHaveBeenCalled();
+    expect(pause).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith(
+      'user-1',
+      { id: 'item-1' },
+      expect.objectContaining({ notifiedAt: expect.any(Date) }),
+    );
+  });
+
+  it('delivers normally for an active account', async () => {
+    const { processor, deliver } = build('send');
+    await processor.process(job('2026-09-12T09:00:00.000Z'));
+
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(deliver.mock.calls[0][1].text).toContain('Bayar listrik');
   });
 });

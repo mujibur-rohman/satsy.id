@@ -6,6 +6,7 @@ import { createServer, type Server } from 'node:http';
 import { WAHA_QUEUE } from '../../queue/queue.module.js';
 import { ChannelUnavailableError, type ChannelAdapter, type InboundMessage, type MediaRef, type OutboundMessage, type SendResult } from '../channel-adapter.js';
 import { WahaApi } from './waha-api.js';
+import { WhatsAppPacer } from './whatsapp-pacer.service.js';
 import { formatWhatsAppText } from './whatsapp-format.js';
 
 export function verifyWahaSignature(body: Buffer, signature: string | undefined, algorithm: string | undefined, key: string | undefined): boolean {
@@ -19,7 +20,7 @@ export class WahaAdapter implements ChannelAdapter {
   private readonly logger = new Logger(WahaAdapter.name);
   private server?: Server;
   private readonly sends = new Map<string, Promise<SendResult>>();
-  constructor(private readonly api: WahaApi, @InjectQueue(WAHA_QUEUE) private readonly inbox: Queue) {}
+  constructor(private readonly api: WahaApi, @InjectQueue(WAHA_QUEUE) private readonly inbox: Queue, private readonly pacer: WhatsAppPacer) {}
 
   async start(_onMessage: (message: InboundMessage) => Promise<void>): Promise<void> {
     if (this.server) return;
@@ -98,6 +99,10 @@ export class WahaAdapter implements ChannelAdapter {
   }
 
   private async sendOnce(to: string, message: OutboundMessage): Promise<SendResult> {
+    // Placed here rather than in `send()` on purpose: `send()` short-circuits
+    // on a stored receipt, so pacing there would hold back messages that are
+    // never handed to WhatsApp at all. This is the real egress.
+    await this.pacer.pace(this.api.session);
     let id = '';
     if (message.media) {
       const sent = await this.api.request<unknown>('/api/sendFile', {

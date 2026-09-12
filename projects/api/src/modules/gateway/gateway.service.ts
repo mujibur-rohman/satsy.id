@@ -79,7 +79,18 @@ export class GatewayService {
     }
 
     const user = await this.users.findById(link.userId);
-    if (!user || user.primaryChannel !== inbound.channel) return;
+    if (!user) return;
+
+    // Any sign of life resumes reminders (F12 §6, InactivityPolicy). Done
+    // before the primary-channel guard on purpose: someone writing from their
+    // second channel is still someone who came back. The write only happens
+    // for an account that is actually paused, so the common path is untouched.
+    if (user.remindersPausedAt) {
+      await this.users.setRemindersPausedAt(user.id, null);
+      user.remindersPausedAt = null;
+    }
+
+    if (user.primaryChannel !== inbound.channel) return;
 
     if (this.isBareStart(inbound.text)) {
       await this.reply(inbound, gatewayCopy(user?.locale).alreadyLinked);

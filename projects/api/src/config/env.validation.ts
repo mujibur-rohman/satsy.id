@@ -99,6 +99,27 @@ export const envSchema = z
     WAHA_HOOK_HMAC_KEY: z.string().optional(),
     GATEWAY_PORT: z.coerce.number().int().min(1).max(65535).default(3101),
     GATEWAY_HOST: z.string().default('0.0.0.0'),
+
+    // Jeda antar pesan keluar WhatsApp (F12 §6). Diserialkan per nomor lewat
+    // Redis, bukan sekadar sleep: sepuluh pengirim bersamaan harus antre, bukan
+    // tidur paralel lalu meledak serentak.
+    WHATSAPP_PACE_MIN_MS: z.coerce.number().int().min(0).max(60_000).default(1000),
+    WHATSAPP_PACE_MAX_MS: z.coerce.number().int().min(0).max(60_000).default(4000),
+    // Ambang lunak: dilewati hanya menghasilkan peringatan di log, tidak pernah
+    // menahan pesan. Angka di F12 §4 adalah model tanpa data lapangan — ini
+    // yang mengumpulkan datanya sebelum batasnya dibuat mengikat.
+    WHATSAPP_HOURLY_SOFT_LIMIT: z.coerce.number().int().min(1).default(40),
+    WHATSAPP_DAILY_SOFT_LIMIT: z.coerce.number().int().min(1).default(500),
+    // Tempat penahanan nanti dipasang. Belum dibaca oleh kode mana pun.
+    WHATSAPP_LIMIT_ENFORCE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+
+    // Pengingat berhenti setelah sekian hari tanpa satu pun pesan masuk
+    // (F12 §6). Pesan keluar yang tidak pernah dibalas menarik reply rate
+    // seluruh nomor ke bawah, dan reply rate lebih menentukan daripada volume.
+    REMINDER_INACTIVITY_DAYS: z.coerce.number().int().min(1).max(365).default(30),
     OPENAI_API_KEY: z.string().optional(),
     AGENT_AI_PROVIDER: z.enum(['openai', 'kie']).default('openai'),
     KIE_API_KEY: z.string().trim().optional(),
@@ -189,6 +210,13 @@ export const envSchema = z
       .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
+    if (env.WHATSAPP_PACE_MIN_MS > env.WHATSAPP_PACE_MAX_MS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WHATSAPP_PACE_MIN_MS'],
+        message: 'must not be greater than WHATSAPP_PACE_MAX_MS',
+      });
+    }
     if (
       Boolean(env.GOOGLE_CALENDAR_CALLBACK_URL) !==
       Boolean(env.GOOGLE_CALENDAR_TOKEN_KEY)

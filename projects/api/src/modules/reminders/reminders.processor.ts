@@ -20,6 +20,7 @@ import {
   type ReminderLeadJob,
 } from './reminder-job.js';
 import { ReminderSchedulerService } from './reminder-scheduler.service.js';
+import { InactivityPolicy } from './inactivity.policy.js';
 
 /**
  * How late a reminder has to be before it is treated as missed rather than
@@ -42,6 +43,7 @@ export class RemindersProcessor extends WorkerHost {
     private readonly preferences: UserPreferencesRepository,
     private readonly delivery: DeliveryService,
     private readonly scheduler: ReminderSchedulerService,
+    private readonly inactivity: InactivityPolicy,
   ) {
     super();
   }
@@ -154,6 +156,10 @@ export class RemindersProcessor extends WorkerHost {
     if (item.leadMinutes !== data.leadMinutes) return null;
     if (now >= fireAt) return item;
 
+    // The farewell belongs to the due path alone, so it is sent exactly once.
+    // Here a quiet account simply gets nothing.
+    if ((await this.inactivity.gate(user, now)) !== 'send') return item;
+
     await this.delivery.deliver(user, {
       text: copy.soon(item.title, data.leadMinutes, persona),
       buttons: item.kind === 'reminder' ? copy.leadButtons(item.id) : undefined,
@@ -185,16 +191,35 @@ export class RemindersProcessor extends WorkerHost {
         }
 
         // A failed send rolls back without a delivery marker, so BullMQ can retry.
-        await this.delivery.deliver(user, {
-          text: copy.due(
-            item.title,
-            persona,
-            toShortClock(fireAt, user.timezone, user.locale),
-          ),
-          buttons: copy.buttons(item.id),
-          proactiveKind: 'due',
-          idempotencyKey: `due:${item.id}:${fireAt.toISOString()}`,
-        });
+        const gate = await this.inactivity.gate(user, now);
+
+        if (gate === 'pause-now') {
+          await this.delivery.deliver(user, {
+            text: copy.paused(this.inactivity.days, persona),
+            proactiveKind: 'due',
+            idempotencyKey: `paused:${user.id}:${fireAt.toISOString()}`,
+          });
+          await this.inactivity.pause(user.id, now);
+          this.logger.log(
+            `Paused reminders for ${user.id} after ${this.inactivity.days} days without an inbound message`,
+          );
+        } else if (gate === 'send') {
+          await this.delivery.deliver(user, {
+            text: copy.due(
+              item.title,
+              persona,
+              toShortClock(fireAt, user.timezone, user.locale),
+            ),
+            buttons: copy.buttons(item.id),
+            proactiveKind: 'due',
+            idempotencyKey: `due:${item.id}:${fireAt.toISOString()}`,
+          });
+        }
+
+        // Recorded even when nothing was sent. Leaving `notified_at` empty
+        // would keep rescheduling this occurrence and pile every paused one
+        // into the missed digest, which then arrives as a single wall of text
+        // the moment the user comes back — the opposite of the point.
         await this.recordDelivery(items, item, now);
       },
     );
@@ -256,6 +281,7 @@ export class RemindersProcessor extends WorkerHost {
 
     const user = await this.users.findById(userId);
     if (!user) return;
+    if (user.remindersPausedAt) return;
     const persona = (await this.preferences.find(user.id))?.persona ?? 'ramah';
     const copy = reminderCopy(user.locale);
 

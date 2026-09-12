@@ -80,6 +80,13 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   onboardedAt: Date | null;
 
+  /**
+   * Set when reminders were paused for going quiet (F12 §6); cleared by the
+   * gateway on the next inbound message, whichever channel it arrives on.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  remindersPausedAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

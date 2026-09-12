@@ -41,6 +41,15 @@ export interface ChannelsConfig {
   telegramBotUsername?: string;
   telegramBotToken?: string;
   whatsappPoolNumber?: string;
+  /** Jeda antar pesan keluar WhatsApp, diserialkan per nomor (F12 §6). */
+  whatsappPaceMinMs?: number;
+  whatsappPaceMaxMs?: number;
+  /** Ambang lunak: dilewati hanya menghasilkan peringatan, tidak menahan. */
+  whatsappHourlySoftLimit?: number;
+  whatsappDailySoftLimit?: number;
+  whatsappLimitEnforce?: boolean;
+  /** Hari tanpa pesan masuk sebelum pengingat dijeda (F12 §6). */
+  reminderInactivityDays?: number;
 }
 
 export type ReasoningEffort =
@@ -147,6 +156,12 @@ export const configuration = (): Configuration => {
       wahaHookHmacKey: env.WAHA_HOOK_HMAC_KEY,
       gatewayPort: env.GATEWAY_PORT,
       gatewayHost: env.GATEWAY_HOST,
+      whatsappPaceMinMs: env.WHATSAPP_PACE_MIN_MS,
+      whatsappPaceMaxMs: env.WHATSAPP_PACE_MAX_MS,
+      whatsappHourlySoftLimit: env.WHATSAPP_HOURLY_SOFT_LIMIT,
+      whatsappDailySoftLimit: env.WHATSAPP_DAILY_SOFT_LIMIT,
+      whatsappLimitEnforce: env.WHATSAPP_LIMIT_ENFORCE,
+      reminderInactivityDays: env.REMINDER_INACTIVITY_DAYS,
     },
     queue: {
       redisUrl: env.REDIS_URL,

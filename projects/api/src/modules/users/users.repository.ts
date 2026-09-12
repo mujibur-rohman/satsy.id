@@ -55,6 +55,11 @@ export class UsersRepository {
     await this.repository.update(id, { onboardedAt: new Date() });
   }
 
+  /** F12 §6. `null` resumes reminders after the user speaks again. */
+  async setRemindersPausedAt(id: string, at: Date | null): Promise<void> {
+    await this.repository.update(id, { remindersPausedAt: at });
+  }
+
   /**
    * Onboarding only ever moves forward.
    *

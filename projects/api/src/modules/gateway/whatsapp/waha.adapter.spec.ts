@@ -2,6 +2,10 @@ import type { Queue } from 'bullmq';
 import { ConfigService } from '@nestjs/config';
 import { WahaApi } from './waha-api.js';
 import { WahaAdapter, verifyWahaSignature, wahaMessageId } from './waha.adapter.js';
+import type { WhatsAppPacer } from './whatsapp-pacer.service.js';
+
+/** Pacing is exercised in whatsapp-pacer.spec.ts; here it must only not sleep. */
+const pacer = { pace: async () => null } as unknown as WhatsAppPacer;
 
 const incoming = { event: 'message', session: 'default', payload: { id: 'm1', from: '628123@c.us', fromMe: false, timestamp: 1700000000, body: 'SATSY-7K2M' } };
 function setup() {
@@ -9,7 +13,7 @@ function setup() {
   const receipts = new Map<string, string>();
   const redis = { get: vi.fn(async (key: string) => receipts.get(key) ?? null), set: vi.fn(async (key: string, value: string) => { receipts.set(key, value); return 'OK'; }) };
   const inbox = { getBackend: () => ({ client: Promise.resolve(redis) }) } as unknown as Queue;
-  return { api, redis, inbox, adapter: new WahaAdapter(api, inbox) };
+  return { api, redis, inbox, adapter: new WahaAdapter(api, inbox, pacer) };
 }
 afterEach(() => vi.unstubAllGlobals());
 describe('WAHA connector', () => {
@@ -86,7 +90,7 @@ describe('WAHA delivery response regression', () => {
     const { api, inbox, adapter } = setup();
     const message = { text: 'Okay.', idempotencyKey: 'turn-1' };
     expect((await adapter.send('123@lid', message)).channelMessageId).toBe('true_123@lid_NOWEB');
-    expect((await new WahaAdapter(api, inbox).send('123@lid', message)).deduplicated).toBe(true);
+    expect((await new WahaAdapter(api, inbox, pacer).send('123@lid', message)).deduplicated).toBe(true);
     expect(fetcher).toHaveBeenCalledOnce();
   });
   it('does not resend an accepted response with an unfamiliar schema', async () => {
@@ -95,7 +99,7 @@ describe('WAHA delivery response regression', () => {
     const { adapter, api, inbox } = setup();
     const message = { text: 'hello', idempotencyKey: 'turn-unknown' };
     await adapter.send('123@c.us', message);
-    await new WahaAdapter(api, inbox).send('123@c.us', message);
+    await new WahaAdapter(api, inbox, pacer).send('123@c.us', message);
     expect(fetcher).toHaveBeenCalledOnce();
   });
   it('retries receipt persistence without sending again', async () => {

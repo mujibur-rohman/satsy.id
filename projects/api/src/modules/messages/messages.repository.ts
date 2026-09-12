@@ -29,4 +29,18 @@ export class MessagesRepository extends ScopedRepository<Message> {
       content: row.content!,
     }));
   }
+
+  /**
+   * When the user last said something, on any channel. Backed by
+   * `idx_messages_user_inbound`; without that partial index this walks back
+   * over every outbound reply before finding the first inbound row.
+   */
+  async lastInboundAt(userId: string): Promise<Date | null> {
+    const [row] = await this.find(userId, {
+      where: { direction: 'inbound' },
+      order: { createdAt: 'DESC' },
+      take: 1,
+    });
+    return row?.createdAt ?? null;
+  }
 }
