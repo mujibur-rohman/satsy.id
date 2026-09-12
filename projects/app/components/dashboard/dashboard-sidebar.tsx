@@ -108,10 +108,9 @@ export function DashboardSidebar() {
     tasks: counts?.tasks,
     plan: planName(user?.plan, locale),
   }
-  const visibleWork =
-    user?.plan === "free"
-      ? WORK.filter((item) => item.href !== ROUTES.files)
-      : WORK
+  const visibleWork = false
+    ? WORK.filter((item) => item.href !== ROUTES.files)
+    : WORK
 
   return (
     <Sidebar collapsible="offcanvas">

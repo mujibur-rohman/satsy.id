@@ -71,10 +71,10 @@ export function FileToolbar({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <Breadcrumb path={path} inTrash={inTrash} onOpen={onOpen} />
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           <ToggleGroup
             value={[view]}
             onValueChange={(value) =>
@@ -88,7 +88,7 @@ export function FileToolbar({
             <ToggleGroupItem
               value="list"
               aria-label={t("Tampilan daftar", "List view")}
-              className="min-h-9 px-2.5"
+              className="min-h-11 min-w-11 px-2.5"
             >
               <ListIcon data-icon="inline-start" />
               <span className="hidden lg:inline">{t("Daftar", "List")}</span>
@@ -96,7 +96,7 @@ export function FileToolbar({
             <ToggleGroupItem
               value="grid"
               aria-label={t("Tampilan grid", "Grid view")}
-              className="min-h-9 px-2.5"
+              className="min-h-11 min-w-11 px-2.5"
             >
               <Grid2X2Icon data-icon="inline-start" />
               <span className="hidden lg:inline">Grid</span>
@@ -107,22 +107,38 @@ export function FileToolbar({
             variant={inTrash ? "secondary" : "ghost"}
             size="sm"
             onClick={onToggleTrash}
+            className="size-11 sm:w-auto sm:px-3"
           >
             {inTrash ? <HardDriveIcon /> : <Trash2Icon />}
-            {inTrash
-              ? t("Kembali ke file", "Back to files")
-              : t("Sampah", "Trash")}
+            <span className="sr-only sm:not-sr-only">
+              {inTrash
+                ? t("Kembali ke file", "Back to files")
+                : t("Sampah", "Trash")}
+            </span>
           </Button>
           {!inTrash && (
             <>
-              <Button variant="outline" size="sm" onClick={onNewFolder}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onNewFolder}
+                className="size-11 sm:w-auto sm:px-3"
+              >
                 <FolderPlusIcon />
-                {t("Folder baru", "New folder")}
+                <span className="sr-only sm:not-sr-only">
+                  {t("Folder baru", "New folder")}
+                </span>
               </Button>
               {canUpload ? (
-                <Button size="sm" onClick={onUpload}>
+                <Button
+                  size="sm"
+                  onClick={onUpload}
+                  className="size-11 sm:w-auto sm:px-3"
+                >
                   <UploadIcon />
-                  {t("Unggah", "Upload")}
+                  <span className="sr-only sm:not-sr-only">
+                    {t("Unggah", "Upload")}
+                  </span>
                 </Button>
               ) : null}
             </>
@@ -187,8 +203,11 @@ function Breadcrumb({
   }
 
   return (
-    <nav aria-label={t("Lokasi folder", "Folder location")}>
-      <ol className="flex flex-wrap items-center gap-1">
+    <nav
+      className="min-w-0 overflow-x-auto pb-1 sm:overflow-visible sm:pb-0"
+      aria-label={t("Lokasi folder", "Folder location")}
+    >
+      <ol className="flex w-max min-w-full items-center gap-1 sm:w-auto sm:min-w-0 sm:flex-wrap">
         <li>
           <Crumb
             id={null}

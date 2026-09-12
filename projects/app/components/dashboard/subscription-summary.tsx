@@ -119,7 +119,7 @@ export function SubscriptionSummary() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <UsageMeters usage={billing.usage} user={user} />
+          <UsageMeters usage={billing.usage} />
         </CardContent>
       </Card>
     </div>

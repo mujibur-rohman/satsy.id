@@ -18,24 +18,38 @@ export function FileAccessView() {
   const { user, isPending } = useSession()
   const { locale, t } = useI18n()
 
-  if (isPending) return <Skeleton className="h-48 w-full rounded-xl" />
+  if (isPending) {
+    return (
+      <div
+        className="flex w-full max-w-[1400px] min-w-0 flex-col gap-6 self-center sm:gap-8"
+        aria-label={t("Memuat pengelolaan file", "Loading file management")}
+        aria-busy="true"
+      >
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-9 w-32 rounded-lg" />
+          <Skeleton className="h-5 w-full max-w-xl rounded-lg" />
+        </div>
+        <Skeleton className="h-48 w-full rounded-xl sm:h-56" />
+      </div>
+    )
+  }
 
   if (user?.plan === "free" && !user.storagePurgeAt) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-start gap-4 py-10">
+      <Card className="w-full max-w-[1400px] min-w-0 self-center">
+        <CardContent className="flex flex-col items-stretch gap-4 py-8 sm:items-start sm:py-10">
           <LockKeyholeIcon
             className="size-8 text-primary-text"
             aria-hidden="true"
           />
           <div className="flex flex-col gap-2">
-            <h1 className="text-h2 text-foreground">
+            <h1 className="text-h2 text-pretty text-foreground">
               <Localized
                 id="Manajemen File ada di Pro"
                 en="File management is on Pro"
               />
             </h1>
-            <p className="max-w-[60ch] text-body text-muted-foreground">
+            <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
               <Localized
                 id="Upgrade ke Pro atau Max untuk mengirim, membaca, dan mengunduh file dari Satsy."
                 en="Upgrade to Pro or Max to send, read, and download files with Satsy."
@@ -45,6 +59,7 @@ export function FileAccessView() {
           <Button
             nativeButton={false}
             render={<Link href={ROUTES.subscription} />}
+            className="w-full sm:w-auto"
           >
             <Localized id="Lihat paket" en="View plans" />
           </Button>
@@ -56,9 +71,9 @@ export function FileAccessView() {
   const canUpload = !user?.storagePurgeAt
 
   return (
-    <>
+    <section className="flex w-full max-w-[1400px] min-w-0 flex-col gap-6 self-center sm:gap-8">
       <header className="flex flex-col gap-2">
-        <h1 className="text-h1 text-foreground">
+        <h1 className="text-h2 text-foreground sm:text-h1">
           <Localized id="File" en="Files" />
         </h1>
         <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
@@ -69,7 +84,7 @@ export function FileAccessView() {
         </p>
       </header>
       {user?.storagePurgeAt ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="px-3 py-3 sm:px-4">
           <TriangleAlertIcon />
           <AlertTitle>
             {t(
@@ -86,6 +101,6 @@ export function FileAccessView() {
         </Alert>
       ) : null}
       <FileManager canUpload={canUpload} />
-    </>
+    </section>
   )
 }

@@ -12,10 +12,10 @@ export default function Page() {
         <h1 className="text-h1 text-foreground">
           <Localized id="Data & Privasi" en="Data & Privacy" />
         </h1>
-        <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
+        <p className="max-w-[64ch] text-body text-pretty text-muted-foreground">
           <Localized
-            id="Unduh salinan data, lihat layanan yang memprosesnya, atau hapus akun."
-            en="Download your data, see which services process it, or delete your account."
+            id="Pahami cara datamu diproses dan disimpan, unduh salinannya, atau hapus akun."
+            en="Understand how your data is processed and stored, download a copy, or delete your account."
           />
         </p>
       </header>
