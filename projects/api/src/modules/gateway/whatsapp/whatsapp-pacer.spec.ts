@@ -42,6 +42,16 @@ function pacer(redis: unknown, channels: Record<string, unknown> = {}) {
 }
 
 describe('WhatsAppPacer', () => {
+  // Each reserve() reads Date.now() on its own. A millisecond ticking between
+  // the concurrent calls turns an expected 1000 into 999, so pin the clock.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-12T09:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('lets the first message through without waiting', async () => {
     const decision = await pacer(fakeRedis()).reserve('satsy');
     expect(decision).not.toBeNull();
