@@ -18,13 +18,13 @@ Tiga hal menentukan hampir semua keputusan di bawah.
 
 ## 2. Domain dan DNS
 
-Domain: **satsy.alunika.id**. Zona `alunika.id` dikelola di sumopod (`ns1.sumopod.com`, `ns2.sumopod.com`) — di situlah record ditambahkan, bukan di panel VPS. Saat ini `alunika.id` mengarah ke `216.198.79.1` (Vercel) dan ketiga subdomain di bawah belum ada.
+Domain: **satsy.id** (sebelumnya `satsy.alunika.id`; nama lama kini hanya dialihkan permanen ke nama baru oleh Caddy). Ketiga record di bawah ditambahkan di pengelola DNS zona `satsy.id`, bukan di panel VPS.
 
 | Tipe | Nama | Nilai | Dipakai untuk |
 |------|------|-------|---------------|
-| A | `satsy.alunika.id` | `43.157.211.213` | Landing + dashboard (Next.js) |
-| A | `api.satsy.alunika.id` | `43.157.211.213` | REST API + callback OAuth |
-| A | `waha.satsy.alunika.id` | `43.157.211.213` | Dashboard & Swagger WAHA (basic-auth) |
+| A | `satsy.id` | `43.157.211.213` | Landing + dashboard (Next.js) |
+| A | `api.satsy.id` | `43.157.211.213` | REST API + callback OAuth |
+| A | `waha.satsy.id` | `43.157.211.213` | Dashboard & Swagger WAHA (basic-auth) |
 
 Record ini harus sudah menyebar **sebelum** Caddy pertama kali dijalankan. Let's Encrypt memverifikasi lewat HTTP-01 ke domain tersebut; kalau DNS belum siap, Caddy akan kena rate limit setelah beberapa percobaan gagal dan kita menunggu satu jam tanpa alasan.
 
@@ -36,9 +36,9 @@ Gateway tidak mendapat subdomain. Ia mendengarkan `POST /webhooks/waha` di port 
 Internet :80 :443
       │
    Caddy  (auto-TLS, satu-satunya yang publish port)
-      ├── satsy.alunika.id       → web:3000
-      ├── api.satsy.alunika.id   → api:3100
-      └── waha.satsy.alunika.id  → waha:3000
+      ├── satsy.id       → web:3000
+      ├── api.satsy.id   → api:3100
+      └── waha.satsy.id  → waha:3000
 
   jaringan docker "satsy" (tidak ada port ke host):
       postgres:5432 ── redis:6379
@@ -86,7 +86,7 @@ Tiga hal di repo belum siap untuk kontainer. Ini prasyarat, bukan bagian opsiona
 
 **`projects/app/next.config.ts` belum punya `output: 'standalone'`.** Tanpa itu, image produksi harus memuat seluruh `node_modules` (ratusan MB) alih-alih bundle mandiri ~40 MB. Perubahannya satu baris.
 
-**`NEXT_PUBLIC_API_URL` dipanggang saat build, bukan dibaca saat start.** Konsekuensinya nilai produksi (`https://api.satsy.alunika.id/api/v1`) harus masuk sebagai build arg di GitHub Actions, dan image `web` menjadi terikat ke satu environment. Ini bawaan Next.js, bukan sesuatu yang bisa dihindari tanpa memindahkan URL ke endpoint konfigurasi runtime.
+**`NEXT_PUBLIC_API_URL` dipanggang saat build, bukan dibaca saat start.** Konsekuensinya nilai produksi (`https://api.satsy.id/api/v1`) harus masuk sebagai build arg di GitHub Actions, dan image `web` menjadi terikat ke satu environment. Ini bawaan Next.js, bukan sesuatu yang bisa dihindari tanpa memindahkan URL ke endpoint konfigurasi runtime.
 
 **Migrasi perlu perintah sendiri, tapi tidak perlu `tsx`.** `npm run db:migrate` menunjuk ke `src/database/data-source.ts` lewat `tsx` — file TypeScript, yang tidak ada di image produksi. Dugaan awal saya, image akhir karenanya harus memuat `tsx` dan `src/`; ternyata tidak. `dist/database/data-source.js` ikut ter-compile, dan `data-source-options.ts` meng-import daftar migrasi secara statis dari `migrations/index.js` alih-alih memakai glob path, jadi versi kompilasinya lengkap dan bisa dipakai apa adanya. Diuji langsung: CLI TypeORM memuat berkas itu sampai tuntas dan berhenti hanya di koneksi database.
 
@@ -137,7 +137,7 @@ Berjalan paralel, dengan cache `npm` per `package-lock.json`. `test:e2e` tidak m
 
 ```
 1. build-api    docker/build-push-action → ghcr.io/…/satsy-api:${{ sha }} + :latest
-2. build-web    idem, dengan --build-arg NEXT_PUBLIC_API_URL=https://api.satsy.alunika.id/api/v1
+2. build-web    idem, dengan --build-arg NEXT_PUBLIC_API_URL=https://api.satsy.id/api/v1
    (1 dan 2 paralel, cache layer via GitHub Actions cache)
 
 3. deploy       rsync deploy/ ke /opt/satsy, lalu bash deploy.sh <sha>:
@@ -174,18 +174,18 @@ Nilai yang berubah untuk produksi, dari `projects/api/.env.example`:
 ```
 NODE_ENV=production
 SWAGGER_ENABLED=false
-CORS_ORIGINS=https://satsy.alunika.id
+CORS_ORIGINS=https://satsy.id
 DATABASE_URL=postgres://satsy:<baru>@postgres:5432/satsy
 REDIS_URL=redis://redis:6379
-SESSION_COOKIE_DOMAIN=.satsy.alunika.id
-WEB_APP_URL=https://satsy.alunika.id
-GOOGLE_CALLBACK_URL=https://api.satsy.alunika.id/api/v1/auth/google/callback
-GOOGLE_CALENDAR_CALLBACK_URL=https://api.satsy.alunika.id/api/v1/calendar/google/callback
-GOOGLE_CALENDAR_WEBHOOK_URL=https://api.satsy.alunika.id/api/v1/calendar/google/webhook
+SESSION_COOKIE_DOMAIN=.satsy.id
+WEB_APP_URL=https://satsy.id
+GOOGLE_CALLBACK_URL=https://api.satsy.id/api/v1/auth/google/callback
+GOOGLE_CALENDAR_CALLBACK_URL=https://api.satsy.id/api/v1/calendar/google/callback
+GOOGLE_CALENDAR_WEBHOOK_URL=https://api.satsy.id/api/v1/calendar/google/webhook
 WAHA_URL=http://waha:3000
 ```
 
-`SESSION_COOKIE_DOMAIN` harus `.satsy.alunika.id` karena dashboard dan API duduk di subdomain berbeda — persis kasus yang disebut komentar di `.env.example`. Dan `WAHA_HOOK_URL` di `projects/waha/.env` menjadi `http://gateway:3101/webhooks/waha`.
+`SESSION_COOKIE_DOMAIN` harus `.satsy.id` karena dashboard dan API duduk di subdomain berbeda — persis kasus yang disebut komentar di `.env.example`. Dan `WAHA_HOOK_URL` di `projects/waha/.env` menjadi `http://gateway:3101/webhooks/waha`.
 
 `API_PREFIX` tetap **`api`**, bukan `api/v1`, meski seluruh URL publik berbentuk `/api/v1/...`. `configure-app.ts` memanggil `enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })`, yang menyisipkan segmen `v1` sendiri. Saya sempat menuliskannya `api/v1` dan menjalankan containernya: hasilnya `/api/v1/v1/health/live`, dengan `/api/v1/health/live` menjawab 404. Yang ikut patah bukan cuma healthcheck, tapi juga kedua callback Google, `NEXT_PUBLIC_API_URL`, dan uji asap di `deploy.sh` — semuanya menunjuk ke jalur yang tidak ada.
 
@@ -230,7 +230,7 @@ Yang masih kurang dan harus diakui: backup yang hidup di disk yang sama dengan d
 
 - Healthcheck compose di tiap servis, `restart: unless-stopped`. `api` sudah punya `@nestjs/terminus` dan rute `/api/v1/health/live`
 - Log ke `local` driver dengan rotasi, dibaca lewat `docker compose logs`
-- Uptime check eksternal (UptimeRobot gratis) ke `https://api.satsy.alunika.id/api/v1/health/live` — pemantauan yang berjalan di mesin yang sama tidak akan memberi tahu saat mesin itu mati
+- Uptime check eksternal (UptimeRobot gratis) ke `https://api.satsy.id/api/v1/health/live` — pemantauan yang berjalan di mesin yang sama tidak akan memberi tahu saat mesin itu mati
 
 Sentry dan dashboard metrik belum masuk rencana ini. Keduanya butuh keputusan terpisah tentang biaya dan retensi data — dan [06](06-privasi-keamanan-pdp.md) berlaku untuk isi pesan yang mungkin ikut terkirim ke pihak ketiga di dalam stack trace.
 
@@ -271,7 +271,7 @@ Berkas rencana yang tidak pernah dijalankan hanyalah tebakan yang rapi. Yang di 
 | Boot API | `NODE_ENV=production`, Postgres + Redis hidup | Semua route termap, berjalan sebagai `uid=1000(node)` |
 | Route callback Google | Dicocokkan dengan `RouterExplorer` di log | Ketiganya cocok |
 | Boot web | Container standalone | `Ready`, `GET /` → 200, `uid=1000(node)` |
-| `NEXT_PUBLIC_API_URL` terpanggang | `grep` di `.next/static/chunks` | `https://api.satsy.alunika.id/api/v1`, tanpa sisa `localhost:3100` |
+| `NEXT_PUBLIC_API_URL` terpanggang | `grep` di `.next/static/chunks` | `https://api.satsy.id/api/v1`, tanpa sisa `localhost:3100` |
 | `docker-compose.prod.yml` | `docker compose config` | 10 servis resolve, anchor ter-merge, `mem_limit` terpasang |
 | Ketiga workflow + compose | Parser YAML | Valid |
 | 49 variabel env produksi | `diff` terhadap `.env.example` | Identik |

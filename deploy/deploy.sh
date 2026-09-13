@@ -80,6 +80,16 @@ fi
 log "Menukar proses aplikasi"
 $COMPOSE up -d --remove-orphans
 
+# Caddyfile di-mount sebagai berkas tunggal, dan rsync menggantinya lewat
+# rename — kontainer tetap memegang inode lama, jadi `caddy reload` pun membaca
+# isi lama. Hanya restart yang memasang ulang berkasnya. Dilakukan hanya bila
+# isinya berubah supaya deploy biasa tidak memutus koneksi HTTPS.
+if [[ "$(sha256sum Caddyfile | cut -d' ' -f1)" != \
+      "$(docker exec satsy-caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | cut -d' ' -f1)" ]]; then
+  log "Caddyfile berubah — restart caddy"
+  $COMPOSE restart caddy
+fi
+
 log "Memeriksa kesehatan"
 ok=true
 for c in satsy-api satsy-web satsy-gateway satsy-waha satsy-caddy; do
@@ -92,7 +102,7 @@ $ok || rollback
 # ingin diketahui adalah apakah ketiga nama menjawab lewat HTTPS.
 log "Uji asap lewat HTTPS"
 smoke_ok=true
-for url in https://satsy.alunika.id https://api.satsy.alunika.id/api/v1/health/live; do
+for url in https://satsy.id https://api.satsy.id/api/v1/health/live; do
   code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || echo 000)"
   printf '    %-50s %s\n' "$url" "$code"
   [[ "$code" =~ ^(200|204)$ ]] || smoke_ok=false

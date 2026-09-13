@@ -61,7 +61,7 @@ jobs:
           # NEXT_PUBLIC_* dipanggang saat build (docs/08 bagian 5). Dibaca
           # sebagai build arg oleh Dockerfile web; Dockerfile api mengabaikannya.
           build-args: |
-            NEXT_PUBLIC_API_URL=https://api.satsy.alunika.id/api/v1
+            NEXT_PUBLIC_API_URL=https://api.satsy.id/api/v1
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,scope=${{ matrix.name }},mode=max
 

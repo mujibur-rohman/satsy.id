@@ -20,7 +20,7 @@
 }
 
 # ---- dashboard & landing ------------------------------------------------------
-satsy.alunika.id {
+satsy.id {
 	import keamanan
 	header X-Frame-Options DENY
 	encode zstd gzip
@@ -28,7 +28,7 @@ satsy.alunika.id {
 }
 
 # ---- REST API -----------------------------------------------------------------
-api.satsy.alunika.id {
+api.satsy.id {
 	import keamanan
 	encode zstd gzip
 
@@ -45,7 +45,7 @@ api.satsy.alunika.id {
 # Dikunci basic-auth milik WAHA sendiri (WAHA_DASHBOARD_USERNAME/PASSWORD), dan
 # setiap panggilan REST-nya tetap menuntut X-Api-Key. Yang publik di sini hanya
 # antarmukanya — bukan aksesnya.
-waha.satsy.alunika.id {
+waha.satsy.id {
 	import keamanan
 	header X-Frame-Options DENY
 	encode zstd gzip
@@ -55,4 +55,20 @@ waha.satsy.alunika.id {
 	}
 
 	reverse_proxy waha:3000
+}
+
+# ---- domain lama --------------------------------------------------------------
+# Pindah dari satsy.alunika.id ke satsy.id. 308, bukan 301: POST ke API lama
+# tetap POST setelah dialihkan. Hapus blok ini begitu A record lama dicabut —
+# tanpa DNS, Caddy akan terus gagal memperpanjang sertifikatnya.
+satsy.alunika.id {
+	redir https://satsy.id{uri} 308
+}
+
+api.satsy.alunika.id {
+	redir https://api.satsy.id{uri} 308
+}
+
+waha.satsy.alunika.id {
+	redir https://waha.satsy.id{uri} 308
 }

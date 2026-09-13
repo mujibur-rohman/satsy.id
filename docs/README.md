@@ -16,7 +16,7 @@ Terakhir diperbarui: 2026-09-10
 | 05 | [Unit Economics](05-unit-economics.md) | Biaya per user, harga, margin, batas wajar pakai |
 | 06 | [Privasi, Keamanan & UU PDP](06-privasi-keamanan-pdp.md) | Enkripsi, retensi, hak subjek data, kepatuhan |
 | 07 | [Telegram Beta Readiness](07-beta-readiness-telegram.md) | QA menyeluruh: cara menjalankan uji otomatis dan manual, respons yang diharapkan, edge case, recovery, keamanan, exit criteria beta, dan status kasus terakhir |
-| 08 | [Deployment & CI/CD](08-deployment.md) | VPS satsy.alunika.id: topologi kontainer, anggaran memori, pipeline GitHub Actions → GHCR → VPS, rahasia, backup, urutan eksekusi, dan catatan apa yang sudah teruji |
+| 08 | [Deployment & CI/CD](08-deployment.md) | VPS satsy.id: topologi kontainer, anggaran memori, pipeline GitHub Actions → GHCR → VPS, rahasia, backup, urutan eksekusi, dan catatan apa yang sudah teruji |
 
 ## Spesifikasi per fitur
 
