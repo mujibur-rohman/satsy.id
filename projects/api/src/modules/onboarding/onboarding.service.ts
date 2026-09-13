@@ -14,6 +14,7 @@ import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import {
   canStartTrial,
   canUseWhatsApp,
+  planTier,
   trialExpiryFrom,
 } from '../users/plan.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
@@ -73,6 +74,15 @@ export class OnboardingService {
       }
 
       await this.users.startTrial(user.id, trialExpiryFrom());
+    }
+
+    // Checkout came first and already wrote the plan. A trial resolves to
+    // `pro` too, so the stored plan is checked rather than the tier alone.
+    if (
+      choice.plan === 'paid' &&
+      !(['pro', 'max'].includes(user.plan) && planTier(user) !== 'free')
+    ) {
+      throw new ConflictException(API_ERRORS.planNotPaid);
     }
 
     await this.users.setOnboardingStep(user.id, 'plan');

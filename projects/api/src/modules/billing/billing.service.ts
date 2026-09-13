@@ -108,7 +108,11 @@ export class BillingService {
    * Local development path. It is unavailable as soon as a real payment
    * gateway is configured, so test controls can never bypass production billing.
    */
-  async testPlan(user: User, tier: 'free' | 'pro' | 'max') {
+  async testPlan(
+    user: User,
+    tier: 'free' | 'pro' | 'max',
+    period: 'monthly' | 'yearly' = 'monthly',
+  ) {
     if (this.gateway.configured) {
       throw new ServiceUnavailableException(
         'Gunakan pembayaran untuk mengubah paket.',
@@ -152,15 +156,14 @@ export class BillingService {
         };
       }
 
-      const billingPlan = `${tier}_monthly` as BillingPlan;
+      const billingPlan: BillingPlan = `${tier}_${period}`;
       const subscription = existing ?? subscriptions.create();
       const end = extendPeriod(now, billingPlan);
       Object.assign(subscription, {
         userId: current.id,
         plan: billingPlan,
         status: 'active' as const,
-        priceIdr:
-          BILLING_PRICES[`${tier}_monthly` as 'pro_monthly' | 'max_monthly'],
+        priceIdr: BILLING_PRICES[billingPlan],
         currentPeriodStart: now,
         currentPeriodEnd: end,
         gateway: 'test',

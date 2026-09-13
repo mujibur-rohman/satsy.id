@@ -12,7 +12,7 @@ import {
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { ApiCookieAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import {
   BILLING_PLANS,
   type BillingPlan,
@@ -32,6 +32,10 @@ class TestPlanDto {
   @ApiProperty({ enum: ['free', 'pro', 'max'] })
   @IsIn(['free', 'pro', 'max'])
   plan: 'free' | 'pro' | 'max';
+  @ApiProperty({ enum: ['monthly', 'yearly'], required: false })
+  @IsOptional()
+  @IsIn(['monthly', 'yearly'])
+  period?: 'monthly' | 'yearly';
 }
 @ApiTags('billing')
 @ApiCookieAuth('session')
@@ -51,7 +55,7 @@ export class BillingController {
     @CurrentUser() user: User,
     @Body() body: TestPlanDto,
   ) {
-    return this.billing.testPlan(user, body.plan);
+    return this.billing.testPlan(user, body.plan, body.period);
   }
   @Get('payments') history(@CurrentUser() user: User) {
     return this.billing.history(user.id);

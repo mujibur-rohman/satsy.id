@@ -21,6 +21,8 @@ import { formatDate, formatRupiah } from "@/lib/format"
 import { planName } from "@/lib/plans"
 import { useI18n } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
+import { checkoutRoute } from "@/lib/routes"
+import Link from "next/link"
 
 export function SubscriptionSummary() {
   const { locale, t } = useI18n()
@@ -134,21 +136,31 @@ function TestPlanControls({ currentPlan }: { currentPlan: UserPlan }) {
 
   return (
     <div className="mt-5 flex flex-wrap gap-2">
-      {available.map((plan) => (
-        <Button
-          key={plan}
-          variant={plan === "free" ? "outline" : "secondary"}
-          disabled={changePlan.isPending}
-          onClick={() => changePlan.mutate(plan as "free" | "pro" | "max")}
-        >
-          {plan === "free"
-            ? t("Putus plan", "Disconnect plan")
-            : t(
-                `Pakai ${planName(plan, "id-ID")}`,
-                `Use ${planName(plan, "en-US")}`
-              )}
-        </Button>
-      ))}
+      {available.map((plan) =>
+        plan === "free" ? (
+          <Button
+            key={plan}
+            variant="outline"
+            disabled={changePlan.isPending}
+            onClick={() => changePlan.mutate("free")}
+          >
+            {t("Putus plan", "Disconnect plan")}
+          </Button>
+        ) : (
+          // Paket berbayar lewat checkout, sama seperti dari onboarding.
+          <Button
+            key={plan}
+            variant="secondary"
+            nativeButton={false}
+            render={<Link href={checkoutRoute(plan as "pro" | "max")} />}
+          >
+            {t(
+              `Pakai ${planName(plan, "id-ID")}`,
+              `Use ${planName(plan, "en-US")}`
+            )}
+          </Button>
+        )
+      )}
     </div>
   )
 }

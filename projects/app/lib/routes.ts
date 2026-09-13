@@ -25,7 +25,15 @@ export const ROUTES = {
   privacy: "/data-privasi",
   /** Paket dan pemakaian bulan ini terhadap batas wajar (F11). */
   subscription: "/langganan",
+  /** Pilih periode dan cara bayar sebelum paket berbayar aktif (F11). */
+  checkout: "/checkout",
 } as const
+
+/** Checkout satu paket. Periodenya masih bisa diganti di halamannya. */
+export const checkoutRoute = (
+  tier: "pro" | "max",
+  period: "monthly" | "yearly" = "monthly"
+): string => `${ROUTES.checkout}?plan=${tier}&period=${period}`
 
 /** Satu folder di manajer berkas. Id folder selalu uuid. */
 export const filesFolderRoute = (folderId: string | null): string =>

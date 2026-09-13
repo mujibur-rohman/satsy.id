@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { CheckIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -7,13 +8,15 @@ import { Spinner } from "@/components/ui/spinner"
 import { useChoosePlan } from "@/hooks/use-onboarding"
 import { useI18n } from "@/components/locale-provider"
 import { plansFor } from "@/lib/plans"
+import { checkoutRoute } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 import { OnboardingShell } from "./onboarding-shell"
 
 /**
  * F01 §4.3. Trial tidak meminta pembayaran di muka dan tidak berubah jadi
  * langganan dengan sendirinya — jadi layar ini tidak pernah menampilkan form
- * pembayaran.
+ * pembayaran. Paket berbayar dibeli di `/checkout`, yang lalu memajukan
+ * langkah ini sendiri.
  */
 export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
   const { locale, t } = useI18n()
@@ -62,20 +65,34 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
             popularLabel={t("Paling populer", "Most popular")}
             action={
               trialAvailable ? (
-                <Button
-                  className="min-h-12 w-full"
-                  onClick={() => choose.mutate("trial")}
-                  disabled={choose.isPending}
-                >
-                  {choose.isPending && choose.variables === "trial" ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : null}
-                  {t("Coba Pro 7 hari", "Try Pro for 7 days")}
-                </Button>
+                <div className="flex flex-col gap-1">
+                  <Button
+                    className="min-h-12 w-full"
+                    onClick={() => choose.mutate("trial")}
+                    disabled={choose.isPending}
+                  >
+                    {choose.isPending && choose.variables === "trial" ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : null}
+                    {t("Coba Pro 7 hari", "Try Pro for 7 days")}
+                  </Button>
+                  <Button
+                    variant="link"
+                    nativeButton={false}
+                    className="min-h-11 w-full"
+                    render={<Link href={checkoutRoute("pro")} />}
+                  >
+                    {t("Langsung langganan Pro", "Subscribe to Pro now")}
+                  </Button>
+                </div>
               ) : (
                 <div className="flex flex-col gap-2">
-                  <Button className="min-h-12 w-full" disabled>
-                    {t("Coba Pro 7 hari", "Try Pro for 7 days")}
+                  <Button
+                    nativeButton={false}
+                    className="min-h-12 w-full"
+                    render={<Link href={checkoutRoute("pro")} />}
+                  >
+                    {t("Pilih Pro", "Choose Pro")}
                   </Button>
                   <p className="text-caption text-muted-foreground">
                     {t(
@@ -91,9 +108,9 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
           {/*
             Max tidak punya trial, dan itu disengaja (F01 §4.3): menawarkan
             masa coba di kolom termahal membuat orang memilihnya karena gratis,
-            bukan karena butuh. Kartunya ada di sini untuk menempatkan harga
-            Pro sebagai pilihan tengah — pembeliannya terjadi nanti, dari
-            halaman langganan, setelah orangnya tahu batas mana yang mengganggu.
+            bukan karena butuh. Kartunya ada terutama untuk menempatkan harga
+            Pro sebagai pilihan tengah; yang sudah yakin bisa langsung ke
+            checkout.
           */}
           <PlanCard
             name={plans.max.name}
@@ -101,22 +118,14 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
             priceNote={plans.max.priceNote}
             features={plans.max.features}
             action={
-              <div className="flex flex-col gap-2">
-                <Button
-                  variant="outline"
-                  className="min-h-12 w-full"
-                  onClick={() => choose.mutate("free")}
-                  disabled={choose.isPending}
-                >
-                  {t("Nanti aja", "Maybe later")}
-                </Button>
-                <p className="text-caption text-muted-foreground">
-                  {t(
-                    "Bisa diambil kapan aja dari halaman Langganan.",
-                    "Available any time from the Subscription page."
-                  )}
-                </p>
-              </div>
+              <Button
+                variant="outline"
+                nativeButton={false}
+                className="min-h-12 w-full"
+                render={<Link href={checkoutRoute("max")} />}
+              >
+                {t("Pilih Max", "Choose Max")}
+              </Button>
             }
           />
         </div>

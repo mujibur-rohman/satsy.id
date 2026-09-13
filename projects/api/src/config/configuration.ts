@@ -98,6 +98,12 @@ export interface BillingConfig {
   tripayBaseUrl: string;
 }
 
+export interface MailConfig {
+  resendApiKey?: string;
+  from: string;
+  replyTo?: string;
+}
+
 export interface Configuration {
   app: AppConfig;
   database: DatabaseConfig;
@@ -108,6 +114,7 @@ export interface Configuration {
   agent: AgentConfig;
   storage: StorageConfig;
   billing: BillingConfig;
+  mail: MailConfig;
 }
 
 /**
@@ -202,6 +209,11 @@ export const configuration = (): Configuration => {
       tripayBaseUrl: env.TRIPAY_IS_PRODUCTION
         ? 'https://tripay.co.id/api'
         : 'https://tripay.co.id/api-sandbox',
+    },
+    mail: {
+      resendApiKey: env.RESEND_API_KEY,
+      from: env.MAIL_FROM,
+      replyTo: env.MAIL_REPLY_TO,
     },
   };
 };

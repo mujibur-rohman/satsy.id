@@ -208,6 +208,21 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+
+    // Transactional email through Resend. Optional: without a key, development
+    // logs the message instead of sending it, and production fails the job so
+    // an unsent email shows up as a failure rather than disappearing.
+    RESEND_API_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().startsWith('re_').optional(),
+    ),
+    // The domain in this address must be verified in Resend, or every send
+    // is rejected with 403.
+    MAIL_FROM: z.string().min(3).default('Satsy <noreply@satsy.id>'),
+    MAIL_REPLY_TO: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().email().optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     if (env.WHATSAPP_PACE_MIN_MS > env.WHATSAPP_PACE_MAX_MS) {

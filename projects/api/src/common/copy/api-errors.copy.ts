@@ -75,6 +75,7 @@ export const API_ERRORS = {
 
   // Onboarding — F01, F11
   trialAlreadyUsed: 'Trial 7 hari sudah pernah dipakai di akun ini.',
+  planNotPaid: 'Paketnya belum aktif. Selesaikan pembayarannya dulu.',
   pickAtLeastOneChannel:
     'Pilih minimal satu kanal — satsy hidupnya di dalam chat.',
   invalidTimezone: 'Zona waktunya tidak dikenali.',
@@ -158,6 +159,7 @@ export const API_ERRORS_EN: ApiErrors = {
   channelTakenByAnotherAccount: (channel: string): string =>
     `This ${channel} account is already linked to another satsy account.`,
   trialAlreadyUsed: 'This account has already used its 7-day trial.',
+  planNotPaid: 'The plan is not active yet. Finish the payment first.',
   pickAtLeastOneChannel:
     'Choose at least one channel — satsy lives inside chat.',
   invalidTimezone: 'That timezone is not recognized.',

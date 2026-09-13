@@ -6,6 +6,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { RemindersWorkerModule } from './modules/reminders/reminders-worker.module.js';
 import { CalendarWorkerModule } from './modules/calendar/calendar-worker.module.js';
 import { StorageRetentionModule } from './modules/storage-retention/storage-retention.module.js';
+import { MailWorkerModule } from './modules/mail/mail-worker.module.js';
 
 /**
  * Root module of the scheduler process.
@@ -27,6 +28,7 @@ import { StorageRetentionModule } from './modules/storage-retention/storage-rete
     RemindersWorkerModule,
     CalendarWorkerModule,
     StorageRetentionModule,
+    MailWorkerModule,
   ],
 })
 export class SchedulerAppModule {}

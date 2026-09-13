@@ -45,7 +45,8 @@ export const attachmentsApi = {
     api.delete<ShareLink>(`/attachments/${id}/share`),
 
   /** Terbuka tanpa sesi: yang pegang tautannya, itu izinnya. */
-  shared: (token: string) => api.get<SharedFile>(`/attachments/shared/${token}`),
+  shared: (token: string) =>
+    api.get<SharedFile>(`/attachments/shared/${token}`),
 
   sharedUrl: (token: string) =>
     api.get<AttachmentUrl>(`/attachments/shared/${token}/url`),

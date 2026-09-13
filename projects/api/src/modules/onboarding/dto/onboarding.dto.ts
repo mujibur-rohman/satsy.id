@@ -34,9 +34,13 @@ export class SurveyDto {
 }
 
 export class ChoosePlanDto {
-  /** `trial` starts the 7 days; there is no payment step here (F11 §2). */
-  @IsIn(['free', 'trial'])
-  plan: 'free' | 'trial';
+  /**
+   * `trial` starts the 7 days; there is no payment step for it (F11 §2).
+   * `paid` only moves the screen along — the plan itself was already granted
+   * by checkout, so it is refused for an account that has not paid.
+   */
+  @IsIn(['free', 'trial', 'paid'])
+  plan: 'free' | 'trial' | 'paid';
 }
 
 export class ChooseChannelsDto {

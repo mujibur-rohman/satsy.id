@@ -90,3 +90,40 @@ describe('needs and speaking style onboarding', () => {
     );
   });
 });
+
+describe('continuing onboarding after checkout', () => {
+  const service = (setOnboardingStep = vi.fn()) =>
+    new OnboardingService(
+      { setOnboardingStep } as unknown as UsersRepository,
+      {} as UserPreferencesRepository,
+      {} as ChannelLinkingService,
+    );
+  const future = new Date(Date.now() + 30 * 86_400_000);
+
+  it.each(['pro', 'max'] as const)(
+    'advances once %s has been granted',
+    async (plan) => {
+      const setOnboardingStep = vi.fn();
+      await service(setOnboardingStep).choosePlan(
+        { id: 'user-1', plan, planExpiresAt: future } as User,
+        { plan: 'paid' },
+      );
+      expect(setOnboardingStep).toHaveBeenCalledWith('user-1', 'plan');
+    },
+  );
+
+  it.each([
+    { plan: 'free', planExpiresAt: null },
+    { plan: 'trial', planExpiresAt: future },
+    { plan: 'pro', planExpiresAt: new Date('2020-01-01') },
+  ])('refuses an account that has not paid: %j', async (state) => {
+    const setOnboardingStep = vi.fn();
+    await expect(
+      service(setOnboardingStep).choosePlan(
+        { id: 'user-1', ...state } as User,
+        { plan: 'paid' },
+      ),
+    ).rejects.toThrow();
+    expect(setOnboardingStep).not.toHaveBeenCalled();
+  });
+});

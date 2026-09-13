@@ -274,12 +274,7 @@ export interface CalendarConnection {
 export const ATTACHMENT_KINDS = ["audio", "image", "document", "link"] as const
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number]
 
-export const ATTACHMENT_SORTS = [
-  "newest",
-  "oldest",
-  "largest",
-  "name",
-] as const
+export const ATTACHMENT_SORTS = ["newest", "oldest", "largest", "name"] as const
 export type AttachmentSort = (typeof ATTACHMENT_SORTS)[number]
 
 export type ExtractionStatus = "pending" | "done" | "failed" | "skipped"
@@ -457,6 +452,7 @@ export interface Usage {
 
 export type BillingPlan =
   "pro_monthly" | "pro_yearly" | "max_monthly" | "max_yearly"
+export type BillingPeriod = "monthly" | "yearly"
 export type SubscriptionStatus = "active" | "past_due" | "expired"
 
 export interface Subscription {
