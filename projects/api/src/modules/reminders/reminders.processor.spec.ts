@@ -202,6 +202,16 @@ describe('RemindersProcessor inactivity pause', () => {
     recurrence: null,
   } as Item;
 
+  // The processor reads the wall clock; without pinning it, the fixed dueAt
+  // above falls past LATE_THRESHOLD_MS and every case lands in the digest path.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-12T09:00:30Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   function build(gate: 'send' | 'pause-now' | 'already-paused') {
     const deliver = vi.fn().mockResolvedValue(undefined);
     const update = vi.fn().mockResolvedValue(undefined);
