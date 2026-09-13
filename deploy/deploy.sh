@@ -103,7 +103,8 @@ $ok || rollback
 log "Uji asap lewat HTTPS"
 smoke_ok=true
 for url in https://satsy.id https://api.satsy.id/api/v1/health/live; do
-  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null || echo 000)"
+  # curl yang gagal tetap mencetak 000 lewat -w, jadi cukup telan kode keluarnya.
+  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null)" || true
   printf '    %-50s %s\n' "$url" "$code"
   [[ "$code" =~ ^(200|204)$ ]] || smoke_ok=false
 done
