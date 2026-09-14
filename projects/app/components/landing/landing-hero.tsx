@@ -12,15 +12,21 @@ export function LandingHero({ locale }: { locale: SupportedLocale }) {
     <section className="mx-auto w-full max-w-5xl px-6 py-12 sm:py-16">
       <div className="grid items-center gap-12 md:grid-cols-[1.15fr_1fr]">
         <div className="flex flex-col items-start gap-6">
-          <p className="text-label text-primary-text">
-            {t(
-              "Asisten pribadi di WhatsApp dan Telegram",
-              "Your personal assistant on WhatsApp and Telegram"
-            )}
-          </p>
-
-          <h1 className="text-display text-balance text-foreground">
-            {t("Butuh apa? Chat Satsy aja.", "Need something? Just ask Satsy.")}
+          {/* Eyebrow ikut di dalam h1 supaya kata kunci utamanya terbaca
+              mesin pencari, tanpa mengubah tampilan. */}
+          <h1 className="flex flex-col gap-6">
+            <span className="text-label text-primary-text">
+              {t(
+                "Asisten pribadi AI di WhatsApp dan Telegram",
+                "Your AI personal assistant on WhatsApp and Telegram"
+              )}
+            </span>
+            <span className="text-display text-balance text-foreground">
+              {t(
+                "Butuh apa? Chat Satsy aja.",
+                "Need something? Just ask Satsy."
+              )}
+            </span>
           </h1>
 
           <p className="max-w-[48ch] text-body-lg text-pretty text-muted-foreground">

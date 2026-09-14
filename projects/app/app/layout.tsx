@@ -3,8 +3,15 @@ import { Baloo_2, Plus_Jakarta_Sans } from "next/font/google"
 
 import "./globals.css"
 import { Providers } from "@/components/providers"
-import { htmlLanguage, translate } from "@/lib/i18n"
+import { htmlLanguage } from "@/lib/i18n"
 import { requestLocale } from "@/lib/i18n-server"
+import {
+  ogLocale,
+  SITE_NAME,
+  SITE_URL,
+  siteDescription,
+  siteTitle,
+} from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 // Display & heading. Huruf bulat dan hangat.
@@ -23,21 +30,25 @@ const fontSans = Plus_Jakarta_Sans({
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await requestLocale()
+  const title = siteTitle(locale)
+  const description = siteDescription(locale)
 
   return {
-    title: {
-      default: translate(
-        locale,
-        "Satsy — asisten pribadi di chat kamu",
-        "Satsy — your personal assistant in chat"
-      ),
-      template: "%s · Satsy",
+    metadataBase: SITE_URL,
+    applicationName: SITE_NAME,
+    title: { default: title, template: "%s · Satsy" },
+    description,
+    // Canonical dan og:url sengaja tidak di sini: nilai di layout diwariskan
+    // ke semua halaman. Halaman publik memasangnya lewat `publicPageMetadata`.
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      title,
+      description,
+      locale: ogLocale(locale),
     },
-    description: translate(
-      locale,
-      "Satsy mengurus pengingat, tugas, jadwal, catatan, dan dokumen kamu lewat WhatsApp dan Telegram.",
-      "Satsy handles your reminders, tasks, schedule, notes, and documents through WhatsApp and Telegram."
-    ),
+    twitter: { card: "summary_large_image", title, description },
+    formatDetection: { telephone: false, email: false, address: false },
   }
 }
 
