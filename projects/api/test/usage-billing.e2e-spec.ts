@@ -6,7 +6,12 @@ import { configuration } from '../src/config/configuration.js';
 import { validateEnv } from '../src/config/env.validation.js';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { inTransaction } from '../src/database/transaction-context.js';
-import { Payment, User, UsageCounter } from '../src/database/entities/index.js';
+import {
+  Payment,
+  Subscription,
+  User,
+  UsageCounter,
+} from '../src/database/entities/index.js';
 import { BillingModule } from '../src/modules/billing/billing.module.js';
 import {
   BillingService,
@@ -409,6 +414,96 @@ describe('Usage and billing (e2e)', () => {
     expect(updated.plan).toBe('pro');
     expect(updated.onboardingStep).toBe('plan');
     expect((await billing.payment(user.id, payment.id)).status).toBe('paid');
+  });
+
+  /** A paid Pro monthly halfway through: 15 days gone, 15 left. */
+  async function proHalfway(): Promise<Date> {
+    const payment = await billing.checkout(
+      user,
+      'pro_monthly',
+      'QRIS2',
+      randomUUID(),
+    );
+    gateway.current = { ...gateway.current, status: 'PAID' };
+    await billing.refresh(user.id, payment.id);
+    const day = 86_400_000;
+    const end = new Date(Date.now() + 15 * day);
+    await source.getRepository(Subscription).update(
+      { userId: user.id },
+      {
+        currentPeriodStart: new Date(end.getTime() - 30 * day),
+        currentPeriodEnd: end,
+      },
+    );
+    await source.getRepository(User).update(user.id, { planExpiresAt: end });
+    gateway.current = unpaid();
+    return end;
+  }
+
+  it('upgrades Pro to Max for the days left, keeping the end date', async () => {
+    const end = await proHalfway();
+    const summary = await billing.summary(user);
+    expect(summary.upgrade).toMatchObject({
+      plan: 'max_monthly',
+      amountIdr: 10_000,
+    });
+
+    const payment = await billing.checkout(
+      user,
+      'max_monthly',
+      'QRIS2',
+      randomUUID(),
+    );
+    expect(payment).toMatchObject({ kind: 'upgrade', amountIdr: 10_000 });
+    expect(payment.expiresAt.getTime()).toBeLessThanOrEqual(end.getTime());
+    const charged = gateway.current;
+    // A yearly Max is a new period, not an upgrade.
+    const yearly = await billing.checkout(
+      user,
+      'max_yearly',
+      'QRIS2',
+      randomUUID(),
+    );
+    expect(yearly).toMatchObject({ kind: 'purchase', amountIdr: 419_000 });
+
+    gateway.current = { ...charged, status: 'PAID' };
+    await billing.refresh(user.id, payment.id);
+
+    const updated = await source
+      .getRepository(User)
+      .findOneByOrFail({ id: user.id });
+    expect(updated.plan).toBe('max');
+    expect(updated.planExpiresAt).toEqual(end);
+    expect(
+      await source
+        .getRepository(Subscription)
+        .findOneByOrFail({ userId: user.id }),
+    ).toMatchObject({ plan: 'max_monthly', priceIdr: 49_000 });
+    expect((await billing.summary(user)).upgrade).toBeNull();
+  });
+
+  it('keeps a cancelled plan to its date, then drops it with no grace', async () => {
+    await proHalfway();
+    await billing.cancel(user);
+    expect((await billing.summary(user)).subscription).toMatchObject({
+      cancelAtPeriodEnd: true,
+    });
+    await billing.resume(user);
+    expect(
+      (await source.getRepository(User).findOneByOrFail({ id: user.id }))
+        .planCanceledAt,
+    ).toBeNull();
+
+    await billing.cancel(user);
+    await source
+      .getRepository(User)
+      .update(user.id, { planExpiresAt: new Date(Date.now() - 60_000) });
+    await usage.withUser(user.id, async () => undefined);
+    const lapsed = await source
+      .getRepository(User)
+      .findOneByOrFail({ id: user.id });
+    expect(lapsed).toMatchObject({ plan: 'free', planCanceledAt: null });
+    await expect(billing.cancel(user)).rejects.toThrow('Tidak ada langganan');
   });
 
   it('rejects a callback whose amount does not match', async () => {

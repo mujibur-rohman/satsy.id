@@ -104,7 +104,7 @@ function PaymentRow({ payment }: { payment: Payment }) {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <p className="text-label font-semibold text-foreground">
-          Satsy {planLabel(payment.plan, locale)}
+          Satsy {planLabel(payment.plan, locale, payment.kind)}
         </p>
         <p className="text-caption text-muted-foreground">
           {formatDateTime(
@@ -152,8 +152,8 @@ function PaymentRow({ payment }: { payment: Payment }) {
       href={paymentRoute(payment.id)}
       className="-mx-2 block rounded-xl px-2 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       aria-label={t(
-        `Lanjutkan bayar Satsy ${planLabel(payment.plan, locale)}, ${formatRupiah(payment.amountIdr, locale)}`,
-        `Continue paying for Satsy ${planLabel(payment.plan, locale)}, ${formatRupiah(payment.amountIdr, locale)}`
+        `Lanjutkan bayar Satsy ${planLabel(payment.plan, locale, payment.kind)}, ${formatRupiah(payment.amountIdr, locale)}`,
+        `Continue paying for Satsy ${planLabel(payment.plan, locale, payment.kind)}, ${formatRupiah(payment.amountIdr, locale)}`
       )}
     >
       {body}

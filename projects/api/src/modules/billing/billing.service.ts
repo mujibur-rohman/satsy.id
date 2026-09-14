@@ -62,6 +62,9 @@ const PAYABLE_FOR_MS: Record<PaymentGroup, number> = {
  */
 const REUSE_MARGIN_MS = 3 * 60_000;
 
+/** An upgrade is billed in whole thousands, rounded up, and never below one. */
+const UPGRADE_STEP_IDR = 1000;
+
 const PLAN_LABEL: Record<BillingPlan, string> = {
   pro_monthly: 'Pro Bulanan',
   pro_yearly: 'Pro Tahunan',
@@ -74,6 +77,7 @@ export function paymentView(payment: Payment, now = new Date()) {
   return {
     id: payment.id,
     plan: payment.plan,
+    kind: payment.kind,
     amountIdr: payment.amountIdr,
     // The row is only rewritten when someone touches it; a code that ran out
     // unseen still reads as expired.
@@ -107,6 +111,45 @@ export function extendPeriod(from: Date, plan: BillingPlan): Date {
   next.setUTCDate(Math.min(day, last));
   return next;
 }
+export interface UpgradeQuote {
+  plan: BillingPlan;
+  amountIdr: number;
+  /** Unchanged by the upgrade: Max runs until the date Pro was paid to. */
+  activeUntil: Date;
+}
+
+/**
+ * F11 §8: Pro moves to Max without starting a new period. The price is the
+ * gap between Max's list price and what this subscriber locked Pro at, for the
+ * share of a cycle still left. `left` can exceed one cycle when someone renewed
+ * early, and then they pay the gap for every cycle they hold.
+ *
+ * Only within the same period length: going monthly to yearly is a purchase.
+ */
+export function upgradeQuote(
+  user: Pick<User, 'plan' | 'planExpiresAt'>,
+  subscription: Subscription | null,
+  now = new Date(),
+): UpgradeQuote | null {
+  if (user.plan !== 'pro' || !user.planExpiresAt) return null;
+  if (!subscription?.plan.startsWith('pro_')) return null;
+  const left = user.planExpiresAt.getTime() - now.getTime();
+  // Too little time to pay: the code would expire with the plan it upgrades.
+  if (left < PAYABLE_FOR_MS.qris) return null;
+  const cycle =
+    subscription.currentPeriodEnd.getTime() -
+    subscription.currentPeriodStart.getTime();
+  if (cycle <= 0) return null;
+  const plan: BillingPlan =
+    subscription.plan === 'pro_yearly' ? 'max_yearly' : 'max_monthly';
+  const gap = Math.max(0, BILLING_PRICES[plan] - subscription.priceIdr);
+  const amountIdr = Math.max(
+    UPGRADE_STEP_IDR,
+    Math.ceil((gap * left) / cycle / UPGRADE_STEP_IDR) * UPGRADE_STEP_IDR,
+  );
+  return { plan, amountIdr, activeUntil: user.planExpiresAt };
+}
+
 @Injectable()
 export class BillingService {
   private readonly logger = new Logger(BillingService.name);
@@ -139,15 +182,71 @@ export class BillingService {
           await subscriptions.save(subscription);
         }
       }
+      const upgrade = upgradeQuote(current, subscription);
       return {
         configured: this.gateway.configured,
         prices: BILLING_PRICES,
-        subscription,
+        subscription: subscription && {
+          ...subscription,
+          cancelAtPeriodEnd: Boolean(current.planCanceledAt),
+        },
+        upgrade: upgrade && {
+          ...upgrade,
+          activeUntil: upgrade.activeUntil.toISOString(),
+        },
         storagePurgeAt: current.storagePurgeAt?.toISOString() ?? null,
         usage: await this.usage.summary(current),
       };
     });
   }
+  /**
+   * No refund: the plan runs to `planExpiresAt` and then drops to free with no
+   * grace. Paying for the plan again, or `resume`, takes the cancellation back.
+   */
+  async cancel(user: User) {
+    return this.usage.withUser(user.id, async (current, manager) => {
+      const now = new Date();
+      if (
+        (current.plan !== 'pro' && current.plan !== 'max') ||
+        !current.planExpiresAt ||
+        current.planExpiresAt <= now
+      )
+        throw new BadRequestException(
+          'Tidak ada langganan aktif yang bisa dibatalkan.',
+        );
+      const canceledAt = current.planCanceledAt ?? now;
+      if (!current.planCanceledAt)
+        await manager.update(
+          'users',
+          { id: current.id },
+          { planCanceledAt: canceledAt },
+        );
+      return {
+        planExpiresAt: current.planExpiresAt.toISOString(),
+        planCanceledAt: canceledAt.toISOString(),
+      };
+    });
+  }
+
+  async resume(user: User) {
+    return this.usage.withUser(user.id, async (current, manager) => {
+      if (!current.planExpiresAt || current.planExpiresAt <= new Date())
+        throw new BadRequestException(
+          'Paket ini sudah berakhir. Perpanjang untuk memakainya lagi.',
+        );
+      if (current.planCanceledAt)
+        await manager.update(
+          'users',
+          { id: current.id },
+          { planCanceledAt: null },
+        );
+      return {
+        planExpiresAt: current.planExpiresAt.toISOString(),
+        planCanceledAt: null,
+      };
+    });
+  }
+
   /** Active gateway channels. Empty while payments are not configured. */
   async channels(): Promise<GatewayChannel[]> {
     return this.gateway.configured ? this.gateway.channels() : [];
@@ -229,6 +328,7 @@ export class BillingService {
           {
             plan: 'free',
             planExpiresAt: null,
+            planCanceledAt: null,
             storagePurgeAt,
             storagePurgeWarnedAt: null,
             storagePurgeFinalWarningAt: null,
@@ -243,6 +343,21 @@ export class BillingService {
       }
 
       const billingPlan: BillingPlan = `${tier}_${period}`;
+      // Mirrors a paid upgrade, so test mode shows the period staying put.
+      const upgrade = upgradeQuote(current, existing, now);
+      if (existing && upgrade?.plan === billingPlan) {
+        Object.assign(existing, {
+          plan: billingPlan,
+          priceIdr: BILLING_PRICES[billingPlan],
+        });
+        await subscriptions.save(existing);
+        await manager.update('users', { id: current.id }, { plan: tier });
+        return {
+          plan: tier,
+          planExpiresAt: upgrade.activeUntil.toISOString(),
+        };
+      }
+
       const subscription = existing ?? subscriptions.create();
       const end = extendPeriod(now, billingPlan);
       Object.assign(subscription, {
@@ -261,6 +376,7 @@ export class BillingService {
         {
           plan: tier,
           planExpiresAt: end,
+          planCanceledAt: null,
           storagePurgeAt: null,
           storagePurgeWarnedAt: null,
           storagePurgeFinalWarningAt: null,
@@ -292,12 +408,28 @@ export class BillingService {
             );
           return previous;
         }
+        const subscription = await manager
+          .getRepository(Subscription)
+          .findOneBy({ userId: current.id });
+        // Pro buying Max for the same period length is an upgrade: the days
+        // left, not a new period. Decided here, never by the client.
+        const upgrade = upgradeQuote(current, subscription);
+        const kind = upgrade?.plan === plan ? 'upgrade' : 'purchase';
+        const amountIdr =
+          kind === 'upgrade'
+            ? upgrade!.amountIdr
+            : subscription?.plan === plan
+              ? subscription.priceIdr
+              : BILLING_PRICES[plan];
         // F11 §8: someone who presses pay again, or reloads the checkout, gets
-        // the code they already have instead of a second one to pay.
+        // the code they already have instead of a second one to pay. An
+        // upgrade's price shrinks by the day, so only a code at today's price.
         const open = await repo.findOne({
           where: {
             userId: current.id,
             plan,
+            kind,
+            amountIdr,
             method,
             status: 'pending',
             expiresAt: MoreThan(new Date(Date.now() + REUSE_MARGIN_MS)),
@@ -305,13 +437,6 @@ export class BillingService {
           order: { createdAt: 'DESC' },
         });
         if (open) return open;
-        const subscription = await manager
-          .getRepository(Subscription)
-          .findOneBy({ userId: current.id });
-        const amountIdr =
-          subscription?.plan === plan
-            ? subscription.priceIdr
-            : BILLING_PRICES[plan];
         if (
           (channel.minAmount && amountIdr < channel.minAmount) ||
           (channel.maxAmount && amountIdr > channel.maxAmount)
@@ -324,11 +449,20 @@ export class BillingService {
             userId: current.id,
             requestKey,
             plan,
+            kind,
             amountIdr,
             method,
             paymentName: channel.name,
             gatewayOrderId: 'satsy-' + randomUUID(),
-            expiresAt: new Date(Date.now() + PAYABLE_FOR_MS[channel.group]),
+            // An upgrade paid after Pro ended would buy nothing.
+            expiresAt: new Date(
+              Math.min(
+                Date.now() + PAYABLE_FOR_MS[channel.group],
+                upgrade && kind === 'upgrade'
+                  ? upgrade.activeUntil.getTime()
+                  : Infinity,
+              ),
+            ),
           }),
         );
       },
@@ -352,7 +486,10 @@ export class BillingService {
       method: channel.code,
       item: {
         sku: `SATSY-${plan.toUpperCase().replace('_', '-')}`,
-        name: `Langganan satsy ${PLAN_LABEL[plan]}`,
+        name:
+          payment.kind === 'upgrade'
+            ? `Upgrade satsy ke ${PLAN_LABEL[plan]}`
+            : `Langganan satsy ${PLAN_LABEL[plan]}`,
       },
       customer: {
         name: user.displayName?.trim() || 'Pengguna satsy',
@@ -448,7 +585,33 @@ export class BillingService {
         current.payCode = status.payCode ?? current.payCode;
         current.checkoutUrl = status.checkoutUrl ?? current.checkoutUrl;
         current.instructions = status.instructions ?? current.instructions;
-        if (status.status === 'PAID') {
+        if (status.status === 'PAID' && current.kind === 'upgrade') {
+          const subscriptions = manager.getRepository(Subscription);
+          const old = await subscriptions.findOneBy({ userId: user.id });
+          const now = new Date();
+          const from = current.plan.replace('max_', 'pro_');
+          if (
+            old?.plan === from &&
+            user.plan === 'pro' &&
+            planTier(user, now) === 'pro' &&
+            user.planExpiresAt
+          ) {
+            old.plan = current.plan;
+            old.priceIdr = BILLING_PRICES[current.plan];
+            await subscriptions.save(old);
+            await manager.update('users', { id: user.id }, { plan: 'max' });
+            current.subscriptionId = old.id;
+            receipt = { user, activeUntil: user.planExpiresAt };
+          } else {
+            // Paid for an upgrade the account can no longer take (it lapsed, or
+            // is already Max). F11 §8: refunds are manual in phase 1.
+            this.logger.error(
+              `Upgrade payment ${current.id} landed on user ${user.id} with plan ${user.plan}; refund it manually`,
+            );
+          }
+          current.status = 'paid';
+          current.paidAt = now;
+        } else if (status.status === 'PAID') {
           const subscriptions = manager.getRepository(Subscription);
           const old = await subscriptions.findOneBy({ userId: user.id });
           const now = new Date();
@@ -478,6 +641,8 @@ export class BillingService {
             {
               plan: tier,
               planExpiresAt: end,
+              // Paying for a plan again takes a cancellation back.
+              planCanceledAt: null,
               storagePurgeAt: null,
               storagePurgeWarnedAt: null,
               storagePurgeFinalWarningAt: null,

@@ -65,6 +65,13 @@ export class BillingController {
       ),
     );
   }
+  /** No refund: the plan stays until its end date, then drops to free. */
+  @Post('cancel') @HttpCode(200) cancel(@CurrentUser() user: User) {
+    return this.billing.cancel(user);
+  }
+  @Post('resume') @HttpCode(200) resume(@CurrentUser() user: User) {
+    return this.billing.resume(user);
+  }
   @Post('test-plan') testPlan(
     @CurrentUser() user: User,
     @Body() body: TestPlanDto,

@@ -55,7 +55,7 @@ export function PaymentPending({
           {amount}
         </p>
         <p className="text-body text-muted-foreground">
-          Satsy {planLabel(payment.plan, locale)} · {method}
+          Satsy {planLabel(payment.plan, locale, payment.kind)} · {method}
         </p>
         <PaymentCountdown expiresAt={payment.expiresAt} timeZone={timeZone} />
       </div>

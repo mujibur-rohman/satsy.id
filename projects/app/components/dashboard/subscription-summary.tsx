@@ -5,6 +5,16 @@ import { TriangleAlertIcon } from "lucide-react"
 
 import { UsageMeters } from "@/components/dashboard/usage-meters"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
@@ -14,10 +24,14 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useBilling } from "@/hooks/use-billing"
-import { useTestPlan } from "@/hooks/use-billing"
+import {
+  useBilling,
+  useCancelPlan,
+  useResumePlan,
+  useTestPlan,
+} from "@/hooks/use-billing"
 import { useSession } from "@/hooks/use-session"
-import type { UserPlan } from "@/lib/api/types"
+import type { UpgradeQuote, UserPlan } from "@/lib/api/types"
 import { formatDate, formatRupiah } from "@/lib/format"
 import { planName } from "@/lib/plans"
 import { useI18n } from "@/components/locale-provider"
@@ -47,6 +61,9 @@ export function SubscriptionSummary() {
 
   const plan: UserPlan = user?.plan ?? "free"
   const until = user?.planExpiresAt ?? billing.subscription?.currentPeriodEnd
+  const canceled =
+    (plan === "pro" || plan === "max") &&
+    Boolean(billing.subscription?.cancelAtPeriodEnd)
 
   return (
     <div className="flex flex-col gap-6">
@@ -72,29 +89,36 @@ export function SubscriptionSummary() {
         <CardHeader>
           <div className="flex flex-wrap items-center gap-3">
             <CardTitle className="text-h2">{planName(plan, locale)}</CardTitle>
-            {billing.subscription?.status === "past_due" ? (
+            {canceled ? (
+              <Badge variant="outline">{t("Dibatalkan", "Cancelled")}</Badge>
+            ) : billing.subscription?.status === "past_due" ? (
               <Badge variant="destructive">
                 {t("Perlu diperpanjang", "Renewal needed")}
               </Badge>
             ) : null}
           </div>
           <CardDescription>
-            {plan === "free"
+            {canceled && until
               ? t(
-                  `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: WhatsApp, pengingat tanpa batas, voice note, dan file. Max ${formatRupiah(billing.prices.max_monthly)} melepas semua sisa batasnya.`,
-                  `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} a month: WhatsApp, unlimited reminders, voice notes, and files. Max ${formatRupiah(billing.prices.max_monthly, locale)} removes every remaining cap.`
+                  `Berakhir ${formatDate(until, user?.timezone)}, lalu akun turun ke Gratis. Tidak ada tagihan lagi.`,
+                  `Ends ${formatDate(until, user?.timezone, locale)}, then your account moves to Free. Nothing more will be charged.`
                 )
-              : plan === "pro"
+              : plan === "free"
                 ? t(
-                    `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} melepas batas tugas, acara, dan catatan.`,
-                    `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} removes the task, event, and note caps.`
+                    `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: WhatsApp, pengingat tanpa batas, voice note, dan file. Max ${formatRupiah(billing.prices.max_monthly)} melepas semua sisa batasnya.`,
+                    `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} a month: WhatsApp, unlimited reminders, voice notes, and files. Max ${formatRupiah(billing.prices.max_monthly, locale)} removes every remaining cap.`
                   )
-                : until
+                : plan === "pro"
                   ? t(
-                      `Berlaku sampai ${formatDate(until, user?.timezone)}.`,
-                      `Valid until ${formatDate(until, user?.timezone, locale)}.`
+                      `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} melepas batas tugas, acara, dan catatan.`,
+                      `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} removes the task, event, and note caps.`
                     )
-                  : t("Aktif.", "Active.")}
+                  : until
+                    ? t(
+                        `Berlaku sampai ${formatDate(until, user?.timezone)}.`,
+                        `Valid until ${formatDate(until, user?.timezone, locale)}.`
+                      )
+                    : t("Aktif.", "Active.")}
           </CardDescription>
         </CardHeader>
 
@@ -103,6 +127,9 @@ export function SubscriptionSummary() {
             <PlanActions
               plan={plan}
               until={until ?? null}
+              timeZone={user?.timezone}
+              canceled={canceled}
+              upgrade={billing.upgrade}
               renewPeriod={
                 billing.subscription?.plan.endsWith("_yearly")
                   ? "yearly"
@@ -111,7 +138,18 @@ export function SubscriptionSummary() {
             />
           </CardContent>
         ) : (
-          <CardContent>
+          <CardContent className="flex flex-col gap-5">
+            {plan === "pro" || plan === "max" ? (
+              <PlanActions
+                plan={plan}
+                until={until ?? null}
+                timeZone={user?.timezone}
+                canceled={canceled}
+                upgrade={null}
+                renewPeriod="monthly"
+                cancelOnly
+              />
+            ) : null}
             <p className="text-caption text-muted-foreground">
               {t(
                 "Pembayaran belum aktif. Untuk testing, kamu bisa mengganti paket langsung di sini.",
@@ -143,36 +181,60 @@ export function SubscriptionSummary() {
 
 /**
  * F11 §4: tidak ada perpanjangan otomatis, jadi tombolnya harus selalu ada di
- * sini. Pindah dari Pro ke Max baru ditawarkan menjelang periode habis —
- * sebelum itu sisa harinya hangus, dan F11 §8 melarang mempromosikannya.
+ * sini. Pro naik ke Max membayar selisih untuk sisa harinya (F11 §8), jadi
+ * tawarannya boleh muncul kapan pun selama server memberi harganya.
  */
 function PlanActions({
   plan,
   until,
+  timeZone,
+  canceled,
+  upgrade,
   renewPeriod,
+  cancelOnly = false,
 }: {
   plan: UserPlan
   until: string | null
+  timeZone?: string
+  canceled: boolean
+  upgrade: UpgradeQuote | null
   renewPeriod: "monthly" | "yearly"
+  /** Mode uji: perpanjang dan upgrade lewat tombol uji, batal tetap di sini. */
+  cancelOnly?: boolean
 }) {
-  const { t } = useI18n()
-  // Dibekukan saat mount: tombolnya tidak perlu muncul tepat di detik ke-7 hari.
+  const { locale, t } = useI18n()
   const [now] = React.useState(() => Date.now())
   const endsSoon = !until || new Date(until).getTime() - now < 7 * 86_400_000
+  const running = until !== null && new Date(until).getTime() > now
 
   if (plan === "pro" || plan === "max") {
     return (
-      <div className="flex flex-wrap gap-2">
-        <Button
-          nativeButton={false}
-          render={<Link href={checkoutRoute(plan, renewPeriod)} />}
-        >
-          {t(
-            `Perpanjang ${planName(plan, "id-ID")}`,
-            `Renew ${planName(plan, "en-US")}`
-          )}
-        </Button>
-        {plan === "pro" && endsSoon ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {canceled && running ? <ResumeButton /> : null}
+        {cancelOnly ? null : (
+          <Button
+            variant={canceled && running ? "outline" : "default"}
+            nativeButton={false}
+            render={<Link href={checkoutRoute(plan, renewPeriod)} />}
+          >
+            {t(
+              `Perpanjang ${planName(plan, "id-ID")}`,
+              `Renew ${planName(plan, "en-US")}`
+            )}
+          </Button>
+        )}
+        {cancelOnly || plan !== "pro" ? null : upgrade ? (
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href={checkoutRoute("max", renewPeriod)} />}
+          >
+            {t(
+              `Upgrade ke Max · ${formatRupiah(upgrade.amountIdr)}`,
+              `Upgrade to Max · ${formatRupiah(upgrade.amountIdr, locale)}`
+            )}
+          </Button>
+        ) : endsSoon ? (
           <Button
             variant="outline"
             nativeButton={false}
@@ -180,6 +242,9 @@ function PlanActions({
           >
             {t("Pindah ke Max", "Switch to Max")}
           </Button>
+        ) : null}
+        {!canceled && running && until ? (
+          <CancelPlanButton plan={plan} until={until} timeZone={timeZone} />
         ) : null}
       </div>
     )
@@ -201,6 +266,83 @@ function PlanActions({
         {t("Pilih Max", "Choose Max")}
       </Button>
     </div>
+  )
+}
+
+function ResumeButton() {
+  const { t } = useI18n()
+  const resume = useResumePlan()
+
+  return (
+    <Button disabled={resume.isPending} onClick={() => resume.mutate()}>
+      {t("Lanjutkan langganan", "Resume subscription")}
+    </Button>
+  )
+}
+
+/**
+ * Tidak ada refund, dan konsekuensinya dinyatakan sebelum mengonfirmasi,
+ * bukan sesudahnya (F11 §8): kapan berhentinya, dan apa yang ikut berhenti.
+ */
+function CancelPlanButton({
+  plan,
+  until,
+  timeZone,
+}: {
+  plan: "pro" | "max"
+  until: string
+  timeZone?: string
+}) {
+  const { locale, t } = useI18n()
+  const cancel = useCancelPlan()
+  const [open, setOpen] = React.useState(false)
+  const name = planName(plan, locale)
+  const date = formatDate(until, timeZone, locale)
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        className="text-muted-foreground sm:ml-auto"
+        onClick={() => setOpen(true)}
+      >
+        {t("Batalkan langganan", "Cancel subscription")}
+      </Button>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!cancel.isPending) setOpen(next)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t(`Batalkan ${name}?`, `Cancel ${name}?`)}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(
+                `${name} tetap aktif sampai ${date}. Setelah itu akun langsung turun ke Gratis tanpa masa tenggang: WhatsApp, voice note, dan unggah file berhenti, dan file yang tersimpan dihapus 7 hari kemudian. Pembayaran yang sudah masuk tidak dikembalikan. Kamu bisa melanjutkan langganan lagi sebelum tanggal itu.`,
+                `${name} stays active until ${date}. After that your account moves straight to Free with no grace period: WhatsApp, voice notes, and file uploads stop, and stored files are deleted 7 days later. Payments already made aren't refunded. You can resume before that date.`
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancel.isPending}>
+              {t("Tetap berlangganan", "Keep subscription")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={cancel.isPending}
+              onClick={() =>
+                cancel.mutate(undefined, { onSuccess: () => setOpen(false) })
+              }
+            >
+              {t("Batalkan langganan", "Cancel subscription")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }
 

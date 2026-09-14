@@ -112,7 +112,8 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
 /** F11 §2: one trial, and it is a trial of Pro rather than of Max. */
 export const TRIAL_AI_TURNS = 150;
 
-type PlanUser = Pick<User, 'plan' | 'planExpiresAt'>;
+type PlanUser = Pick<User, 'plan' | 'planExpiresAt'> &
+  Partial<Pick<User, 'planCanceledAt'>>;
 type StoredFileAccessUser = PlanUser & Pick<User, 'storagePurgeAt'>;
 
 /**
@@ -123,8 +124,10 @@ type StoredFileAccessUser = PlanUser & Pick<User, 'storagePurgeAt'>;
  * stored file objects enter the separate 7-day retention window.
  */
 export function planTier(user: PlanUser, now = new Date()): PlanTier {
+  // Grace is for someone who meant to renew. A cancelled plan ends on its date.
+  const graceDays = user.planCanceledAt ? 0 : GRACE_PERIOD_DAYS;
   const graceEndsAt = user.planExpiresAt
-    ? new Date(user.planExpiresAt.getTime() + GRACE_PERIOD_DAYS * 86_400_000)
+    ? new Date(user.planExpiresAt.getTime() + graceDays * 86_400_000)
     : null;
 
   // A paid plan with no expiry at all never lapses; only a date that has

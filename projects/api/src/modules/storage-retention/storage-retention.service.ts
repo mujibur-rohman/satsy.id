@@ -72,7 +72,10 @@ export class StorageRetentionService
       .where('user.deleted_at IS NULL')
       .andWhere("user.plan IN ('trial', 'pro', 'max')")
       .andWhere('user.plan_expires_at IS NOT NULL')
-      .andWhere('user.plan_expires_at <= :cutoff', { cutoff })
+      .andWhere(
+        '(user.plan_expires_at <= :cutoff OR (user.plan_canceled_at IS NOT NULL AND user.plan_expires_at <= :now))',
+        { cutoff, now },
+      )
       .getMany();
 
     for (const user of users) {
@@ -90,6 +93,7 @@ export class StorageRetentionService
         });
         current.plan = 'free';
         current.planExpiresAt = null;
+        current.planCanceledAt = null;
         current.storagePurgeAt =
           current.storagePurgeAt ??
           (hasStoredFiles ? storagePurgeDate(now) : null);

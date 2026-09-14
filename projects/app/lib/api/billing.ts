@@ -7,6 +7,11 @@ import type {
   PaymentChannel,
 } from "./types"
 
+interface PlanCancellation {
+  planExpiresAt: string
+  planCanceledAt: string | null
+}
+
 export const billingApi = {
   /** Paket, harga, dan pemakaian bulan ini dalam satu permintaan. */
   summary: () => api.get<BillingSummary>("/billing"),
@@ -18,6 +23,9 @@ export const billingApi = {
    */
   checkout: (plan: BillingPlan, method: string, requestKey: string) =>
     api.post<Payment>("/billing/checkout", { plan, method, requestKey }),
+  /** Tanpa refund: paket tetap jalan sampai tanggal berakhirnya. */
+  cancel: () => api.post<PlanCancellation>("/billing/cancel"),
+  resume: () => api.post<PlanCancellation>("/billing/resume"),
   payments: () => api.get<Payment[]>("/billing/payments"),
   payment: (id: string) => api.get<Payment>(`/billing/payments/${id}`),
   /** Menanyakan langsung ke Tripay, untuk saat webhook belum sampai. */

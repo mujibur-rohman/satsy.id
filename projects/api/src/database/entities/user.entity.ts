@@ -53,6 +53,10 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   planExpiresAt: Date | null;
 
+  /** Cancelled with no refund: the plan ends at `planExpiresAt`, with no grace. */
+  @Column({ type: 'timestamptz', nullable: true })
+  planCanceledAt: Date | null;
+
   /** Free-plan file retention deadline. Null while storage is retained. */
   @Column({ type: 'timestamptz', nullable: true })
   storagePurgeAt: Date | null;

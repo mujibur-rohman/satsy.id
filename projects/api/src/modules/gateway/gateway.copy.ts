@@ -33,7 +33,7 @@ function indonesianGatewayCopy() {
     linkCodeRejected:
       'Tautannya udah nggak berlaku. Buka satsy.id lagi ya, nanti dikasih tautan baru.',
     linkTakenByAnotherAccount:
-      'Akun Telegram ini udah nyambung ke akun satsy yang lain. Lepas dulu dari sana kalau mau pindah.',
+      'Akun atau nomor ini udah nyambung ke akun satsy yang lain. Lepas dulu yang satunya kalau mau pindah.',
     agentUnavailable: 'Lagi ada gangguan, coba lagi sebentar ya.',
     textOnly:
       'Aku baru bisa membaca pesan teks. Boleh tuliskan isi lampirannya dulu?',

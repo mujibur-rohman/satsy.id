@@ -316,15 +316,14 @@ Yang menutup celah biayanya bukan urutan pemeriksaan, melainkan prompt: **batas 
 | Langganan aktif tapi akun dihapus | Batalkan langganan berulang, catat, proses refund pro rata secara manual |
 | Pembayaran berhasil saat pengguna sudah Pro | Perpanjang periode, jangan buat langganan kedua |
 | Perubahan harga daftar | Hanya berlaku untuk langganan baru |
-| Pengguna Pro naik ke Max di tengah periode | **Fase 1: periode baru dimulai saat pembayaran, dengan harga penuh.** Sisa hari paket lama hangus, dan itu adalah utang yang harus dibayar — lihat catatan di bawah tabel. Tidak pernah ada dua langganan aktif bersamaan |
+| Pengguna Pro naik ke Max di tengah periode | **Masa aktif tetap, bayar selisih untuk sisa harinya.** Nominal = (harga daftar Max − `price_idr` terkunci Pro) × sisa waktu ÷ panjang satu periode, dibulatkan ke atas ke ribuan, minimal Rp1.000. Hanya untuk panjang periode yang sama (bulanan → bulanan, tahunan → tahunan); pindah panjang periode tetap pembelian baru yang dimulai saat bayar. Kode bayar upgrade kedaluwarsa paling lambat saat Pro berakhir. Perpanjangan berikutnya memakai harga daftar Max |
+| Pengguna membatalkan langganan | Tidak ada refund. Paket tetap aktif sampai `plan_expires_at`, lalu turun ke Gratis **tanpa** masa tenggang 3 hari. Bisa dilanjutkan sebelum tanggal itu; membayar perpanjangan juga membatalkan pembatalannya |
 | Pengguna Max turun ke Pro | Berlaku di akhir periode berjalan, bukan seketika. Tidak ada refund pro rata di fase 1; nyatakan ini sebelum pembayaran, bukan sesudah |
 | Pengguna Max turun ke Pro dengan file 30 GB | File tetap ada dan bisa diunduh; unggahan baru ditolak sampai di bawah 15 GB. Beri tahu di muka, dengan daftar file terbesar |
 | Pengguna Max keluar dari Max sementara satsy masih di beberapa grup | satsy pamit dari grup dengan penjelasan, item grup tetap ada di akun pemilik |
 | Zona waktu pengguna berubah di tengah hari | Kuota harian mengikuti zona waktu baru mulai periode berikutnya; jangan mengembalikan atau menghanguskan kuota hari berjalan |
 
-**Utang yang diketahui: proporsi harga saat naik paket.** Pengguna Pro yang naik ke Max di hari ke-3 kehilangan 27 hari yang sudah dia bayar. Untuk selisih Rp20.000 sebulan, kerugiannya bisa lebih besar daripada tambahan yang dia bayarkan — dan orang yang menghitung akan menunggu sampai periodenya habis, yang berarti upgrade tertunda sebulan tanpa alasan produk.
-
-Ini dipilih sadar untuk fase 1 karena potongan proporsional menuntut keputusan yang belum diambil: dihitung dari harga daftar atau dari `price_idr` terkunci milik pengguna, dan bagaimana perlakuannya saat naik dari tahunan. Sampai itu diputuskan, **naik paket di tengah periode tidak boleh dipromosikan** — tawarkan saat periode hampir berakhir, atau selesaikan potongannya lebih dulu.
+**Proporsi harga saat naik paket — sudah diputuskan.** Dulu pengguna Pro yang naik ke Max di hari ke-3 kehilangan 27 hari yang sudah dibayar, sehingga orang yang menghitung menunggu periodenya habis. Sekarang selisihnya dihitung dari `price_idr` terkunci milik pengguna (bukan harga daftar Pro), untuk sisa harinya saja, dan tanggal berakhirnya tidak bergeser. Contoh: Pro bulanan Rp29.000 dengan sisa 15 dari 30 hari → (Rp49.000 − Rp29.000) × 15/30 = Rp10.000. Naik paket boleh ditawarkan kapan pun.
 
 ## 9. Metrik
 

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   BadRequestException,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -59,6 +60,7 @@ const CHANNEL_CACHE_MS = 10 * 60_000;
 
 @Injectable()
 export class TripayGateway extends PaymentGateway {
+  private readonly logger = new Logger(TripayGateway.name);
   private readonly config: BillingConfig;
   private channelCache: { at: number; channels: GatewayChannel[] } | null =
     null;
@@ -85,7 +87,16 @@ export class TripayGateway extends PaymentGateway {
     }
     const raw = await this.request<TripayChannel[]>(
       '/merchant/payment-channel',
-    );
+    ).catch((error: unknown) => {
+      if (error instanceof TripayRejectedError) {
+        // Almost always a wrong key or a sandbox key against production.
+        this.logger.error(
+          `Tripay rejected the channel list (${error.status}): ${error.message}`,
+        );
+        throw unreachable();
+      }
+      throw error;
+    });
     const channels = raw
       .filter((channel) => channel.active)
       .map(toChannel)

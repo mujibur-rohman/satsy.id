@@ -135,12 +135,14 @@ export class UsageService {
         await manager.getRepository(User).update(user.id, {
           plan: 'free',
           planExpiresAt: null,
+          planCanceledAt: null,
           storagePurgeAt: purgeAt,
           storagePurgeWarnedAt: null,
           storagePurgeFinalWarningAt: null,
         });
         user.plan = 'free';
         user.planExpiresAt = null;
+        user.planCanceledAt = null;
         user.storagePurgeAt = purgeAt;
         user.storagePurgeWarnedAt = null;
         user.storagePurgeFinalWarningAt = null;

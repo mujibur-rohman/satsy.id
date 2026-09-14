@@ -28,6 +28,17 @@ describe('plan rules', () => {
     expect(canUseWhatsApp(user, now)).toBe(true);
   });
 
+  it('ends a cancelled plan on its date, without the grace period', () => {
+    const user = {
+      plan: 'pro' as const,
+      planExpiresAt: yesterday,
+      planCanceledAt: fourDaysAgo,
+    };
+
+    expect(planTier(user, now)).toBe('free');
+    expect(planTier({ ...user, planExpiresAt: inAWeek }, now)).toBe('pro');
+  });
+
   it('drops a trial after its grace period', () => {
     const user = { plan: 'trial' as const, planExpiresAt: fourDaysAgo };
 

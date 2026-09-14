@@ -38,12 +38,7 @@ export function PromoCode() {
     event.preventDefault()
     if (!code.trim()) return
 
-    setError(
-      t(
-        "Kode promo belum bisa dipakai sekarang. Lanjutkan tanpa kode dulu.",
-        "Promo codes can't be used yet. Continue without one for now."
-      )
-    )
+    setError(t("Kode promo tidak ditemukan.", "Promo codes not found."))
   }
 
   return (

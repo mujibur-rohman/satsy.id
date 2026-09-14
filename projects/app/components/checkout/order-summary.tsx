@@ -10,6 +10,7 @@ import type {
   BillingPeriod,
   BillingPlan,
   PaymentChannel,
+  UpgradeQuote,
 } from "@/lib/api/types"
 import { billingPlanOf, type PaidTier } from "@/lib/checkout"
 import { formatDate, formatRupiah } from "@/lib/format"
@@ -20,6 +21,7 @@ export function OrderSummary({
   tier,
   period,
   prices,
+  upgrade,
   configured,
   channel,
   activeTier,
@@ -31,6 +33,8 @@ export function OrderSummary({
   tier: PaidTier
   period: BillingPeriod
   prices: Record<BillingPlan, number>
+  /** Ada kalau pilihan ini menaikkan Pro yang berjalan ke Max. */
+  upgrade: UpgradeQuote | null
   /** Payment gateway sudah disetel di server. */
   configured: boolean
   /** Channel terpilih; null selama daftar belum ada. */
@@ -44,7 +48,8 @@ export function OrderSummary({
 }) {
   const { locale, t } = useI18n()
   const name = planName(tier, locale)
-  const total = prices[billingPlanOf(tier, period)]
+  const listPrice = prices[billingPlanOf(tier, period)]
+  const total = upgrade?.amountIdr ?? listPrice
   const periodLabel =
     period === "yearly" ? t("Tahunan", "Yearly") : t("Bulanan", "Monthly")
 
@@ -59,8 +64,14 @@ export function OrderSummary({
 
       <div className="flex items-start justify-between gap-4 text-label">
         <div className="flex flex-col gap-0.5">
-          <p className="font-semibold text-foreground">Satsy {name}</p>
-          <p className="text-caption text-muted-foreground">{periodLabel}</p>
+          <p className="font-semibold text-foreground">
+            {upgrade
+              ? t(`Upgrade ke ${name}`, `Upgrade to ${name}`)
+              : `Satsy ${name}`}
+          </p>
+          <p className="text-caption text-muted-foreground">
+            {upgrade ? t("Sisa periode", "Rest of period") : periodLabel}
+          </p>
         </div>
         <p className="text-foreground" data-numeric>
           {formatRupiah(total, locale)}
@@ -82,20 +93,26 @@ export function OrderSummary({
           </span>
         </div>
         <p className="text-caption text-muted-foreground">
-          {period === "yearly"
+          {upgrade
             ? t(
-                "Berlaku 1 tahun. Tidak diperpanjang otomatis.",
-                "Valid for 1 year. It won't renew automatically."
+                `Selisih Pro ke Max untuk sisa harinya. Perpanjangan berikutnya ${formatRupiah(listPrice)}.`,
+                `The Pro-to-Max difference for the days left. Renewing after that costs ${formatRupiah(listPrice, locale)}.`
               )
-            : t(
-                "Berlaku 1 bulan. Tidak diperpanjang otomatis.",
-                "Valid for 1 month. It won't renew automatically."
-              )}
+            : period === "yearly"
+              ? t(
+                  "Berlaku 1 tahun. Tidak diperpanjang otomatis.",
+                  "Valid for 1 year. It won't renew automatically."
+                )
+              : t(
+                  "Berlaku 1 bulan. Tidak diperpanjang otomatis.",
+                  "Valid for 1 month. It won't renew automatically."
+                )}
         </p>
       </div>
 
       <PeriodNote
         tier={tier}
+        upgrade={upgrade}
         activeTier={activeTier}
         activeUntil={activeUntil}
         timeZone={timeZone}
@@ -151,21 +168,39 @@ export function OrderSummary({
 
 /**
  * F11 §8: yang terjadi pada paket yang sedang berjalan dinyatakan sebelum
- * membayar, bukan sesudahnya. Perpanjangan disambung; pindah paket dimulai
- * saat pembayaran masuk dan sisa hari paket lama tidak dikembalikan.
+ * membayar, bukan sesudahnya. Perpanjangan disambung; upgrade Pro ke Max
+ * mempertahankan tanggal berakhirnya; pindah paket lainnya dimulai saat
+ * pembayaran masuk dan sisa hari paket lama tidak dikembalikan.
  */
 function PeriodNote({
   tier,
+  upgrade,
   activeTier,
   activeUntil,
   timeZone,
 }: {
   tier: PaidTier
+  upgrade: UpgradeQuote | null
   activeTier: PaidTier | null
   activeUntil: string | null
   timeZone?: string
 }) {
   const { locale, t } = useI18n()
+
+  if (upgrade) {
+    const until = formatDate(upgrade.activeUntil, timeZone, locale)
+    return (
+      <p className="flex gap-2 rounded-xl bg-muted p-3 text-caption text-muted-foreground">
+        <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          {t(
+            `Max langsung aktif begitu pembayaran masuk. Masa aktifnya tetap sampai ${until}, sama seperti Pro kamu sekarang.`,
+            `Max turns on as soon as this payment lands. It stays valid until ${until}, the same date as your current Pro.`
+          )}
+        </span>
+      </p>
+    )
+  }
 
   if (!activeTier || !activeUntil) return null
 

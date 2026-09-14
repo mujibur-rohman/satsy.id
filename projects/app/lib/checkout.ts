@@ -97,11 +97,19 @@ export function activeTierOf(
 }
 
 /** "Pro · Bulanan" — cara satu tagihan menyebut isinya. */
-export function planLabel(plan: BillingPlan, locale: SupportedLocale): string {
+export function planLabel(
+  plan: BillingPlan,
+  locale: SupportedLocale,
+  kind: "purchase" | "upgrade" = "purchase"
+): string {
+  const name = planName(tierOfPlan(plan), locale)
+  if (kind === "upgrade") {
+    return translate(locale, `Upgrade ke ${name}`, `Upgrade to ${name}`)
+  }
   const period =
     periodOfPlan(plan) === "yearly"
       ? translate(locale, "Tahunan", "Yearly")
       : translate(locale, "Bulanan", "Monthly")
 
-  return `${planName(tierOfPlan(plan), locale)} · ${period}`
+  return `${name} · ${period}`
 }

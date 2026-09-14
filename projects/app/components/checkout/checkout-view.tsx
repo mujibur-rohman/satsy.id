@@ -73,7 +73,9 @@ export function CheckoutView({
       }
 
   const plan = billingPlanOf(tier, period)
-  const total = billing?.prices[plan] ?? 0
+  // Pro ke Max dengan periode sama: server menagih sisa harinya saja.
+  const upgrade = billing?.upgrade?.plan === plan ? billing.upgrade : null
+  const total = upgrade?.amountIdr ?? billing?.prices[plan] ?? 0
   const groups = channelsByGroup(channels.data ?? [], total)
   const usable = [...groups.values()].flat()
   // Channel pilihan yang tidak bisa menerima total baru (misalnya batas
@@ -190,6 +192,7 @@ export function CheckoutView({
             tier={tier}
             period={period}
             prices={billing.prices}
+            upgrade={upgrade}
             configured={configured}
             channel={channel}
             activeTier={activeTierOf(user)}

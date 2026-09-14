@@ -459,7 +459,16 @@ export interface Subscription {
   plan: BillingPlan
   status: SubscriptionStatus
   currentPeriodEnd: string
-  cancelAtPeriodEnd?: boolean
+  /** Dibatalkan tanpa refund: berhenti di `currentPeriodEnd`, tanpa masa tenggang. */
+  cancelAtPeriodEnd: boolean
+}
+
+/** Pro ke Max dengan periode yang sama: bayar selisih untuk sisa harinya saja. */
+export interface UpgradeQuote {
+  plan: BillingPlan
+  amountIdr: number
+  /** Tidak berubah oleh upgrade. */
+  activeUntil: string
 }
 
 /** Cara bayar dikelompokkan menurut apa yang dilakukan orangnya. */
@@ -486,6 +495,8 @@ export interface PaymentInstruction {
 export interface Payment {
   id: string
   plan: BillingPlan
+  /** `upgrade` membeli Max untuk sisa periode Pro, bukan periode baru. */
+  kind: "purchase" | "upgrade"
   amountIdr: number
   status: PaymentStatus
   /** Kode channel, huruf kecil: `qris2`, `briva`. */
@@ -510,6 +521,8 @@ export interface BillingSummary {
   configured: boolean
   prices: Record<BillingPlan, number>
   subscription: Subscription | null
+  /** Ada selama pengguna Pro bisa naik ke Max tanpa mengganti periodenya. */
+  upgrade: UpgradeQuote | null
   /** Batas waktu file lama sebelum dihapus setelah akun turun ke Gratis. */
   storagePurgeAt: string | null
   usage: Usage

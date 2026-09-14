@@ -6,6 +6,7 @@ import { ChannelUsername1759400000000 } from './1759400000000-ChannelUsername.js
 import { StorageRetention1759600000000 } from './1759600000000-StorageRetention.js';
 import { ReminderInactivityPause1759800000000 } from './1759800000000-ReminderInactivityPause.js';
 import { PaymentChannels1759900000000 } from './1759900000000-PaymentChannels.js';
+import { PlanCancelUpgrade1760000000000 } from './1760000000000-PlanCancelUpgrade.js';
 import { FileFolders1759700000000 } from './1759700000000-FileFolders.js';
 import { RemoveDocumentVault1758800000000 } from './1758800000000-RemoveDocumentVault.js';
 import { PlanTiers1758900000000 } from './1758900000000-PlanTiers.js';
@@ -62,4 +63,5 @@ export const migrations = [
   FileFolders1759700000000,
   ReminderInactivityPause1759800000000,
   PaymentChannels1759900000000,
+  PlanCancelUpgrade1760000000000,
 ];

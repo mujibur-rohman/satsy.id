@@ -17,7 +17,10 @@ export function PaymentFacts({
 }) {
   const { locale, t } = useI18n()
   const rows = [
-    [t("Paket", "Plan"), `Satsy ${planLabel(payment.plan, locale)}`],
+    [
+      t("Paket", "Plan"),
+      `Satsy ${planLabel(payment.plan, locale, payment.kind)}`,
+    ],
     [t("Total", "Total"), formatRupiah(payment.amountIdr, locale)],
     [
       t("Metode", "Method"),
