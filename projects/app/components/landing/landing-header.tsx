@@ -8,14 +8,17 @@ import { ROUTES } from "@/lib/routes"
 export function LandingHeader({ locale }: { locale: SupportedLocale }) {
   const links = [
     {
-      href: "#cara-kerja",
+      href: `${ROUTES.landing}#cara-kerja`,
       label: translate(locale, "Cara kerja", "How it works"),
     },
     {
-      href: "#yang-diurus",
+      href: `${ROUTES.landing}#yang-diurus`,
       label: translate(locale, "Yang diurus", "Features"),
     },
-    { href: "#paket", label: translate(locale, "Paket", "Plans") },
+    {
+      href: `${ROUTES.landing}#paket`,
+      label: translate(locale, "Paket", "Plans"),
+    },
   ]
 
   return (

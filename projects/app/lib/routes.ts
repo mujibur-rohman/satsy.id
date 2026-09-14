@@ -6,6 +6,10 @@
 export const ROUTES = {
   /** Halaman depan, terbuka untuk siapa pun. */
   landing: "/",
+  /** Halaman statis publik, terbuka tanpa masuk. */
+  about: "/tentang-kami",
+  privacyPolicy: "/kebijakan-privasi",
+  terms: "/syarat-ketentuan",
   onboarding: "/onboarding",
   /** Halaman pembuka pengguna yang sudah masuk (F10 §5). */
   dashboard: "/dashboard",
