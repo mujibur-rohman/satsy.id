@@ -19,6 +19,9 @@ import type {
 } from '../../config/configuration.js';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import { SessionService } from '../auth/session.service.js';
+import { mailMessage } from '../mail/mail-job.js';
+import { MailQueue } from '../mail/mail-queue.service.js';
+import { calendarDisconnectedEmail } from '../mail/templates/satsy-emails.js';
 import { planLimits } from '../users/plan.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { CalendarConnectionsRepository } from './calendar-connections.repository.js';
@@ -48,6 +51,7 @@ export class CalendarService {
     private readonly syncRepository: CalendarSyncRepository,
     private readonly outbound: CalendarOutboundService,
     private readonly queue: CalendarQueue,
+    private readonly mail: MailQueue,
     config: ConfigService,
   ) {
     this.session = config.getOrThrow<SessionConfig>('session');
@@ -369,11 +373,43 @@ export class CalendarService {
     ) {
       return;
     }
+    // Only the transition away from `active` is news. A connection that is
+    // already waiting for the user must not mail them on every failed sync.
+    const connection = await this.connections.findOne(userId, {
+      id: connectionId,
+    });
+    if (!connection || connection.status === 'needs_reauth') return;
     await this.connections.update(
       userId,
       { id: connectionId },
       { status: 'needs_reauth', lastErrorCode: 'authorization_failed' },
     );
+    await this.sendReauthEmail(userId, connection.id, connection.updatedAt);
+  }
+
+  private async sendReauthEmail(
+    userId: string,
+    connectionId: string,
+    lastChangedAt: Date,
+  ): Promise<void> {
+    try {
+      const user = await this.users.findById(userId);
+      if (!user) return;
+      const email = calendarDisconnectedEmail({
+        name: user.displayName?.trim() || 'kamu',
+        timeZone: user.timezone,
+        reconnectUrl: new URL('/pengaturan', this.session.webAppUrl).toString(),
+      });
+      await this.mail.enqueueOnce(
+        mailMessage(user.email, email, 'calendar-needs-reauth'),
+        `calendar-needs-reauth:${connectionId}:${lastChangedAt.getTime()}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Calendar reauth email for user ${userId} was not queued`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   resultUrl(result: 'connected' | 'error'): string {

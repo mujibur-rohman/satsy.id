@@ -19,8 +19,13 @@ import {
   type BillingPlan,
   type User,
 } from '../../database/entities/index.js';
+import { mailMessage } from '../mail/mail-job.js';
 import { MailQueue } from '../mail/mail-queue.service.js';
-import { paymentReceivedEmail } from '../mail/templates/satsy-emails.js';
+import {
+  paymentPendingEmail,
+  paymentReceivedEmail,
+  planCanceledEmail,
+} from '../mail/templates/satsy-emails.js';
 import { UsageService } from '../usage/usage.service.js';
 import { planTier } from '../users/plan.js';
 import { storagePurgeDate } from '../storage-retention/storage-retention.policy.js';
@@ -61,6 +66,15 @@ const PAYABLE_FOR_MS: Record<PaymentGroup, number> = {
  * open a banking app and pay within it.
  */
 const REUSE_MARGIN_MS = 3 * 60_000;
+
+/**
+ * Groups whose code is paid away from the checkout page, often hours later.
+ * A QR or e-wallet prompt is paid on the spot and gets no email.
+ */
+const EMAILED_WHILE_PENDING: ReadonlySet<PaymentGroup> = new Set([
+  'virtual_account',
+  'retail',
+]);
 
 /** An upgrade is billed in whole thousands, rounded up, and never below one. */
 const UPGRADE_STEP_IDR = 1000;
@@ -204,7 +218,8 @@ export class BillingService {
    * grace. Paying for the plan again, or `resume`, takes the cancellation back.
    */
   async cancel(user: User) {
-    return this.usage.withUser(user.id, async (current, manager) => {
+    let canceled: { user: User; endsAt: Date } | null = null;
+    const result = await this.usage.withUser(user.id, async (current, manager) => {
       const now = new Date();
       if (
         (current.plan !== 'pro' && current.plan !== 'max') ||
@@ -215,17 +230,21 @@ export class BillingService {
           'Tidak ada langganan aktif yang bisa dibatalkan.',
         );
       const canceledAt = current.planCanceledAt ?? now;
-      if (!current.planCanceledAt)
+      if (!current.planCanceledAt) {
         await manager.update(
           'users',
           { id: current.id },
           { planCanceledAt: canceledAt },
         );
+        canceled = { user: current, endsAt: current.planExpiresAt };
+      }
       return {
         planExpiresAt: current.planExpiresAt.toISOString(),
         planCanceledAt: canceledAt.toISOString(),
       };
     });
+    if (canceled) await this.sendCancellation(canceled, result.planCanceledAt);
+    return result;
   }
 
   async resume(user: User) {
@@ -498,7 +517,9 @@ export class BillingService {
       expiresAt: payment.expiresAt,
       returnUrl: new URL(`/checkout/${payment.id}`, this.webAppUrl).toString(),
     });
-    return this.apply(payment, status);
+    const saved = await this.apply(payment, status);
+    if (EMAILED_WHILE_PENDING.has(channel.group)) await this.sendPending(user, saved);
+    return saved;
   }
 
   async history(userId: string) {
@@ -671,6 +692,75 @@ export class BillingService {
     );
     if (receipt) await this.sendReceipt(saved, receipt);
     return saved;
+  }
+
+  /** A written record of the date and the missing refund, with the way back. */
+  private async sendCancellation(
+    { user, endsAt }: { user: User; endsAt: Date },
+    canceledAt: string,
+  ): Promise<void> {
+    const tier = planTier(user, new Date());
+    if (tier === 'free') return;
+    const email = planCanceledEmail({
+      name: user.displayName?.trim() || 'kamu',
+      timeZone: user.timezone,
+      tier,
+      endsAt,
+      resumeUrl: new URL('/langganan', this.webAppUrl).toString(),
+    });
+    await this.queueQuietly(
+      () =>
+        this.mail.enqueueOnce(
+          mailMessage(user.email, email, 'plan-canceled'),
+          `plan-canceled:${user.id}:${canceledAt}`,
+        ),
+      `Cancellation email for user ${user.id}`,
+    );
+  }
+
+  /**
+   * Once per payment, and only while it can still be paid. Tripay is not
+   * relied on for this: whether it mails `customer_email` is a merchant
+   * setting, and the dashboard link is ours either way.
+   */
+  private async sendPending(user: User, payment: Payment): Promise<void> {
+    if (payment.status !== 'pending' || !payment.payCode) return;
+    if (payment.expiresAt <= new Date()) return;
+    const email = paymentPendingEmail({
+      name: user.displayName?.trim() || 'kamu',
+      timeZone: user.timezone,
+      tier: tierOfBillingPlan(payment.plan),
+      period: payment.plan.endsWith('_yearly') ? 'yearly' : 'monthly',
+      upgrade: payment.kind === 'upgrade',
+      amountIdr: payment.amountIdr,
+      method: payment.paymentName ?? payment.method.toUpperCase(),
+      payCode: payment.payCode,
+      expiresAt: payment.expiresAt,
+      checkoutUrl: new URL(`/checkout/${payment.id}`, this.webAppUrl).toString(),
+    });
+    await this.queueQuietly(
+      () =>
+        this.mail.enqueueOnce(
+          mailMessage(user.email, email, 'payment-pending'),
+          `payment-pending:${payment.id}`,
+        ),
+      `Pending-payment email for payment ${payment.id}`,
+    );
+  }
+
+  /** The action already happened; an email that failed to queue is not worth a 500. */
+  private async queueQuietly(
+    enqueue: () => Promise<unknown>,
+    what: string,
+  ): Promise<void> {
+    try {
+      await enqueue();
+    } catch (error) {
+      this.logger.error(
+        `${what} was not queued`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   /** After commit: a receipt must never describe a payment that rolled back. */

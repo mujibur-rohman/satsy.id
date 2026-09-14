@@ -9,6 +9,7 @@ import type { CalendarTokenService } from './calendar-token.service.js';
 import type { CalendarOutboundService } from './calendar-outbound.service.js';
 import type { GoogleCalendarOAuthService } from './google-calendar-oauth.service.js';
 import type { SessionService } from '../auth/session.service.js';
+import type { MailQueue } from '../mail/mail-queue.service.js';
 import type { UsersRepository } from '../users/users.repository.js';
 
 function serviceWith(connection: Partial<CalendarConnection> | null) {
@@ -36,6 +37,7 @@ function serviceWith(connection: Partial<CalendarConnection> | null) {
       {} as CalendarSyncRepository,
       {} as CalendarOutboundService,
       queue,
+      {} as MailQueue,
       config,
     ),
   };

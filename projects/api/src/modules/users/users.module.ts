@@ -5,6 +5,7 @@ import { UserPreferencesRepository } from './user-preferences.repository.js';
 import { UsersRepository } from './users.repository.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { MailModule } from '../mail/mail.module.js';
 import { RemindersModule } from '../reminders/reminders.module.js';
 import { DataPrivacyController } from './data-privacy.controller.js';
 import { DataPrivacyService } from './data-privacy.service.js';
@@ -18,6 +19,7 @@ import { UserAccountService } from './user-account.service.js';
     TypeOrmModule.forFeature([User, UserPreference]),
     AuditModule,
     AttachmentsModule,
+    MailModule,
     RemindersModule,
   ],
   controllers: [

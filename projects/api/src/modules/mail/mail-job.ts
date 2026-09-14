@@ -17,5 +17,14 @@ export interface MailJob extends MailMessage {
 }
 
 // BullMQ reserves `:` in custom ids for its own repeatable-job keys.
+/** A rendered template addressed to someone, tagged with its kind for the Resend dashboard. */
+export function mailMessage(
+  to: string,
+  email: Pick<MailMessage, 'subject' | 'html' | 'text'>,
+  kind: string,
+): MailMessage {
+  return { to, ...email, tags: [{ name: 'kind', value: kind }] };
+}
+
 export const mailJobId = (idempotencyKey: string) =>
   `mail-${idempotencyKey.replaceAll(':', '_')}`;

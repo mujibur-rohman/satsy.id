@@ -6,6 +6,7 @@ import {
   Item,
 } from '../../database/entities/index.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { MailModule } from '../mail/mail.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { QueueModule } from '../queue/queue.module.js';
 import { RemindersModule } from '../reminders/reminders.module.js';
@@ -23,6 +24,7 @@ import { CalendarOutboundService } from './calendar-outbound.service.js';
   imports: [
     TypeOrmModule.forFeature([CalendarConnection, CalendarEventLink, Item]),
     AuthModule,
+    MailModule,
     UsersModule,
     QueueModule,
     RemindersModule,

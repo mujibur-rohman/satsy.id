@@ -4,10 +4,18 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource, IsNull, LessThanOrEqual, Not } from 'typeorm';
-import { Attachment, User } from '../../database/entities/index.js';
+import type { SessionConfig } from '../../config/configuration.js';
+import { Attachment, User, type UserPlan } from '../../database/entities/index.js';
 import { ObjectStorage } from '../attachments/object-storage.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
+import { mailMessage, type MailMessage } from '../mail/mail-job.js';
+import { MailQueue } from '../mail/mail-queue.service.js';
+import {
+  planEndedEmail,
+  storagePurgeTomorrowEmail,
+} from '../mail/templates/satsy-emails.js';
 import { GRACE_PERIOD_DAYS, planTier } from '../users/plan.js';
 import { storageRetentionCopy } from './storage-retention.copy.js';
 import {
@@ -24,12 +32,17 @@ export class StorageRetentionService
   private readonly logger = new Logger(StorageRetentionService.name);
   private timer: NodeJS.Timeout | undefined;
   private sweeping = false;
+  private readonly webAppUrl: string;
 
   constructor(
     private readonly source: DataSource,
     private readonly storage: ObjectStorage,
     private readonly delivery: DeliveryService,
-  ) {}
+    private readonly mail: MailQueue,
+    config: ConfigService,
+  ) {
+    this.webAppUrl = config.getOrThrow<SessionConfig>('session').webAppUrl;
+  }
 
   async onApplicationBootstrap(): Promise<void> {
     await this.runSafely();
@@ -79,13 +92,17 @@ export class StorageRetentionService
       .getMany();
 
     for (const user of users) {
-      await this.source.transaction(async (manager) => {
+      const ended = await this.source.transaction(async (manager) => {
         const current = await manager.getRepository(User).findOneOrFail({
           where: { id: user.id },
           lock: { mode: 'pessimistic_write' },
         });
         if (current.plan === 'free' || planTier(current, now) !== 'free')
-          return;
+          return null;
+        const previous = {
+          plan: current.plan as Exclude<UserPlan, 'free'>,
+          expiresAt: current.planExpiresAt,
+        };
 
         const hasStoredFiles = await manager.getRepository(Attachment).exists({
           where: { userId: current.id, storageKey: Not(IsNull()) },
@@ -100,8 +117,33 @@ export class StorageRetentionService
         current.storagePurgeWarnedAt = null;
         current.storagePurgeFinalWarningAt = null;
         await manager.getRepository(User).save(current);
+        return { user: current, ...previous };
       });
+      if (ended) await this.sendPlanEnded(ended);
     }
+  }
+
+  /** After commit, so it never announces a downgrade that rolled back. */
+  private async sendPlanEnded({
+    user,
+    plan,
+    expiresAt,
+  }: {
+    user: User;
+    plan: Exclude<UserPlan, 'free'>;
+    expiresAt: Date | null;
+  }): Promise<void> {
+    const email = planEndedEmail({
+      name: user.displayName?.trim() || 'kamu',
+      timeZone: user.timezone,
+      previous: plan,
+      filesPurgeAt: user.storagePurgeAt,
+      subscribeUrl: new URL('/langganan', this.webAppUrl).toString(),
+    });
+    await this.sendMail(
+      mailMessage(user.email, email, 'plan-ended'),
+      `plan-ended:${user.id}:${expiresAt?.getTime() ?? 'none'}`,
+    );
   }
 
   private async sendInitialWarnings(now: Date): Promise<void> {
@@ -143,6 +185,22 @@ export class StorageRetentionService
 
     for (const user of users) {
       if (!user.storagePurgeAt || user.storagePurgeAt <= now) continue;
+      // Deletion cannot be undone, so the email goes out whether or not the
+      // chat does. Its own key keeps the hourly retries of a failed chat
+      // delivery from mailing again.
+      await this.sendMail(
+        mailMessage(
+          user.email,
+          storagePurgeTomorrowEmail({
+            name: user.displayName?.trim() || 'kamu',
+            timeZone: user.timezone,
+            purgeAt: user.storagePurgeAt,
+            filesUrl: new URL('/file', this.webAppUrl).toString(),
+          }),
+          'storage-purge-final',
+        ),
+        `storage-purge-final:${user.id}:${user.storagePurgeAt.getTime()}`,
+      );
       const delivered = await this.warn(
         user,
         storageRetentionCopy(user, user.storagePurgeAt).final,
@@ -155,6 +213,14 @@ export class StorageRetentionService
           { id: user.id, storagePurgeFinalWarningAt: IsNull() },
           { storagePurgeFinalWarningAt: now },
         );
+    }
+  }
+
+  private async sendMail(message: MailMessage, key: string): Promise<void> {
+    try {
+      await this.mail.enqueueOnce(message, key);
+    } catch (error) {
+      this.logger.warn(`Mail ${key} was not queued: ${String(error)}`);
     }
   }
 

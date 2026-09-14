@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import type { SessionConfig } from '../../config/configuration.js';
 import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import {
   AgentTurn,
@@ -19,6 +21,12 @@ import {
 } from '../../database/entities/index.js';
 import { ObjectStorage } from '../attachments/object-storage.js';
 import { AuditLogService } from '../audit/audit-log.service.js';
+import { mailMessage, type MailMessage } from '../mail/mail-job.js';
+import { MailQueue } from '../mail/mail-queue.service.js';
+import {
+  accountDeletedEmail,
+  dataExportedEmail,
+} from '../mail/templates/satsy-emails.js';
 import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
 import type { ExportFormat } from './dto/data-privacy.dto.js';
 
@@ -30,12 +38,19 @@ export interface DataExportFile {
 
 @Injectable()
 export class DataPrivacyService {
+  private readonly logger = new Logger(DataPrivacyService.name);
+  private readonly webAppUrl: string;
+
   constructor(
     private readonly source: DataSource,
     private readonly storage: ObjectStorage,
     private readonly reminders: ReminderSchedulerService,
     private readonly audit: AuditLogService,
-  ) {}
+    private readonly mail: MailQueue,
+    config: ConfigService,
+  ) {
+    this.webAppUrl = config.getOrThrow<SessionConfig>('session').webAppUrl;
+  }
 
   async export(user: User, format: ExportFormat): Promise<DataExportFile> {
     const data = await this.collect(user);
@@ -65,6 +80,24 @@ export class DataPrivacyService {
         folderCount: data.folders.length,
       },
     });
+
+    // UU PDP (06 §4): the email is the record that access was given, and the
+    // one place someone learns their data left the account if it was not them.
+    const exportedAt = new Date();
+    await this.sendQuietly(
+      mailMessage(
+        user.email,
+        dataExportedEmail({
+          name: user.displayName?.trim() || 'kamu',
+          timeZone: user.timezone,
+          format,
+          exportedAt,
+          privacyUrl: new URL('/data-privasi', this.webAppUrl).toString(),
+        }),
+        'data-exported',
+      ),
+      `data-exported:${user.id}:${exportedAt.getTime()}`,
+    );
 
     return file;
   }
@@ -135,6 +168,34 @@ export class DataPrivacyService {
         remindersCancelled: reminderIds.length,
       },
     });
+
+    // The address is read from the row just deleted; nothing is kept to send it.
+    const deletedAt = new Date();
+    await this.sendQuietly(
+      mailMessage(
+        user.email,
+        accountDeletedEmail({
+          name: user.displayName?.trim() || 'kamu',
+          timeZone: user.timezone,
+          deletedAt,
+          homeUrl: new URL('/', this.webAppUrl).toString(),
+        }),
+        'account-deleted',
+      ),
+      `account-deleted:${user.id}`,
+    );
+  }
+
+  /** The data already left or is already gone; a queue hiccup must not undo that response. */
+  private async sendQuietly(message: MailMessage, key: string): Promise<void> {
+    try {
+      await this.mail.enqueue(message, key);
+    } catch (error) {
+      this.logger.error(
+        `Mail ${key} was not queued`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   private async collect(user: User) {

@@ -2,7 +2,7 @@
 
 Asisten AI personal lewat Telegram & WhatsApp. Bukan tempat menyimpan — tapi seseorang yang mengingatkan.
 
-Terakhir diperbarui: 2026-09-10
+Terakhir diperbarui: 2026-09-14
 
 ## Dokumen inti
 
@@ -17,6 +17,7 @@ Terakhir diperbarui: 2026-09-10
 | 06 | [Privasi, Keamanan & UU PDP](06-privasi-keamanan-pdp.md) | Enkripsi, retensi, hak subjek data, kepatuhan |
 | 07 | [Telegram Beta Readiness](07-beta-readiness-telegram.md) | QA menyeluruh: cara menjalankan uji otomatis dan manual, respons yang diharapkan, edge case, recovery, keamanan, exit criteria beta, dan status kasus terakhir |
 | 08 | [Deployment & CI/CD](08-deployment.md) | VPS satsy.id: topologi kontainer, anggaran memori, pipeline GitHub Actions → GHCR → VPS, rahasia, backup, urutan eksekusi, dan catatan apa yang sudah teruji |
+| 09 | [Email Transaksional](09-email.md) | Fitur yang punya email beserta trigger-nya, dan saran email yang perlu ditambahkan |
 
 ## Spesifikasi per fitur
 

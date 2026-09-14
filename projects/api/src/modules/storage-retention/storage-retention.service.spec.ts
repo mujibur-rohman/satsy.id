@@ -1,9 +1,18 @@
+import type { ConfigService } from '@nestjs/config';
 import type { DataSource } from 'typeorm';
 import { User } from '../../database/entities/index.js';
 import type { ObjectStorage } from '../attachments/object-storage.js';
 import type { DeliveryService } from '../delivery/delivery.service.js';
+import type { MailQueue } from '../mail/mail-queue.service.js';
 import { storagePurgeDate } from './storage-retention.policy.js';
 import { StorageRetentionService } from './storage-retention.service.js';
+
+const config = {
+  getOrThrow: () => ({ webAppUrl: 'https://satsy.id' }),
+} as unknown as ConfigService;
+
+const mailQueue = () =>
+  ({ enqueueOnce: vi.fn().mockResolvedValue(true) }) as unknown as MailQueue;
 
 describe('StorageRetentionService', () => {
   it('sets the purge deadline seven days ahead', () => {
@@ -60,10 +69,13 @@ describe('StorageRetentionService', () => {
     const delivery = {
       deliver: vi.fn().mockResolvedValue({}),
     } as unknown as DeliveryService;
+    const mail = mailQueue();
     const service = new StorageRetentionService(
       source,
       {} as ObjectStorage,
       delivery,
+      mail,
+      config,
     );
 
     await service.sweep(now);
@@ -77,6 +89,13 @@ describe('StorageRetentionService', () => {
     expect(userRepository.update).toHaveBeenCalledWith(expect.anything(), {
       storagePurgeWarnedAt: now,
     });
+    expect(mail.enqueueOnce).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: 'Satsy Pro kamu sudah berakhir',
+        text: expect.stringContaining('17 September 2026'),
+      }),
+      `plan-ended:user-1:${new Date('2026-09-06T00:00:00.000Z').getTime()}`,
+    );
   });
 
   it('deletes each object once and leaves attachment history without bytes', async () => {
@@ -128,10 +147,13 @@ describe('StorageRetentionService', () => {
     const storage = {
       remove: vi.fn().mockResolvedValue(undefined),
     } as unknown as ObjectStorage;
+    const mail = mailQueue();
     const service = new StorageRetentionService(
       source,
       storage,
       {} as DeliveryService,
+      mail,
+      config,
     );
 
     await service.sweep(now);
@@ -186,10 +208,13 @@ describe('StorageRetentionService', () => {
     const storage = {
       remove: vi.fn(),
     } as unknown as ObjectStorage;
+    const mail = mailQueue();
     const service = new StorageRetentionService(
       source,
       storage,
       {} as DeliveryService,
+      mail,
+      config,
     );
 
     await service.sweep(now);
@@ -231,15 +256,74 @@ describe('StorageRetentionService', () => {
     const delivery = {
       deliver: vi.fn().mockRejectedValue(new Error('channel unavailable')),
     } as unknown as DeliveryService;
+    const mail = mailQueue();
     const service = new StorageRetentionService(
       source,
       {} as ObjectStorage,
       delivery,
+      mail,
+      config,
     );
 
     await service.sweep(now);
 
     expect(delivery.deliver).toHaveBeenCalledOnce();
+    expect(userRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('emails the day-before purge warning even when the chat cannot be reached', async () => {
+    const now = new Date('2026-09-16T06:00:00.000Z');
+    const user = {
+      id: 'user-1',
+      email: 'rina@example.test',
+      plan: 'free',
+      locale: 'id-ID',
+      timezone: 'Asia/Jakarta',
+      storagePurgeAt: new Date('2026-09-17T00:00:00.000Z'),
+      storagePurgeWarnedAt: new Date('2026-09-10T00:00:00.000Z'),
+      storagePurgeFinalWarningAt: null,
+    } as User;
+    const userRepository = {
+      createQueryBuilder: () => ({
+        where() {
+          return this;
+        },
+        andWhere() {
+          return this;
+        },
+        getMany: async () => [],
+      }),
+      find: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([user])
+        .mockResolvedValueOnce([]),
+      update: vi.fn(),
+    };
+    const source = {
+      getRepository: () => userRepository,
+    } as unknown as DataSource;
+    const delivery = {
+      deliver: vi.fn().mockRejectedValue(new Error('channel unavailable')),
+    } as unknown as DeliveryService;
+    const mail = mailQueue();
+    const service = new StorageRetentionService(
+      source,
+      {} as ObjectStorage,
+      delivery,
+      mail,
+      config,
+    );
+
+    await service.sweep(now);
+
+    expect(mail.enqueueOnce).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'rina@example.test',
+        subject: 'File tersimpanmu di Satsy dihapus besok',
+      }),
+      `storage-purge-final:user-1:${user.storagePurgeAt!.getTime()}`,
+    );
     expect(userRepository.update).not.toHaveBeenCalled();
   });
 });

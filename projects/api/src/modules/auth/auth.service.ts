@@ -6,6 +6,9 @@ import {
   supportedLocale,
   type SupportedLocale,
 } from '../../common/types/locale.type.js';
+import { mailMessage } from '../mail/mail-job.js';
+import { MailQueue } from '../mail/mail-queue.service.js';
+import { welcomeEmail } from '../mail/templates/satsy-emails.js';
 import {
   UsersRepository,
   type GoogleProfile,
@@ -24,6 +27,7 @@ export class AuthService {
     private readonly google: GoogleOAuthService,
     private readonly sessions: SessionService,
     private readonly users: UsersRepository,
+    private readonly mail: MailQueue,
     config: ConfigService,
   ) {
     this.session = config.getOrThrow<SessionConfig>('session');
@@ -82,7 +86,10 @@ export class AuthService {
         `New account for google_sub ending ${profile.googleSub.slice(-6)}`,
       );
 
-      return this.users.create(profile, timezone, locale);
+      const created = await this.users.create(profile, timezone, locale);
+      await this.sendWelcome(created);
+
+      return created;
     }
 
     // The timezone is deliberately not refreshed: the user may have moved it
@@ -91,6 +98,26 @@ export class AuthService {
     await this.users.refreshProfile(existing.id, profile);
 
     return { ...existing, email: profile.email };
+  }
+
+  /** A queue hiccup must not turn a sign-up into an error page. */
+  private async sendWelcome(user: User): Promise<void> {
+    const email = welcomeEmail({
+      name: user.displayName?.trim() || 'kamu',
+      dashboardUrl: new URL('/pengaturan', this.session.webAppUrl).toString(),
+    });
+
+    try {
+      await this.mail.enqueue(
+        mailMessage(user.email, email, 'welcome'),
+        `welcome:${user.id}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Welcome email for user ${user.id} was not queued`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   /**

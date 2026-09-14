@@ -7,6 +7,8 @@ import { RemindersWorkerModule } from './modules/reminders/reminders-worker.modu
 import { CalendarWorkerModule } from './modules/calendar/calendar-worker.module.js';
 import { StorageRetentionModule } from './modules/storage-retention/storage-retention.module.js';
 import { MailWorkerModule } from './modules/mail/mail-worker.module.js';
+import { PlanReminderModule } from './modules/billing/plan-reminder.module.js';
+import { WhatsAppOutageModule } from './modules/gateway/whatsapp/whatsapp-outage.module.js';
 
 /**
  * Root module of the scheduler process.
@@ -29,6 +31,8 @@ import { MailWorkerModule } from './modules/mail/mail-worker.module.js';
     CalendarWorkerModule,
     StorageRetentionModule,
     MailWorkerModule,
+    PlanReminderModule,
+    WhatsAppOutageModule,
   ],
 })
 export class SchedulerAppModule {}
