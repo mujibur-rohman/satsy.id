@@ -3,11 +3,14 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DataSource, IsNull, Not } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { DataSource, IsNull, MoreThan, Not } from 'typeorm';
+import type { SessionConfig } from '../../config/configuration.js';
 import {
   Attachment,
   Payment,
@@ -16,10 +19,17 @@ import {
   type BillingPlan,
   type User,
 } from '../../database/entities/index.js';
+import { MailQueue } from '../mail/mail-queue.service.js';
+import { paymentReceivedEmail } from '../mail/templates/satsy-emails.js';
 import { UsageService } from '../usage/usage.service.js';
 import { planTier } from '../users/plan.js';
 import { storagePurgeDate } from '../storage-retention/storage-retention.policy.js';
-import { PaymentGateway, type GatewayStatus } from './payment-gateway.js';
+import {
+  PaymentGateway,
+  type GatewayChannel,
+  type GatewayStatus,
+  type PaymentGroup,
+} from './payment-gateway.js';
 /**
  * F11 §2. The yearly prices are the monthly ones less roughly 28%, which is
  * the discount the plans have always advertised — Rp249.000 against
@@ -35,6 +45,56 @@ export const BILLING_PRICES = {
   max_monthly: 49000,
   max_yearly: 419000,
 } as const;
+/**
+ * How long a payment code stays payable. A QR is scanned on the spot (F11 §3
+ * promises 15 minutes); a bank transfer or a trip to a minimarket is not.
+ */
+const PAYABLE_FOR_MS: Record<PaymentGroup, number> = {
+  qris: 15 * 60_000,
+  ewallet: 60 * 60_000,
+  virtual_account: 24 * 60 * 60_000,
+  retail: 24 * 60 * 60_000,
+};
+
+/**
+ * A pending code this close to expiring is not handed out again: nobody can
+ * open a banking app and pay within it.
+ */
+const REUSE_MARGIN_MS = 3 * 60_000;
+
+const PLAN_LABEL: Record<BillingPlan, string> = {
+  pro_monthly: 'Pro Bulanan',
+  pro_yearly: 'Pro Tahunan',
+  max_monthly: 'Max Bulanan',
+  max_yearly: 'Max Tahunan',
+};
+
+/** What the dashboard is shown of a payment. Internal keys stay out. */
+export function paymentView(payment: Payment, now = new Date()) {
+  return {
+    id: payment.id,
+    plan: payment.plan,
+    amountIdr: payment.amountIdr,
+    // The row is only rewritten when someone touches it; a code that ran out
+    // unseen still reads as expired.
+    status:
+      payment.status === 'pending' && payment.expiresAt <= now
+        ? ('expired' as const)
+        : payment.status,
+    method: payment.method,
+    paymentName: payment.paymentName,
+    qrUrl: payment.qrUrl,
+    payCode: payment.payCode,
+    checkoutUrl: payment.checkoutUrl,
+    instructions: payment.instructions ?? [],
+    invoice: payment.gatewayOrderId,
+    reference: payment.gatewayReference,
+    expiresAt: payment.expiresAt.toISOString(),
+    paidAt: payment.paidAt?.toISOString() ?? null,
+    createdAt: payment.createdAt.toISOString(),
+  };
+}
+
 /** Clamp Jan 31 -> Feb 28 rather than overflowing into March. */
 export function extendPeriod(from: Date, plan: BillingPlan): Date {
   const next = new Date(from);
@@ -49,11 +109,18 @@ export function extendPeriod(from: Date, plan: BillingPlan): Date {
 }
 @Injectable()
 export class BillingService {
+  private readonly logger = new Logger(BillingService.name);
+  private readonly webAppUrl: string;
+
   constructor(
     private readonly source: DataSource,
     private readonly usage: UsageService,
     private readonly gateway: PaymentGateway,
-  ) {}
+    private readonly mail: MailQueue,
+    config: ConfigService,
+  ) {
+    this.webAppUrl = config.getOrThrow<SessionConfig>('session').webAppUrl;
+  }
   async summary(user: User) {
     return this.usage.withUser(user.id, async (current, manager) => {
       const subscriptions = manager.getRepository(Subscription);
@@ -81,17 +148,36 @@ export class BillingService {
       };
     });
   }
-  async checkout(user: User, plan: BillingPlan, requestKey: string) {
+  /** Active gateway channels. Empty while payments are not configured. */
+  async channels(): Promise<GatewayChannel[]> {
+    return this.gateway.configured ? this.gateway.channels() : [];
+  }
+
+  async checkout(
+    user: User,
+    plan: BillingPlan,
+    method: string,
+    requestKey: string,
+  ) {
     if (!this.gateway.configured)
       throw new ServiceUnavailableException('Pembayaran belum dikonfigurasi.');
+    const channel = (await this.gateway.channels()).find(
+      (candidate) => candidate.code === method,
+    );
+    if (!channel)
+      throw new BadRequestException(
+        'Metode pembayaran ini tidak tersedia. Pilih metode lain.',
+      );
     const runner = this.source.createQueryRunner();
     await runner.connect();
-    const key = `billing:${user.id}:${requestKey}`;
+    // Per user, not per request key: two tabs checking out at once must not
+    // each create a payable code for the same plan.
+    const key = `billing:${user.id}`;
     try {
       await runner.query('SELECT pg_advisory_lock(hashtextextended($1,0))', [
         key,
       ]);
-      return await this.checkoutLocked(user, plan, requestKey);
+      return await this.checkoutLocked(user, plan, channel, requestKey);
     } finally {
       try {
         await runner.query(
@@ -187,8 +273,10 @@ export class BillingService {
   private async checkoutLocked(
     user: User,
     plan: BillingPlan,
+    channel: GatewayChannel,
     requestKey: string,
   ) {
+    const method = channel.code.toLowerCase();
     const payment = await this.usage.withUser(
       user.id,
       async (current, manager) => {
@@ -198,26 +286,49 @@ export class BillingService {
           requestKey,
         });
         if (previous) {
-          if (previous.plan !== plan)
+          if (previous.plan !== plan || previous.method !== method)
             throw new ConflictException(
               'Kunci checkout sudah dipakai untuk paket lain.',
             );
           return previous;
         }
+        // F11 §8: someone who presses pay again, or reloads the checkout, gets
+        // the code they already have instead of a second one to pay.
+        const open = await repo.findOne({
+          where: {
+            userId: current.id,
+            plan,
+            method,
+            status: 'pending',
+            expiresAt: MoreThan(new Date(Date.now() + REUSE_MARGIN_MS)),
+          },
+          order: { createdAt: 'DESC' },
+        });
+        if (open) return open;
         const subscription = await manager
           .getRepository(Subscription)
           .findOneBy({ userId: current.id });
+        const amountIdr =
+          subscription?.plan === plan
+            ? subscription.priceIdr
+            : BILLING_PRICES[plan];
+        if (
+          (channel.minAmount && amountIdr < channel.minAmount) ||
+          (channel.maxAmount && amountIdr > channel.maxAmount)
+        )
+          throw new BadRequestException(
+            `${channel.name} tidak bisa dipakai untuk nominal ini. Pilih metode lain.`,
+          );
         return repo.save(
           repo.create({
             userId: current.id,
             requestKey,
             plan,
-            amountIdr:
-              subscription?.plan === plan
-                ? subscription.priceIdr
-                : BILLING_PRICES[plan],
+            amountIdr,
+            method,
+            paymentName: channel.name,
             gatewayOrderId: 'satsy-' + randomUUID(),
-            expiresAt: new Date(Date.now() + 15 * 60000),
+            expiresAt: new Date(Date.now() + PAYABLE_FOR_MS[channel.group]),
           }),
         );
       },
@@ -234,29 +345,46 @@ export class BillingService {
         .getRepository(Payment)
         .findOneByOrFail({ id: payment.id, userId: user.id });
     }
-    if (payment.qrUrl) return payment;
-    const status = await this.gateway.charge(
-      payment.gatewayOrderId,
-      payment.amountIdr,
-      { name: user.displayName?.trim() || 'Pengguna satsy', email: user.email },
-      payment.expiresAt,
-    );
+    if (payment.gatewayReference) return payment;
+    const status = await this.gateway.charge({
+      merchantRef: payment.gatewayOrderId,
+      amount: payment.amountIdr,
+      method: channel.code,
+      item: {
+        sku: `SATSY-${plan.toUpperCase().replace('_', '-')}`,
+        name: `Langganan satsy ${PLAN_LABEL[plan]}`,
+      },
+      customer: {
+        name: user.displayName?.trim() || 'Pengguna satsy',
+        email: user.email,
+      },
+      expiresAt: payment.expiresAt,
+      returnUrl: new URL(`/checkout/${payment.id}`, this.webAppUrl).toString(),
+    });
     return this.apply(payment, status);
   }
+
   async history(userId: string) {
     return this.source
       .getRepository(Payment)
       .find({ where: { userId }, order: { createdAt: 'DESC' }, take: 50 });
   }
-  async refresh(userId: string, id: string) {
+
+  async payment(userId: string, id: string) {
     const payment = await this.source
       .getRepository(Payment)
       .findOneBy({ id, userId });
     if (!payment) throw new NotFoundException('Pembayaran tidak ditemukan.');
-    if (!payment.gatewayReference) return payment;
+    return payment;
+  }
+
+  async refresh(userId: string, id: string) {
+    const payment = await this.payment(userId, id);
+    if (!payment.gatewayReference || payment.paidAt) return payment;
     const status = await this.gateway.status(payment.gatewayReference);
     return status ? this.apply(payment, status) : payment;
   }
+
   async webhook(
     payload: Record<string, unknown>,
     rawBody: Buffer | undefined,
@@ -274,15 +402,24 @@ export class BillingService {
       .getRepository(Payment)
       .findOneBy({ gatewayOrderId: String(payload.merchant_ref) });
     if (!payment) throw new NotFoundException('Pembayaran tidak ditemukan.');
+    const reference = String(payload.reference);
     if (
-      String(payload.reference) !== payment.gatewayReference ||
-      Number(payload.total_amount) !== payment.amountIdr ||
+      (payment.gatewayReference && reference !== payment.gatewayReference) ||
+      Number(payload.total_amount) - (Number(payload.fee_customer) || 0) !==
+        payment.amountIdr ||
       Number(payload.is_closed_payment) !== 1
     )
       throw new BadRequestException('Detail pembayaran tidak cocok.');
-    await this.refresh(payment.userId, payment.id);
+    // F11 §10: the callback only says "look again". The status that activates
+    // a plan is the one read back from Tripay, which `apply` checks against
+    // this payment's own invoice and amount. That also covers a charge whose
+    // response never arrived, so the row has no reference yet.
+    const status = await this.gateway.status(reference);
+    if (!status) throw new NotFoundException('Pembayaran tidak ditemukan.');
+    await this.apply(payment, status);
     return { success: true };
   }
+
   private async apply(
     payment: Payment,
     status: GatewayStatus,
@@ -292,57 +429,119 @@ export class BillingService {
       status.amount !== payment.amountIdr
     )
       throw new BadRequestException('Detail pembayaran tidak cocok.');
-    return this.usage.withUser(payment.userId, async (user, manager) => {
-      const repo = manager.getRepository(Payment);
-      const current = await repo.findOneByOrFail({
-        id: payment.id,
-        userId: user.id,
-      });
-      if (current.paidAt) return current;
-      current.gatewayReference = status.reference;
-      current.method = status.method.toLowerCase();
-      if (status.status === 'PAID') {
-        const subscriptions = manager.getRepository(Subscription);
-        const old = await subscriptions.findOneBy({ userId: user.id });
-        const now = new Date();
-        const tier = tierOfBillingPlan(current.plan);
-        const active = planTier(user, now);
-
-        // A renewal of what they already have extends the period they are in.
-        // A move to a different tier starts now instead: paying for Max and
-        // being told it begins in three weeks is not what anyone bought.
-        const start =
-          user.planExpiresAt && active === tier ? user.planExpiresAt : now;
-        const end = extendPeriod(start, current.plan);
-        const subscription = old ?? subscriptions.create();
-        Object.assign(subscription, {
+    let receipt: { user: User; activeUntil: Date } | null = null;
+    const saved = await this.usage.withUser(
+      payment.userId,
+      async (user, manager) => {
+        const repo = manager.getRepository(Payment);
+        const current = await repo.findOneByOrFail({
+          id: payment.id,
           userId: user.id,
-          plan: current.plan,
-          status: 'active',
-          priceIdr: current.amountIdr,
-          currentPeriodStart: start,
-          currentPeriodEnd: end,
         });
-        const sub = await subscriptions.save(subscription);
-        await manager.update(
-          'users',
-          { id: user.id },
-          {
-            plan: tier,
-            planExpiresAt: end,
-            storagePurgeAt: null,
-            storagePurgeWarnedAt: null,
-            storagePurgeFinalWarningAt: null,
-          },
-        );
-        current.subscriptionId = sub.id;
-        current.status = 'paid';
-        current.paidAt = now;
-      } else if (status.status === 'EXPIRED') current.status = 'expired';
-      else if (status.status === 'REFUND') current.status = 'refunded';
-      else if (status.status === 'FAILED') current.status = 'failed';
-      if (status.qrUrl?.startsWith('https://')) current.qrUrl = status.qrUrl;
-      return repo.save(current);
+        if (current.paidAt) return current;
+        current.gatewayReference = status.reference;
+        current.method = status.method.toLowerCase();
+        // The transaction list Tripay recovers from carries less than the
+        // create response; what is already stored is not blanked by it.
+        current.paymentName = status.paymentName ?? current.paymentName;
+        current.qrUrl = status.qrUrl ?? current.qrUrl;
+        current.payCode = status.payCode ?? current.payCode;
+        current.checkoutUrl = status.checkoutUrl ?? current.checkoutUrl;
+        current.instructions = status.instructions ?? current.instructions;
+        if (status.status === 'PAID') {
+          const subscriptions = manager.getRepository(Subscription);
+          const old = await subscriptions.findOneBy({ userId: user.id });
+          const now = new Date();
+          const tier = tierOfBillingPlan(current.plan);
+          const active = planTier(user, now);
+
+          // A renewal of what they already have extends the period they are in.
+          // A move to a different tier starts now instead: paying for Max and
+          // being told it begins in three weeks is not what anyone bought.
+          const start =
+            user.planExpiresAt && active === tier ? user.planExpiresAt : now;
+          const end = extendPeriod(start, current.plan);
+          const subscription = old ?? subscriptions.create();
+          Object.assign(subscription, {
+            userId: user.id,
+            plan: current.plan,
+            status: 'active',
+            priceIdr: current.amountIdr,
+            currentPeriodStart: start,
+            currentPeriodEnd: end,
+            gateway: 'tripay',
+          });
+          const sub = await subscriptions.save(subscription);
+          await manager.update(
+            'users',
+            { id: user.id },
+            {
+              plan: tier,
+              planExpiresAt: end,
+              storagePurgeAt: null,
+              storagePurgeWarnedAt: null,
+              storagePurgeFinalWarningAt: null,
+            },
+          );
+          // Buying a plan during onboarding is choosing one. Done here rather
+          // than by the checkout page, so closing the tab before it redirects
+          // does not leave someone who paid on the plan picker.
+          await manager
+            .createQueryBuilder()
+            .update('users')
+            .set({ onboardingStep: 'plan' })
+            .where('id = :id', { id: user.id })
+            .andWhere('onboarded_at IS NULL')
+            .andWhere("onboarding_step = 'survey'")
+            .execute();
+          current.subscriptionId = sub.id;
+          current.status = 'paid';
+          current.paidAt = now;
+          receipt = { user, activeUntil: end };
+        } else if (status.status === 'EXPIRED') current.status = 'expired';
+        else if (status.status === 'REFUND') current.status = 'refunded';
+        else if (status.status === 'FAILED') current.status = 'failed';
+        return repo.save(current);
+      },
+    );
+    if (receipt) await this.sendReceipt(saved, receipt);
+    return saved;
+  }
+
+  /** After commit: a receipt must never describe a payment that rolled back. */
+  private async sendReceipt(
+    payment: Payment,
+    { user, activeUntil }: { user: User; activeUntil: Date },
+  ): Promise<void> {
+    const email = paymentReceivedEmail({
+      name: user.displayName?.trim() || 'kamu',
+      timeZone: user.timezone,
+      tier: tierOfBillingPlan(payment.plan),
+      period: payment.plan.endsWith('_yearly') ? 'yearly' : 'monthly',
+      amountIdr: payment.amountIdr,
+      method: payment.paymentName ?? payment.method.toUpperCase(),
+      reference: payment.gatewayReference ?? payment.gatewayOrderId,
+      paidAt: payment.paidAt ?? new Date(),
+      activeUntil,
+      billingUrl: new URL('/langganan', this.webAppUrl).toString(),
     });
+    try {
+      await this.mail.enqueue(
+        {
+          to: user.email,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          tags: [{ name: 'kind', value: 'payment-received' }],
+        },
+        `payment-paid:${payment.id}`,
+      );
+    } catch (error) {
+      // The plan is already active; a missing receipt is not worth a 500.
+      this.logger.error(
+        `Receipt for payment ${payment.id} was not queued`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 }

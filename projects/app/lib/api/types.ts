@@ -462,6 +462,49 @@ export interface Subscription {
   cancelAtPeriodEnd?: boolean
 }
 
+/** Cara bayar dikelompokkan menurut apa yang dilakukan orangnya. */
+export type PaymentGroup = "qris" | "virtual_account" | "ewallet" | "retail"
+
+/** Satu channel Tripay yang sedang aktif. `code` yang dikirim saat checkout. */
+export interface PaymentChannel {
+  code: string
+  name: string
+  group: PaymentGroup
+  iconUrl: string | null
+  minAmount: number | null
+  maxAmount: number | null
+}
+
+export type PaymentStatus =
+  "pending" | "paid" | "failed" | "expired" | "refunded"
+
+export interface PaymentInstruction {
+  title: string
+  steps: string[]
+}
+
+export interface Payment {
+  id: string
+  plan: BillingPlan
+  amountIdr: number
+  status: PaymentStatus
+  /** Kode channel, huruf kecil: `qris2`, `briva`. */
+  method: string
+  paymentName: string | null
+  qrUrl: string | null
+  /** Nomor virtual account atau kode bayar gerai. */
+  payCode: string | null
+  /** Halaman bayar Tripay — satu-satunya jalan untuk e-wallet. */
+  checkoutUrl: string | null
+  instructions: PaymentInstruction[]
+  /** Nomor tagihan satsy, yang ditulis di email bukti bayar. */
+  invoice: string
+  reference: string | null
+  expiresAt: string
+  paidAt: string | null
+  createdAt: string
+}
+
 export interface BillingSummary {
   /** False kalau payment gateway belum disetel di server ini. */
   configured: boolean

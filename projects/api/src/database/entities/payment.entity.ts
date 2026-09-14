@@ -9,6 +9,11 @@ import {
 } from 'typeorm';
 import { User } from './user.entity.js';
 import { Subscription, type BillingPlan } from './subscription.entity.js';
+
+export interface PaymentInstruction {
+  title: string;
+  steps: string[];
+}
 @Entity('payments')
 @Unique('payments_user_id_request_key_key', ['userId', 'requestKey'])
 @Unique('payments_gateway_reference_key', ['gatewayReference'])
@@ -21,10 +26,19 @@ export class Payment {
   @Column({ type: 'integer' }) amountIdr: number;
   @Column({ type: 'text', default: 'pending' }) status:
     'pending' | 'paid' | 'failed' | 'expired' | 'refunded';
+  /** The gateway's channel code, lowercased: `qris2`, `briva`, `dana`. */
   @Column({ type: 'text', default: 'qris' }) method: string;
+  /** The channel as the gateway names it, e.g. "BRI Virtual Account". */
+  @Column({ type: 'text', nullable: true }) paymentName: string | null;
   @Column({ type: 'text', unique: true }) gatewayOrderId: string;
   @Column({ type: 'text', nullable: true }) gatewayReference: string | null;
   @Column({ type: 'text', nullable: true }) qrUrl: string | null;
+  /** Virtual account or retail payment number. */
+  @Column({ type: 'text', nullable: true }) payCode: string | null;
+  /** The gateway's hosted page; the only way to pay by e-wallet redirect. */
+  @Column({ type: 'text', nullable: true }) checkoutUrl: string | null;
+  @Column({ type: 'jsonb', nullable: true }) instructions:
+    PaymentInstruction[] | null;
   @Column({ type: 'timestamptz' }) expiresAt: Date;
   @Column({ type: 'timestamptz', nullable: true }) paidAt: Date | null;
   @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;

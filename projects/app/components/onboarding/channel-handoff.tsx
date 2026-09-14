@@ -2,9 +2,10 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { CheckIcon, CopyIcon, SendIcon } from "lucide-react"
+import { CheckIcon, SendIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { CopyRow } from "@/components/copy-row"
 import { Mascot } from "@/components/mascot"
 import { useI18n } from "@/components/locale-provider"
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
@@ -111,7 +112,13 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
           <CopyRow label={t("Kode", "Code")} value={whatsapp.code} />
           <Button
             nativeButton={false}
-            render={<a href={`https://wa.me/${whatsapp.phoneNumber.replace(/\D/g, "")}?text=${encodeURIComponent(whatsapp.code)}`} target="_blank" rel="noreferrer" />}
+            render={
+              <a
+                href={`https://wa.me/${whatsapp.phoneNumber.replace(/\D/g, "")}?text=${encodeURIComponent(whatsapp.code)}`}
+                target="_blank"
+                rel="noreferrer"
+              />
+            }
           >
             {t("Buka satsy di WhatsApp", "Open Satsy in WhatsApp")}
           </Button>
@@ -161,46 +168,5 @@ function Waiting({ linked }: { linked: boolean }) {
       <Spinner className="size-4 shrink-0" />
       {t("Nunggu kamu menyambungkan…", "Waiting for you to connect…")}
     </p>
-  )
-}
-
-function CopyRow({ label, value }: { label: string; value: string }) {
-  const { t } = useI18n()
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-      toast.success(t(`${label} disalin`, `${label} copied`))
-    } catch {
-      toast.error(
-        t(
-          "Penyalinan diblokir browser. Salin manual dari layar.",
-          "Copying was blocked by your browser. Copy it manually from the screen."
-        )
-      )
-    }
-  }
-
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background p-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-caption text-muted-foreground">{label}</span>
-        <span className="text-body-lg break-all text-foreground" data-numeric>
-          {value}
-        </span>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="min-h-12 min-w-12"
-        onClick={copy}
-        aria-label={t(
-          `Salin ${label.toLowerCase()}`,
-          `Copy ${label.toLowerCase()}`
-        )}
-      >
-        <CopyIcon />
-      </Button>
-    </div>
   )
 }

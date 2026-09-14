@@ -1,14 +1,11 @@
 "use client"
 
-import { LandmarkIcon, QrCodeIcon, WalletIcon } from "lucide-react"
-
 import { useI18n } from "@/components/locale-provider"
 import type { BillingPeriod, BillingPlan } from "@/lib/api/types"
 import {
   billingPlanOf,
   yearlySavingPercent,
   type PaidTier,
-  type PaymentMethod,
 } from "@/lib/checkout"
 import { formatRupiah } from "@/lib/format"
 import { planName } from "@/lib/plans"
@@ -97,52 +94,6 @@ export function PeriodOptions({
           title: t("Tahunan", "Yearly"),
           badge: t(`Hemat ${saving}%`, `Save ${saving}%`),
           description: t(`${yearly} per tahun`, `${yearly} a year`),
-        },
-      ]}
-    />
-  )
-}
-
-export function PaymentMethodOptions({
-  method,
-  onChange,
-}: {
-  method: PaymentMethod
-  onChange: (method: PaymentMethod) => void
-}) {
-  const { t } = useI18n()
-
-  return (
-    <ChoiceGroup
-      legend={t("Metode pembayaran", "Payment method")}
-      name="method"
-      value={method}
-      onChange={onChange}
-      options={[
-        {
-          value: "qris",
-          title: "QRIS",
-          badge: t("Paling cepat", "Fastest"),
-          description: t(
-            "Scan pakai e-wallet atau m-banking apa aja.",
-            "Scan with any e-wallet or mobile banking app."
-          ),
-          icon: <QrCodeIcon />,
-        },
-        {
-          value: "virtual_account",
-          title: "Virtual account",
-          description: t(
-            "Transfer dari BCA, BNI, BRI, Mandiri, dan bank lain.",
-            "Transfer from BCA, BNI, BRI, Mandiri, and other banks."
-          ),
-          icon: <LandmarkIcon />,
-        },
-        {
-          value: "ewallet",
-          title: "E-wallet",
-          description: "OVO, DANA, ShopeePay.",
-          icon: <WalletIcon />,
         },
       ]}
     />

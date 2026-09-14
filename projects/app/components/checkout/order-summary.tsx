@@ -1,14 +1,18 @@
 "use client"
 
-import { FlaskConicalIcon } from "lucide-react"
+import { FlaskConicalIcon, InfoIcon } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import type { BillingPeriod, BillingPlan } from "@/lib/api/types"
+import type {
+  BillingPeriod,
+  BillingPlan,
+  PaymentChannel,
+} from "@/lib/api/types"
 import { billingPlanOf, type PaidTier } from "@/lib/checkout"
-import { formatRupiah } from "@/lib/format"
+import { formatDate, formatRupiah } from "@/lib/format"
 import { planName } from "@/lib/plans"
 import { PromoCode } from "./promo-code"
 
@@ -17,6 +21,10 @@ export function OrderSummary({
   period,
   prices,
   configured,
+  channel,
+  activeTier,
+  activeUntil,
+  timeZone,
   pending,
   onPay,
 }: {
@@ -25,6 +33,12 @@ export function OrderSummary({
   prices: Record<BillingPlan, number>
   /** Payment gateway sudah disetel di server. */
   configured: boolean
+  /** Channel terpilih; null selama daftar belum ada. */
+  channel: PaymentChannel | null
+  /** Paket berbayar yang sedang berjalan, kalau ada. */
+  activeTier: PaidTier | null
+  activeUntil: string | null
+  timeZone?: string
   pending: boolean
   onPay: () => void
 }) {
@@ -80,20 +94,34 @@ export function OrderSummary({
         </p>
       </div>
 
+      <PeriodNote
+        tier={tier}
+        activeTier={activeTier}
+        activeUntil={activeUntil}
+        timeZone={timeZone}
+      />
+
       {configured ? (
         <div className="flex flex-col gap-2">
-          <Button className="min-h-12 w-full" disabled>
+          <Button
+            className="min-h-12 w-full"
+            onClick={onPay}
+            disabled={pending || !channel}
+          >
+            {pending ? <Spinner data-icon="inline-start" /> : null}
             {t(
               `Bayar ${formatRupiah(total)}`,
               `Pay ${formatRupiah(total, locale)}`
             )}
           </Button>
-          <p className="text-caption text-muted-foreground">
-            {t(
-              "Pembayaran lewat web sedang disiapkan.",
-              "Paying on the web is on its way."
-            )}
-          </p>
+          {channel ? (
+            <p className="text-caption text-muted-foreground">
+              {t(
+                `Lewat ${channel.name}. Kode bayarnya muncul di halaman berikutnya.`,
+                `With ${channel.name}. Your payment code shows on the next page.`
+              )}
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -118,5 +146,46 @@ export function OrderSummary({
         </div>
       )}
     </section>
+  )
+}
+
+/**
+ * F11 §8: yang terjadi pada paket yang sedang berjalan dinyatakan sebelum
+ * membayar, bukan sesudahnya. Perpanjangan disambung; pindah paket dimulai
+ * saat pembayaran masuk dan sisa hari paket lama tidak dikembalikan.
+ */
+function PeriodNote({
+  tier,
+  activeTier,
+  activeUntil,
+  timeZone,
+}: {
+  tier: PaidTier
+  activeTier: PaidTier | null
+  activeUntil: string | null
+  timeZone?: string
+}) {
+  const { locale, t } = useI18n()
+
+  if (!activeTier || !activeUntil) return null
+
+  const until = formatDate(activeUntil, timeZone, locale)
+  const current = planName(activeTier, locale)
+
+  return (
+    <p className="flex gap-2 rounded-xl bg-muted p-3 text-caption text-muted-foreground">
+      <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>
+        {activeTier === tier
+          ? t(
+              `Periode barunya disambung setelah ${current} kamu yang sekarang habis, ${until}.`,
+              `The new period starts when your current ${current} ends, ${until}.`
+            )
+          : t(
+              `${current} kamu yang berlaku sampai ${until} berhenti begitu pembayaran ini masuk. Sisa harinya tidak dikembalikan.`,
+              `Your ${current}, valid until ${until}, ends as soon as this payment lands. Unused days aren't refunded.`
+            )}
+      </span>
+    </p>
   )
 }

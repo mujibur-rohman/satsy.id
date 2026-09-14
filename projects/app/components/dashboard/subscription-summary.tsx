@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { TriangleAlertIcon } from "lucide-react"
 
 import { UsageMeters } from "@/components/dashboard/usage-meters"
@@ -97,7 +98,19 @@ export function SubscriptionSummary() {
           </CardDescription>
         </CardHeader>
 
-        {billing.configured ? null : (
+        {billing.configured ? (
+          <CardContent>
+            <PlanActions
+              plan={plan}
+              until={until ?? null}
+              renewPeriod={
+                billing.subscription?.plan.endsWith("_yearly")
+                  ? "yearly"
+                  : "monthly"
+              }
+            />
+          </CardContent>
+        ) : (
           <CardContent>
             <p className="text-caption text-muted-foreground">
               {t(
@@ -124,6 +137,69 @@ export function SubscriptionSummary() {
           <UsageMeters usage={billing.usage} />
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+/**
+ * F11 §4: tidak ada perpanjangan otomatis, jadi tombolnya harus selalu ada di
+ * sini. Pindah dari Pro ke Max baru ditawarkan menjelang periode habis —
+ * sebelum itu sisa harinya hangus, dan F11 §8 melarang mempromosikannya.
+ */
+function PlanActions({
+  plan,
+  until,
+  renewPeriod,
+}: {
+  plan: UserPlan
+  until: string | null
+  renewPeriod: "monthly" | "yearly"
+}) {
+  const { t } = useI18n()
+  // Dibekukan saat mount: tombolnya tidak perlu muncul tepat di detik ke-7 hari.
+  const [now] = React.useState(() => Date.now())
+  const endsSoon = !until || new Date(until).getTime() - now < 7 * 86_400_000
+
+  if (plan === "pro" || plan === "max") {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button
+          nativeButton={false}
+          render={<Link href={checkoutRoute(plan, renewPeriod)} />}
+        >
+          {t(
+            `Perpanjang ${planName(plan, "id-ID")}`,
+            `Renew ${planName(plan, "en-US")}`
+          )}
+        </Button>
+        {plan === "pro" && endsSoon ? (
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href={checkoutRoute("max")} />}
+          >
+            {t("Pindah ke Max", "Switch to Max")}
+          </Button>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        nativeButton={false}
+        render={<Link href={checkoutRoute("pro")} />}
+      >
+        {t("Langganan Pro", "Subscribe to Pro")}
+      </Button>
+      <Button
+        variant="outline"
+        nativeButton={false}
+        render={<Link href={checkoutRoute("max")} />}
+      >
+        {t("Pilih Max", "Choose Max")}
+      </Button>
     </div>
   )
 }

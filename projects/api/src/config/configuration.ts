@@ -95,6 +95,7 @@ export interface BillingConfig {
   tripayPrivateKey?: string;
   tripayMerchantCode?: string;
   tripayChannel: string;
+  tripayCallbackUrl?: string;
   tripayBaseUrl: string;
 }
 
@@ -206,6 +207,7 @@ export const configuration = (): Configuration => {
       tripayPrivateKey: env.TRIPAY_PRIVATE_KEY,
       tripayMerchantCode: env.TRIPAY_MERCHANT_CODE,
       tripayChannel: env.TRIPAY_CHANNEL,
+      tripayCallbackUrl: env.TRIPAY_CALLBACK_URL,
       tripayBaseUrl: env.TRIPAY_IS_PRODUCTION
         ? 'https://tripay.co.id/api'
         : 'https://tripay.co.id/api-sandbox',

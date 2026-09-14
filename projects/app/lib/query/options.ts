@@ -142,3 +142,23 @@ export const billingQuery = () =>
     queryKey: queryKeys.billing.summary(),
     queryFn: () => billingApi.summary(),
   })
+
+/** Channel jarang berubah; server sendiri menyimpannya 10 menit. */
+export const paymentChannelsQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.billing.channels(),
+    queryFn: () => billingApi.channels(),
+    staleTime: 5 * 60 * 1000,
+  })
+
+export const paymentsQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.billing.payments(),
+    queryFn: () => billingApi.payments(),
+  })
+
+export const paymentQuery = (id: string) =>
+  queryOptions({
+    queryKey: queryKeys.billing.payment(id),
+    queryFn: () => billingApi.payment(id),
+  })

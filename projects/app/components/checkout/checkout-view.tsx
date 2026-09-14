@@ -10,17 +10,24 @@ import { useI18n } from "@/components/locale-provider"
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useBilling } from "@/hooks/use-billing"
-import { useActivatePlan } from "@/hooks/use-checkout"
-import type { BillingPeriod } from "@/lib/api/types"
-import type { PaidTier, PaymentMethod } from "@/lib/checkout"
-import { planName } from "@/lib/plans"
-import { ROUTES, checkoutRoute } from "@/lib/routes"
 import {
-  PaymentMethodOptions,
-  PeriodOptions,
-  PlanOptions,
-} from "./checkout-options"
+  useActivatePlan,
+  useCheckout,
+  usePaymentChannels,
+} from "@/hooks/use-checkout"
+import { useSession } from "@/hooks/use-session"
+import type { BillingPeriod } from "@/lib/api/types"
+import {
+  activeTierOf,
+  billingPlanOf,
+  channelsByGroup,
+  type PaidTier,
+} from "@/lib/checkout"
+import { planName } from "@/lib/plans"
+import { ROUTES, checkoutRoute, paymentRoute } from "@/lib/routes"
+import { PeriodOptions, PlanOptions } from "./checkout-options"
 import { OrderSummary } from "./order-summary"
+import { PaymentMethodOptions } from "./payment-method-options"
 
 export function CheckoutView({
   initialTier,
@@ -34,13 +41,20 @@ export function CheckoutView({
 }) {
   const { locale, t } = useI18n()
   const router = useRouter()
+  const { user } = useSession()
   const { data: billing, isPending, isError } = useBilling()
+  const configured = billing?.configured ?? false
+  const channels = usePaymentChannels(configured)
   const activate = useActivatePlan()
+  const checkout = useCheckout()
   const [tier, setTier] = React.useState(initialTier)
   const [period, setPeriod] = React.useState(initialPeriod)
-  // Belum dikirim ke server: gateway uji tidak menagih apa pun. Pilihannya
-  // disimpan supaya tinggal diteruskan saat checkout sungguhan tersambung.
-  const [method, setMethod] = React.useState<PaymentMethod>("qris")
+  const [preferredChannel, setPreferredChannel] = React.useState<string | null>(
+    null
+  )
+  // Satu kunci per paket + metode. Klik ganda memakai kunci yang sama, jadi
+  // server hanya membuat satu tagihan; ganti pilihan berarti tagihan baru.
+  const requestKeys = React.useRef(new Map<string, string>())
 
   // URL ikut pilihan terakhir, supaya muat ulang tidak mengembalikan paket
   // awal. `history` langsung, karena tidak ada data server yang perlu diambil.
@@ -58,18 +72,48 @@ export function CheckoutView({
         label: t("Kembali ke Langganan", "Back to Subscription"),
       }
 
+  const plan = billingPlanOf(tier, period)
+  const total = billing?.prices[plan] ?? 0
+  const groups = channelsByGroup(channels.data ?? [], total)
+  const usable = [...groups.values()].flat()
+  // Channel pilihan yang tidak bisa menerima total baru (misalnya batas
+  // nominal saat pindah ke tahunan) jatuh ke channel pertama yang bisa.
+  const channel =
+    usable.find((option) => option.code === preferredChannel) ??
+    usable[0] ??
+    null
+
   function pay() {
-    activate.mutate(
-      { tier, period, onboarding },
-      {
-        onSuccess: () => {
-          const name = planName(tier, locale)
-          toast.success(t(`Paket ${name} aktif`, `${name} is active`))
-          router.push(onboarding ? ROUTES.onboarding : ROUTES.subscription)
-        },
-      }
+    if (!configured) {
+      activate.mutate(
+        { tier, period, onboarding },
+        {
+          onSuccess: () => {
+            const name = planName(tier, locale)
+            toast.success(t(`Paket ${name} aktif`, `${name} is active`))
+            router.push(onboarding ? ROUTES.onboarding : ROUTES.subscription)
+          },
+        }
+      )
+      return
+    }
+    if (!channel) return
+
+    const slot = `${plan}:${channel.code}`
+    const requestKey = requestKeys.current.get(slot) ?? crypto.randomUUID()
+    requestKeys.current.set(slot, requestKey)
+
+    checkout.mutate(
+      { plan, method: channel.code, requestKey },
+      { onSuccess: (payment) => router.push(paymentRoute(payment.id)) }
     )
   }
+
+  const pending =
+    activate.isPending ||
+    activate.isSuccess ||
+    checkout.isPending ||
+    checkout.isSuccess
 
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-5xl flex-col gap-6 px-4 py-4 sm:gap-8 sm:px-8 sm:py-8">
@@ -90,8 +134,8 @@ export function CheckoutView({
         </h1>
         <p className="max-w-[52ch] text-body text-pretty text-muted-foreground">
           {t(
-            "Cek paketnya, pilih cara bayar, lalu aktifkan. Paketnya masih bisa diganti di sini.",
-            "Check the plan, pick how to pay, then activate. You can still switch plans here."
+            "Cek paketnya, pilih cara bayar, lalu bayar. Paketnya masih bisa diganti di sini.",
+            "Check the plan, pick how to pay, then pay. You can still switch plans here."
           )}
         </p>
       </header>
@@ -119,15 +163,39 @@ export function CheckoutView({
               prices={billing.prices}
               onChange={setPeriod}
             />
-            <PaymentMethodOptions method={method} onChange={setMethod} />
+            {!configured ? null : channels.isPending ? (
+              <Skeleton className="h-64 w-full rounded-xl" />
+            ) : channel ? (
+              <PaymentMethodOptions
+                groups={groups}
+                channel={channel}
+                onChange={setPreferredChannel}
+              />
+            ) : (
+              <p className="text-body text-destructive-text">
+                {channels.isError
+                  ? t(
+                      "Metode pembayaran belum bisa dimuat. Muat ulang halaman ini.",
+                      "Payment methods could not be loaded. Reload this page."
+                    )
+                  : t(
+                      "Belum ada metode pembayaran yang bisa dipakai. Coba lagi nanti.",
+                      "No payment method is available right now. Try again later."
+                    )}
+              </p>
+            )}
           </div>
 
           <OrderSummary
             tier={tier}
             period={period}
             prices={billing.prices}
-            configured={billing.configured}
-            pending={activate.isPending || activate.isSuccess}
+            configured={configured}
+            channel={channel}
+            activeTier={activeTierOf(user)}
+            activeUntil={user?.planExpiresAt ?? null}
+            timeZone={user?.timezone}
+            pending={pending}
             onPay={pay}
           />
         </div>

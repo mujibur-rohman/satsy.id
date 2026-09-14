@@ -8,11 +8,17 @@ import { DatabaseModule } from '../src/database/database.module.js';
 import { inTransaction } from '../src/database/transaction-context.js';
 import { Payment, User, UsageCounter } from '../src/database/entities/index.js';
 import { BillingModule } from '../src/modules/billing/billing.module.js';
-import { BillingService } from '../src/modules/billing/billing.service.js';
+import {
+  BillingService,
+  paymentView,
+} from '../src/modules/billing/billing.service.js';
 import {
   PaymentGateway,
+  type GatewayChannel,
+  type GatewayOrder,
   type GatewayStatus,
 } from '../src/modules/billing/payment-gateway.js';
+import { MailQueue } from '../src/modules/mail/mail-queue.service.js';
 import { UsageModule } from '../src/modules/usage/usage.module.js';
 import {
   TRIAL_AI_TURNS,
@@ -28,18 +34,55 @@ const dayOf = (user: User) => usagePeriod('day', user.timezone);
 class FakeTripay extends PaymentGateway {
   readonly configured = true;
   charges = 0;
-  current: GatewayStatus = {
-    merchantRef: '',
-    reference: 'T-TEST-1',
-    amount: 29_000,
-    status: 'UNPAID',
-    method: 'QRIS2',
-    qrUrl: 'https://tripay.test/qr.png',
-  };
+  lastOrder: GatewayOrder | null = null;
+  current: GatewayStatus = unpaid();
 
-  async charge(merchantRef: string): Promise<GatewayStatus> {
+  async channels(): Promise<GatewayChannel[]> {
+    return [
+      {
+        code: 'QRIS2',
+        name: 'QRIS',
+        group: 'qris',
+        iconUrl: null,
+        minAmount: 1_000,
+        maxAmount: 5_000_000,
+      },
+      {
+        code: 'BRIVA',
+        name: 'BRI Virtual Account',
+        group: 'virtual_account',
+        iconUrl: null,
+        minAmount: null,
+        maxAmount: null,
+      },
+      {
+        code: 'TINYVA',
+        name: 'Tiny VA',
+        group: 'virtual_account',
+        iconUrl: null,
+        minAmount: null,
+        maxAmount: 10_000,
+      },
+    ];
+  }
+
+  async charge(order: GatewayOrder): Promise<GatewayStatus> {
     this.charges += 1;
-    this.current = { ...this.current, merchantRef };
+    this.lastOrder = order;
+    this.current = {
+      ...this.current,
+      reference: `T-TEST-${randomUUID()}`,
+      merchantRef: order.merchantRef,
+      amount: order.amount,
+      method: order.method,
+      ...(order.method === 'BRIVA'
+        ? {
+            qrUrl: null,
+            payCode: '8888123456',
+            paymentName: 'BRI Virtual Account',
+          }
+        : {}),
+    };
     return this.current;
   }
 
@@ -52,16 +95,40 @@ class FakeTripay extends PaymentGateway {
   }
 }
 
+function unpaid(): GatewayStatus {
+  return {
+    merchantRef: '',
+    reference: `T-TEST-${randomUUID()}`,
+    amount: 29_000,
+    status: 'UNPAID',
+    method: 'QRIS2',
+    paymentName: 'QRIS',
+    qrUrl: 'https://tripay.test/qr.png',
+    payCode: null,
+    checkoutUrl: 'https://tripay.test/checkout/T-TEST',
+    instructions: [{ title: 'Scan', steps: ['Buka aplikasi', 'Scan QR'] }],
+  };
+}
+
+class FakeMail {
+  sent: string[] = [];
+  async enqueue(_message: unknown, key: string): Promise<void> {
+    this.sent.push(key);
+  }
+}
+
 describe('Usage and billing (e2e)', () => {
   let moduleRef: TestingModule;
   let source: DataSource;
   let usage: UsageService;
   let billing: BillingService;
   let gateway: FakeTripay;
+  let mail: FakeMail;
   let user: User;
 
   beforeAll(async () => {
     gateway = new FakeTripay();
+    mail = new FakeMail();
     moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({
@@ -77,6 +144,8 @@ describe('Usage and billing (e2e)', () => {
     })
       .overrideProvider(PaymentGateway)
       .useValue(gateway)
+      .overrideProvider(MailQueue)
+      .useValue(mail)
       .compile();
     source = moduleRef.get(DataSource);
     usage = moduleRef.get(UsageService);
@@ -92,6 +161,8 @@ describe('Usage and billing (e2e)', () => {
       }),
     );
     gateway.charges = 0;
+    gateway.current = unpaid();
+    mail.sent = [];
   });
 
   afterEach(async () => {
@@ -218,11 +289,16 @@ describe('Usage and billing (e2e)', () => {
   it('creates one checkout and activates one period for duplicate updates', async () => {
     const requestKey = randomUUID();
     const [first, duplicate] = await Promise.all([
-      billing.checkout(user, 'pro_monthly', requestKey),
-      billing.checkout(user, 'pro_monthly', requestKey),
+      billing.checkout(user, 'pro_monthly', 'QRIS2', requestKey),
+      billing.checkout(user, 'pro_monthly', 'QRIS2', requestKey),
     ]);
     expect(first.id).toBe(duplicate.id);
     expect(gateway.charges).toBe(1);
+    expect(gateway.lastOrder).toMatchObject({
+      method: 'QRIS2',
+      item: { sku: 'SATSY-PRO-MONTHLY' },
+    });
+    expect(gateway.lastOrder?.returnUrl).toMatch(`/checkout/${first.id}`);
 
     gateway.current = { ...gateway.current, status: 'PAID' };
     await billing.refresh(user.id, first.id);
@@ -242,5 +318,119 @@ describe('Usage and billing (e2e)', () => {
         .getRepository(Payment)
         .countBy({ gatewayOrderId: first.gatewayOrderId }),
     ).toBe(1);
+    expect(mail.sent).toEqual([`payment-paid:${first.id}`]);
+  });
+
+  it('hands back the open code instead of charging again', async () => {
+    const first = await billing.checkout(
+      user,
+      'max_monthly',
+      'QRIS2',
+      randomUUID(),
+    );
+    const again = await billing.checkout(
+      user,
+      'max_monthly',
+      'QRIS2',
+      randomUUID(),
+    );
+    expect(again.id).toBe(first.id);
+    expect(gateway.charges).toBe(1);
+
+    const otherMethod = await billing.checkout(
+      user,
+      'max_monthly',
+      'BRIVA',
+      randomUUID(),
+    );
+    expect(otherMethod.id).not.toBe(first.id);
+    expect(otherMethod.payCode).toBe('8888123456');
+    // A bank transfer is not done in fifteen minutes.
+    expect(otherMethod.expiresAt.getTime() - Date.now()).toBeGreaterThan(
+      23 * 3_600_000,
+    );
+  });
+
+  it('refuses channels the gateway does not offer or cannot take', async () => {
+    await expect(
+      billing.checkout(user, 'pro_monthly', 'NOPE', randomUUID()),
+    ).rejects.toThrow('tidak tersedia');
+    await expect(
+      billing.checkout(user, 'pro_yearly', 'TINYVA', randomUUID()),
+    ).rejects.toThrow('nominal');
+    expect(gateway.charges).toBe(0);
+  });
+
+  it('shows an unseen lapsed code as expired', async () => {
+    const payment = await billing.checkout(
+      user,
+      'pro_monthly',
+      'QRIS2',
+      randomUUID(),
+    );
+    const view = paymentView(
+      payment,
+      new Date(payment.expiresAt.getTime() + 1),
+    );
+    expect(view).toMatchObject({ status: 'expired', paymentName: 'QRIS' });
+    expect(view).not.toHaveProperty('requestKey');
+    expect(view).not.toHaveProperty('userId');
+  });
+
+  it('activates from a verified callback and moves onboarding past the plan', async () => {
+    user.onboardingStep = 'survey';
+    await source.getRepository(User).save(user);
+    const payment = await billing.checkout(
+      user,
+      'pro_yearly',
+      'QRIS2',
+      randomUUID(),
+    );
+    gateway.current = { ...gateway.current, status: 'PAID' };
+    const body = {
+      merchant_ref: payment.gatewayOrderId,
+      reference: payment.gatewayReference,
+      total_amount: payment.amountIdr,
+      is_closed_payment: 1,
+      status: 'PAID',
+    };
+    await expect(
+      billing.webhook(
+        body,
+        Buffer.from(JSON.stringify(body)),
+        'a'.repeat(64),
+        'payment_status',
+      ),
+    ).resolves.toEqual({ success: true });
+
+    const updated = await source
+      .getRepository(User)
+      .findOneByOrFail({ id: user.id });
+    expect(updated.plan).toBe('pro');
+    expect(updated.onboardingStep).toBe('plan');
+    expect((await billing.payment(user.id, payment.id)).status).toBe('paid');
+  });
+
+  it('rejects a callback whose amount does not match', async () => {
+    const payment = await billing.checkout(
+      user,
+      'pro_monthly',
+      'QRIS2',
+      randomUUID(),
+    );
+    const body = {
+      merchant_ref: payment.gatewayOrderId,
+      reference: payment.gatewayReference,
+      total_amount: 1_000,
+      is_closed_payment: 1,
+    };
+    await expect(
+      billing.webhook(
+        body,
+        Buffer.from(JSON.stringify(body)),
+        'a'.repeat(64),
+        'payment_status',
+      ),
+    ).rejects.toThrow('tidak cocok');
   });
 });

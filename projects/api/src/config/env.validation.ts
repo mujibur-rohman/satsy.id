@@ -203,7 +203,16 @@ export const envSchema = z
     TRIPAY_API_KEY: z.string().optional(),
     TRIPAY_PRIVATE_KEY: z.string().optional(),
     TRIPAY_MERCHANT_CODE: z.string().optional(),
+    /** Channel preselected at checkout. Every active Tripay channel is offered. */
     TRIPAY_CHANNEL: z.string().default('QRIS2'),
+    /**
+     * Sent with every transaction so the callback does not depend on the URL
+     * saved in the Tripay dashboard. Empty = use the dashboard setting.
+     */
+    TRIPAY_CALLBACK_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().url().optional(),
+    ),
     TRIPAY_IS_PRODUCTION: z
       .enum(['true', 'false'])
       .default('false')

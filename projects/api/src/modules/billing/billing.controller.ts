@@ -12,7 +12,7 @@ import {
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { ApiCookieAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
 import {
   BILLING_PLANS,
   type BillingPlan,
@@ -20,11 +20,15 @@ import {
 } from '../../database/entities/index.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Public } from '../auth/decorators/public.decorator.js';
-import { BillingService } from './billing.service.js';
+import { BillingService, paymentView } from './billing.service.js';
 class CheckoutDto {
   @ApiProperty({ enum: BILLING_PLANS })
   @IsIn(BILLING_PLANS)
   plan: BillingPlan;
+  /** A code from `GET /billing/channels`, e.g. `QRIS2` or `BRIVA`. */
+  @ApiProperty({ example: 'QRIS2' })
+  @Matches(/^[A-Z0-9_]{2,32}$/)
+  method: string;
   @ApiProperty({ format: 'uuid' }) @IsUUID() requestKey: string;
 }
 
@@ -45,11 +49,21 @@ export class BillingController {
   @Get() summary(@CurrentUser() user: User) {
     return this.billing.summary(user);
   }
-  @Post('checkout') checkout(
+  @Get('channels') channels() {
+    return this.billing.channels();
+  }
+  @Post('checkout') async checkout(
     @CurrentUser() user: User,
     @Body() body: CheckoutDto,
   ) {
-    return this.billing.checkout(user, body.plan, body.requestKey);
+    return paymentView(
+      await this.billing.checkout(
+        user,
+        body.plan,
+        body.method,
+        body.requestKey,
+      ),
+    );
   }
   @Post('test-plan') testPlan(
     @CurrentUser() user: User,
@@ -57,14 +71,23 @@ export class BillingController {
   ) {
     return this.billing.testPlan(user, body.plan, body.period);
   }
-  @Get('payments') history(@CurrentUser() user: User) {
-    return this.billing.history(user.id);
+  @Get('payments') async history(@CurrentUser() user: User) {
+    const now = new Date();
+    return (await this.billing.history(user.id)).map((payment) =>
+      paymentView(payment, now),
+    );
   }
-  @Post('payments/:id/check') @HttpCode(200) check(
+  @Get('payments/:id') async payment(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.billing.refresh(user.id, id);
+    return paymentView(await this.billing.payment(user.id, id));
+  }
+  @Post('payments/:id/check') @HttpCode(200) async check(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return paymentView(await this.billing.refresh(user.id, id));
   }
   @Public() @Post('webhooks/tripay') @HttpCode(200) webhook(
     @Body() body: Record<string, unknown>,

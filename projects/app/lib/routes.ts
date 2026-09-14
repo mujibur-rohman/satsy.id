@@ -39,6 +39,10 @@ export const checkoutRoute = (
   period: "monthly" | "yearly" = "monthly"
 ): string => `${ROUTES.checkout}?plan=${tier}&period=${period}`
 
+/** Kode bayar satu tagihan, dan tempat Tripay memulangkan pembeli. */
+export const paymentRoute = (paymentId: string): string =>
+  `${ROUTES.checkout}/${paymentId}`
+
 /** Satu folder di manajer berkas. Id folder selalu uuid. */
 export const filesFolderRoute = (folderId: string | null): string =>
   folderId ? `${ROUTES.files}/${folderId}` : ROUTES.files
