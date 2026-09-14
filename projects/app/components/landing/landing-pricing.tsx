@@ -70,7 +70,7 @@ function PlanSummary({
         </p>
         <p className="text-caption text-muted-foreground">{plan.priceNote}</p>
         {plan.yearly ? (
-          <p className="text-caption text-faint-foreground">{plan.yearly}</p>
+          <p className="text-caption text-muted-foreground">{plan.yearly}</p>
         ) : null}
       </div>
 

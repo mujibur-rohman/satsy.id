@@ -1,0 +1,107 @@
+import { PlusIcon } from "lucide-react"
+import { translate, type SupportedLocale } from "@/lib/i18n"
+
+export function LandingFaq({ locale }: { locale: SupportedLocale }) {
+  const t = (id: string, en: string) => translate(locale, id, en)
+  const questions = [
+    [
+      t("Satsy itu apa?", "What is Satsy?"),
+      t(
+        "Satsy adalah asisten pribadi lewat WhatsApp dan Telegram. Kamu bisa menitipkan pengingat, tugas, jadwal, catatan, kontak, dan dokumen lewat percakapan sehari-hari.",
+        "Satsy is a personal assistant on WhatsApp and Telegram. Save reminders, tasks, events, notes, contacts, and documents through everyday conversation."
+      ),
+    ],
+    [
+      t("Harus install aplikasi baru?", "Do I need to install another app?"),
+      t(
+        "Tidak. Masuk dengan akun Google, hubungkan WhatsApp atau Telegram, lalu mulai chat. Dashboard web tersedia untuk melihat dan mengelola data yang kamu simpan.",
+        "No. Sign in with Google, connect WhatsApp or Telegram, and start chatting. The web dashboard lets you view and manage your saved data."
+      ),
+    ],
+    [
+      t(
+        "Bisa minta file atau foto yang pernah disimpan?",
+        "Can I retrieve a saved file or photo?"
+      ),
+      t(
+        "Kamu bisa mencari file dan foto yang sudah dititipkan ke Satsy. Sebutkan nama atau konteksnya, misalnya proposal kemarin. File juga bisa dikelola dari dashboard; penyimpanan lampiran mengikuti paketmu.",
+        "You can search for files and photos saved with Satsy. Mention the name or context, such as yesterday's proposal. You can also manage files in the dashboard; attachment storage depends on your plan."
+      ),
+    ],
+    [
+      t(
+        "PDF tools dan downloader sudah bisa dipakai?",
+        "Are PDF tools and the downloader available?"
+      ),
+      t(
+        "Belum. Mockup PDF tools serta TikTok dan Instagram downloader di halaman ini adalah preview konsep fitur yang sedang dikembangkan, bukan layanan yang sudah aktif.",
+        "Not yet. The PDF tools and TikTok and Instagram downloader mockups on this page preview features in development, not currently available services."
+      ),
+    ],
+    [
+      t("Apakah Satsy gratis?", "Is Satsy free?"),
+      t(
+        "Ada paket Gratis untuk mulai mencoba. Paket Pro dan Max menyediakan kapasitas dan fitur tambahan. Lihat bagian Paket untuk harga serta batas pemakaian yang berlaku.",
+        "There is a Free plan to get started. Pro and Max offer more capacity and features. See Plans for current pricing and usage limits."
+      ),
+    ],
+    [
+      t(
+        "Apakah data saya dipakai untuk melatih AI?",
+        "Is my data used to train AI?"
+      ),
+      t(
+        "Sesuai kebijakan privasi, Satsy tidak memakai datamu untuk melatih model AI. Untuk menjawab permintaan, pesan dan konten yang relevan tetap diproses oleh penyedia AI. Isi data tidak terenkripsi ujung ke ujung.",
+        "Under our privacy policy, Satsy does not use your data to train AI models. Relevant messages and content are still processed by AI providers to answer your requests. Content is not end-to-end encrypted."
+      ),
+    ],
+    [
+      t(
+        "Bisa mengunduh data dan menghapus akun?",
+        "Can I export my data and delete my account?"
+      ),
+      t(
+        "Bisa, dari menu Data & privasi di dashboard. Kamu dapat mengunduh salinan data dan menghapus akun. Ketentuan penyimpanan data, termasuk catatan transaksi yang wajib disimpan, dijelaskan di kebijakan privasi.",
+        "Yes, from Data & privacy in the dashboard. You can download a copy of your data and delete your account. Retention rules, including required transaction records, are explained in our privacy policy."
+      ),
+    ],
+  ]
+  return (
+    <section
+      id="faq"
+      aria-labelledby="faq-title"
+      className="scroll-mt-24 border-t border-border"
+    >
+      <div className="mx-auto max-w-5xl px-6 py-16">
+        <h2 id="faq-title" className="text-h1">
+          {t(
+            "Masih ada yang bikin penasaran?",
+            "Still curious about something?"
+          )}
+        </h2>
+        <p className="mt-4 text-body-lg text-muted-foreground">
+          {t(
+            "Jawaban untuk pertanyaan yang sering ditanyakan.",
+            "Answers to frequently asked questions."
+          )}
+        </p>
+        <div className="mt-8 max-w-3xl divide-y divide-border">
+          {questions.map(([question, answer]) => (
+            <details key={question} name="landing-faq" className="group">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-4 text-body-lg font-medium [&::-webkit-details-marker]:hidden">
+                {question}
+                <PlusIcon
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-primary-text transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
+                />
+              </summary>
+              <p className="max-w-[65ch] pb-6 text-body text-muted-foreground">
+                {answer}
+              </p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}

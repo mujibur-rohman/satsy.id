@@ -76,7 +76,11 @@ export function LandingFeatures({ locale }: { locale: SupportedLocale }) {
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-6 py-12 sm:py-16">
         <div className="flex flex-col gap-3">
           <h2 id="yang-diurus-judul" className="text-h1 text-foreground">
-            {translate(locale, "Yang bisa dititipin", "What Satsy can handle")}
+            {translate(
+              locale,
+              "Hal kecil lainnya? Satsy juga inget.",
+              "The little things? Satsy remembers those too."
+            )}
           </h2>
           <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
             {translate(

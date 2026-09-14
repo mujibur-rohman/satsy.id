@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { Mascot } from "@/components/mascot"
 import { SignInCta } from "@/components/landing/sign-in-cta"
 import { translate, type SupportedLocale } from "@/lib/i18n"
@@ -5,7 +6,7 @@ import { translate, type SupportedLocale } from "@/lib/i18n"
 export function LandingHero({ locale }: { locale: SupportedLocale }) {
   return (
     <section className="mx-auto w-full max-w-5xl px-6 py-12 sm:py-16">
-      <div className="flex flex-col-reverse items-start gap-8 sm:flex-row sm:items-center sm:gap-12">
+      <div className="grid items-center gap-8 md:grid-cols-[1.2fr_1fr] md:gap-12">
         <div className="flex flex-1 flex-col items-start gap-6">
           <p className="text-caption text-primary-text">
             {translate(
@@ -18,44 +19,66 @@ export function LandingHero({ locale }: { locale: SupportedLocale }) {
           <h1 className="text-display text-balance text-foreground">
             {translate(
               locale,
-              "Titip apa aja, Satsy yang inget",
-              "Tell Satsy anything. It won't forget."
+              "Butuh apa? Chat Satsy aja.",
+              "Need something? Just ask Satsy."
             )}
           </h1>
 
           <p className="max-w-[52ch] text-body-lg text-pretty text-muted-foreground">
             {translate(
               locale,
-              "Kirim pesan seperti biasa. Satsy merapikannya jadi pengingat, tugas, jadwal, dan catatan — lalu menegur kamu tepat waktu, di chat yang sama.",
-              "Send a message as usual. Satsy turns it into a reminder, task, event, or note—then follows up at the right time in the same chat."
+              "Minta file, cari foto, dan titip hal penting. Kenalan juga dengan rencana PDF tools dan downloader, semua lewat chat.",
+              "Find files, retrieve photos, and save what matters. Explore upcoming PDF tools and video downloads, all through chat."
             )}
           </p>
 
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
             <SignInCta />
             <a
-              href="#cara-kerja"
-              className="text-label text-primary-text underline-offset-4 hover:underline"
+              href="#contoh-chat"
+              className="inline-flex min-h-11 items-center text-label text-primary-text underline-offset-4 hover:underline"
             >
-              {translate(locale, "Lihat cara kerjanya", "See how it works")}
+              {translate(locale, "Lihat contoh chat", "Explore the chats")}
             </a>
           </div>
 
           <p className="text-caption text-muted-foreground">
             {translate(
               locale,
-              "Gratis buat mulai · tanpa aplikasi baru · tanpa kata sandi",
-              "Free to start · no new app · no password"
+              "Gratis buat mulai. Tanpa aplikasi baru.",
+              "Free to start. No new app needed."
             )}
           </p>
         </div>
 
-        <Mascot
-          pose="waving"
-          size={220}
-          priority
-          className="h-40 w-auto shrink-0 mascot-enter sm:h-56"
-        />
+        <figure className="relative mx-auto w-full max-w-80 md:max-w-96">
+          <Image
+            src="/landing/chat-files.webp"
+            alt={translate(
+              locale,
+              "Contoh chat: meminta proposal kemarin, lalu Satsy mengirim Proposal proyek.pdf.",
+              "Example chat: ask for yesterday's proposal and Satsy returns Proposal proyek.pdf. The mockup is in Indonesian."
+            )}
+            width={1024}
+            height={1536}
+            sizes="(max-width: 767px) 320px, 384px"
+            preload
+            className="h-auto w-full rounded-2xl"
+          />
+          <Mascot
+            pose="waving"
+            size={112}
+            decorative
+            className="absolute -bottom-4 -left-4 h-28 w-auto mascot-enter"
+          />
+          <figcaption className="mt-4 text-center text-caption text-muted-foreground">
+            {translate(
+              locale,
+              "Ilustrasi percakapan dengan Satsy",
+              "Illustrative conversation with Satsy"
+            )}
+          </figcaption>
+        </figure>
       </div>
     </section>
   )

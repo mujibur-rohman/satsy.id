@@ -244,6 +244,16 @@
     --sidebar-ring: #ff9557;
 }
 
+/* Public landing uses the white surface in light mode. Dark mode keeps the
+   existing warm surface token; application pages retain their own background. */
+.landing-page {
+    --background: var(--card);
+}
+
+.landing-page [data-slot="button"].bg-primary {
+    color: var(--primary-foreground);
+}
+
 @layer base {
     * {
         @apply border-border;

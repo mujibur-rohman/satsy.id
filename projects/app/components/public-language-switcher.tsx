@@ -39,10 +39,10 @@ export function PublicLanguageSwitcher({ className }: { className?: string }) {
       aria-label={t("Pilih bahasa", "Choose language")}
       className={className}
     >
-      <ToggleGroupItem value="id-ID" aria-label="Bahasa Indonesia">
+      <ToggleGroupItem value="id-ID" aria-label="ID - Bahasa Indonesia">
         ID
       </ToggleGroupItem>
-      <ToggleGroupItem value="en-US" aria-label="English">
+      <ToggleGroupItem value="en-US" aria-label="EN - English">
         EN
       </ToggleGroupItem>
     </ToggleGroup>

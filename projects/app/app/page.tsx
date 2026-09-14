@@ -9,6 +9,9 @@ import { LandingHeader } from "@/components/landing/landing-header"
 import { LandingHero } from "@/components/landing/landing-hero"
 import { LandingHowItWorks } from "@/components/landing/landing-how-it-works"
 import { LandingPricing } from "@/components/landing/landing-pricing"
+import { LandingShowcase } from "@/components/landing/landing-showcase"
+import { LandingSecurity } from "@/components/landing/landing-security"
+import { LandingFaq } from "@/components/landing/landing-faq"
 import { homeUrlFor, loadSession } from "@/lib/auth/guard"
 import { requestLocale } from "@/lib/i18n-server"
 import { getQueryClient } from "@/lib/query/client"
@@ -38,20 +41,25 @@ export default async function Page({
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <LandingHeader locale={locale} />
+      <div className="landing-page bg-background">
+        <LandingHeader locale={locale} />
 
-      <main>
-        {authError ? (
-          <AuthErrorNotice reason={authError} locale={locale} />
-        ) : null}
-        <LandingHero locale={locale} />
-        <LandingHowItWorks locale={locale} />
-        <LandingFeatures locale={locale} />
-        <LandingPricing locale={locale} />
-        <LandingCta locale={locale} />
-      </main>
+        <main>
+          {authError ? (
+            <AuthErrorNotice reason={authError} locale={locale} />
+          ) : null}
+          <LandingHero locale={locale} />
+          <LandingShowcase locale={locale} />
+          <LandingHowItWorks locale={locale} />
+          <LandingFeatures locale={locale} />
+          <LandingPricing locale={locale} />
+          <LandingSecurity locale={locale} />
+          <LandingFaq locale={locale} />
+          <LandingCta locale={locale} />
+        </main>
 
-      <LandingFooter locale={locale} />
+        <LandingFooter locale={locale} />
+      </div>
     </HydrationBoundary>
   )
 }
