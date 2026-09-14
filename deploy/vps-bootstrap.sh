@@ -80,7 +80,7 @@ JSON
 sudo systemctl restart docker
 
 # ---- 6. swappiness -----------------------------------------------------------
-# Swap 1.9 GB sudah ada dan berguna sebagai jaring pengaman, tapi proses aktif
+# Swap berguna sebagai jaring pengaman, tapi proses aktif
 # yang ter-swap berarti pengingat telat — dan pengingat telat adalah cacat
 # produk, bukan gangguan kecil.
 log "vm.swappiness=10"

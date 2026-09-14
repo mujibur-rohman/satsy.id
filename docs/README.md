@@ -2,7 +2,7 @@
 
 Asisten AI personal lewat Telegram & WhatsApp. Bukan tempat menyimpan — tapi seseorang yang mengingatkan.
 
-Terakhir diperbarui: 2026-09-14
+Terakhir diperbarui: 2026-09-15
 
 ## Dokumen inti
 

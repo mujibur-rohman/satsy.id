@@ -1,6 +1,6 @@
 # Deployment & CI/CD
 
-Versi 0.2 · 2026-09-10 · **status: berkas siap dan teruji di laptop; VPS belum disentuh**
+Versi 0.3 · 2026-09-15 · **status: berkas siap dan teruji di laptop; VPS belum disentuh**
 
 Dokumen ini merencanakan pemasangan satsy ke satu VPS beserta pipeline yang mengirimnya ke sana. [02](02-arsitektur-teknis.md#6-deployment) menjelaskan bentuk sistemnya; dokumen ini menjelaskan cara ia sampai ke mesin dan tetap hidup di sana.
 
@@ -10,11 +10,11 @@ Satu penyimpangan dari [02](02-arsitektur-teknis.md#4-pilihan-stack) yang perlu 
 
 Tiga hal menentukan hampir semua keputusan di bawah.
 
-**VPS-nya kecil.** `43.157.211.213` — Ubuntu 24.04.4 LTS, 2 vCPU, **1.9 GB RAM**, swap 1.9 GB, disk 40 GB (terpakai 5.6 GB). Mesin masih kosong: tidak ada Docker, Node, maupun reverse proxy. Hanya port 22 yang mendengarkan.
+**Satu VPS, sekarang 8 GB.** `43.157.211.213` — Ubuntu 24.04.4 LTS, **8 GB RAM**. Rencana awal ditulis untuk mesin 2 vCPU, 1.9 GB RAM, swap 1.9 GB, disk 40 GB; RAM sudah dinaikkan, tetapi jumlah vCPU, swap, dan disk setelah upgrade belum dicek ulang — periksa dengan `nproc`, `free -h`, dan `df -h` lalu perbarui baris ini.
 
-**Karena itu, build tidak boleh terjadi di VPS.** `next build` sendirian meminta sekitar 1.5 GB. Dijalankan di mesin ini ia akan memicu OOM killer, dan yang dibunuh kernel belum tentu proses build — bisa jadi PostgreSQL. Konsekuensinya: CI yang membangun image, VPS hanya menarik dan menjalankan. Ini bukan optimasi, ini syarat supaya deploy tidak menjatuhkan produksi.
+**Build tetap tidak terjadi di VPS.** Di mesin 1.9 GB alasannya memori: `next build` sendirian meminta sekitar 1.5 GB dan akan memicu OOM killer. Di 8 GB build itu muat, tetapi alasannya tidak hilang, hanya berganti. Build memakan CPU yang sama dengan agent dan scheduler selama beberapa menit, image yang dibangun di CI bisa ditarik ulang persis untuk rollback, dan VPS tidak perlu memegang toolchain maupun kredensial build. CI yang membangun image, VPS hanya menarik dan menjalankan.
 
-**Satu kode, sembilan proses.** `projects/api` punya lima entrypoint terpisah (`main`, `gateway`, `scheduler`, `agent-worker`, `ingest-worker`) yang sengaja dipisah di [02](02-arsitektur-teknis.md#6-deployment) — penerimaan kanal harus tunggal, scheduler harus tunggal, worker harus bisa digandakan. Ditambah `web`, `waha`, `postgres`, `redis`, itu sembilan kontainer di 1.9 GB. Anggaran memorinya ada di bagian 4 dan hasilnya ketat.
+**Satu kode, sembilan proses.** `projects/api` punya lima entrypoint terpisah (`main`, `gateway`, `scheduler`, `agent-worker`, `ingest-worker`) yang sengaja dipisah di [02](02-arsitektur-teknis.md#6-deployment) — penerimaan kanal harus tunggal, scheduler harus tunggal, worker harus bisa digandakan. Ditambah `web`, `waha`, `postgres`, `redis`, itu sembilan kontainer. [F14 PDF Tools](features/F14-pdf-tools.md) akan menambah proses keenam, `document-worker`. Anggaran memorinya ada di bagian 4.
 
 ## 2. Domain dan DNS
 
@@ -52,33 +52,37 @@ WAHA di beta ini satu kontainer dengan satu sesi, memakai volume untuk state. Pe
 
 ## 4. Anggaran memori
 
-Angka di bawah adalah perkiraan awal untuk menentukan batas, bukan hasil pengukuran. [02](02-arsitektur-teknis.md#6-deployment) benar bahwa konsumsi WAHA harus diukur sendiri di beta; kolom "batas" adalah `mem_limit` yang dipasang supaya satu proses yang bocor tidak menyeret yang lain.
+Angka di bawah adalah perkiraan awal untuk menentukan batas, bukan hasil pengukuran. [02](02-arsitektur-teknis.md#6-deployment) benar bahwa konsumsi WAHA harus diukur sendiri di beta. `mem_limit` dipasang supaya satu proses yang bocor tidak menyeret yang lain.
 
-| Kontainer | Perkiraan | Batas dipasang |
-|-----------|-----------|----------------|
-| postgres (pgvector, `shared_buffers=96MB`) | ~200 MB | 320 MB |
-| redis (appendonly) | ~40 MB | 96 MB |
-| waha (NOWEB, 1 sesi) | ~250 MB | 448 MB |
-| web (Next.js standalone) | ~130 MB | 256 MB |
-| api | ~180 MB | 256 MB |
-| gateway | ~150 MB | 224 MB |
-| scheduler | ~150 MB | 224 MB |
-| agent-worker | ~170 MB | 256 MB |
-| ingest-worker | ~150 MB | 224 MB |
-| caddy | ~20 MB | 64 MB |
-| OS + dockerd | ~250 MB | — |
-| **Total perkiraan** | **~1.69 GB** | dari 1.9 GB |
+> **Status:** `deploy/docker-compose.prod.yml` masih memakai batas lama yang disetel untuk mesin 1.9 GB (kolom "Batas di compose"). Kolom "Batas usulan 8 GB" belum diterapkan. Sampai compose diubah, mesin 8 GB berjalan dengan plafon lama — aman, tetapi setiap proses dibatasi jauh di bawah yang sebenarnya tersedia.
 
-Perlu dicatat supaya angkanya tidak salah dibaca: jumlah seluruh `mem_limit` di kolom kanan adalah 2.37 GB, lebih besar dari RAM fisik. Itu memang begitu — `mem_limit` adalah plafon per kontainer, bukan jatah yang dipesan di muka. Ia menjawab "satu proses bocor, siapa yang dibunuh" dan tidak menjawab "apakah semuanya muat bersamaan". Yang menjawab pertanyaan kedua adalah kolom perkiraan, dan jawabannya: muat, dengan sisa 200 MB.
+| Kontainer | Perkiraan | Batas di compose (1.9 GB) | Batas usulan 8 GB |
+|-----------|-----------|---------------------------|-------------------|
+| postgres (pgvector) | ~700 MB dengan tuning usulan | 320 MB | 1.5 GB |
+| redis (appendonly) | ~50 MB | 96 MB | 256 MB |
+| waha (NOWEB) | ~300 MB | 448 MB | 1 GB |
+| web (Next.js standalone) | ~150 MB | 256 MB | 512 MB |
+| api | ~200 MB | 256 MB | 512 MB |
+| gateway | ~150 MB | 224 MB | 384 MB |
+| scheduler | ~150 MB | 224 MB | 384 MB |
+| agent-worker | ~200 MB | 256 MB | 512 MB |
+| ingest-worker | ~200 MB | 224 MB | 512 MB |
+| document-worker ([F14](features/F14-pdf-tools.md), belum ada) | ~300 MB diam, sampai ~1.5 GB saat OCR/render | — | 1.5 GB |
+| caddy | ~20 MB | 64 MB | 128 MB |
+| OS + dockerd | ~300 MB | — | — |
+| **Total** | **~2.7 GB normal, ~3.9 GB saat document-worker penuh** | | **7.1 GB + OS** |
 
-Sisa 200 MB bukan margin yang nyaman. Yang dilakukan untuk menahannya:
+Di mesin 1.9 GB jumlah seluruh `mem_limit` (2.37 GB) melebihi RAM fisik, jadi plafon hanya menjawab "satu proses bocor, siapa yang dibunuh", bukan "apakah semuanya muat bersamaan". Dengan batas usulan, jumlah plafon ditambah OS (~7.4 GB) masih di bawah 8 GB. Artinya, kalau semua kontainer menyentuh plafonnya bersamaan pun, kernel tidak perlu memilih korban di luar kontainer yang bocor. Sisa RAM di atas perkiraan normal (~5 GB) tidak terbuang: Linux memakainya sebagai page cache, yang langsung mempercepat PostgreSQL.
 
-- `NODE_OPTIONS=--max-old-space-size=160` pada kelima proses Nest, supaya V8 memilih GC lebih agresif daripada tumbuh sampai kena `mem_limit` dan dibunuh.
-- `vm.swappiness=10`. Swap 1.9 GB sudah ada dan berguna sebagai jaring pengaman, tapi proses yang aktif ter-swap berarti pengingat telat — dan pengingat telat 10 menit adalah cacat produk ([02](02-arsitektur-teknis.md#1-batasan-yang-membentuk-arsitektur)).
-- Tuning Postgres seadanya: `shared_buffers=96MB`, `work_mem=4MB`, `max_connections=40`. Lima proses Nest memakai pool TypeORM masing-masing, jadi batas koneksi harus dihitung, bukan dibiarkan di default 100.
-- `docker system prune` mingguan lewat cron. Disk 40 GB tidak akan habis oleh data, tapi bisa habis oleh image lama.
+Penyesuaian yang ikut berubah:
 
-**Rekomendasi jujur:** naikkan VPS ke 4 GB. Selisih biayanya kecil dan ia menghapus seluruh kelas masalah di bagian ini — termasuk keharusan menebak-nebak `mem_limit` sebelum ada satu pun pengukuran nyata. Rencana ini tetap ditulis untuk 1.9 GB karena itu yang ada sekarang, dan ia bisa jalan; ia hanya tidak punya ruang untuk salah.
+- **Heap Node** (`NODE_OPTIONS=--max-old-space-size`) disetel sekitar 70% dari `mem_limit` masing-masing: 256 untuk plafon 384 MB, 384 untuk plafon 512 MB. Nilai 160 yang sekarang dipasang ke semua proses Nest dan web berasal dari mesin lama. `document-worker` mendapat 768, karena sisa plafonnya dipakai proses anak (Ghostscript, pdftoppm, Tesseract) yang tidak dihitung heap V8.
+- **Tuning Postgres:** `shared_buffers=512MB`, `effective_cache_size=2GB`, `work_mem=8MB`, `maintenance_work_mem=256MB`.
+- **`max_connections` perlu dihitung ulang.** Kode belum menyetel ukuran pool TypeORM, sehingga tiap proses memakai default `pg` sebesar 10 koneksi. Lima proses Nest berarti sampai 50 koneksi, sedangkan compose memasang `max_connections=40`. Ini sudah kurang sebelum upgrade. Dengan `document-worker`, jadi enam proses dan 60 koneksi, ditambah koneksi migrasi dan WAHA bila sesinya disimpan di PostgreSQL. Usulan: `max_connections=100`, atau setel pool per proses secara eksplisit.
+- **`vm.swappiness=10` tetap.** Dengan 8 GB, swap seharusnya jarang tersentuh. Alasannya tetap sama: proses aktif yang ter-swap berarti pengingat telat, dan pengingat telat 10 menit adalah cacat produk ([02](02-arsitektur-teknis.md#1-batasan-yang-membentuk-arsitektur)).
+- **`docker system prune` mingguan tetap.** Image `document-worker` dengan Ghostscript, poppler, dan Tesseract berukuran beberapa ratus MB, jadi image lama menumpuk lebih cepat.
+
+Setelah stack hidup di 8 GB, ukur konsumsi sebenarnya dengan `docker stats` selama beberapa hari, termasuk saat ada job OCR, lalu ganti kolom perkiraan dengan angka ukur.
 
 ## 5. Perubahan kode yang diperlukan lebih dulu
 
@@ -153,7 +157,7 @@ Urutan a→b→c disengaja. Migrasi dijalankan **setelah** image baru ada di mes
 
 Rollback mengembalikan kode, **bukan skema**. Migrasi tidak di-revert otomatis: migrasi yang menghapus kolom akan mematahkan kode lama, dan menebak mana yang aman dibalik tanpa melihat isinya lebih berbahaya daripada berhenti dan memanggil orang. `deploy.sh` menyatakan ini di keluarannya saat rollback terjadi.
 
-Downtime saat `up -d` adalah beberapa detik: kontainer lama berhenti, yang baru start. Rolling update tanpa jeda butuh dua set kontainer hidup bersamaan, dan 1.9 GB tidak menyediakan ruang untuk itu. Untuk beta, jeda beberapa detik dapat diterima; yang tidak dapat diterima adalah kehilangan pesan masuk selama jeda itu — WAHA akan mencoba ulang webhook yang gagal, dan `jobId` di `waha.adapter.ts` sudah berupa hash deterministik sehingga percobaan ulang tidak menghasilkan pengingat ganda.
+Downtime saat `up -d` adalah beberapa detik: kontainer lama berhenti, yang baru start. Rolling update tanpa jeda butuh dua set kontainer hidup bersamaan. Di 1.9 GB itu tidak muat. Di 8 GB memorinya cukup, tetapi `docker compose up -d` tidak melakukan rolling update sendiri, sehingga butuh tambahan seperti dua salinan `api`/`web` di belakang Caddy. Gateway dan scheduler tetap harus tunggal, jadi keduanya tetap mengalami jeda. Untuk beta, jeda beberapa detik dapat diterima; yang tidak dapat diterima adalah kehilangan pesan masuk selama jeda itu — WAHA akan mencoba ulang webhook yang gagal, dan `jobId` di `waha.adapter.ts` sudah berupa hash deterministik sehingga percobaan ulang tidak menghasilkan pengingat ganda.
 
 ### 7.3 Rahasia
 
@@ -214,7 +218,7 @@ Satu hal yang **tidak** dilakukan skrip itu: mematikan login password. Mematikan
 
 Soal UFW ada satu salah paham yang perlu ditulis supaya tidak terulang: **UFW tidak menjaga port yang dipetakan Docker.** Docker menulis aturannya sendiri ke rantai `DOCKER-USER` yang dievaluasi lebih dulu, jadi `ports: - '5433:5432'` tetap terbuka ke internet meski UFW bilang `deny incoming`. Itulah alasan sebenarnya `docker-compose.prod.yml` tidak memetakan satu pun port selain milik Caddy — bukan karena UFW dianggap cukup.
 
-**Yang tidak dilakukan:** fail2ban. Setelah login password dimatikan, ia menjaga sesuatu yang sudah tidak bisa ditembus dan menambah satu daemon lagi ke mesin 1.9 GB.
+**Yang tidak dilakukan:** fail2ban. Setelah login password dimatikan, ia menjaga sesuatu yang sudah tidak bisa ditembus. Menambah daemon yang tidak menjaga apa-apa hanya menambah hal yang perlu dirawat.
 
 ## 9. Backup
 
@@ -251,11 +255,11 @@ Deploy pertama sengaja manual. Kalau pipeline yang pertama kali menjalankannya, 
 
 | Hal | Kenapa ditunda |
 |-----|----------------|
-| Naik ke 4 GB RAM | Rekomendasi bagian 4, tapi ini keputusan biaya, bukan teknis |
+| Menerapkan batas memori 8 GB ke compose | RAM sudah 8 GB; `mem_limit`, heap Node, tuning Postgres, dan `max_connections` di bagian 4 belum dipindahkan ke `docker-compose.prod.yml` |
 | WAHA Plus + sesi di PostgreSQL | Butuh lisensi berbayar; [F12](features/F12-ketahanan-kanal-whatsapp.md) menjelaskan kapan ia jadi wajib |
 | Dump backup ke S3 | Bagian 9. Wajib sebelum ada pengguna beta sungguhan |
 | Sentry | Bagian 10. Perlu keputusan retensi data lebih dulu |
-| Staging environment | Satu VPS, satu environment. Menambah staging di mesin ini tidak muat |
+| Staging environment | Di 8 GB memorinya muat, tetapi staging di mesin yang sama berbagi CPU, disk, dan kernel dengan produksi. Uji beban di staging bisa melambatkan pengingat sungguhan. Pilihan yang lebih bersih adalah VPS kecil terpisah |
 | `test:e2e` di CI | Menyusul setelah pipeline dasar stabil |
 
 ## 13. Apa yang sudah diuji, dan apa yang belum
@@ -286,4 +290,5 @@ Satu bug tertangkap justru karena menjalankannya: `API_PREFIX` sempat saya isi `
 | Caddy + Let's Encrypt | Perlu port 80 publik di domain sungguhan. Baru terbukti saat deploy pertama |
 | WAHA | Perlu pemindaian QR nomor sungguhan |
 | `deploy.sh` utuh | Perlu VPS yang sudah disiapkan. Sintaksnya bersih, alurnya belum pernah berjalan |
-| Anggaran memori bagian 4 | Semuanya perkiraan. Angka sebenarnya baru ada setelah stack hidup — ukur, lalu perbarui tabelnya |
+| Anggaran memori bagian 4 | Semuanya perkiraan, termasuk batas usulan 8 GB. Angka sebenarnya baru ada setelah stack hidup — ukur, lalu perbarui tabelnya |
+| Spesifikasi VPS setelah upgrade | Hanya RAM 8 GB yang diketahui; vCPU, swap, dan disk perlu dicek ulang di mesinnya |

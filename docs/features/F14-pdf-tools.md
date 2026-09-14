@@ -1,6 +1,6 @@
 # F14 — PDF Tools lewat Chat
 
-Fase 2–3 · Versi 0.2 · 2026-09-07 · Status: spesifikasi usulan, belum diimplementasikan
+Fase 2–3 · Versi 0.3 · 2026-09-15 · Status: spesifikasi usulan, belum diimplementasikan
 
 > **Ketersediaan paket: eksklusif Max**, ditandai "segera" di halaman harga sampai diimplementasikan ([F11](F11-langganan-dan-pembayaran.md#2-paket)). Alasannya dua. Pertama, seluruh fitur di dokumen ini berangkat dari file yang tersimpan, dan paket Gratis tidak menyimpan file sama sekali. Kedua, OCR dan konversi adalah operasi berat yang biayanya tidak bergantung pada giliran AI, sehingga tidak tertangkap oleh batas wajar pakai mana pun — menaruhnya di tingkat tertinggi menjaga biaya itu di tempat yang harganya menanggungnya.
 >
@@ -47,14 +47,14 @@ Tahap A–D adalah urutan internal F14, bukan pengganti nomor fase produk. A–B
 | PDF05 | Putar halaman | PDF + halaman + sudut → PDF baru | A |
 | PDF06 | Hapus halaman | PDF + pilihan halaman → PDF baru | A |
 | PDF07 | Foto/gambar ke PDF | JPEG/PNG/WebP → PDF | A |
-| PDF08 | Kompres PDF | PDF + target/preset → PDF | B |
-| PDF09 | PDF ke gambar | PDF + halaman → PNG/JPEG | B |
-| PDF10 | Ekstrak teks/OCR | PDF digital/scan → TXT atau PDF dengan lapisan teks | C |
+| PDF08 | Kompres PDF | PDF + target/preset → PDF | A |
+| PDF09 | PDF ke gambar | PDF + halaman → PNG/JPEG | A |
+| PDF10 | Ekstrak teks/OCR | PDF digital/scan → TXT atau PDF dengan lapisan teks | B |
 | PDF11 | Tabel ke Excel/CSV | PDF + halaman/tabel → XLSX/CSV | C |
 | PDF12 | PDF ke Word | PDF → DOCX | D |
 | PDF13 | Isi formulir PDF | PDF + data pengguna → PDF terisi | D |
 | PDF14 | Catatan/teks ke PDF | Catatan tersimpan atau teks → PDF | B |
-| PDF15 | Paket dokumen | Beberapa sumber + tujuan → hasil rangkaian operasi | B |
+| PDF15 | Paket dokumen | Beberapa sumber + tujuan → hasil rangkaian operasi | C |
 | PDF16 | Cari lalu olah | Hasil pencarian lampiran → salah satu operasi di atas | B |
 | PDF17 | Dokumen ke pengingat/tugas | PDF + instruksi → item tertaut sumber | C |
 
@@ -92,7 +92,7 @@ Penamaan hasil tersedia sejak tahap A. Ringkasan dokumen dan tanya jawab memakai
 
 - Contoh: “Putar halaman 3 ke kanan.”
 - Kanan = 90° searah jarum jam; kiri = 90° berlawanan; terbalik = 180°. Sudut relatif terhadap orientasi saat ini.
-- Tahap A hanya rotasi kelipatan 90°. Pelurusan scan miring beberapa derajat masuk evaluasi OCR tahap C.
+- Tahap A hanya rotasi kelipatan 90°. Pelurusan scan miring beberapa derajat masuk evaluasi OCR tahap B.
 
 ### PDF06 — Hapus halaman
 
@@ -247,7 +247,22 @@ Fondasi yang tersedia: NestJS, BullMQ/Redis, lampiran di object storage, ingest 
 
 Permintaan operasi mekanis diarahkan sebelum ekstraksi semantik: merge tidak perlu mengirim seluruh PDF ke model. Jalur penerimaan file harus bisa menyimpan sumber untuk transformasi tanpa wajib menjalankan analisis isi terlebih dahulu. Jalur Smart Capture tetap tersedia untuk permintaan memahami atau mengingat isi.
 
-Kandidat engine awal: `pdf-lib` untuk operasi struktural dan penulisan PDF sederhana; renderer PDF, engine kompresi, OCR, serta konverter Office dipilih lewat uji kemampuan, lisensi, konsumsi sumber daya, dan kualitas hasil sebelum implementasi tahap terkait. Tidak diasumsikan satu library menangani seluruh katalog. Referensi kemampuan dasar: [dokumentasi pdf-lib](https://pdf-lib.js.org/).
+Tidak diasumsikan satu library menangani seluruh katalog. Kandidat engine per operasi, masih harus lolos benchmark kualitas dan pemeriksaan lisensi sebelum tahap terkait dirilis:
+
+| Operasi | Kandidat | Catatan |
+|---------|----------|---------|
+| PDF01–06, penulisan PDF sederhana | [`pdf-lib`](https://pdf-lib.js.org/) (MIT) | JS murni, tanpa binary. Memuat seluruh PDF ke memori, jadi batas input §9 juga menjadi batas heap |
+| PDF07 | `sharp` + `pdf-lib` | `pdf-lib` hanya menyematkan JPEG/PNG. WebP, transparansi, dan orientasi EXIF dinormalisasi `sharp` lebih dulu |
+| `inspect_document` | `qpdf` (Apache-2.0), `pdfinfo` | Jumlah halaman, enkripsi, dan struktur dibaca dari parser, bukan metadata |
+| PDF08 | `qpdf` untuk optimasi tanpa kehilangan kualitas, lalu Ghostscript `/ebook` bila target belum tercapai | Ghostscript berlisensi **AGPL**, perlu keputusan (§14) |
+| PDF09 | `pdftoppm` (poppler) | Proses terpisah dengan batas DPI dan piksel |
+| PDF10 | `ocrmypdf` + Tesseract (`ind`, `eng`) lokal | Satu-satunya jalur yang menghasilkan searchable PDF. Biaya per halaman nyaris nol dan isi dokumen tidak keluar dari server. `ocrmypdf` juga memakai Ghostscript |
+| PDF11 | Model multimodal yang sudah dipakai ingest F02 | Tesseract lemah membaca struktur tabel |
+| PDF12–13 | Belum dipilih | Konverter open source (LibreOffice, pdf2docx) sering merusak tata letak. Ditentukan lewat benchmark tahap D |
+
+**Proses dan kapasitas.** Pengolahan dokumen berjalan di entrypoint baru `document-worker`, dari basis kode yang sama dengan `ingest-worker`, dengan dua antrean BullMQ. Antrean `documents` menangani operasi tahap A. Antrean `documents-heavy` menangani OCR dan konversi tahap B ke atas, supaya gabung dua file tidak menunggu OCR 30 halaman milik pengguna lain. VPS sekarang 8 GB RAM ([08 §4](../08-deployment.md#4-anggaran-memori)). Anggaran usulannya: `mem_limit` 1.5 GB, heap Node 768 MB, dan concurrency 2 untuk antrean ringan serta 1 untuk antrean berat. Sisa plafon dipakai proses anak (Ghostscript, pdftoppm, Tesseract), yang tidak dihitung heap V8.
+
+**Image terpisah.** Binary di atas (`qpdf`, `ghostscript`, `poppler-utils`, `tesseract` dengan data bahasa, `ocrmypdf` beserta Python) menambah image beberapa ratus MB. Binary tersebut dipasang di stage Dockerfile khusus `document-worker`, sehingga kelima proses lain tidak ikut membawa ukuran dan permukaan serangannya.
 
 Worker menjalankan engine di lingkungan terisolasi, membatasi CPU/memori/waktu/disk/piksel render, tidak mengaktifkan JavaScript PDF, dan tidak mengakses jaringan kecuali panggilan provider yang secara eksplisit diizinkan. Parameter CLI disampaikan sebagai argumen terstruktur, bukan interpolasi perintah shell.
 
@@ -314,7 +329,7 @@ Penyimpanan sementara tetap dihitung terhadap kapasitas penyimpanan pengguna aga
 ## 10. Privasi, retensi, dan keutuhan dokumen
 
 - Cek kepemilikan setiap sumber, job, dan output; job tahap awal hanya melalui percakapan personal. Pemakaian dalam grup menunggu aturan F13 tentang kepemilikan dan audiens hasil.
-- Operasi mekanis tidak memerlukan isi dokumen dikirim ke LLM. OCR/ekstraksi berbasis provider mengikuti kebijakan pemrosesan F02/F07 dan privasi, termasuk pembatasan akses konteks.
+- Operasi mekanis tidak memerlukan isi dokumen dikirim ke LLM. OCR PDF10 berjalan lokal, jadi isi scan tidak dikirim ke provider. Ekstraksi tabel PDF11 dan ekstraksi lain yang berbasis provider mengikuti kebijakan pemrosesan F02/F07 dan privasi, termasuk pembatasan akses konteks.
 - File kerja dihapus segera setelah job selesai/gagal/batal; sweeper menangani sisa akibat worker crash, target maksimal 1 jam. Hasil sementara dihapus pada kedaluwarsa dan akses langsung ditolak sejak waktunya habis.
 - Sumber tersimpan tetap mengikuti kebijakan lampiran; hasil yang dipilih untuk disimpan mengikuti kebijakan retensi dokumen [06](../06-privasi-keamanan-pdp.md). Penghapusan akun mencakup input, intermediate, hasil, job sensitif, dan memori turunan sesuai tenggat kebijakan tersebut.
 - Hasil sementara tidak otomatis diindeks ke memori permanen. Saat disimpan, indeks sesuai permintaan dan hak akses, dengan provenance ke sumber; hindari duplikasi potongan dari PDF yang hanya digabung atau diputar.
@@ -379,10 +394,12 @@ Benchmark memakai dokumen sintetis atau berizin: teks Indonesia/Inggris, campura
 
 | Tahap | Hasil yang dirilis | Syarat keluar |
 |-------|--------------------|---------------|
-| A — Operasi dasar | PDF01–07, nama file, job/status, pengiriman, kuota, retensi | Kriteria operasi dasar, akses, idempotensi, cancel, dan cleanup lolos; hasil diverifikasi pada korpus benchmark |
-| B — Siapkan berkas | PDF08–09, PDF14–16, preview dashboard | Kompresi melaporkan target aktual; pencarian memilih sumber tepat; biaya per job terukur |
-| C — Pahami isi | PDF10–11 dan PDF17 | Kualitas OCR/tabel diukur per tipe dokumen; kasus tidak terbaca dan retry item ditangani |
+| A — Operasi dasar | PDF01–09, nama file, job/status, pengiriman, kuota, retensi | Kriteria operasi dasar, akses, idempotensi, cancel, dan cleanup lolos; kompresi melaporkan target aktual; render patuh limit piksel; hasil diverifikasi pada korpus benchmark |
+| B — Siapkan berkas | PDF10 (OCR lokal), PDF14, PDF16, preview dashboard | Kualitas OCR diukur per tipe dokumen dan tidak menghasilkan lapisan teks ganda; pencarian memilih sumber tepat; biaya per job terukur |
+| C — Pahami isi | PDF11, PDF15, PDF17 | Kualitas tabel diukur per tipe dokumen; job parsial dan retry item ditangani |
 | D — Dokumen editable | PDF12–13 | Konverter dan lisensi dipilih; benchmark tata letak/formulir mendukung klaim produk |
+
+Kompresi dan render naik ke tahap A karena keduanya deterministik, murah, dan paling sering diminta. OCR naik ke tahap B setelah RAM VPS menjadi 8 GB, sehingga `ocrmypdf` bisa berjalan lokal tanpa biaya provider per halaman.
 
 Metrik: keberhasilan per operasi dan tipe dokumen, p50/p95 antrean serta proses, keberhasilan pengiriman, pencapaian target kompresi, koreksi pengguna atas OCR/tabel, biaya per job/halaman, penggunaan ulang dalam 7/30 hari, rasio simpan hasil, serta pemakaian pencarian dokumen lama. Target latensi dan akurasi ditetapkan setelah baseline benchmark tersedia. Kebocoran lintas pengguna dan pemotongan kuota ganda harus nol.
 
@@ -396,6 +413,12 @@ Metrik: keberhasilan per operasi dan tipe dokumen, p50/p95 antrean serta proses,
 - [F11 Langganan](F11-langganan-dan-pembayaran.md): hak akses, ledger, dan keputusan jatah PDF/OCR.
 - [F12 WhatsApp](F12-ketahanan-kanal-whatsapp.md): pengiriman media hasil dan fallback kanal.
 
-Keputusan implementasi yang masih terbuka: engine/lisensi untuk render, kompresi, OCR, DOCX, dan formulir; nilai kuota bulanan; anggaran worker; serta dukungan file di atas batas ingest saat ini. Kuota penyimpanan pada beberapa dokumen lama berbeda dengan kode yang sedang berkembang: F14 menggunakan layanan entitlement/kuota yang berlaku saat implementasi, tidak menetapkan angka penyimpanan paket baru.
+Keputusan implementasi yang masih terbuka:
+
+- **Ghostscript (AGPL).** Dipakai kompresi PDF08 dan oleh `ocrmypdf` di PDF10. Memanggil binary yang tidak dimodifikasi sebagai proses terpisah umumnya tidak mewajibkan membuka kode satsy, tetapi ini perlu diputuskan secara sadar. Alternatifnya adalah kompresi hanya dengan `qpdf` ditambah kompres ulang gambar sendiri, dengan hasil lebih lemah, dan OCR tanpa `ocrmypdf`.
+- **Dashboard.** Semua operasi lewat pipeline server (satu jalur, sesuai §6), atau operasi halaman tahap A dijalankan `pdf-lib` di browser tanpa beban server.
+- Konverter DOCX dan engine formulir (tahap D).
+- Nilai kuota bulanan dan jatah OCR.
+- Dukungan file di atas batas ingest saat ini. Kuota penyimpanan pada beberapa dokumen lama berbeda dengan kode yang sedang berkembang: F14 menggunakan layanan entitlement/kuota yang berlaku saat implementasi, tidak menetapkan angka penyimpanan paket baru.
 
 Di luar rilis ini: editor PDF visual penuh, redaksi permanen data sensitif, tanda tangan elektronik/digital, pembobolan proteksi, konversi semua format Office ke PDF, penerjemahan seluruh dokumen, pemrosesan grup, dan pengiriman dokumen kepada pihak ketiga. Perluasan tersebut membutuhkan spesifikasi tersendiri; katalog PDF01–17 adalah cakupan yang disepakati untuk perencanaan PDF tools ini.

@@ -33,7 +33,7 @@ api.satsy.id {
 	encode zstd gzip
 
 	# Unggahan lampiran lewat di sini (F02). Batasnya dipasang di proxy supaya
-	# body raksasa ditolak sebelum menyentuh proses Node di mesin 1.9 GB.
+	# body raksasa ditolak sebelum menyentuh proses Node yang heap-nya dibatasi.
 	request_body {
 		max_size 25MB
 	}
