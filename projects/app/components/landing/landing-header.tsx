@@ -8,12 +8,16 @@ import { ROUTES } from "@/lib/routes"
 export function LandingHeader({ locale }: { locale: SupportedLocale }) {
   const links = [
     {
-      href: `${ROUTES.landing}#cara-kerja`,
-      label: translate(locale, "Cara kerja", "How it works"),
+      href: `${ROUTES.landing}#pengingat`,
+      label: translate(locale, "Pengingat", "Reminders"),
     },
     {
-      href: `${ROUTES.landing}#yang-diurus`,
-      label: translate(locale, "Yang diurus", "Features"),
+      href: `${ROUTES.landing}#tugas`,
+      label: translate(locale, "Tugas", "Tasks"),
+    },
+    {
+      href: `${ROUTES.landing}#file-tools`,
+      label: translate(locale, "File & tools", "Files & tools"),
     },
     {
       href: `${ROUTES.landing}#paket`,
@@ -33,7 +37,7 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
 
         <nav
           aria-label={translate(locale, "Bagian halaman", "Page sections")}
-          className="hidden flex-1 sm:block"
+          className="hidden flex-1 lg:block"
         >
           <ul className="flex items-center gap-6">
             {links.map((link) => (
@@ -49,7 +53,7 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 sm:ml-0">
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <PublicLanguageSwitcher />
           <SignInCta className="hidden sm:inline-flex" />
         </div>

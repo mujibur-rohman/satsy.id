@@ -115,6 +115,8 @@
     --shadow-xl: 0 12px 32px rgba(61, 43, 31, 0.14);
     --shadow-card: 0 2px 8px rgba(61, 43, 31, 0.06);
     --shadow-modal: 0 8px 24px rgba(61, 43, 31, 0.12);
+    /* Untuk mockup HP transparan: bayangan ikut siluet, bukan kotak gambar. */
+    --drop-shadow-phone: 0 12px 24px rgba(61, 43, 31, 0.16);
 
     /* Motion — 150–250ms, hanya sebagai respons aksi pengguna. */
     --ease-satsy: cubic-bezier(0.2, 0, 0, 1);

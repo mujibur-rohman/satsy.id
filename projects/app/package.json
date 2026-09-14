@@ -13,7 +13,8 @@
     "test:calendar": "node --experimental-strip-types --test scripts/event-schedule.test.ts",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
-    "assets:mascot": "node scripts/build-mascots.mjs"
+    "assets:mascot": "node scripts/build-mascots.mjs",
+    "assets:phones": "node scripts/build-landing-phones.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

@@ -3,10 +3,10 @@ import {
   ArrowUpRightIcon,
   DownloadIcon,
   KeyRoundIcon,
-  ShieldCheckIcon,
   UserRoundCheckIcon,
 } from "lucide-react"
 
+import { Mascot } from "@/components/mascot"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 import { ROUTES } from "@/lib/routes"
 
@@ -46,10 +46,11 @@ export function LandingSecurity({ locale }: { locale: SupportedLocale }) {
     >
       <div className="mx-auto grid max-w-5xl gap-12 px-6 py-16 md:grid-cols-[1fr_1.2fr]">
         <div>
-          <ShieldCheckIcon
-            aria-hidden="true"
-            className="mb-6 size-12 text-primary-text"
-            strokeWidth={1.5}
+          <Mascot
+            pose="security"
+            size={128}
+            decorative
+            className="mb-6 h-32 w-auto"
           />
           <h2 id="keamanan-title" className="text-h1 text-balance">
             {t(

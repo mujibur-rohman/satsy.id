@@ -3,13 +3,14 @@ import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 
 import { AuthErrorNotice } from "@/components/landing/auth-error-notice"
 import { LandingCta } from "@/components/landing/landing-cta"
-import { LandingFeatures } from "@/components/landing/landing-features"
 import { LandingFooter } from "@/components/landing/landing-footer"
 import { LandingHeader } from "@/components/landing/landing-header"
 import { LandingHero } from "@/components/landing/landing-hero"
 import { LandingHowItWorks } from "@/components/landing/landing-how-it-works"
 import { LandingPricing } from "@/components/landing/landing-pricing"
-import { LandingShowcase } from "@/components/landing/landing-showcase"
+import { LandingReminders } from "@/components/landing/landing-reminders"
+import { LandingTasks } from "@/components/landing/landing-tasks"
+import { LandingFileTools } from "@/components/landing/landing-file-tools"
 import { LandingSecurity } from "@/components/landing/landing-security"
 import { LandingFaq } from "@/components/landing/landing-faq"
 import { homeUrlFor, loadSession } from "@/lib/auth/guard"
@@ -49,9 +50,10 @@ export default async function Page({
             <AuthErrorNotice reason={authError} locale={locale} />
           ) : null}
           <LandingHero locale={locale} />
-          <LandingShowcase locale={locale} />
           <LandingHowItWorks locale={locale} />
-          <LandingFeatures locale={locale} />
+          <LandingReminders locale={locale} />
+          <LandingTasks locale={locale} />
+          <LandingFileTools />
           <LandingPricing locale={locale} />
           <LandingSecurity locale={locale} />
           <LandingFaq locale={locale} />

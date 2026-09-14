@@ -1,7 +1,10 @@
 # Landing chat mockups
 
 Generated with the built-in image generation tool. PNG files are the original
-selected outputs; WebP copies (quality 88) are used by the landing page.
+selected outputs. The landing page uses `phone-*.webp`: the phone cut out of its
+cream background with a transparent alpha channel, so it sits cleanly on the
+white landing surface and in dark mode. Regenerate them with
+`npm run assets:phones` after replacing a PNG.
 These are illustrative conversations, not live screenshots. PDF tools and
 TikTok/Instagram downloader are marked as upcoming features on the page.
 

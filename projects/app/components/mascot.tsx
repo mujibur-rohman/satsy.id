@@ -63,6 +63,42 @@ const POSES = {
     width: 512,
     height: 405,
   },
+  searching: {
+    src: "/mascot/extra/searching.webp",
+    alt: "Satsy memegang kaca pembesar dan map",
+    width: 1217,
+    height: 1293,
+  },
+  photos: {
+    src: "/mascot/extra/photos.webp",
+    alt: "Satsy memamerkan dua lembar foto",
+    width: 1217,
+    height: 1293,
+  },
+  pdf: {
+    src: "/mascot/extra/pdf.webp",
+    alt: "Satsy memegang tumpukan dokumen yang dijepit",
+    width: 1217,
+    height: 1293,
+  },
+  downloading: {
+    src: "/mascot/extra/downloading.webp",
+    alt: "Satsy menunjuk ponsel yang sedang mengunduh",
+    width: 1254,
+    height: 1254,
+  },
+  security: {
+    src: "/mascot/extra/security.webp",
+    alt: "Satsy memeluk perisai bertanda centang",
+    width: 1254,
+    height: 1254,
+  },
+  help: {
+    src: "/mascot/extra/help.webp",
+    alt: "Satsy mengangkat jari sambil menjelaskan",
+    width: 1254,
+    height: 1254,
+  },
 } as const
 
 export type MascotPose = keyof typeof POSES
