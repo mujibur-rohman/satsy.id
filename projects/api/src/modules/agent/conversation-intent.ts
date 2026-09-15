@@ -50,12 +50,30 @@ const GREETING =
 const IMMEDIATE_SAFETY_RISK =
   /\b(?:bunuh\s+diri|mengakhiri\s+hidup|akhiri\s+hidup|menyakiti\s+diri|nyakitin\s+diri|suicid(?:e|al)|kill\s+myself|hurt\s+myself)\b/i;
 
+export const SAFETY_REPLY = {
+  id: 'Kalau kamu mungkin dalam bahaya sekarang, segera hubungi layanan darurat setempat atau orang tepercaya yang ada di dekatmu.',
+  en: 'If you may be in immediate danger, contact local emergency services or a trusted person near you now.',
+};
+
+export const GREETING_REPLY = {
+  id: 'Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu.',
+  en: 'Hi. I handle your reminders, tasks, events, notes, contacts, and files.',
+};
+
 export function isSafetyOrGreeting(text: string): boolean {
   return IMMEDIATE_SAFETY_RISK.test(text) || GREETING.test(text);
 }
 
 const CONTEXTUAL_PRODUCT_FOLLOW_UP =
   /(?:\b(?:bukannya|masih\s+ada|yang\s+(?:tadi|ini|itu|kedua|pertama|terakhir|lain)|satu\s+lagi|\d+\s+lagi|sisanya|lainnya|bukan\s+(?:itu|yang)|kok|harusnya|maksud(?:ku|nya|\s+saya)?|koreksi|betulkan|benarkan|kurang|kelewat|terlewat|semuanya)\b|^(?:ini|itu|yang mana)\??$)/i;
+
+/**
+ * "yaudah buatin", "hapus aja", "iya boleh": accepting what satsy just offered.
+ * Only when every word is acceptance or a bare verb — "buatin puisi dong"
+ * names new work and must still pass the scope gate on its own.
+ */
+const OFFER_ACCEPTANCE =
+  /^(?:(?:ya|yaudah|yaudh|yadah|yauda|udah|iya|iyaa|iyap|yup|yes|yep|ok(?:e|ay)?|sip|siap|boleh|gas|lanjut(?:kan|in)?|jadi(?:in|kan)?|buat(?:in|kan)?|bikin(?:in|kan)?|hapus(?:in|kan)?|ubah(?:in|kan)?|ganti(?:in|kan)?|tunda(?:in|kan)?|selesai(?:in|kan)?|simpan(?:in|kan)?|catat(?:in|kan)?|tolong|please|sure|go|ahead|dong|aja|deh|sekalian|lagi|ulang)[\s,.!]*)+$/i;
 
 const SCOPE_BOUNDARY_REPLY =
   /^(?:Itu di luar yang aku kerjakan\.|That is outside what I handle\.|Hai\. Aku bantu mengelola|Hi\. I handle your|Kalau kamu mungkin dalam bahaya|If you may be in immediate danger)/i;
@@ -230,7 +248,7 @@ export function continuesProductContext(
 
   return (
     IN_SCOPE.test(normalizeProductPossessive(previousAssistantMessage)) &&
-    CONTEXTUAL_PRODUCT_FOLLOW_UP.test(text)
+    (CONTEXTUAL_PRODUCT_FOLLOW_UP.test(text) || OFFER_ACCEPTANCE.test(text.trim()))
   );
 }
 
@@ -248,9 +266,7 @@ export function strictScopeReply(
   const english = locale?.toLowerCase().startsWith('en');
 
   if (IMMEDIATE_SAFETY_RISK.test(text)) {
-    return english
-      ? 'If you may be in immediate danger, contact local emergency services or a trusted person near you now.'
-      : 'Kalau kamu mungkin dalam bahaya sekarang, segera hubungi layanan darurat setempat atau orang tepercaya yang ada di dekatmu.';
+    return english ? SAFETY_REPLY.en : SAFETY_REPLY.id;
   }
 
   if (
@@ -262,9 +278,7 @@ export function strictScopeReply(
   }
 
   if (GREETING.test(text)) {
-    return english
-      ? 'Hi. I handle your reminders, tasks, events, notes, contacts, and files.'
-      : 'Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu.';
+    return english ? GREETING_REPLY.en : GREETING_REPLY.id;
   }
 
   return english

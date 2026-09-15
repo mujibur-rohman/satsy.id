@@ -15,24 +15,29 @@ import type { StorageConfig } from '../../config/configuration.js';
 import { ObjectStorage } from './object-storage.js';
 
 /**
- * AWS S3, or anything that speaks it — `S3_ENDPOINT` is there so a laptop can
- * run MinIO and production does not need a second code path.
+ * AWS S3, or anything that speaks it — `S3_ENDPOINT` points the same client at
+ * Cloudflare R2 or a laptop's MinIO, so production does not need a second code
+ * path.
  *
- * Server-side encryption is set on every object rather than left to a bucket
- * policy: 06-privasi-keamanan-pdp.md promises files are encrypted at rest, and
- * a promise that depends on a setting nobody can see from here is not one.
+ * 06-privasi-keamanan-pdp.md promises files are encrypted at rest. On AWS that
+ * is set on every object rather than left to a bucket policy, because a promise
+ * that depends on a setting nobody can see from here is not one. R2 encrypts
+ * every object itself and answers `NotImplemented` to the SSE header, so the
+ * header is only sent when there is no custom endpoint.
  */
 @Injectable()
 export class S3ObjectStorage extends ObjectStorage {
   private readonly logger = new Logger(S3ObjectStorage.name);
   private readonly client: S3Client | null;
   private readonly bucket: string | undefined;
+  private readonly serverSideEncryption: boolean;
 
   constructor(config: ConfigService) {
     super();
 
     const storage = config.getOrThrow<StorageConfig>('storage');
     this.bucket = storage.bucket;
+    this.serverSideEncryption = !storage.endpoint;
     this.client = storage.bucket
       ? new S3Client({
           region: storage.region,
@@ -67,7 +72,7 @@ export class S3ObjectStorage extends ObjectStorage {
         Key: key,
         Body: body,
         ContentType: contentType,
-        ServerSideEncryption: 'AES256',
+        ...(this.serverSideEncryption && { ServerSideEncryption: 'AES256' }),
       }),
     );
   }

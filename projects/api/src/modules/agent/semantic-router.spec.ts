@@ -11,7 +11,7 @@ import { AgentService } from './agent.service.js';
 const config = { routerMode: 'enforce', routerPercent: 100, routerModel: 'test-router', degradedModel: 'test', complexModel: 'test', routerTimeoutMs: 100, maxOutputTokens: 4096 } as AgentConfig;
 const usage = { inputTokens: 10, outputTokens: 5, cachedTokens: 0, reasoningTokens: 0 };
 const intent = (entity: Intent['actions'][number]['entity'] = 'memory', operation: Intent['actions'][number]['operation'] = 'create'): Intent => ({
-  scope: 'in_scope', confidence: 0.96, needsClarification: false, hasOutOfScopePart: false,
+  scope: 'in_scope', confidence: 0.96, needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false, hasOutOfScopePart: false,
   allResults: false, requestedLimit: null, actions: [{ entity, operation, explicitMutation: !['read', 'download', 'explain'].includes(operation) }],
 });
 const classification = (value: unknown) => ({ text: null, refusal: null, usage,
@@ -83,6 +83,14 @@ describe('grounded response', () => {
     expect(text).not.toContain('Vendor A');
     expect(text).toContain('gagal');
   });
+  it('keeps the persona reply when every change succeeded and is named', () => {
+    const saved = [evidence('create_item', { ok: true, title: 'Main minisoccer', kind: 'reminder', due_at: '2026-09-16T21:00:00+07:00' })];
+    const proposed = 'Siap! Pengingat main minisoccer udah aku pasang buat besok jam 9 malam ⚽';
+    expect(groundedReply(intent('reminder', 'create'), saved, proposed, false)).toBe(proposed);
+    const receipt = groundedReply(intent('reminder', 'create'), saved, 'Siap, sudah!', false);
+    expect(receipt).toContain('“Main minisoccer” sudah aku simpan untuk');
+    expect(receipt).not.toContain('·');
+  });
   it('renders all eight records and ignores a fabricated total in model prose', () => {
     const i = { ...intent('reminder', 'read'), allResults: true };
     const data = [evidence('search_items', { ok: true, total: 8, next_offset: null, items: Array.from({ length: 8 }, (_, n) => ({ id: String(n), title: `Reminder ${n}` })) })];
@@ -113,7 +121,8 @@ describe('semantic agent integration', () => {
     ]);
     const reply = await agent.respond({ user, preference: null, text: 'titip ini biar gampang dicari lagi: REF-123' });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(client.create).toHaveBeenCalledTimes(3);
+    // classifier, tool round, final draft, rewrite of a draft that did not name the item
+    expect(client.create).toHaveBeenCalledTimes(4);
     expect(reply.usage.inputTokens).toBe(30);
     expect(reply.text).toContain('Nomor referensi');
     expect(reply.conversationState?.actions).toEqual(intent().actions);
@@ -131,8 +140,47 @@ describe('semantic agent integration', () => {
     const { agent, save, client } = build({ ...intent(), scope: 'out_of_scope', actions: [] }, []);
     const reply = await agent.respond({ user, preference: null, text: 'mau curhat dong', history: [{ role: 'assistant', content: 'Jam berapa pengingatnya?' }] });
     expect(reply.text).toContain('di luar cakupanku');
-    expect(client.create).toHaveBeenCalledTimes(1);
+    expect(client.create).toHaveBeenCalledTimes(2);
     expect(save).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['safety_risk', 'layanan darurat'],
+    ['greeting', 'Aku bantu mengelola'],
+    ['acknowledgement', 'Oke.'],
+  ] as const)('answers a %s turn from the router, not keywords', async (conversation, expected) => {
+    const { agent, client, save } = build({ ...intent(), scope: 'out_of_scope', confidence: 0.5, actions: [], conversation }, []);
+    const reply = await agent.respond({ user, preference: null, text: 'pesan apa saja' });
+    // The composed reply is unavailable in this mock, so the fixed fallback shows.
+    expect(reply.text).toContain(expected);
+    expect(client.create).toHaveBeenCalledTimes(2);
+    expect(client.create.mock.calls[1][0].tools).toEqual([]);
+    expect(save).not.toHaveBeenCalled();
+  });
+  it('lets the router, not a keyword gate, accept "oke" as a confirmation', async () => {
+    const { agent, client, save } = build(intent(), [
+      { text: null, toolCalls: [{ name: 'save_memory', call_id: 'save', type: 'function_call', arguments: '{"content":"x"}' }], usage },
+      { text: 'Siap, Nomor referensi udah aku simpan ya!', toolCalls: [], usage },
+    ]);
+    const reply = await agent.respond({ user, preference: null, text: 'oke', history: [{ role: 'assistant', content: 'Mau aku simpan?' }] });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(client.create).toHaveBeenCalledTimes(3);
+    expect(reply.text).toBe('Siap, Nomor referensi udah aku simpan ya!');
+  });
+  it('rewrites a persona reply that misses what changed instead of swapping in a template', async () => {
+    const { agent, client } = build(intent(), [
+      { text: null, toolCalls: [{ name: 'save_memory', call_id: 'save', type: 'function_call', arguments: '{"content":"REF-123"}' }], usage },
+      { text: 'Beres!', toolCalls: [], usage },
+      { text: 'Beres, Nomor referensi udah aman aku simpan 👍', toolCalls: [], usage },
+    ]);
+    const reply = await agent.respond({ user, preference: null, text: 'simpen ini: REF-123' });
+    expect(reply.text).toBe('Beres, Nomor referensi udah aman aku simpan 👍');
+    expect(client.create.mock.calls[3][0].input.at(-1).content).toContain('Verified outcome');
+  });
+  it('lets the persona model write a greeting', async () => {
+    const { agent } = build({ ...intent(), scope: 'out_of_scope', actions: [], conversation: 'greeting' },
+      [{ text: 'Hey Mujay! Mau aku bantu catat atau ingetin sesuatu?', toolCalls: [], usage }]);
+    const reply = await agent.respond({ user, preference: null, text: 'hai' });
+    expect(reply.text).toBe('Hey Mujay! Mau aku bantu catat atau ingetin sesuatu?');
   });
   it('observes semantic decisions without executing them in shadow mode', async () => {
     const { agent, save } = build(intent(), [], 'shadow');

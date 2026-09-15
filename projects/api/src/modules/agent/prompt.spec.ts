@@ -337,10 +337,10 @@ describe('prompt assembly', () => {
     /** The message from the bug report, third in every persona's list. */
     const VAGUE_TIME = 2;
 
-    it('answers the same six situations in every persona and both locales', () => {
+    it('answers the same twelve situations in every persona and both locales', () => {
       for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
         for (const persona of personas) {
-          expect(voices[persona].examples).toHaveLength(6);
+          expect(voices[persona].examples).toHaveLength(12);
           expect(voices[persona].never.length).toBeGreaterThanOrEqual(3);
         }
       }
@@ -348,7 +348,7 @@ describe('prompt assembly', () => {
 
     it('never lets two personas answer a situation the same way', () => {
       for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
-        for (let situation = 0; situation < 6; situation += 1) {
+        for (let situation = 0; situation < 12; situation += 1) {
           const replies = personas.map(
             (persona) => voices[persona].examples[situation]!.satsy,
           );
@@ -381,6 +381,37 @@ describe('prompt assembly', () => {
       expect(mandor).toMatch(/aku pasang\.$/);
     });
 
+    it('puts the same signature aspects side by side in every persona', () => {
+      for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
+        const aspects = personas.map((persona) => voices[persona].signature.map(({ aspect }) => aspect).join('|'));
+        expect(new Set(aspects).size).toBe(1);
+        const openers = personas.map((persona) => voices[persona].signature[0]!.value);
+        expect(new Set(openers).size).toBe(3);
+      }
+    });
+
+    it('asks the same situation in the same order across locales', () => {
+      for (const persona of personas) {
+        expect(ENGLISH_PERSONA_VOICES[persona].examples).toHaveLength(PERSONA_VOICES[persona].examples.length);
+      }
+    });
+
+    it('makes the Coach close every example on an instruction, never a question', () => {
+      for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
+        for (const { satsy } of voices.tegas.examples) {
+          expect(satsy.trimEnd()).toMatch(/\.$/);
+        }
+      }
+    });
+
+    it('keeps the Assistant free of emoji and exclamation marks in every example', () => {
+      for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
+        for (const { satsy } of voices.ringkas.examples) {
+          expect(satsy).not.toMatch(/!|\p{Extended_Pictographic}/u);
+        }
+      }
+    });
+
     it('reaches the model, examples and counter-examples both', () => {
       const content = userProfile(user, {
         persona: 'ramah',
@@ -391,6 +422,8 @@ describe('prompt assembly', () => {
         PERSONA_VOICES.ramah.examples[VAGUE_TIME]!.satsy,
       );
       expect(content).toContain('Jangan pernah menulis seperti ini:');
+      expect(content).toContain('Ciri khas — yang membedakan suara ini');
+      expect(content).toContain(PERSONA_VOICES.ramah.signature[0]!.value);
       expect(content).toContain(PERSONA_VOICES.ramah.never[0]!.text);
 
       // And no other persona's sentences travel with it.

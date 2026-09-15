@@ -68,6 +68,11 @@ describe('provider connectors', () => {
     expect(result.usage.cachedTokens).toBe(12);
     expect(result.usage.reasoningTokens).toBe(3);
   });
+  it('forwards a required tool choice to Kie', async () => {
+    kie.mockResolvedValue({ output: [call] });
+    await client().create({ ...request, toolChoice: 'required' });
+    expect(kie.mock.calls[0][0].tool_choice).toBe('required');
+  });
   it('rejects prose when an action requires a tool', async () => {
     await expect(client().create({ ...request, toolChoice: 'required' })).rejects.toThrow('required tool call');
   });

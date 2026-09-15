@@ -47,29 +47,97 @@ export function stateFromEvidence(intent: Intent, evidence: ToolEvidence[], text
   };
 }
 
-/** Mutation receipts are built from actual outcomes, not generated success claims. */
+const normalise = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const changesOf = (evidence: ToolEvidence[]) =>
+  evidence.filter((e) => e.result.ok === true && !readTools.has(e.name) && e.name !== 'download_file');
+const titleOf = (e: ToolEvidence, evidence: ToolEvidence[]): string | undefined => {
+  const title = e.result.title ?? evidence.filter((s) => s.result.ok === true).flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id)?.title;
+  return typeof title === 'string' && title.trim() ? title.trim() : undefined;
+};
+
+/**
+ * What this turn actually did, for the model to write its reply from. Shown
+ * after every tool round so the persona reply is composed from facts rather
+ * than corrected afterwards.
+ */
+export function outcomeLedger(evidence: ToolEvidence[]): string {
+  return JSON.stringify({
+    changed: changesOf(evidence).map((e) => ({ action: e.name, title: titleOf(e, evidence), kind: e.result.kind,
+      due_at: e.result.due_at, recurrence: e.result.recurrence, lead_minutes: e.result.lead_minutes })),
+    not_done: evidence.filter((e) => e.result.ok !== true).map((e) => ({ action: e.name, reason: e.result.reason ?? e.result.code })),
+    found: evidence.filter((e) => e.result.ok === true && readTools.has(e.name)).map((e) => ({ action: e.name, count: rows(e.result).length,
+      total: e.result.total ?? e.result.scheduled_total })),
+  });
+}
+
+/**
+ * Language-agnostic checks that a persona reply matches the evidence. Wording
+ * is the model's; names of what changed and of what was listed are not.
+ */
+export function replyIssues(intent: Intent, evidence: ToolEvidence[], text: string): string[] {
+  if (!text.trim()) return ['The reply is empty.'];
+  const said = normalise(text);
+  const issues = changesOf(evidence).flatMap((e) => {
+    const title = titleOf(e, evidence);
+    return title && !said.includes(normalise(title)) ? [`It does not name “${title}”, which ${e.name} actually changed.`] : [];
+  });
+  const listing = !intent.actions.some((a) => isMutation(a.operation)) &&
+    intent.actions.every((a) => ['reminder', 'task', 'event', 'contact', 'agenda'].includes(a.entity) && a.operation === 'read');
+  if (listing) {
+    const found = [...new Map(evidence.filter((e) => e.result.ok === true && ['search_items', 'get_agenda'].includes(e.name))
+      .flatMap((e) => rows(e.result)).map((row) => [row.id, row])).values()];
+    const expected = found.slice(0, intent.allResults ? found.length : intent.requestedLimit ?? 7);
+    const missing = expected.flatMap((row) => typeof row.title === 'string' && !said.includes(normalise(row.title)) ? [row.title] : []);
+    if (missing.length) issues.push(`It leaves out found items: ${missing.map((t) => `“${t}”`).join(', ')}.`);
+  }
+  return issues;
+}
+
+/**
+ * Last resort only, when the persona reply could not be verified even after a
+ * rewrite. Mutation receipts are built from actual outcomes, not generated success claims.
+ */
 export function groundedReply(intent: Intent, evidence: ToolEvidence[], proposed: string, english: boolean, timezone = 'Asia/Jakarta'): string {
   const successful = evidence.filter((e) => e.result.ok === true);
   const changes = successful.filter((e) => !readTools.has(e.name) && e.name !== 'download_file');
   const failed = evidence.some((e) => e.result.ok !== true);
   const mutationRequested = intent.actions.some((a) => isMutation(a.operation));
   if (changes.length) {
-    const labels: Record<string, string> = english
-      ? { create_item: 'Saved', save_memory: 'Saved note', update_item: 'Updated', update_memory: 'Updated note', delete_item: 'Deleted', delete_memory: 'Deleted note', complete_item: 'Completed', snooze_item: 'Snoozed', update_preferences: 'Settings updated' }
-      : { create_item: 'Tersimpan', save_memory: 'Catatan tersimpan', update_item: 'Diperbarui', update_memory: 'Catatan diperbarui', delete_item: 'Dihapus', delete_memory: 'Catatan dihapus', complete_item: 'Selesai', snooze_item: 'Ditunda', update_preferences: 'Pengaturan diperbarui' };
+    const titleOf = (e: ToolEvidence): unknown =>
+      e.result.title ?? successful.flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id)?.title;
+    // The model's own reply keeps the persona. It is trusted only when every
+    // step succeeded and it names every item that actually changed; anything
+    // else falls back to a receipt built from tool results.
+    const mentions = (text: string, title: unknown) =>
+      typeof title !== 'string' || !title.trim() || text.toLocaleLowerCase().includes(title.trim().toLocaleLowerCase());
+    if (!failed && proposed.trim() && changes.every((e) => mentions(proposed, titleOf(e)))) return proposed;
+
+    const kinds: Record<string, string> = english
+      ? { reminder: 'reminder', task: 'task', event: 'event', contact: 'contact', note: 'note', fact: 'note' }
+      : { reminder: 'pengingat', task: 'tugas', event: 'acara', contact: 'kontak', note: 'catatan', fact: 'catatan' };
+    const verbs: Record<string, string> = english
+      ? { create_item: 'saved', save_memory: 'saved', update_item: 'updated', update_memory: 'updated', delete_item: 'deleted', delete_memory: 'deleted', complete_item: 'marked as done', snooze_item: 'snoozed', update_preferences: 'updated' }
+      : { create_item: 'sudah aku simpan', save_memory: 'sudah aku simpan', update_item: 'sudah aku ubah', update_memory: 'sudah aku ubah', delete_item: 'sudah aku hapus', delete_memory: 'sudah aku hapus', complete_item: 'sudah aku tandai selesai', snooze_item: 'sudah aku tunda', update_preferences: 'sudah aku perbarui' };
+    const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
+      ? new Date(value).toLocaleString(english ? 'en-US' : 'id-ID', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+      : undefined;
     const lines = changes.map((e) => {
-      const previous = successful.flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id);
-      const title = e.result.title ?? previous?.title;
       // Only returned values establish what was stored, never request arguments.
-      const kinds: Record<string, string> = english ? {} : { reminder: 'pengingat', task: 'tugas', event: 'acara', contact: 'kontak', note: 'catatan', fact: 'memori' };
-      const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
-        ? new Date(value).toLocaleString(english ? 'en-US' : 'id-ID', { timeZone: timezone, dateStyle: 'medium', timeStyle: 'short' }) : value;
-      const details = [title, kinds[String(e.result.kind)] ?? e.result.kind, date(e.result.due_at), e.result.recurrence,
-        e.result.recurrence_until,
-        typeof e.result.lead_minutes === 'number' ? `${e.result.lead_minutes} ${english ? 'minutes before' : 'menit sebelumnya'}` : null];
-      return `${labels[e.name] ?? (english ? 'Done' : 'Selesai')}${details.filter(Boolean).length ? ': ' + details.filter(Boolean).join(' · ') : ''}.`;
+      const title = titleOf(e);
+      const kind = kinds[String(e.result.kind)] ?? (e.name.endsWith('_memory') ? kinds.note : english ? 'item' : 'data');
+      const subject = e.name === 'update_preferences'
+        ? (english ? 'Your settings' : 'Pengaturanmu')
+        : `${english ? 'The' : 'Oke,'} ${kind}${typeof title === 'string' && title ? ` “${title}”` : ''}`;
+      const when = date(e.result.due_at);
+      const extras = [
+        when && (english ? `for ${when}` : `untuk ${when}`),
+        typeof e.result.lead_minutes === 'number' && e.result.lead_minutes > 0
+          && (english ? `with a ${e.result.lead_minutes}-minute heads-up` : `dengan pengingat ${e.result.lead_minutes} menit sebelumnya`),
+        e.result.recurrence && (english ? 'repeating' : 'berulang'),
+      ].filter(Boolean);
+      return `${subject} ${english ? `has been ${verbs[e.name] ?? 'done'}` : verbs[e.name] ?? 'sudah beres'}${extras.length ? ' ' + extras.join(', ') : ''}.`;
     });
-    if (failed) lines.push(english ? 'Some other steps failed. Those changes were not confirmed.' : 'Ada langkah lain yang gagal. Perubahan pada langkah itu belum terkonfirmasi.');
+    if (failed) lines.push(english ? 'Some other steps failed, so those changes were not made.' : 'Tapi ada langkah lain yang gagal, jadi perubahan itu belum terjadi.');
     return lines.join('\n');
   }
   if (failed) return english ? 'I could not complete that request. No changes were confirmed.' : 'Permintaan itu belum berhasil. Belum ada perubahan yang terkonfirmasi.';

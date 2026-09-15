@@ -63,6 +63,8 @@ export interface AgentConfig {
   routerUsers?: string[];
   routerModel?: string;
   routerTimeoutMs?: number;
+  /** Include tool arguments/results in agent_tool logs. Contains user data. */
+  toolLogPayload?: boolean;
   apiKey?: string;
   /** Only the fair-use downgrade (F11 §5). Never the normal reply path. */
   degradedModel: string;
@@ -182,6 +184,7 @@ export const configuration = (): Configuration => {
         .filter(Boolean),
       routerModel: env.OPENAI_MODEL_ROUTER,
       routerTimeoutMs: env.AGENT_ROUTER_TIMEOUT_MS,
+      toolLogPayload: env.AGENT_TOOL_LOG_PAYLOAD,
       apiKey: env.OPENAI_API_KEY,
       provider: env.AGENT_AI_PROVIDER,
       kieApiKey: env.KIE_API_KEY,

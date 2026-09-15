@@ -139,6 +139,12 @@ export const envSchema = z
     AGENT_ROUTER_PERCENT: z.coerce.number().int().min(0).max(100).default(100),
     AGENT_ROUTER_USERS: z.string().default(''),
     OPENAI_MODEL_ROUTER: z.string().default('gpt-4o-mini'),
+    // Adds tool arguments and results to the agent_tool log line. They hold
+    // user data, so keep this off outside debugging.
+    AGENT_TOOL_LOG_PAYLOAD: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     AGENT_ROUTER_TIMEOUT_MS: z.coerce
       .number()
       .int()

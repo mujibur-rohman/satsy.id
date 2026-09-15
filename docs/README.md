@@ -18,6 +18,7 @@ Terakhir diperbarui: 2026-09-15
 | 07 | [Telegram Beta Readiness](07-beta-readiness-telegram.md) | QA menyeluruh: cara menjalankan uji otomatis dan manual, respons yang diharapkan, edge case, recovery, keamanan, exit criteria beta, dan status kasus terakhir |
 | 08 | [Deployment & CI/CD](08-deployment.md) | VPS satsy.id: topologi kontainer, anggaran memori, pipeline GitHub Actions → GHCR → VPS, rahasia, backup, urutan eksekusi, dan catatan apa yang sudah teruji |
 | 09 | [Email Transaksional](09-email.md) | Fitur yang punya email beserta trigger-nya, dan saran email yang perlu ditambahkan |
+| 10 | [Admin App](10-admin-app.md) | Aplikasi internal untuk monitoring dan operasional: login API key dari env, peta fitur per layar, prasyarat data, endpoint `/admin/*`, alert, deployment, dan fase pengerjaan. Rancangan, belum ada kode |
 
 ## Spesifikasi per fitur
 

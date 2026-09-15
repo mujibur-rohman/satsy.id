@@ -82,14 +82,17 @@ export class OpenAiResponsesClient extends ResponsesClient {
       throw new ServiceUnavailableException('Unsupported Kie reasoning effort');
     }
     // Kie's documented subset omits cache keys, token limits, strict schemas,
-    // temperature and parallel_tool_calls. Enforce tool requirements locally.
+    // temperature and parallel_tool_calls. `tool_choice: "required"` is not
+    // documented either, but a live request honours it — with `auto` Luna
+    // answers a greeting in prose and the turn dies below. The local check
+    // stays as a guard in case Kie ever stops passing it through.
     const response = await this.kieClient.responses.create({
       model: KIE_MODELS[request.model],
       stream: false,
       input: request.input.map(toApiInput),
       ...(request.tools.length ? {
         tools: request.tools.map(({ strict: _strict, ...tool }) => tool),
-        tool_choice: 'auto',
+        tool_choice: request.toolChoice ?? 'auto',
       } : {}),
       ...(request.reasoningEffort ? { reasoning: { effort: request.reasoningEffort } } : {}),
     } as never, {

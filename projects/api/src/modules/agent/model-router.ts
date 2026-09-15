@@ -54,6 +54,8 @@ export function routeFor(
     hasMedia?: boolean;
     answersQuestion?: boolean;
     degraded?: boolean;
+    /** The semantic router's judgement; when given, the text heuristic is skipped. */
+    simple?: boolean;
   } = {},
 ): Route {
   if (options.degraded) {
@@ -63,11 +65,11 @@ export function routeFor(
     return { model: config.degradedModel, temperature: 0.2 };
   }
 
-  const looksSimple =
-    !options.hasMedia &&
+  const looksSimple = options.simple ??
+    (!options.hasMedia &&
     !options.answersQuestion &&
     text.length <= SHORT_MESSAGE_CHARS &&
-    !text.includes('?');
+    !text.includes('?'));
 
   return {
     model: config.complexModel,

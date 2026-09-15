@@ -28,8 +28,9 @@ import {
   type ResponseUsage,
   type ToolDefinition,
 } from './responses-client.js';
-import { classify, cohort, allowedTools, divergenceOf, routerReply, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
-import { permitsCall, decodeResult, groundedReply, stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
+import { classify, cohort, allowedTools, divergenceOf, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
+import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
+import { toolLogLine } from './tool-log.js';
 
 /**
  * 04-desain-ai-agent.md §5: a runaway loop is the fastest way to spend one
@@ -105,38 +106,39 @@ export class AgentService {
     const locale = supportedLocale(request.user.locale);
     const asked = request.history?.at(-1);
     const pending = pendingQuestion(request.history);
-    const previousAssistantMessage = [...(request.history ?? [])]
-      .reverse()
-      .find((message) => message.role === 'assistant')?.content;
-    const contextualFollowUp = continuesProductContext(
-      request.text,
-      previousAssistantMessage,
-    );
 
     const routerEnabled = this.config.routerMode && this.config.routerMode !== 'off' && cohort(request.user.id, this.config);
     const enforcing = routerEnabled && this.config.routerMode === 'enforce';
     const classifierUsage = emptyUsage();
     let intent: Intent | undefined;
+    let routerFailed = false;
     const freshState = request.conversationState && request.conversationState.version === 1 &&
       now.getTime() - new Date(request.conversationState.at).getTime() < 30 * 60_000
       ? request.conversationState : undefined;
 
-    if ((!enforcing || (!pending && !freshState?.pendingQuestion)) && isConversationClose(request.text)) {
-      return {
-        text: quickReplyFor(request.user.locale),
-        model: 'deterministic',
-        usage: emptyUsage(),
-        toolCalls: 0,
-      };
+    // Enforce mode decides from the semantic router alone. The keyword gates
+    // below are the legacy path (off, shadow, or users outside the cohort),
+    // and in shadow they still run so the intent_route line can compare.
+    let contextualFollowUp = false;
+    let scopedReply: string | undefined;
+    if (!enforcing) {
+      // "oke" answering "Mau aku hapus yang ini?" is a confirmation, not a goodbye.
+      if (!pending && isConversationClose(request.text)) {
+        return {
+          text: quickReplyFor(request.user.locale),
+          model: 'deterministic',
+          usage: emptyUsage(),
+          toolCalls: 0,
+        };
+      }
+      const previousAssistantMessage = [...(request.history ?? [])]
+        .reverse()
+        .find((message) => message.role === 'assistant')?.content;
+      contextualFollowUp = continuesProductContext(request.text, previousAssistantMessage);
+      scopedReply = strictScopeReply(request.text, request.user.locale, pending !== undefined, contextualFollowUp);
     }
 
-    const scopedReply = strictScopeReply(
-      request.text,
-      request.user.locale,
-      pending !== undefined,
-      contextualFollowUp,
-    );
-    if (routerEnabled && !isSafetyOrGreeting(request.text)) {
+    if (enforcing || (routerEnabled && !isSafetyOrGreeting(request.text))) {
       const started = Date.now();
       const classified = await classify(this.client, this.config, {
         userId: request.user.id, text: request.text, history: request.history, state: freshState,
@@ -145,24 +147,19 @@ export class AgentService {
       // Shadow mode exists to produce this line: how the two routers differ on
       // real traffic, per turn, before any percentage of users is moved over.
       this.logger.log(JSON.stringify({ event: 'intent_route', version: ROUTER_VERSION,
-        mode: this.config.routerMode, scope: classified.intent.scope, failed: classified.failed,
+        messageId: request.messageId, mode: this.config.routerMode, scope: classified.intent.scope, failed: classified.failed,
         actions: classified.intent.actions.map((action) => `${action.entity}:${action.operation}`),
         confidence: classified.intent.confidence,
-        legacyRejected: !!scopedReply,
-        divergence: divergenceOf(classified, !!scopedReply),
+        conversation: classified.intent.conversation, effort: classified.intent.effort, needsMemory: classified.intent.needsMemory,
+        ...(enforcing ? {} : { legacyRejected: !!scopedReply, divergence: divergenceOf(classified, !!scopedReply) }),
         latencyMs: Date.now() - started,
         inputTokens: classified.usage.inputTokens, outputTokens: classified.usage.outputTokens }));
       if (enforcing) {
         intent = classified.intent;
-        if (intent.scope !== 'in_scope') {
-          const text = routerReply(intent, locale === 'en-US', classified.failed);
-          return { text, model: this.config.routerModel ?? this.config.degradedModel,
-            usage: classifierUsage, toolCalls: 0,
-            conversationState: stateFromEvidence(intent, [], text, now) };
-        }
+        routerFailed = classified.failed;
       }
     }
-    if (scopedReply && (!enforcing || isSafetyOrGreeting(request.text))) {
+    if (scopedReply) {
       return {
         text: scopedReply,
         model: 'deterministic',
@@ -171,45 +168,24 @@ export class AgentService {
       };
     }
 
-    const ambiguousClock = !intent ? ambiguousReminderClock(
-      request.text,
-      pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending),
-    ) : undefined;
-    if (ambiguousClock) {
-      return {
-        text: reminderDayPeriodQuestion(ambiguousClock, request.user.locale),
-        model: 'deterministic',
-        usage: classifierUsage,
-        toolCalls: 0,
-      };
+    if (!intent) {
+      const answeringTimeQuestion = pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending);
+      const ambiguousClock = ambiguousReminderClock(request.text, answeringTimeQuestion);
+      const text = ambiguousClock
+        ? reminderDayPeriodQuestion(ambiguousClock, request.user.locale)
+        : needsEventStart(request.text)
+          ? eventStartQuestion(request.user.locale)
+          : needsReminderTime(request.text)
+            ? reminderTimeQuestion(request.user.locale, request.preference?.persona)
+            : undefined;
+      if (text) {
+        return { text, model: 'deterministic', usage: classifierUsage, toolCalls: 0 };
+      }
     }
 
-    if (!intent && needsEventStart(request.text)) {
-      return {
-        text: eventStartQuestion(request.user.locale),
-        model: 'deterministic',
-        usage: classifierUsage,
-        toolCalls: 0,
-      };
-    }
-
-    if (!intent && needsReminderTime(request.text)) {
-      return {
-        text: reminderTimeQuestion(
-          request.user.locale,
-          request.preference?.persona,
-        ),
-        model: 'deterministic',
-        usage: classifierUsage,
-        toolCalls: 0,
-      };
-    }
-
-    const answeringTimeQuestion =
-      pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending);
     const requireProductTool = intent ? allowedTools(intent).size > 0 : requiresProductTool(
       request.text,
-      answeringTimeQuestion,
+      pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending),
       contextualFollowUp,
     );
 
@@ -217,6 +193,7 @@ export class AgentService {
       answersQuestion:
         asked?.role === 'assistant' && asked.content.trimEnd().endsWith('?'),
       degraded: request.cheapModel === true,
+      ...(intent ? { simple: intent.effort === 'simple' } : {}),
     });
     const repeated = pending && isRepeat(request.text, request.history);
 
@@ -231,7 +208,7 @@ export class AgentService {
         timezone: request.user.timezone,
         locale,
         text: request.text,
-        memories: await this.recall(request),
+        memories: await this.recall(request, intent),
         ...(repeated && pending ? { unansweredQuestion: pending } : {}),
       }),
     ];
@@ -239,10 +216,31 @@ export class AgentService {
     const total: ResponseUsage = { ...classifierUsage };
     const evidence: ToolEvidence[] = [];
     const allowed = intent ? allowedTools(intent) : undefined;
-    const finish = (proposed: string): Pick<AgentReply, 'text' | 'conversationState'> => {
+
+    // No product work: the persona model still writes the words, from a
+    // description of the situation. The fixed text is only for when it cannot.
+    if (intent && intent.scope !== 'in_scope') {
+      const text = await this.writeReply(input, route, request, situationFor(intent, routerFailed), total)
+        ?? routerReply(intent, locale === 'en-US', routerFailed);
+      return { text, model: route.model, usage: total, toolCalls: 0,
+        conversationState: stateFromEvidence(intent, [], text, now) };
+    }
+    // The reply keeps the model's wording and persona. Accuracy is checked
+    // against the evidence; a reply that fails the check is rewritten once
+    // from the verified outcome, and only then replaced by a plain receipt.
+    const finish = async (proposed: string): Promise<Pick<AgentReply, 'text' | 'conversationState'>> => {
       if (!intent) return { text: proposed };
-      let text = groundedReply(intent, evidence, proposed, locale === 'en-US', request.user.timezone);
-      if (intent.hasOutOfScopePart) text += locale === 'en-US' ? '\nThe unrelated request is outside my scope.' : '\nPermintaan yang tidak terkait pengelolaan datamu di luar cakupanku.';
+      const stepFailed = evidence.some((e) => e.result.ok !== true);
+      const issues = replyIssues(intent, evidence, proposed);
+      let text: string | undefined = proposed;
+      if (stepFailed || issues.length) {
+        const rewrite = await this.writeReply([...input, { role: 'assistant', content: proposed }], route, request,
+          `Rewrite your last reply to the user. ${issues.join(' ')} ${stepFailed ? 'Some steps were not done: say plainly which, without technical details.' : ''} Verified outcome of this turn: ${outcomeLedger(evidence)}. Only what is under "changed" happened; name each changed item by its title. Keep your persona and the user's language.`,
+          total);
+        text = rewrite && replyIssues(intent, evidence, rewrite).length === 0 ? rewrite : undefined;
+        this.logger.log(JSON.stringify({ event: 'agent_reply_check', messageId: request.messageId, issues, stepFailed, rewritten: !!text }));
+      }
+      text ??= groundedReply(intent, evidence, proposed, locale === 'en-US', request.user.timezone);
       return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
     };
     let toolCalls = 0;
@@ -274,7 +272,7 @@ export class AgentService {
         this.logger.warn(`Model refused for user ${request.user.id}`);
 
         return {
-          ...finish(fallbackFor(request.user.locale).refusal),
+          ...(await finish(fallbackFor(request.user.locale).refusal)),
           model: route.model,
           usage: total,
           toolCalls,
@@ -283,7 +281,7 @@ export class AgentService {
 
       if (response.toolCalls.length === 0) {
         return {
-          ...finish(response.text?.trim() || fallbackFor(request.user.locale).empty),
+          ...(await finish(response.text?.trim() || fallbackFor(request.user.locale).empty)),
           model: route.model,
           usage: total,
           toolCalls,
@@ -296,10 +294,16 @@ export class AgentService {
       // error, not a silent gap.
       const execute = async (call: typeof response.toolCalls[number]) => {
         const args = decodeResult(call.arguments);
-        let output = intent && !permitsCall(intent, call.name, args, evidence)
+        const started = Date.now();
+        const blocked = !!intent && !permitsCall(intent, call.name, args, evidence);
+        let output = blocked
           ? JSON.stringify({ ok: false, code: 'intent_mismatch', reason: 'Read the intended item first; only perform the requested operation.' })
           : await this.runTool(call.name, call.arguments, request.user, now, request.messageId, attachFile);
         evidence.push({ name: call.name, args, result: decodeResult(output) });
+        this.logger.log(toolLogLine({ messageId: request.messageId, userId: request.user.id,
+          mode: routerEnabled ? this.config.routerMode : 'off', turn, name: call.name, args,
+          result: decodeResult(output), blocked, latencyMs: Date.now() - started,
+          payload: this.config.toolLogPayload === true }));
         if (intent && (intent.allResults || (intent.requestedLimit ?? 0) > 20) && ['search_items', 'get_agenda'].includes(call.name)) {
           let page = decodeResult(output);
           const combined = { ...page };
@@ -356,6 +360,9 @@ export class AgentService {
       }
 
       input.push(...response.toolCalls, ...outputs);
+      if (intent) {
+        input.push({ role: 'developer', content: `Verified outcome so far: ${outcomeLedger(evidence)}. When you reply, present only what is under "changed" as done, name each changed item by its title, and say plainly if anything under "not_done" did not happen. Write naturally in your persona and the user's language; no receipts or bullet templates for a single item.` });
+      }
     }
 
     // Out of turns. Answering with something is the rule; going quiet is not
@@ -365,12 +372,38 @@ export class AgentService {
     );
 
     return {
-      ...finish(fallbackFor(request.user.locale).partial),
+      ...(await finish(fallbackFor(request.user.locale).partial)),
       model: route.model,
       usage: total,
       toolCalls,
       ...(attachmentIds.length ? { attachmentIds } : {}),
     };
+  }
+
+  /** A tool-free reply in persona. Undefined when the model cannot give one, so the caller picks the fallback. */
+  private async writeReply(
+    input: ResponseInput[],
+    route: ReturnType<typeof routeFor>,
+    request: AgentRequest,
+    note: string,
+    usage: ResponseUsage,
+  ): Promise<string | undefined> {
+    try {
+      const response = await this.client.create({
+        model: route.model,
+        input: [...input, { role: 'developer', content: note }],
+        tools: [],
+        maxOutputTokens: this.config.maxOutputTokens,
+        promptCacheKey: `user:${request.user.id}:${supportedLocale(request.user.locale)}`,
+        reasoningEffort: route.reasoningEffort,
+        temperature: route.temperature,
+      });
+      accumulate(usage, response.usage);
+      return (!response.refusal && response.text?.trim()) || undefined;
+    } catch (error) {
+      this.logger.warn(`Reply composition failed for user ${request.user.id}: ${String(error)}`);
+      return undefined;
+    }
   }
 
   /**
@@ -381,8 +414,9 @@ export class AgentService {
    * A failure here loses context, not the turn: answering without the memory
    * beats not answering.
    */
-  private async recall(request: AgentRequest): Promise<string[] | undefined> {
-    if (!shouldRetrieveMemory(request.text) || !this.memories.isConfigured) {
+  private async recall(request: AgentRequest, intent?: Intent): Promise<string[] | undefined> {
+    const wanted = intent ? intent.needsMemory : shouldRetrieveMemory(request.text);
+    if (!wanted || !this.memories.isConfigured) {
       return undefined;
     }
 

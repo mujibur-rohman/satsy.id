@@ -188,6 +188,21 @@ describe('contextual product follow-up', () => {
     expect(requiresProductTool(text, false, true)).toBe(true);
   });
 
+  it.each(['yaudah buatin', 'hapus aja', 'iya boleh', 'oke gas'])(
+    'accepts an offer satsy just made: %s',
+    (text) => {
+      const offer =
+        'Pengingat itu sudah terhapus. Kalau mau, aku bisa buat ulang untuk besok, Rabu 16 September, jam 9 malam.';
+
+      expect(continuesProductContext(text, offer)).toBe(true);
+      expect(strictScopeReply(text, 'id-ID', false, true)).toBeUndefined();
+    },
+  );
+
+  it('does not treat new work as accepting an offer', () => {
+    expect(continuesProductContext('buatin puisi dong', agendaReply)).toBe(false);
+  });
+
   it('does not reopen chat after a scope refusal', () => {
     const refusal =
       'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.';

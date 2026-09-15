@@ -240,6 +240,23 @@ describe('AgentService', () => {
     },
   );
 
+  it('sends a bare "oke" answering a confirmation question to the model', async () => {
+    const { agent, client } = build([{ text: 'Sudah dihapus.' }]);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'oke',
+      history: [
+        { role: 'user', content: 'bisa hapus pengingat ga?' },
+        { role: 'assistant', content: 'Yang ada: • Pengingat — besok jam 9 malam. Mau aku hapus yang ini?' },
+      ],
+    });
+
+    expect(reply.model).not.toBe('deterministic');
+    expect(client.requests).toHaveLength(1);
+  });
+
   it('re-queries product data for a natural correction follow-up', async () => {
     const { agent, client } = build([{ text: 'Benar, masih ada satu.' }]);
 

@@ -30,9 +30,12 @@ model) use official OpenAI. Embeddings, transcription, and file reading also
 continue using the OpenAI key. Production still requires it. There is no automatic
 provider failover after a Kie error.
 
-Kie's documented request schema only exposes automatic tool selection. When the
-agent requires a tool, a response without one is rejected before any success text
-is returned. Multiple calls are also rejected when the caller permits only one.
+Kie's documented request schema only exposes automatic tool selection, but a live
+request (2026-09-15, `gpt-5-6-luna`) honours `tool_choice: "required"`: a greeting
+with one tool came back as prose 2/2 times with `auto` and as a function call 3/3
+times with `required`. The connector therefore forwards `required` when the agent
+asks for it. As a guard, a response without a tool call is still rejected before
+any success text is returned. Multiple calls are also rejected when the caller permits only one.
 Tool arguments still go through the existing application validation.
 
 Kie's documentation does not expose `max_output_tokens`, `prompt_cache_key`,
