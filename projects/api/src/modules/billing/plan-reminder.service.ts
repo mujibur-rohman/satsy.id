@@ -10,10 +10,7 @@ import type { SessionConfig } from '../../config/configuration.js';
 import { User } from '../../database/entities/index.js';
 import { mailMessage } from '../mail/mail-job.js';
 import { MailQueue } from '../mail/mail-queue.service.js';
-import {
-  planExpiringEmail,
-  trialEndingEmail,
-} from '../mail/templates/satsy-emails.js';
+import { planExpiringEmail } from '../mail/templates/satsy-emails.js';
 import { GRACE_PERIOD_DAYS } from '../users/plan.js';
 
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
@@ -63,7 +60,7 @@ export class PlanReminderService
       .getRepository(User)
       .createQueryBuilder('user')
       .where('user.deleted_at IS NULL')
-      .andWhere("user.plan IN ('trial', 'pro', 'max')")
+      .andWhere("user.plan IN ('pro', 'max')")
       .andWhere('user.plan_expires_at > :now', { now })
       .andWhere('user.plan_expires_at <= :until', {
         until: new Date(now.getTime() + FIRST_REMINDER_DAYS * DAY_MS),
@@ -85,21 +82,6 @@ export class PlanReminderService
     const expiresAt = user.planExpiresAt!;
     const name = user.displayName?.trim() || 'kamu';
     const renewUrl = new URL('/langganan', this.webAppUrl).toString();
-
-    if (user.plan === 'trial') {
-      const email = trialEndingEmail({
-        name,
-        timeZone: user.timezone,
-        expiresAt,
-        now,
-        subscribeUrl: renewUrl,
-      });
-      await this.mail.enqueueOnce(
-        mailMessage(user.email, email, 'trial-ending'),
-        `trial-ending:${user.id}:${expiresAt.getTime()}`,
-      );
-      return;
-    }
 
     // Someone who cancelled already has the date in writing (BillingService.cancel).
     if (user.planCanceledAt || (user.plan !== 'pro' && user.plan !== 'max'))

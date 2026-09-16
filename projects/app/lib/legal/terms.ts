@@ -18,12 +18,12 @@ export const TERMS: LegalDocument = {
       "Satsy helps you remember, but AI can make mistakes. Don't rely on Satsy as your only reminder for health, safety, or legal matters.",
     ],
     [
-      "Tidak ada penagihan otomatis. Trial dan langganan berakhir sendiri kalau tidak kamu perpanjang.",
-      "No automatic billing. Trials and subscriptions simply end if you don't renew them.",
+      "Tidak ada penagihan otomatis. Langganan berakhir sendiri kalau tidak kamu perpanjang.",
+      "No automatic billing. Subscriptions simply end if you don't renew them.",
     ],
     [
-      "Data terstruktur tidak dihapus saat paket turun. Hanya file yang dihapus, 7 hari setelah paket jadi Gratis.",
-      "Structured data isn't deleted when you downgrade. Only files are removed, 7 days after moving to Free.",
+      "Data terstruktur tidak dihapus saat paket turun. Kalau file-mu melebihi 50 MB, file paling lama dihapus 7 hari setelah paket jadi Gratis sampai sisanya muat.",
+      "Structured data isn't deleted when you downgrade. If your files exceed 50 MB, the oldest are removed 7 days after moving to Free until the rest fits.",
     ],
     [
       "Datamu tetap milikmu dan bisa kamu ekspor atau hapus kapan saja.",
@@ -182,8 +182,8 @@ export const TERMS: LegalDocument = {
               "Uploading malware or attempting to breach, disrupt, or overload Satsy's systems.",
             ],
             [
-              "Mengakses layanan dengan bot atau skrip otomatis, atau mengakali batas paket dan uji coba.",
-              "Accessing the service with bots or automated scripts, or circumventing plan and trial limits.",
+              "Mengakses layanan dengan bot atau skrip otomatis, atau mengakali batas energy dan paket.",
+              "Accessing the service with bots or automated scripts, or circumventing energy and plan limits.",
             ],
             [
               "Menjual kembali atau menyewakan layanan Satsy tanpa izin tertulis.",
@@ -195,10 +195,7 @@ export const TERMS: LegalDocument = {
     },
     {
       id: "paket",
-      title: [
-        "Paket, uji coba, dan batas pemakaian",
-        "Plans, trials, and usage limits",
-      ],
+      title: ["Paket dan energy", "Plans and energy"],
       blocks: [
         {
           kind: "ul",
@@ -208,12 +205,16 @@ export const TERMS: LegalDocument = {
               "Satsy is available on Free, Pro, and Max plans. Each plan's features and price are shown on the plans page when you choose or pay.",
             ],
             [
-              "Uji coba Pro 7 hari tersedia satu kali per akun, tanpa pembayaran di muka. Uji coba tidak berubah menjadi langganan berbayar dengan sendirinya.",
-              "The 7-day Pro trial is available once per account, with no upfront payment. The trial does not turn into a paid subscription on its own.",
+              "Setiap paket mendapat jatah energy bulanan. Energy terisi penuh lagi sebulan sekali pada tanggal periode paketmu dimulai — untuk paket Gratis, tanggal kamu mendaftar — dihitung di zona waktumu. Membayar periode baru memulai siklus energy baru. Satu energy terpakai untuk setiap pesan yang dijawab AI, entah diketik, voice note, atau file. Sisa energy tidak dibawa ke siklus berikutnya.",
+              "Every plan gets a monthly energy allowance. It refills once a month on the day your plan period started — for Free, the day you signed up — measured in your timezone. Paying for a new period starts a new energy cycle. One energy is used for each message the AI answers, whether typed, a voice note, or a file. Unused energy does not carry over to the next cycle.",
             ],
             [
-              "Setiap paket punya batas pemakaian wajar, termasuk jumlah permintaan AI, voice note, dan file yang dibaca per bulan. Saat batas tercapai, sebagian fitur berhenti sampai periode berikutnya atau sampai paket dinaikkan.",
-              "Each plan has fair-use limits, including the number of AI requests, voice notes, and files read per month. When a limit is reached, some features pause until the next period or until you upgrade.",
+              "Saat energy habis, Satsy berhenti membalas sampai energy terisi lagi atau paket dinaikkan. Pesanmu tetap tersimpan, dan pengingat tetap dikirim.",
+              "When energy runs out, Satsy stops replying until it refills or you upgrade. Your messages are still saved, and reminders are still sent.",
+            ],
+            [
+              "Setiap paket juga punya batas penyimpanan file: 50 MB di Gratis, 15 GB di Pro, dan 35 GB di Max.",
+              "Each plan also has a file storage limit: 50 MB on Free, 15 GB on Pro, and 35 GB on Max.",
             ],
           ],
         },
@@ -243,8 +244,8 @@ export const TERMS: LegalDocument = {
               "After a plan ends there is a 3-day grace period with full service. If it hasn't been renewed, the account moves to Free on the fourth day.",
             ],
             [
-              "Saat turun ke Gratis, item, catatan, kontak, dan percakapan tetap tersimpan dan bisa dibaca; kelebihan dari batas paket Gratis menjadi baca-saja. File tersimpan bisa diunduh selama 7 hari, lalu dihapus permanen. Memperpanjang sebelum tenggat itu membatalkan penghapusan.",
-              "When moving to Free, items, notes, contacts, and conversations remain stored and readable; anything above the Free plan's limits becomes read-only. Stored files remain downloadable for 7 days, then are permanently deleted. Renewing before that deadline cancels the deletion.",
+              "Saat turun ke Gratis, item, catatan, kontak, dan percakapan tetap tersimpan dan bisa dipakai. Kalau total file melebihi 50 MB, file paling lama dihapus permanen 7 hari kemudian sampai sisanya muat. Menghapus file sampai di bawah 50 MB atau memperpanjang sebelum tenggat itu membatalkan penghapusan.",
+              "When moving to Free, items, notes, contacts, and conversations remain stored and usable. If your files exceed 50 MB in total, the oldest are permanently deleted 7 days later until the rest fits. Deleting files below 50 MB or renewing before that deadline cancels the deletion.",
             ],
             [
               "Turun dari Max ke Pro berlaku di akhir periode berjalan.",

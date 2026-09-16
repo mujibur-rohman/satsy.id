@@ -3,7 +3,7 @@
 import * as React from "react"
 import { TriangleAlertIcon } from "lucide-react"
 
-import { UsageMeters } from "@/components/dashboard/usage-meters"
+import { EnergyMeter } from "@/components/dashboard/energy-meter"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -72,14 +72,14 @@ export function SubscriptionSummary() {
           <TriangleAlertIcon />
           <AlertTitle>
             {t(
-              "File akan dihapus dalam masa tenggang",
-              "Files scheduled for deletion"
+              "File-mu melebihi 50 MB paket Gratis",
+              "Your files are over Free's 50 MB"
             )}
           </AlertTitle>
           <AlertDescription>
             {t(
-              `File lama masih bisa diunduh sampai ${formatDate(billing.storagePurgeAt, user?.timezone)}. Setelah itu file dihapus permanen dari penyimpanan. Upgrade sebelum tanggal tersebut untuk mempertahankannya.`,
-              `Existing files remain downloadable until ${formatDate(billing.storagePurgeAt, user?.timezone, locale)}. After that, they are permanently deleted from storage. Upgrade before that date to keep them.`
+              `Pada ${formatDate(billing.storagePurgeAt, user?.timezone)}, file paling lama dihapus permanen sampai sisanya muat. Hapus sebagian file, atau upgrade sebelum tanggal itu untuk menyimpan semuanya.`,
+              `On ${formatDate(billing.storagePurgeAt, user?.timezone, locale)}, your oldest files are permanently deleted until the rest fits. Delete some files, or upgrade before then to keep them all.`
             )}
           </AlertDescription>
         </Alert>
@@ -105,13 +105,13 @@ export function SubscriptionSummary() {
                 )
               : plan === "free"
                 ? t(
-                    `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: WhatsApp, pengingat tanpa batas, voice note, dan file. Max ${formatRupiah(billing.prices.max_monthly)} melepas semua sisa batasnya.`,
-                    `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} a month: WhatsApp, unlimited reminders, voice notes, and files. Max ${formatRupiah(billing.prices.max_monthly, locale)} removes every remaining cap.`
+                    `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: 500 energy, WhatsApp, dan file 15 GB. Max ${formatRupiah(billing.prices.max_monthly)}: 1.500 energy dan file 35 GB.`,
+                    `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} a month: 500 energy, WhatsApp, and 15 GB of files. Max ${formatRupiah(billing.prices.max_monthly, locale)}: 1,500 energy and 35 GB of files.`
                   )
                 : plan === "pro"
                   ? t(
-                      `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} melepas batas tugas, acara, dan catatan.`,
-                      `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} removes the task, event, and note caps.`
+                      `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} memberi 1.500 energy sebulan dan file 35 GB.`,
+                      `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} gives 1,500 energy a month and 35 GB of files.`
                     )
                   : until
                     ? t(
@@ -163,16 +163,16 @@ export function SubscriptionSummary() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-h3">{t("Pemakaian", "Usage")}</CardTitle>
+          <CardTitle className="text-h3">Energy</CardTitle>
           <CardDescription>
             {t(
-              "Pengingat dan tugas dihitung per hari; sisanya per bulan berjalan di zona waktumu. Kalau ada yang mentok, Satsy memberi tahu di chat sebelum menolak.",
-              "Reminders and tasks are counted per day; everything else per calendar month in your timezone. Satsy warns you in chat before a limit blocks anything."
+              "Pengingat, tugas, acara, catatan, dan kontak tidak dibatasi jumlahnya. Yang dihitung cuma energy, dan terisi lagi sebulan sekali di tanggal siklus paketmu. Satsy memberi tahu di chat saat energy hampir habis.",
+              "Reminders, tasks, events, notes, and contacts have no count limit. Only energy is metered, and it refills once a month on your plan's cycle day. Satsy tells you in chat when it runs low."
             )}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <UsageMeters usage={billing.usage} />
+          <EnergyMeter energy={billing.energy} storage={billing.storage} />
         </CardContent>
       </Card>
     </div>
@@ -321,8 +321,8 @@ function CancelPlanButton({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                `${name} tetap aktif sampai ${date}. Setelah itu akun langsung turun ke Gratis tanpa masa tenggang: WhatsApp, voice note, dan unggah file berhenti, dan file yang tersimpan dihapus 7 hari kemudian. Pembayaran yang sudah masuk tidak dikembalikan. Kamu bisa melanjutkan langganan lagi sebelum tanggal itu.`,
-                `${name} stays active until ${date}. After that your account moves straight to Free with no grace period: WhatsApp, voice notes, and file uploads stop, and stored files are deleted 7 days later. Payments already made aren't refunded. You can resume before that date.`
+                `${name} tetap aktif sampai ${date}. Setelah itu akun langsung turun ke Gratis tanpa masa tenggang: WhatsApp berhenti, energy jadi 20 per bulan, dan kalau file-mu lebih dari 50 MB, file paling lama dihapus 7 hari kemudian sampai muat. Pembayaran yang sudah masuk tidak dikembalikan. Kamu bisa melanjutkan langganan lagi sebelum tanggal itu.`,
+                `${name} stays active until ${date}. After that your account moves straight to Free with no grace period: WhatsApp stops, energy drops to 20 a month, and if your files are over 50 MB, the oldest are deleted 7 days later until the rest fits. Payments already made aren't refunded. You can resume before that date.`
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

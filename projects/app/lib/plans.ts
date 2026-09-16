@@ -24,11 +24,10 @@ export const FREE_PLAN: PlanCopy = {
   price: "Rp0",
   priceNote: "Buat harimu teratur",
   features: [
+    "20 energy per bulan",
+    "Penyimpanan file 50 MB",
+    "Sinkron Google Calendar",
     "Telegram saja",
-    "3 pengingat dan 3 tugas per hari",
-    "3 acara per bulan",
-    "5 catatan, permanen",
-    "3 kontak",
   ],
 }
 
@@ -39,13 +38,9 @@ export const PRO_PLAN: PlanCopy = {
   priceNote: "per bulan",
   yearly: "Rp249.000 per tahun — hemat 28%",
   features: [
-    "Telegram dan WhatsApp",
-    "Pengingat unlimited",
-    "15 tugas per hari",
-    "10 acara per bulan",
-    "50 catatan, permanen",
-    "Kontak unlimited",
-    "Voice note dan file 15 GB",
+    "500 energy per bulan",
+    "Penyimpanan file 15 GB",
+    "WhatsApp dan Telegram",
     "Sinkron Google Calendar",
   ],
 }
@@ -57,13 +52,23 @@ export const MAX_PLAN: PlanCopy = {
   priceNote: "per bulan",
   yearly: "Rp419.000 per tahun — hemat 29%",
   features: [
+    "1.500 energy per bulan",
+    "Penyimpanan file 35 GB",
+    "Satsy bisa diundang ke grup WhatsApp dan Telegram (segera)",
     "Semua yang ada di Pro",
-    "Pengingat, tugas, dan acara unlimited",
-    "Catatan unlimited",
-    "File 35 GB",
-    "Satsy bisa dimasukkan ke grup WhatsApp dan Telegram (segera)",
-    "PDF tools (segera)",
   ],
+}
+
+/**
+ * Satu kalimat yang menjelaskan energy, dipakai di bawah setiap daftar paket.
+ * Tanpanya "20 energy" cuma angka tanpa satuan.
+ */
+export function energyExplainer(locale: SupportedLocale): string {
+  return translate(
+    locale,
+    "1 energy = 1 pesan yang dibalas Satsy, entah chat, voice note, atau file. Pengingat yang berbunyi dan semua yang kamu atur di dashboard tidak memakai energy. Pengingat, tugas, catatan, dan kontak tidak dibatasi jumlahnya.",
+    "1 energy = 1 message Satsy answers, whether it is a chat, a voice note, or a file. Reminders going off and anything you do in the dashboard cost no energy. Reminders, tasks, notes, and contacts have no count limit."
+  )
 }
 
 const EN_PLANS: Record<PlanTier, PlanCopy> = {
@@ -73,11 +78,10 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
     price: "Rp0",
     priceNote: "To start organizing your day",
     features: [
+      "20 energy a month",
+      "50 MB of file storage",
+      "Google Calendar sync",
       "Telegram only",
-      "3 reminders and 3 tasks a day",
-      "3 events a month",
-      "5 notes, permanent",
-      "3 contacts",
     ],
   },
   pro: {
@@ -87,13 +91,9 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
     priceNote: "per month",
     yearly: "Rp249,000 a year — save 28%",
     features: [
-      "Telegram and WhatsApp",
-      "Unlimited reminders",
-      "15 tasks a day",
-      "10 events a month",
-      "50 notes, permanent",
-      "Unlimited contacts",
-      "Voice notes and 15 GB of files",
+      "500 energy a month",
+      "15 GB of file storage",
+      "WhatsApp and Telegram",
       "Google Calendar sync",
     ],
   },
@@ -104,12 +104,10 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
     priceNote: "per month",
     yearly: "Rp419,000 a year — save 29%",
     features: [
+      "1,500 energy a month",
+      "35 GB of file storage",
+      "Invite Satsy to your WhatsApp and Telegram groups (soon)",
       "Everything in Pro",
-      "Unlimited reminders, tasks, and events",
-      "Unlimited notes",
-      "35 GB of files",
-      "Satsy can join your WhatsApp and Telegram groups (soon)",
-      "PDF tools (soon)",
     ],
   },
 }
@@ -132,7 +130,6 @@ export function planName(
 ): string {
   if (plan === "max") return "Max"
   if (plan === "pro") return "Pro"
-  if (plan === "trial") return translate(locale, "Trial Pro", "Pro trial")
 
   return translate(locale, "Gratis", "Free")
 }

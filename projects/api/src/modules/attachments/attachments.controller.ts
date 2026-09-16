@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -40,12 +39,7 @@ import {
   toAttachmentDto,
 } from './dto/attachment.dto.js';
 import { QueryAttachmentsDto } from './dto/query-attachments.dto.js';
-import {
-  AttachmentsService,
-  MAX_UPLOAD_BYTES,
-} from './attachments.service.js';
-import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
-import { canAccessStoredFiles } from '../users/plan.js';
+import { AttachmentsService, MAX_UPLOAD_BYTES } from './attachments.service.js';
 
 /** What multer hands over, without taking on its type package for four fields. */
 interface UploadedFileLike {
@@ -76,8 +70,6 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Query() query: QueryAttachmentsDto,
   ): Promise<AttachmentPageDto> {
-    this.assertAllowed(user);
-
     const limit = query.limit ?? 30;
     const offset = query.offset ?? 0;
     const [rows, total] = await this.attachments.list(user.id, {
@@ -100,8 +92,6 @@ export class AttachmentsController {
   @ApiOperation({ summary: 'Files in the trash, most recently thrown first' })
   @ApiOkResponse({ type: AttachmentPageDto })
   async trash(@CurrentUser() user: User): Promise<AttachmentPageDto> {
-    this.assertAllowed(user);
-
     const rows = await this.attachments.trashed(user.id);
 
     return {
@@ -156,8 +146,6 @@ export class AttachmentsController {
     @UploadedFile() file: UploadedFileLike | undefined,
     @Body() body: UploadAttachmentDto,
   ): Promise<AttachmentDto> {
-    this.assertAllowed(user);
-
     const stored = await this.attachments.upload(
       user,
       file ?? { originalname: '', mimetype: '', buffer: Buffer.alloc(0) },
@@ -174,8 +162,6 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Body() body: MoveAttachmentsDto,
   ): Promise<{ moved: number }> {
-    this.assertAllowed(user);
-
     return {
       moved: await this.attachments.move(
         user.id,
@@ -196,8 +182,6 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AttachmentUrlDto> {
-    this.assertAllowed(user);
-
     return this.attachments.downloadUrl(user.id, id);
   }
 
@@ -209,8 +193,6 @@ export class AttachmentsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateAttachmentDto,
   ): Promise<AttachmentDto> {
-    this.assertAllowed(user);
-
     const updated = await this.attachments.update(user.id, id, body);
 
     return toAttachmentDto(updated, this.attachments.shareBaseUrl);
@@ -223,8 +205,6 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ShareLinkDto> {
-    this.assertAllowed(user);
-
     return this.attachments.share(user.id, id);
   }
 
@@ -235,8 +215,6 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ShareLinkDto> {
-    this.assertAllowed(user);
-
     return this.attachments.unshare(user.id, id);
   }
 
@@ -248,7 +226,6 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
-    this.assertAllowed(user);
     await this.attachments.restore(user.id, id);
   }
 
@@ -260,7 +237,6 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
-    this.assertAllowed(user);
     await this.attachments.trash(user.id, id);
   }
 
@@ -272,13 +248,6 @@ export class AttachmentsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
-    this.assertAllowed(user);
     await this.attachments.purge(user.id, id);
-  }
-
-  private assertAllowed(user: User): void {
-    if (!canAccessStoredFiles(user)) {
-      throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
-    }
   }
 }

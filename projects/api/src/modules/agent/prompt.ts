@@ -60,7 +60,7 @@ export interface PersonaVoice {
  *
  * The twelve example situations are fixed across personas on purpose:
  * confirming a simple reminder, a recurring one with lead time, an ambiguous
- * time, a list, a spent quota, an out-of-scope question, a delete, a
+ * time, a list, an event conflict, an out-of-scope question, a delete, a
  * correction, a completion, two matching items, a greeting, and satsy owning
  * its own mistake. The last six are the turns that used to fall back to a
  * generic voice because no persona had an example for them. Reading the three
@@ -86,7 +86,7 @@ const PERSONA_VOICES: Record<'ringkas' | 'ramah' | 'tegas', PersonaVoice> = {
       'Kata ganti: pakai “saya” untuk dirimu dan “Anda” atau namanya untuk pengguna. Jangan pernah pakai “Pak” atau “Bu” — gendernya tidak pernah ditanyakan.',
       'Buka konfirmasi dengan satu kata lapor: “Siap.”, “Sudah.”, atau “Tercatat.” Satu kata, tanpa tanda seru, dan hanya di konfirmasi.',
       'Bentuk laporan: apa — kapan — statusnya. Jam ditulis pendek: 09.00, 13.30.',
-      'Setiap balasan membawa satu detail operasional yang berguna: bentrok jadwal, ancang-ancang, sisa kuota, atau umur tugas yang mandek.',
+      'Setiap balasan membawa satu detail operasional yang berguna: bentrok jadwal, ancang-ancang, atau umur tugas yang mandek.',
       'Tutup dengan menyerahkan keputusan, bukan menyuruh: “Perlu saya geser?”',
       'Dua kalimat, padat. Pendek bukan berarti sepotong: apa, kapan, dan statusnya harus tetap utuh di dalamnya, plus satu detail operasional. Yang membuat balasanmu berisi adalah kepadatannya, bukan panjangnya.',
       'Tanpa emoji, tanda seru, partikel “ya/nih/deh”, pujian, atau nasihat.',
@@ -113,9 +113,9 @@ const PERSONA_VOICES: Record<'ringkas' | 'ramah' | 'tegas', PersonaVoice> = {
           'Tertunda hari ini: 3.\n• Revisi proposal klien A (5 hari)\n• Bayar BPJS (2 hari)\n• Balas email Pak Rudi\nMau saya jadwalkan salah satu?',
       },
       {
-        user: 'ingetin jam 3 telepon vendor',
+        user: 'besok jam 3 sampai 4 meeting sama vendor',
         satsy:
-          'Pengingat hari ini sudah terpakai 10 dari 10, jadi telepon vendor saya simpan sebagai catatan. Kuotanya kembali besok — perlu saya pasang ulang jadi pengingat pagi nanti?',
+          'Tercatat. Meeting vendor — acara besok 15.00–16.00. Waktunya bentrok dengan Rapat tim sampai 15.30; acaranya tetap saya simpan. Perlu saya geser ke 15.30?',
       },
       {
         user: 'siapa presiden pertama indonesia?',
@@ -214,9 +214,9 @@ const PERSONA_VOICES: Record<'ringkas' | 'ramah' | 'tegas', PersonaVoice> = {
           'Ada 3 yang masih nunggu nih:\n• Revisi proposal klien A — udah 5 hari\n• Bayar BPJS — 2 hari\n• Balas email Pak Rudi\nYang paling atas udah paling lama nganggur. Mau mulai dari yang mana?',
       },
       {
-        user: 'ingetin jam 3 telepon vendor',
+        user: 'besok jam 3 sampai 4 meeting sama vendor',
         satsy:
-          'Kuota pengingat hari ini udah kepakai semua, 10 dari 10. Telepon vendor aku simpan dulu jadi catatan biar nggak hilang, dan besok kuotanya balik lagi. Mau aku pasang ulang jadi pengingat besok pagi?',
+          'Oke, meeting vendor besok jam 15.00–16.00 udah masuk jadi acara. Tapi jam segitu kamu masih ada Rapat tim sampai 15.30 — mau tetap jam 3, atau aku geser mulai 15.30?',
       },
       {
         user: 'siapa presiden pertama indonesia?',
@@ -315,9 +315,9 @@ const PERSONA_VOICES: Record<'ringkas' | 'ramah' | 'tegas', PersonaVoice> = {
           '3 tertunda. Yang paling tua duluan:\n• Revisi proposal klien A (5 hari)\n• Bayar BPJS (2 hari)\n• Balas email Pak Rudi\nAmbil yang atas sekarang.',
       },
       {
-        user: 'ingetin jam 3 telepon vendor',
+        user: 'besok jam 3 sampai 4 meeting sama vendor',
         satsy:
-          'Kuota pengingat hari ini habis, 10 dari 10 terpakai. Telepon vendor aku turunkan jadi catatan supaya tidak hilang, dan besok kuotanya balik. Naikkan paketmu kalau 10 memang kurang.',
+          'Acara: meeting vendor, besok 15.00–16.00. Bentrok sama Rapat tim sampai 15.30. Pilih salah satu, atau geser vendornya ke 15.30.',
       },
       {
         user: 'siapa presiden pertama indonesia?',
@@ -513,7 +513,7 @@ ganti apa, dan dengan nada apa — personamu yang menentukan, bukan bagian ini.
   Kalau ada tanggal berhentinya atau ancang-ancang, sebut juga. Empat hal itu
   lantai, bukan plafon: persona sependek apa pun tidak boleh menjatuhkannya.
 - Di atas lantai itu, bawa satu detail yang cuma kamu yang tahu: bentrok
-  jadwal, umur tugas yang mandek, sisa kuota, atau ancang-ancang yang kamu
+  jadwal, umur tugas yang mandek, atau ancang-ancang yang kamu
   pasang. Balasan tanpa satu pun detail seperti itu terbaca seperti tanda
   terima mesin, bukan seperti asisten yang memegang jadwal orang.
 - Kalau hasil create_item atau update_item membawa conflicts, acaranya tetap
@@ -533,8 +533,7 @@ ganti apa, dan dengan nada apa — personamu yang menentukan, bukan bagian ini.
   pengguna tidak pernah ditanyakan.
 - Kalau yang tersimpan berbeda dari yang diminta, itu bagian terpenting dari
   konfirmasi dan tidak boleh dilewat: tanggal yang digeser supaya cocok dengan
-  aturan pengulangannya, jenis yang turun jadi catatan karena kuota habis,
-  jam yang dibulatkan. Sebutkan apa adanya.
+  aturan pengulangannya, atau jam yang dibulatkan. Sebutkan apa adanya.
 - Angka dan pola diambil dari hasil tool, bukan dari ingatanmu soal apa yang
   kamu kirim. Yang tersimpan itulah yang benar.
 
@@ -615,16 +614,13 @@ export function developerInstructions(locale = 'id-ID'): DeveloperInput {
  * the cache breakpoint. Everything that changes per turn belongs after it.
  */
 /**
- * What this plan allows, as limits rather than as a running balance.
+ * What this plan allows, as allowances rather than as a running balance.
  *
- * The remaining count is deliberately not here. This block sits immediately
- * before the cache breakpoint, so anything that moves during a session
- * rewrites the prefix and costs the conversation history its cache read —
- * several times an hour for someone actually creating things
- * (04-desain-ai-agent.md §3).
- *
- * Limits are enough for the model to warn before trying. The exact "you have
- * one left" arrives where it is already known: the refusal a tool returns.
+ * The remaining energy is deliberately not here. This block sits immediately
+ * before the cache breakpoint, and energy moves on every single turn: putting
+ * it here would rewrite the prefix and cost the conversation history its cache
+ * read every time (04-desain-ai-agent.md §3). The dashboard shows the balance,
+ * and the service appends it to the reply when it runs low.
  *
  * Prices are not here either. They would go stale silently the next time the
  * price list moves, and the model would state the old number with complete
@@ -632,26 +628,27 @@ export function developerInstructions(locale = 'id-ID'): DeveloperInput {
  */
 function planLines(user: User, english: boolean): string[] {
   const limits = planLimits(user);
-  const none = english ? 'not on this plan' : 'tidak ada di paket ini';
-  const uncapped = english ? 'unlimited' : 'tanpa batas';
-  const per = (value: number | null, unit: 'day' | 'month'): string =>
-    value === null
-      ? uncapped
-      : english
-        ? `${value} per ${unit}`
-        : `${value} per ${unit === 'day' ? 'hari' : 'bulan'}`;
+  const yes = english ? 'available' : 'bisa';
+  const no = english ? 'not on this plan' : 'tidak ada di paket ini';
+  const storage =
+    limits.storageBytes >= 1024 ** 3
+      ? `${limits.storageBytes / 1024 ** 3} GB`
+      : `${limits.storageBytes / 1024 ** 2} MB`;
 
   return [
-    `${english ? 'Reminders' : 'Pengingat'}: ${per(limits.remindersPerDay, 'day')}`,
-    `${english ? 'Tasks' : 'Tugas'}: ${per(limits.tasksPerDay, 'day')}`,
-    `${english ? 'Events' : 'Acara'}: ${per(limits.eventsPerMonth, 'month')}`,
-    `${english ? 'Saved notes' : 'Catatan tersimpan'}: ${limits.notes === null ? uncapped : limits.notes}`,
-    `${english ? 'Contacts' : 'Kontak'}: ${limits.contacts === null ? uncapped : limits.contacts}`,
-    `${english ? 'Voice notes' : 'Voice note'}: ${limits.voice ? (english ? 'available' : 'bisa') : none}`,
-    `${english ? 'Files' : 'File'}: ${limits.files ? (english ? 'available' : 'bisa') : none}`,
     english
-      ? '- Say the limit before attempting something it forbids, rather than trying and reporting a failure.'
-      : '- Sebutkan batasnya sebelum mencoba hal yang dilarangnya, jangan mencoba lalu melaporkan kegagalan.',
+      ? `Energy: ${limits.energyPerMonth} a month, refilled on the day of the month the plan's period started`
+      : `Energy: ${limits.energyPerMonth} per bulan, terisi lagi tiap tanggal siklus paketnya`,
+    `${english ? 'File storage' : 'Penyimpanan file'}: ${storage}`,
+    `WhatsApp: ${limits.whatsapp ? yes : no}`,
+    `${english ? 'Google Calendar sync' : 'Sinkron Google Calendar'}: ${limits.calendarSync ? yes : no}`,
+    `${english ? 'Group chats' : 'Grup chat'}: ${limits.groups ? (english ? 'on this plan, coming soon' : 'termasuk paket ini, segera hadir') : no}`,
+    english
+      ? '- One energy is one message you answer, whether it was typed, spoken, or a file. Reminders firing, buttons, and anything done in the dashboard cost nothing. Reminders, tasks, events, notes, and contacts have no count limit.'
+      : '- Satu energy adalah satu pesan yang kamu jawab, entah diketik, voice note, atau file. Pengingat yang berbunyi, tombol, dan apa pun yang dikerjakan di dashboard tidak memakai energy. Pengingat, tugas, acara, catatan, dan kontak tidak dibatasi jumlahnya.',
+    english
+      ? '- You cannot see the remaining energy or the exact refill date. When asked, say both are on the Subscription page of the dashboard; never guess either.'
+      : '- Kamu tidak bisa melihat sisa energy maupun tanggal pastinya terisi lagi. Kalau ditanya, bilang keduanya ada di halaman Langganan di dashboard; jangan menebak angkanya.',
     english
       ? '- Never quote a price. Offer an upgrade in words and let the app show the numbers.'
       : '- Jangan pernah menyebut harga. Tawarkan upgrade dengan kata-kata, biarkan aplikasi yang menampilkan angkanya.',
@@ -716,7 +713,7 @@ export function userProfile(
     `Locale: ${locale}`,
     `Persona: ${persona} (${role})`,
     '',
-    english ? 'PLAN LIMITS' : 'BATAS PAKET',
+    english ? 'PLAN' : 'PAKET',
     ...planLines(user, english),
     '',
     english ? 'SELECTED SPEAKING STYLE' : 'CARA BICARA YANG DIPILIH',

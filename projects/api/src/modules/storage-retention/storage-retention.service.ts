@@ -7,7 +7,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { DataSource, IsNull, LessThanOrEqual, Not } from 'typeorm';
 import type { SessionConfig } from '../../config/configuration.js';
-import { Attachment, User, type UserPlan } from '../../database/entities/index.js';
+import {
+  Attachment,
+  User,
+  type UserPlan,
+} from '../../database/entities/index.js';
 import { ObjectStorage } from '../attachments/object-storage.js';
 import { DeliveryService } from '../delivery/delivery.service.js';
 import { mailMessage, type MailMessage } from '../mail/mail-job.js';
@@ -16,12 +20,10 @@ import {
   planEndedEmail,
   storagePurgeTomorrowEmail,
 } from '../mail/templates/satsy-emails.js';
-import { GRACE_PERIOD_DAYS, planTier } from '../users/plan.js';
+import { GRACE_PERIOD_DAYS, PLAN_LIMITS, planTier } from '../users/plan.js';
 import { storageRetentionCopy } from './storage-retention.copy.js';
-import {
-  STORAGE_FINAL_WARNING_DAYS,
-  storagePurgeDate,
-} from './storage-retention.policy.js';
+import { STORAGE_FINAL_WARNING_DAYS } from './storage-retention.policy.js';
+import { freePlanPurgeDate, storageUsedBytes } from './storage-usage.js';
 
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -83,7 +85,7 @@ export class StorageRetentionService
       .getRepository(User)
       .createQueryBuilder('user')
       .where('user.deleted_at IS NULL')
-      .andWhere("user.plan IN ('trial', 'pro', 'max')")
+      .andWhere("user.plan IN ('pro', 'max')")
       .andWhere('user.plan_expires_at IS NOT NULL')
       .andWhere(
         '(user.plan_expires_at <= :cutoff OR (user.plan_canceled_at IS NOT NULL AND user.plan_expires_at <= :now))',
@@ -104,16 +106,12 @@ export class StorageRetentionService
           expiresAt: current.planExpiresAt,
         };
 
-        const hasStoredFiles = await manager.getRepository(Attachment).exists({
-          where: { userId: current.id, storageKey: Not(IsNull()) },
-          withDeleted: true,
-        });
         current.plan = 'free';
         current.planExpiresAt = null;
         current.planCanceledAt = null;
         current.storagePurgeAt =
           current.storagePurgeAt ??
-          (hasStoredFiles ? storagePurgeDate(now) : null);
+          (await freePlanPurgeDate(manager, current.id, now));
         current.storagePurgeWarnedAt = null;
         current.storagePurgeFinalWarningAt = null;
         await manager.getRepository(User).save(current);
@@ -250,6 +248,14 @@ export class StorageRetentionService
     for (const user of users) await this.purgeUser(user.id, now);
   }
 
+  /**
+   * Deletes the oldest files until what is left fits in Free's allowance.
+   *
+   * Not everything: Free keeps files too, and a deadline that was about being
+   * over the line is met the moment the account is under it. Someone who
+   * cleaned up in the meantime loses nothing at all. Oldest first, because
+   * that is the rule a person can predict and was told about in advance.
+   */
   private async purgeUser(userId: string, now: Date): Promise<void> {
     await this.source.transaction(async (manager) => {
       const user = await manager.getRepository(User).findOneOrFail({
@@ -264,33 +270,44 @@ export class StorageRetentionService
         return;
       }
 
-      const attachments = await manager.getRepository(Attachment).find({
-        where: { userId, storageKey: Not(IsNull()) },
-        withDeleted: true,
-        select: { storageKey: true },
-      });
-      const keys = [
-        ...new Set(
-          attachments
-            .map((attachment) => attachment.storageKey)
-            .filter((key): key is string => Boolean(key)),
-        ),
-      ];
+      const limit = PLAN_LIMITS.free.storageBytes;
+      const removed = new Set<string>();
 
-      for (const key of keys) await this.storage.remove(key);
+      if ((await storageUsedBytes(manager, userId)) > limit) {
+        const attachments = await manager.getRepository(Attachment).find({
+          where: { userId, storageKey: Not(IsNull()) },
+          order: { createdAt: 'ASC' },
+          select: { storageKey: true },
+        });
 
-      await manager
-        .getRepository(Attachment)
-        .update(
-          { userId, storageKey: Not(IsNull()) },
-          { storageKey: null, sizeBytes: '0', sha256: null },
-        );
+        for (const { storageKey } of attachments) {
+          if (!storageKey || removed.has(storageKey)) continue;
+
+          await this.storage.remove(storageKey);
+          // Every row pointing at the object loses it, trashed copies included:
+          // one upload deduplicated across messages is still one file.
+          await manager
+            .getRepository(Attachment)
+            .createQueryBuilder()
+            .update()
+            .set({ storageKey: null, sizeBytes: '0', sha256: null })
+            .where('user_id = :userId AND storage_key = :storageKey', {
+              userId,
+              storageKey,
+            })
+            .execute();
+          removed.add(storageKey);
+
+          if ((await storageUsedBytes(manager, userId)) <= limit) break;
+        }
+      }
+
       user.storagePurgeAt = null;
       user.storagePurgeWarnedAt = null;
       user.storagePurgeFinalWarningAt = null;
       await manager.getRepository(User).save(user);
       this.logger.log(
-        `Deleted ${keys.length} stored object(s) for free user ${userId}`,
+        `Deleted ${removed.size} stored object(s) for free user ${userId}`,
       );
     });
   }

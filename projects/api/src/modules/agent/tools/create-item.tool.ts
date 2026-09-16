@@ -11,7 +11,7 @@ import type { AgentTool, ToolContext } from './agent-tool.js';
  * Actionable and scheduled records live in items. Notes live in memories and
  * are created with save_memory.
  *
- * It calls ItemsService, so the free-plan quota, the refusal of a reminder in
+ * It calls ItemsService, so the refusal of a reminder in
  * the past and the recurrence handling are the same rules the REST API
  * enforces. A tool that wrote to the table itself would be a second
  * implementation, and the second one falls behind.
@@ -208,16 +208,12 @@ export class CreateItemTool implements AgentTool {
         })),
       });
     } catch (error) {
-      // The quota refusal and the past-due refusal both arrive here. The model
-      // needs to be told what went wrong so it can pass it on in its own
+      // A validation refusal, such as a time already past, arrives here. The
+      // model needs to be told what went wrong so it can pass it on in its own
       // words, which is why this is an output and not a throw.
       if (error instanceof HttpException) {
         return JSON.stringify({
           ok: false,
-          // A quota refusal must not depend on the model interpreting prose
-          // correctly. AgentService uses this stable code to return the
-          // refusal verbatim instead of allowing a false success claim.
-          ...(error.getStatus() === 403 ? { code: 'quota_exceeded' } : {}),
           reason: translateApiMessage(describe(error), context.user.locale),
         });
       }

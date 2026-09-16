@@ -9,10 +9,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, IsNull, MoreThan, Not } from 'typeorm';
+import { DataSource, MoreThan } from 'typeorm';
 import type { SessionConfig } from '../../config/configuration.js';
 import {
-  Attachment,
   Payment,
   Subscription,
   tierOfBillingPlan,
@@ -26,9 +25,13 @@ import {
   paymentReceivedEmail,
   planCanceledEmail,
 } from '../mail/templates/satsy-emails.js';
-import { UsageService } from '../usage/usage.service.js';
-import { planTier } from '../users/plan.js';
-import { storagePurgeDate } from '../storage-retention/storage-retention.policy.js';
+import { EnergyService } from '../energy/energy.service.js';
+import { PlanAccountService } from '../energy/plan-account.service.js';
+import { planTier, storageLimitBytes } from '../users/plan.js';
+import {
+  freePlanPurgeDate,
+  storageUsedBytes,
+} from '../storage-retention/storage-usage.js';
 import {
   PaymentGateway,
   type GatewayChannel,
@@ -171,7 +174,8 @@ export class BillingService {
 
   constructor(
     private readonly source: DataSource,
-    private readonly usage: UsageService,
+    private readonly accounts: PlanAccountService,
+    private readonly energy: EnergyService,
     private readonly gateway: PaymentGateway,
     private readonly mail: MailQueue,
     config: ConfigService,
@@ -179,7 +183,7 @@ export class BillingService {
     this.webAppUrl = config.getOrThrow<SessionConfig>('session').webAppUrl;
   }
   async summary(user: User) {
-    return this.usage.withUser(user.id, async (current, manager) => {
+    return this.accounts.withUser(user.id, async (current, manager) => {
       const subscriptions = manager.getRepository(Subscription);
       const subscription = await subscriptions.findOneBy({ userId: user.id });
       if (subscription) {
@@ -209,7 +213,11 @@ export class BillingService {
           activeUntil: upgrade.activeUntil.toISOString(),
         },
         storagePurgeAt: current.storagePurgeAt?.toISOString() ?? null,
-        usage: await this.usage.summary(current),
+        energy: await this.energy.summary(current),
+        storage: {
+          usedBytes: await storageUsedBytes(manager, current.id),
+          limitBytes: storageLimitBytes(current),
+        },
       };
     });
   }
@@ -219,36 +227,39 @@ export class BillingService {
    */
   async cancel(user: User) {
     let canceled: { user: User; endsAt: Date } | null = null;
-    const result = await this.usage.withUser(user.id, async (current, manager) => {
-      const now = new Date();
-      if (
-        (current.plan !== 'pro' && current.plan !== 'max') ||
-        !current.planExpiresAt ||
-        current.planExpiresAt <= now
-      )
-        throw new BadRequestException(
-          'Tidak ada langganan aktif yang bisa dibatalkan.',
-        );
-      const canceledAt = current.planCanceledAt ?? now;
-      if (!current.planCanceledAt) {
-        await manager.update(
-          'users',
-          { id: current.id },
-          { planCanceledAt: canceledAt },
-        );
-        canceled = { user: current, endsAt: current.planExpiresAt };
-      }
-      return {
-        planExpiresAt: current.planExpiresAt.toISOString(),
-        planCanceledAt: canceledAt.toISOString(),
-      };
-    });
+    const result = await this.accounts.withUser(
+      user.id,
+      async (current, manager) => {
+        const now = new Date();
+        if (
+          (current.plan !== 'pro' && current.plan !== 'max') ||
+          !current.planExpiresAt ||
+          current.planExpiresAt <= now
+        )
+          throw new BadRequestException(
+            'Tidak ada langganan aktif yang bisa dibatalkan.',
+          );
+        const canceledAt = current.planCanceledAt ?? now;
+        if (!current.planCanceledAt) {
+          await manager.update(
+            'users',
+            { id: current.id },
+            { planCanceledAt: canceledAt },
+          );
+          canceled = { user: current, endsAt: current.planExpiresAt };
+        }
+        return {
+          planExpiresAt: current.planExpiresAt.toISOString(),
+          planCanceledAt: canceledAt.toISOString(),
+        };
+      },
+    );
     if (canceled) await this.sendCancellation(canceled, result.planCanceledAt);
     return result;
   }
 
   async resume(user: User) {
-    return this.usage.withUser(user.id, async (current, manager) => {
+    return this.accounts.withUser(user.id, async (current, manager) => {
       if (!current.planExpiresAt || current.planExpiresAt <= new Date())
         throw new BadRequestException(
           'Paket ini sudah berakhir. Perpanjang untuk memakainya lagi.',
@@ -323,17 +334,17 @@ export class BillingService {
       );
     }
 
-    return this.usage.withUser(user.id, async (current, manager) => {
+    return this.accounts.withUser(user.id, async (current, manager) => {
       const subscriptions = manager.getRepository(Subscription);
       const existing = await subscriptions.findOneBy({ userId: current.id });
       const now = new Date();
 
       if (tier === 'free') {
-        const hasStoredFiles = await manager.getRepository(Attachment).exists({
-          where: { userId: current.id, storageKey: Not(IsNull()) },
-          withDeleted: true,
-        });
-        const storagePurgeAt = hasStoredFiles ? storagePurgeDate(now) : null;
+        const storagePurgeAt = await freePlanPurgeDate(
+          manager,
+          current.id,
+          now,
+        );
         if (existing) {
           Object.assign(existing, {
             status: 'expired' as const,
@@ -396,11 +407,14 @@ export class BillingService {
           plan: tier,
           planExpiresAt: end,
           planCanceledAt: null,
+          // A new period is a new energy cycle, counted from its first day.
+          energyAnchorAt: now,
           storagePurgeAt: null,
           storagePurgeWarnedAt: null,
           storagePurgeFinalWarningAt: null,
         },
       );
+      await this.energy.startCycle(manager, current, now);
 
       return { plan: tier, planExpiresAt: end.toISOString() };
     });
@@ -412,7 +426,7 @@ export class BillingService {
     requestKey: string,
   ) {
     const method = channel.code.toLowerCase();
-    const payment = await this.usage.withUser(
+    const payment = await this.accounts.withUser(
       user.id,
       async (current, manager) => {
         const repo = manager.getRepository(Payment);
@@ -588,7 +602,7 @@ export class BillingService {
     )
       throw new BadRequestException('Detail pembayaran tidak cocok.');
     let receipt: { user: User; activeUntil: Date } | null = null;
-    const saved = await this.usage.withUser(
+    const saved = await this.accounts.withUser(
       payment.userId,
       async (user, manager) => {
         const repo = manager.getRepository(Payment);
@@ -662,6 +676,9 @@ export class BillingService {
             {
               plan: tier,
               planExpiresAt: end,
+              // Energy refills with the period it belongs to: renewing early
+              // does not hand out a second allowance before the first ends.
+              energyAnchorAt: start,
               // Paying for a plan again takes a cancellation back.
               planCanceledAt: null,
               storagePurgeAt: null,
@@ -669,6 +686,7 @@ export class BillingService {
               storagePurgeFinalWarningAt: null,
             },
           );
+          await this.energy.startCycle(manager, user, start);
           // Buying a plan during onboarding is choosing one. Done here rather
           // than by the checkout page, so closing the tab before it redirects
           // does not leave someone who paid on the plan picker.

@@ -81,22 +81,16 @@ describe('PlanReminderService', () => {
     expect(mail.enqueueOnce).not.toHaveBeenCalled();
   });
 
-  it('tells a trial user when the trial ends', async () => {
-    const expiresAt = new Date('2026-09-17T03:00:00.000Z');
-    const { service, mail } = setup([user({ plan: 'trial', planExpiresAt: expiresAt })]);
-
-    await service.sweep(now);
-
-    expect(mail.enqueueOnce).toHaveBeenCalledWith(
-      expect.objectContaining({ subject: 'Trial Satsy Pro kamu selesai 3 hari lagi' }),
-      `trial-ending:user-1:${expiresAt.getTime()}`,
-    );
-  });
-
   it('keeps going past a user whose email could not be queued', async () => {
     const { service, mail } = setup([
-      user({ id: 'user-1', planExpiresAt: new Date('2026-09-16T03:00:00.000Z') }),
-      user({ id: 'user-2', planExpiresAt: new Date('2026-09-16T03:00:00.000Z') }),
+      user({
+        id: 'user-1',
+        planExpiresAt: new Date('2026-09-16T03:00:00.000Z'),
+      }),
+      user({
+        id: 'user-2',
+        planExpiresAt: new Date('2026-09-16T03:00:00.000Z'),
+      }),
     ]);
     vi.mocked(mail.enqueueOnce).mockRejectedValueOnce(new Error('redis down'));
 

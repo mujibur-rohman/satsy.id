@@ -159,9 +159,8 @@ describe('Reminder scheduling (e2e)', () => {
     registry.register(whatsapp);
 
     const users = dataSource.getRepository(User);
-    // This suite is about scheduling and delivery, not about plan quotas, and
-    // several of its scenarios need more reminders in a day than the free plan
-    // allows. The quotas themselves are covered in items.e2e-spec.ts.
+    // This suite is about scheduling and delivery, not about plans: Max is
+    // here so WhatsApp delivery is available to the scenarios that need it.
     user = await users.save(
       users.create({
         googleSub: `test-${randomUUID()}`,

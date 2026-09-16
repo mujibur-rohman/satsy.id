@@ -61,12 +61,13 @@ describe('Onboarding (e2e)', () => {
     await app.close();
   });
 
-  it('starts at the survey and offers the trial', async () => {
-    expect(await state()).toMatchObject({
+  it('starts at the survey, on the free plan', async () => {
+    const initial = await state();
+    expect(initial).not.toHaveProperty('trialAvailable');
+    expect(initial).toMatchObject({
       completedStep: null,
       nextStep: 'survey',
       plan: 'free',
-      trialAvailable: true,
       whatsappAvailable: false,
       linkedChannels: [],
     });
@@ -135,41 +136,22 @@ describe('Onboarding (e2e)', () => {
       .expect(400);
   });
 
-  it('starts the trial without asking for payment, and opens WhatsApp', async () => {
+  it('no longer offers a trial', async () => {
     await api()
       .post('/api/v1/onboarding/plan')
       .set('Cookie', auth)
       .send({ plan: 'trial' })
-      .expect(204);
+      .expect(400);
 
-    const after = await state();
-    expect(after).toMatchObject({
-      plan: 'trial',
-      whatsappAvailable: true,
-      trialAvailable: false,
-    });
-
-    const days =
-      (Date.parse(after.planExpiresAt) - Date.now()) / (24 * 60 * 60 * 1000);
-    expect(days).toBeGreaterThan(6.9);
-    expect(days).toBeLessThan(7.1);
+    expect(await state()).toMatchObject({ plan: 'free', completedStep: null });
   });
 
-  it('allows the trial exactly once', async () => {
+  it('refuses to move past the plan screen as paid without a payment', async () => {
     await api()
       .post('/api/v1/onboarding/plan')
       .set('Cookie', auth)
-      .send({ plan: 'trial' });
-    await api()
-      .post('/api/v1/onboarding/plan')
-      .set('Cookie', auth)
-      .send({ plan: 'trial' })
+      .send({ plan: 'paid' })
       .expect(409);
-
-    const before = await dataSource
-      .getRepository(User)
-      .findOneByOrFail({ id: user.id });
-    expect(before.trialUsedAt).not.toBeNull();
   });
 
   it('refuses to finish onboarding with no channel at all', async () => {
@@ -210,32 +192,38 @@ describe('Onboarding (e2e)', () => {
   });
 
   /**
-   * The trap this guards: F01 §4.5 puts a "start the trial" button on the
-   * channels screen, and it posts to `/onboarding/plan`. Writing the step
+   * The trap this guards: a checkout that finishes after the user already
+   * moved on posts to `/onboarding/plan` again. Writing the step
    * unconditionally would send the user back a screen and ask again for
    * something they already answered.
    */
-  it('does not move onboarding backwards when the trial starts from the last screen', async () => {
+  it('does not move onboarding backwards when a paid plan lands from a later screen', async () => {
     await api().post('/api/v1/onboarding/survey').set('Cookie', auth).send({});
     await api()
       .post('/api/v1/onboarding/plan')
       .set('Cookie', auth)
       .send({ plan: 'free' })
       .expect(204);
+    await api()
+      .post('/api/v1/onboarding/channels')
+      .set('Cookie', auth)
+      .send({ channels: ['telegram'] })
+      .expect(201);
 
-    expect(await state()).toMatchObject({ nextStep: 'channels' });
-
-    // The upsell on the channels screen.
+    await dataSource.getRepository(User).update(user.id, {
+      plan: 'pro',
+      planExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
     await api()
       .post('/api/v1/onboarding/plan')
       .set('Cookie', auth)
-      .send({ plan: 'trial' })
+      .send({ plan: 'paid' })
       .expect(204);
 
     expect(await state()).toMatchObject({
-      completedStep: 'plan',
-      nextStep: 'channels',
-      plan: 'trial',
+      completedStep: 'channels',
+      nextStep: null,
+      plan: 'pro',
       whatsappAvailable: true,
     });
   });
@@ -269,10 +257,10 @@ describe('Onboarding (e2e)', () => {
 
   /** F01 §4.5: Telegram is instant, so it goes first and WhatsApp waits. */
   it('rejects selecting two active channels', async () => {
-    await api()
-      .post('/api/v1/onboarding/plan')
-      .set('Cookie', auth)
-      .send({ plan: 'trial' });
+    await dataSource.getRepository(User).update(user.id, {
+      plan: 'pro',
+      planExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
 
     const response = await api()
       .post('/api/v1/onboarding/channels')

@@ -1,6 +1,6 @@
 # F11 — Langganan & Pembayaran
 
-Fase 1 · Versi 0.2 · 2026-09-07
+Fase 1 · Versi 0.3 · 2026-09-16
 
 ## 1. Masalah
 
@@ -10,86 +10,48 @@ Pada saat yang sama, pembayaran adalah tempat friksi paling mahal: setiap langka
 
 ## 2. Paket
 
-Tiga tingkat, satu trial. Yang terlihat pengguna ada di tabel; yang menjaga biaya ada di bawahnya.
+Tiga tingkat, tanpa trial. Satu-satunya batas yang dihitung adalah **energy**; sisanya kemampuan dan ruang simpan.
 
 | | **Gratis** | **Pro** | **Max** |
 |---|---|---|---|
 | Harga | Rp0 | **Rp29.000/bln** · Rp249.000/thn | **Rp49.000/bln** · Rp419.000/thn |
+| Energy | 20/bulan | 500/bulan | 1.500/bulan |
+| Penyimpanan file | 50 MB | 15 GB | 35 GB |
 | Kanal | Telegram | Telegram + WhatsApp | Telegram + WhatsApp |
-| Pengingat | 3/hari | tanpa batas | tanpa batas |
-| Tugas | 3/hari | 15/hari | tanpa batas |
-| Acara | 3 per bulan kalender | 10 per bulan kalender | tanpa batas |
-| Sinkron Google Calendar | — | ✓ | ✓ |
-| Catatan & memori | 5, permanen | 50, permanen | tanpa batas, permanen |
-| Kontak | 3 | tanpa batas | tanpa batas |
-| File | — tidak bisa mengirim maupun mengakses | 15 GB | 35 GB |
-| Voice note | — | ✓ | ✓ |
-| satsy di grup WhatsApp/Telegram | — | — | segera |
-| PDF tools | — | — | segera ([F14](F14-pdf-tools.md)) |
+| Sinkron Google Calendar | ✓ | ✓ | ✓ |
+| Diundang ke grup WhatsApp/Telegram | — | — | segera |
+| Pengingat, tugas, acara, catatan, kontak | tanpa batas | tanpa batas | tanpa batas |
 
 | Paket khusus | Harga | Isi |
 |--------------|-------|-----|
-| **Trial Pro** | Rp0 · 7 hari | Seluruh isi Pro, tanpa pembayaran di muka. Sekali per akun Google. Batas 150 giliran AI. |
 | **Promo peluncuran** | Rp149.000/tahun | Pro tahunan untuk 500 pengguna pertama, harga terkunci selamanya |
 
-Paket **Bareng** (Rp79.000/bln untuk 3 pengguna) **ditunda ke fase berikutnya**. Kemampuan grup yang dulu jadi alasan utamanya sekarang ada di Max, dan menjual dua paket yang sama-sama menjanjikan "satsy di grup" hanya membingungkan orang di halaman harga. Analisis dan rancangannya tetap disimpan di [F13](F13-grup-dan-paket-bareng.md) untuk dipakai lagi kalau permintaan multi-pengguna benar-benar muncul.
+Paket **Bareng** (Rp79.000/bln untuk 3 pengguna) **ditunda ke fase berikutnya**. Kemampuan grup yang dulu jadi alasan utamanya sekarang ada di Max. Analisis dan rancangannya tetap disimpan di [F13](F13-grup-dan-paket-bareng.md).
 
-### Kenapa batasnya seperti ini
+### Energy
 
-**Gratis dibatasi per hari, bukan per bulan.** Kuota bulanan habis di tanggal 9 dan menyisakan tiga minggu tanpa produk — cara tercepat kehilangan pengguna yang belum sempat terbiasa. Batas harian membuat satsy tetap ada setiap hari, hanya dalam ukuran kecil. Kebiasaan harian adalah satu-satunya hal yang membuat orang bertahan cukup lama untuk membayar.
+**1 energy = 1 pekerjaan AI yang diminta pengguna.** Pesan yang dijawab, voice note yang didengar lalu dijawab, file yang dibaca lalu dijawab — masing-masing 1, bukan 2. Burst pesan yang digabung jadi satu jawaban ([F02 §11](F02-smart-capture.md)) juga 1.
 
-**Memori gratis permanen, tapi hanya 5.** Ini kebalikan dari rancangan sebelumnya, yang memberi memori tanpa batas selama 30 hari. Menghapus catatan orang setelah sebulan adalah pengkhianatan kecil yang mahal: produk yang dijual sebagai "ingatan kedua" tidak boleh lupa. Membatasi jumlahnya jujur dan bisa dipahami — "kamu punya 5 slot" adalah kalimat yang masuk akal, "catatanmu hilang bulan depan" tidak.
+Tidak memakai energy: pengingat yang berbunyi, tombol selesai/tunda di chat, tautan yang dibuka pratinjaunya, file yang gagal dibaca, dan semua yang dikerjakan di dashboard (membuat item, unggah file, sinkron kalender).
 
-**File dimatikan total di Gratis, bukan dikecilkan.** Kuota kecil berarti tetap membayar penyimpanan, ekstraksi, dan embedding untuk pengguna yang tidak membayar apa pun — dan itu komponen biaya yang tidak ikut turun dengan skala. Pengguna gratis yang mengirim lampiran diberi tahu, bukan dibiarkan gagal diam-diam.
+| Aturan | Nilai |
+|--------|-------|
+| Siklus | Satu bulan, dihitung dari tanggal periode paket dimulai (`users.energy_anchor_at`), di zona waktu pengguna. Di paket Gratis tanggal itu adalah tanggal mendaftar. Tanggal yang tidak ada di bulan pendek turun ke hari terakhir bulan itu: anchor tanggal 31 terisi 28 Februari, lalu kembali ke 31 di Maret. Sisa tidak dibawa ke siklus berikutnya |
+| Membayar | Periode berbayar baru memulai siklus energy baru seketika — bayar, energy penuh lagi. Perpanjangan lebih awal memakai tanggal berakhirnya periode berjalan sebagai awal siklus baru, jadi tidak ada dua jatah sekaligus. Paket tahunan tetap terisi tiap bulan di tanggal yang sama |
+| Saat habis | **Semua paket berhenti sama**: pesan tetap disimpan, satsy membalas bahwa energy habis dan kapan terisi lagi. Tidak ada fallback ke model hemat. Pengingat tetap jalan |
+| Voice note/file saat energy habis | Ditolak sebelum diunduh, dengan balasan yang sama |
+| Peringatan | Sekali saat sisa menyentuh 10% jatah (2 · 50 · 150), sekali lagi saat energy terakhir terpakai |
+| Naik paket di tengah periode | Pro → Max tidak menggeser tanggal berakhir ([§8](#8-edge-case)), jadi siklus energinya juga tidak bergeser: yang berubah hanya jatahnya, dan sisa = 1.500 − yang sudah terpakai di siklus itu |
+| Turun ke Gratis | Tanggal siklus tetap berjalan seperti sebelumnya; yang turun hanya jatahnya, jadi 20 |
+| Routing model | Gratis tetap memakai routing hemat ([05 §6](../05-unit-economics.md#6-biaya-pengguna-gratis)); energy menyamakan hitungan, bukan biaya melayaninya |
 
-**Pro membatasi tugas dan acara, Max tidak.** Pembeda Pro–Max harus terasa oleh orang yang benar-benar memerlukannya, bukan sekadar angka di halaman harga. Yang membentur 15 tugas/hari atau 10 acara/bulan adalah pengguna yang memang memakai satsy sebagai sistem utamanya — persis orang yang selisih Rp20.000-nya paling kecil artinya.
+**Grup hanya di Max.** Grup adalah tempat biaya AI paling sulit diramalkan. Fiturnya belum dibangun; di halaman harga tertulis "segera".
 
-**Grup hanya di Max.** Grup adalah tempat biaya AI paling sulit diramalkan: satu percakapan ramai bisa memakai giliran sebanyak seorang pengguna berat, dan yang memakainya belum tentu membayar. Menaruhnya di tingkat tertinggi menjaga kejutan biaya tetap di tempat yang harganya menanggungnya. Batas dan degradasi kuota grup mengikuti [F13 §4.5](F13-grup-dan-paket-bareng.md#45-kuota-dan-degradasi).
+> **Belum diverifikasi: energy terhadap biaya.** Anggaran lama (Pro 400 dan Max 700 giliran AI/bulan) ditaruh tepat di bawah titik impas ~402 dan ~715 giliran ([05](../05-unit-economics.md#titik-impas)). Jatah baru — Pro 500 dan Max 1.500 energy, dengan voice note dan file kini ikut di dalam 1 energy — melewati kedua titik itu. Hitung ulang [05](../05-unit-economics.md) sebelum angka ini dipakai untuk menjual.
 
-### Batas wajar pakai
+### Turun ke Gratis dan file
 
-Batas di tabel membatasi apa yang dibuat, bukan berapa kali satsy berpikir — dan yang berbiaya adalah yang kedua. Setiap paket karena itu punya anggaran giliran AI:
-
-| Paket | Giliran AI/bulan | Setara | Setelah batas |
-|-------|------------------|--------|---------------|
-| Gratis | 60 | ~2/hari | Routing hemat wajib sejak giliran pertama; di atas 60 satsy tetap menyimpan pesannya sebagai catatan dan menjelaskan batasnya |
-| Trial | 150 | ~21/hari selama 7 hari | Trial berhenti, ditawari berlangganan |
-| Pro | 400 | ~13/hari | Tetap dilayani dengan model yang lebih hemat, diberi tahu sekali |
-| Max | 700 | ~23/hari | Sama seperti Pro |
-
-Voice note dan pembacaan file punya anggaran sendiri, karena biayanya tidak lewat giliran AI: satu transkripsi dibayar per detik dan satu foto per panggilan model, apakah percakapannya berlanjut atau tidak.
-
-| Paket | Voice note | Foto & dokumen dibaca |
-|-------|-----------|-----------------------|
-| Gratis | — tidak diterima sama sekali | — tidak diterima sama sekali |
-| Trial · Pro | 60 menit/bulan | 300/bulan |
-| Max | 120 menit/bulan | 900/bulan |
-
-Angka-angka ini **belum diverifikasi terhadap biaya nyata** ([05 §9](../05-unit-economics.md#9-yang-harus-diverifikasi-sebelum-angka-ini-dipakai-untuk-keputusan)). Keduanya ditaruh di atas pemakaian wajar yang diperkirakan dan di bawah titik satu orang menghabiskan harga langganannya sendiri; ukur di beta tertutup sebelum diperlakukan sebagai janji produk. Karena belum pasti, keduanya tidak dicantumkan di halaman harga — yang dijanjikan di sana adalah "voice note bisa", bukan sebuah angka.
-
-Angka Pro dan Max berada tepat di bawah titik impas masing-masing — ~402 dan ~715 giliran ([05](../05-unit-economics.md#titik-impas)). Ini bukan kebetulan: batas wajar pakai adalah tempat harga bertemu biaya, dan menaruhnya di atas titik impas berarti menjual kerugian.
-
-Anggaran 60 giliran untuk paket gratis lebih ketat daripada batas hariannya menyiratkan. Pengguna yang benar-benar memakai 3 pengingat + 3 tugas setiap hari akan membentur anggaran bulanan di sekitar hari ke-10. Itu disengaja, dan alasannya aritmetika: setiap pengguna gratis berbiaya nyata, dan pada konversi 8% setiap pembayar menanggung 12,5 di antaranya ([05 §6](../05-unit-economics.md#6-biaya-pengguna-gratis)). Batas harian menjaga kebiasaan; anggaran bulanan menjaga bisnisnya tetap hidup. Keduanya harus dinyatakan di muka, bukan ditemukan pengguna saat mentok.
-
-### Trial 7 hari
-
-Trial diambil saat onboarding ([F01](F01-onboarding-dan-kanal.md#43-pemilihan-paket)) dan **tidak meminta pembayaran di muka**.
-
-Konsekuensi yang harus dipahami sejak awal: **QRIS adalah push payment.** Pengguna yang menarik uangnya sendiri; tidak ada instrumen tersimpan yang bisa ditagih otomatis. Trial ini karena itu tidak pernah berubah jadi langganan dengan sendirinya — di hari ke-7 pengguna harus membayar manual, dan kalau tidak, akun turun ke Gratis.
-
-Ini menukar konversi otomatis dengan jangkauan pasar. Mensyaratkan kartu atau e-wallet ter-tokenisasi di depan akan memungkinkan auto-charge, tapi memotong mayoritas pengguna Indonesia yang membayar lewat QRIS. Pertukaran ini dipilih sadar, dan konsekuensinya muncul di target konversi: trial → berbayar ditargetkan 25%, jauh di bawah angka lazim trial berkartu.
-
-Penjagaan terhadap penyalahgunaan, karena tidak ada gesekan pembayaran di depan:
-
-| Penjagaan | Nilai | Alasan |
-|-----------|-------|--------|
-| Satu trial per akun aktif | `users.trial_used_at`; hapus akun menghapus identitas dan seluruh baris pengguna | Google OAuth membuat pembuatan akun massal lebih mahal daripada email, tetapi penghapusan data tetap utuh |
-| Batas giliran AI selama trial | 150 | Pemakaian normal 7 hari ~90 giliran; longgar untuk pengguna asli, mengikat untuk penyalahguna |
-| Biaya satu trial penuh | ~Rp3.500 | Pada target konversi 25%, biaya akuisisi lewat trial ~Rp14.000 per pembayar |
-
-WhatsApp aktif selama trial. Menahannya menghapus alasan utama orang mencoba Pro.
-
-Batasan paket gratis bukan angka arbitrer. Pada anggaran 60 giliran dengan routing hemat, setiap pengguna gratis berbiaya ~Rp2.600/bulan, dan pada konversi 8% setiap pembayar "membawa" 12,5 pengguna gratis ([05 §6](../05-unit-economics.md#6-biaya-pengguna-gratis)). Batas yang longgar mengubah paket gratis dari alat akuisisi menjadi lubang biaya.
+Gratis juga menyimpan file, jadi turun paket tidak lagi menghapus semuanya. Kalau total file masih ≤ 50 MB, tidak terjadi apa-apa. Kalau lebih, `users.storage_purge_at` diisi 7 hari ke depan dan pengguna diberi tahu; di tanggal itu file **paling lama** dihapus permanen sampai sisanya muat. Menghapus file sampai di bawah 50 MB atau berlangganan lagi sebelum tanggal itu membatalkan penghapusan.
 
 ## 3. Alur pembayaran
 
@@ -136,38 +98,31 @@ satsy: Beres. Pro kamu aktif sampai 4 Oktober.
 Poin desain:
 - **QRIS sebagai default.** Kanal QRIS Tripay mengenakan Rp750 + 0,7% — sekitar Rp953 dari Rp29.000 dan Rp1.093 dari Rp49.000. Tetap lebih masuk akal untuk paket bulanan daripada Virtual Account dengan biaya tetap sekitar Rp4.250.
 - **Dua pilihan, bukan tiga.** Paket gratis tidak ikut ditampilkan di layar upgrade — pengguna sudah memakainya. Menampilkannya hanya menambah kolom yang harus dibaca sebelum memutuskan.
-- **Manfaat dinyatakan dengan batas yang sedang pengguna rasakan** ("sekarang kamu cuma punya 5"), bukan daftar fitur generik. Angkanya diambil dari kuota pengguna itu sendiri, bukan ditulis tetap.
-- **Max dinyatakan lewat satu hal yang Pro tidak punya**, bukan lewat pengulangan seluruh daftar Pro. Yang membedakan Max adalah hilangnya semua batas dan akses grup; sisanya sama.
+- **Manfaat dinyatakan dengan energy yang sedang pengguna rasakan** ("energy kamu tinggal 2"), bukan daftar fitur generik. Angkanya diambil dari energy pengguna itu sendiri, bukan ditulis tetap.
+- **Max dinyatakan lewat yang Pro tidak punya**: energy tiga kali lipat, penyimpanan lebih besar, dan grup. Sisanya sama.
 - **Aktivasi langsung mengalir ke langkah berikutnya** — penautan WhatsApp adalah momen nilai berikutnya, bukan ucapan terima kasih.
 
 ## 4. Perpanjangan dan kegagalan
 
 Berlangganan berulang lewat QRIS di Indonesia tidak semulus kartu kredit. Rancangannya:
 
-Alur ini berlaku sama untuk akhir trial dan akhir periode berlangganan — keduanya berakhir tanpa penagihan otomatis.
+Periode berlangganan berakhir tanpa penagihan otomatis.
 
 | Waktu | Tindakan |
 |-------|----------|
 | H-3 sebelum berakhir | Pengingat di chat dengan tautan bayar |
 | H-0 | Pengingat kedua |
 | H+1 sampai H+3 | Masa tenggang. Layanan penuh tetap jalan. |
-| H+4 | Turun ke paket gratis. Countdown penyimpanan file 7 hari dimulai dan peringatan dikirim. |
-| H+10 | Peringatan terakhir bahwa file akan dihapus dalam satu hari |
-| H+11 | Objek file di penyimpanan dihapus; histori dan metadata tetap ada |
+| H+4 | Turun ke paket gratis. Kalau file lebih dari 50 MB, countdown 7 hari dimulai dan peringatan dikirim. |
+| H+10 | Peringatan terakhir bahwa file paling lama akan dihapus dalam satu hari |
+| H+11 | File paling lama dihapus sampai sisanya ≤ 50 MB; histori dan metadata tetap ada |
 
 **Data terstruktur tidak dihapus karena tidak membayar.** Item, catatan, kontak,
-pesan, transkrip, dan histori tetap tersedia. Objek file adalah pengecualian
-karena paket Gratis tidak memiliki kuota penyimpanan. File dipertahankan selama
-7 hari sejak paket efektif menjadi Gratis dan dapat diunduh selama masa itu.
-Upgrade sebelum tenggat membatalkan penghapusan.
-
-Karena itu penurunan paket bekerja sebagai **kelebihan yang jadi baca-saja,
-bukan yang dihapus**, kecuali objek file. Pengguna Pro dengan 40 catatan yang
-turun ke Gratis tetap punya 40 catatan, semuanya tetap bisa dicari dan dibaca;
-yang berhenti adalah pembuatan catatan baru sampai jumlahnya kembali di bawah
-5. Kontak lama juga tetap terpakai untuk pengingat yang sudah ada. File lama
-tetap dapat diunduh selama countdown 7 hari, lalu objek aslinya dihapus dan
-entri histori ditampilkan sebagai file yang sudah tidak tersedia.
+pesan, transkrip, dan histori tetap tersedia dan tetap bisa dipakai, karena
+tidak ada paket yang membatasi jumlahnya. Yang turun hanya energy (jadi 20 per
+bulan) dan ruang simpan (jadi 50 MB). File di atas 50 MB mengikuti countdown di
+atas: yang paling lama dihapus sampai sisanya muat, dan entri histori-nya
+ditampilkan sebagai file yang sudah tidak tersedia.
 
 Satu pengecualian yang harus dinyatakan jujur: **WhatsApp mati saat turun ke Gratis.** Ini bukan pilihan produk melainkan biaya nyata — nomor pool dan lisensi WAHA dibayar per pengguna aktif ([05 §4](../05-unit-economics.md#4-biaya-lain-per-pengguna-pro-per-bulan)). Pengguna WhatsApp-saja diperingatkan sejak H-3, dengan tawaran menautkan Telegram supaya akunnya tidak kehilangan seluruh kanal sekaligus ([F01](F01-onboarding-dan-kanal.md#8-edge-case)).
 
@@ -180,22 +135,12 @@ Skenario: Upgrade selesai di dalam chat
   Maka plan berubah menjadi pro dalam waktu kurang dari 30 detik setelah webhook diterima
   Dan seluruh alur terjadi di dalam chat tanpa membuka browser
 
-Skenario: Trial berakhir tanpa pembayaran turun ke gratis
-  Diberikan pengguna trial mencapai hari ke-8 tanpa membayar
+Skenario: Langganan berakhir tanpa pembayaran turun ke gratis
+  Diberikan pengguna Pro melewati masa tenggang tanpa membayar
   Ketika langganan dievaluasi
   Maka plan berubah menjadi gratis
   Dan kanal WhatsApp dinonaktifkan
-  Dan tidak ada data yang dihapus
-
-Skenario: Trial tidak bisa diambil dua kali
-  Diberikan users.trial_used_at sudah terisi
-  Ketika pengguna meminta trial lagi
-  Maka permintaan ditolak dengan tawaran berlangganan langsung
-
-Skenario: Batas giliran trial ditegakkan
-  Diberikan pengguna trial sudah memakai 150 giliran AI
-  Ketika dia mengirim pesan berikutnya
-  Maka satsy memberi tahu batas trial tercapai dan menawarkan berlangganan
+  Dan tidak ada data terstruktur yang dihapus
 
 Skenario: Webhook ganda tidak menagih dua kali
   Diberikan payment gateway mengirim webhook yang sama dua kali
@@ -224,51 +169,70 @@ Skenario: Masa tenggang menjaga layanan
 Skenario: Penurunan paket mempertahankan data terstruktur
   Diberikan pengguna Pro dengan 40 catatan turun ke paket gratis
   Ketika penurunan diterapkan
-  Maka keempat puluh catatan tetap ada dan bisa dicari
-  Dan hanya pembuatan baru yang ditolak sampai jumlahnya di bawah 5
+  Maka keempat puluh catatan tetap ada, bisa dicari, dan catatan baru tetap bisa dibuat
 
-Skenario: File dihapus tujuh hari setelah efektif turun ke Gratis
-  Diberikan pengguna Pro memiliki file tersimpan
+Skenario: File di atas 50 MB dihapus tujuh hari setelah efektif turun ke Gratis
+  Diberikan pengguna Pro memiliki file tersimpan 2 GB
   Ketika paketnya efektif berubah menjadi Gratis setelah masa tenggang pembayaran
   Maka tanggal penghapusan file ditetapkan tujuh hari kemudian
   Dan peringatan dikirim saat countdown dimulai dan satu hari sebelum penghapusan
   Dan file tetap dapat diunduh selama countdown
-  Dan upgrade sebelum tenggat membatalkan penghapusan
-  Dan setelah tenggat objek file dihapus permanen dari penyimpanan
-  Dan histori lampiran tetap ada tanpa tautan unduh
+  Dan menghapus file sampai di bawah 50 MB atau upgrade sebelum tenggat membatalkan penghapusan
+  Dan setelah tenggat file paling lama dihapus permanen sampai sisanya ≤ 50 MB
+  Dan histori lampiran yang terhapus tetap ada tanpa tautan unduh
 
-Skenario: Batas wajar pakai diberitahukan, bukan diblokir diam-diam
-  Diberikan pengguna Pro mencapai 400 giliran AI bulan ini
-  Ketika dia mengirim pesan berikutnya
-  Maka satsy tetap membalas
-  Dan memberi tahu sekali bahwa dia sedang di atas batas wajar
-  Dan tidak mengulang pemberitahuan itu di setiap pesan
+Skenario: Turun ke Gratis dengan file yang sudah muat
+  Diberikan pengguna Max dengan file tersimpan 12 MB
+  Ketika paketnya efektif berubah menjadi Gratis
+  Maka tidak ada tanggal penghapusan dan tidak ada file yang dihapus
 
-Skenario: Batas harian paket gratis tercapai
-  Diberikan pengguna gratis sudah membuat 3 pengingat hari ini
-  Ketika dia meminta pengingat keempat
-  Maka satsy menolak membuatnya dan menjelaskan batas harian
-  Dan menyebut kapan kuotanya pulih
-  Dan menawarkan upgrade tanpa mengulang tawaran itu di setiap penolakan
+Skenario: Satu voice note memakai satu energy
+  Diberikan pengguna mengirim voice note
+  Ketika satsy mendengarnya lalu membalas
+  Maka energy berkurang tepat 1
 
-Skenario: Anggaran giliran AI paket gratis habis
-  Diberikan pengguna gratis sudah memakai 60 giliran AI bulan ini
+Skenario: Energy habis menghentikan semua paket
+  Diberikan pengguna Pro sudah memakai 500 energy bulan ini
   Ketika dia mengirim pesan berikutnya
   Maka pesannya tetap tersimpan di riwayat percakapan
-  Dan satsy menjelaskan batasnya dan menawarkan upgrade
-  Dan tidak ada giliran AI yang dibelanjakan untuk menolaknya
+  Dan satsy membalas bahwa energy habis dan kapan terisi lagi, tanpa memanggil model
+  Dan tidak ada energy yang berkurang untuk penolakan itu
+  Dan pengingat yang sudah dijadwalkan tetap berbunyi
 
-Skenario: Batas acara dihitung per bulan kalender, bukan per 30 hari
-  Diberikan pengguna gratis membuat 3 acara pada 28 September
-  Ketika dia membuat acara pada 1 Oktober
-  Maka acara itu berhasil dibuat
-  Karena kuota acara pulih di awal bulan kalender
+Skenario: Energy habis menolak voice note sebelum diunduh
+  Diberikan energy pengguna habis
+  Ketika dia mengirim voice note
+  Maka file tidak diunduh dan tidak ditranskripsi
+  Dan satsy menjelaskan bahwa energy habis
+
+Skenario: Energy hampir habis diberitahukan sekali
+  Diberikan pengguna gratis sudah memakai 17 energy
+  Ketika dia mengirim pesan dan sisanya menjadi 2
+  Maka balasan menyertakan pemberitahuan energy hampir habis
+  Dan pesan berikutnya tidak mengulanginya
+
+Skenario: Energy terisi sebulan setelah siklusnya mulai, bukan tanggal 1
+  Diberikan pengguna gratis mendaftar tanggal 20 dan menghabiskan energy tanggal 25
+  Ketika dia mengirim pesan pada tanggal 20 bulan berikutnya di zona waktunya
+  Maka pesan itu dibalas dengan jatah 20 energy yang baru
+  Dan pada tanggal 1 di antara keduanya energinya masih habis
+
+Skenario: Membayar mengisi energy seketika
+  Diberikan pengguna gratis kehabisan energy
+  Ketika dia membayar paket Pro
+  Maka siklus energinya dimulai hari itu juga
+  Dan sisanya menjadi 500
+
+Skenario: Dashboard tidak memakai energy
+  Diberikan pengguna gratis dengan energy habis
+  Ketika dia membuat pengingat atau mengunggah file dari dashboard
+  Maka itemnya tetap dibuat dan energy tidak berubah
 
 Skenario: Pengguna gratis mengirim file
-  Diberikan pengguna paket gratis mengirim PDF
+  Diberikan pengguna paket gratis dengan energy tersisa mengirim PDF 2 MB
   Ketika lampiran itu diterima
-  Maka satsy tidak menyimpannya dan menjelaskan bahwa file hanya ada di Pro dan Max
-  Dan tidak ada objek yang ditulis ke penyimpanan
+  Maka satsy menyimpan dan membacanya
+  Dan energy berkurang 1 saat satsy membalas
 
 Skenario: Max bisa dimasukkan ke grup, Pro tidak
   Diberikan pengguna paket Pro menambahkan satsy ke grup WhatsApp
@@ -277,34 +241,27 @@ Skenario: Max bisa dimasukkan ke grup, Pro tidak
   Dan pengguna paket Max yang melakukan hal sama tetap dilayani
 ```
 
-> **Belum dibangun: dukungan grup.** Skenario terakhir menggambarkan tujuannya, bukan keadaan sekarang. Kanal belum mengenali percakapan grup sama sekali — pesan dari grup datang dengan id obrolan yang tidak cocok dengan akun mana pun, lalu diabaikan. Sampai itu dibangun, **"satsy bisa masuk grup" tidak boleh dipakai untuk menjual Max**; barisnya di tabel paket harus dibaca sebagai rencana, sama seperti PDF tools, atau dicabut.
+> **Belum dibangun: dukungan grup.** Skenario terakhir menggambarkan tujuannya, bukan keadaan sekarang. Kanal belum mengenali percakapan grup sama sekali — pesan dari grup datang dengan id obrolan yang tidak cocok dengan akun mana pun, lalu diabaikan. Sampai itu dibangun, **"satsy bisa masuk grup" tidak boleh dipakai untuk menjual Max**; barisnya di tabel paket ditandai "segera".
 
 ## 6. Data
 
-`subscriptions`, `payments`, `usage_counters`, `users.plan`, `users.plan_expires_at`. Lihat [03](../03-model-data.md#subscriptions--payments).
+`subscriptions`, `payments`, `energy_usage`, `users.plan`, `users.plan_expires_at`, `users.storage_purge_at`. Lihat [03](../03-model-data.md#subscriptions--payments).
 
 `price_idr` disimpan di baris langganan, bukan diambil dari tabel harga saat perpanjangan. Ini yang membuat janji "harga terkunci selamanya" benar-benar bisa dipenuhi.
 
-## 7. Penegakan kuota
+## 7. Penegakan energy
 
-Kuota diperiksa dari `usage_counters`, bukan dihitung ulang dari `messages` setiap kali. Penghitungan ulang bekerja sampai jumlah pesan besar, lalu diam-diam menjadi bottleneck.
+Energy terpakai dicatat di `energy_usage` (satu baris per pengguna per siklus, dengan kunci tanggal awal siklus), bukan dihitung ulang dari `messages`. Sisanya tidak pernah disimpan: selalu jatah paket saat ini dikurangi `spent`.
 
-Penambah counter dijalankan dalam transaksi yang sama dengan pencatatan pesan, supaya tidak bisa terjadi pemakaian yang tidak terhitung.
+Awal siklus dihitung, bukan dijadwalkan: tanggal anchor terakhir yang jatuh pada atau sebelum hari ini. Tidak ada job yang perlu berjalan tengah malam, dan baris siklus baru muncul sendiri saat energy pertama dipakai di siklus itu.
 
-Ada dua bentuk kuota, dan keduanya butuh perlakuan berbeda:
+Energy dikurangi **di transaksi yang sama dengan balasan yang disimpan**, dengan baris `users` dikunci. Balasan yang gagal dan di-rollback tidak memakai energy, dan dua pesan bersamaan tidak bisa menghabiskan energy terakhir yang sama dua kali.
 
-| Bentuk | Contoh | Cara diperiksa |
-|--------|--------|----------------|
-| **Laju** — pulih dengan sendirinya | Pengingat/hari, tugas/hari, acara/bulan kalender, giliran AI/bulan | Counter berperiode di `usage_counters`. Periodenya harus disimpan eksplisit, karena periode harian mengikuti zona waktu pengguna sementara periode bulanan mengikuti bulan kalender di zona waktu itu juga |
-| **Stok** — jumlah yang ada sekarang | Catatan & memori, kontak, penyimpanan file | Hitungan langsung dari tabelnya dengan indeks parsial, bukan counter. Counter untuk stok akan meleset setiap kali ada penghapusan, dan pengguna yang menghapus catatan lalu tetap ditolak akan menganggapnya bug — dengan benar |
+Voice note dan file dibaca oleh ingest worker **sebelum** balasannya ada. Karena itu ingest hanya memeriksa masih ada energy atau tidak (tanpa mengurangi), dan menolak file sebelum diunduh kalau habis. Yang mengurangi tetap giliran yang menjawab — itulah yang membuat "didengar lalu dijawab" bernilai 1.
 
-**Dua kuota ditegakkan di dua tempat yang berbeda, dan itu bukan kelalaian.**
+Penyimpanan file adalah stok, dihitung langsung dari `attachments` (satu objek per `sha256`), bukan counter.
 
-Anggaran giliran AI diperiksa **sebelum model dipanggil**: kalau habis, tidak ada yang perlu ditanyakan ke model, dan penolakannya berbiaya nol.
-
-Kuota per jenis tidak bisa diperiksa sedini itu, karena sebelum model menjawab tidak ada yang tahu bahwa pesan "besok jam 9 meeting" akan jadi sebuah pengingat. Penegakannya karena itu ada di `ItemsService` — satu implementasi yang dipakai REST API maupun tool agent, sehingga aturannya tidak bisa berbeda antara dashboard dan chat. Penolakannya kembali sebagai hasil tool, dan model meneruskannya sebagai kalimat.
-
-Yang menutup celah biayanya bukan urutan pemeriksaan, melainkan prompt: **batas paket ikut di blok profil pengguna** ([04 §3](../04-desain-ai-agent.md#susunan-yang-benar)), supaya model menyebut batasnya lebih dulu alih-alih memanggil tool yang sudah pasti ditolak. Yang masuk ke prompt adalah batasnya, bukan sisa kuotanya — sisa kuota bergerak di tengah sesi dan akan menghapus cache prefix setiap kali.
+Prompt hanya memuat jatah energy paket, bukan sisanya: sisa bergerak setiap giliran dan akan menghapus cache prefix ([04 §3](../04-desain-ai-agent.md#susunan-yang-benar)). Sisa energy ditampilkan di dashboard dan ditambahkan ke balasan saat hampir habis.
 
 ## 8. Edge case
 
@@ -321,7 +278,7 @@ Yang menutup celah biayanya bukan urutan pemeriksaan, melainkan prompt: **batas 
 | Pengguna Max turun ke Pro | Berlaku di akhir periode berjalan, bukan seketika. Tidak ada refund pro rata di fase 1; nyatakan ini sebelum pembayaran, bukan sesudah |
 | Pengguna Max turun ke Pro dengan file 30 GB | File tetap ada dan bisa diunduh; unggahan baru ditolak sampai di bawah 15 GB. Beri tahu di muka, dengan daftar file terbesar |
 | Pengguna Max keluar dari Max sementara satsy masih di beberapa grup | satsy pamit dari grup dengan penjelasan, item grup tetap ada di akun pemilik |
-| Zona waktu pengguna berubah di tengah hari | Kuota harian mengikuti zona waktu baru mulai periode berikutnya; jangan mengembalikan atau menghanguskan kuota hari berjalan |
+| Zona waktu pengguna berubah di tengah bulan | Energy bulan berjalan dihitung ulang dari baris bulan di zona waktu baru; di sekitar pergantian bulan ini bisa berarti terisi sehari lebih cepat atau lambat |
 
 **Proporsi harga saat naik paket — sudah diputuskan.** Dulu pengguna Pro yang naik ke Max di hari ke-3 kehilangan 27 hari yang sudah dibayar, sehingga orang yang menghitung menunggu periodenya habis. Sekarang selisihnya dihitung dari `price_idr` terkunci milik pengguna (bukan harga daftar Pro), untuk sisa harinya saja, dan tanggal berakhirnya tidak bergeser. Contoh: Pro bulanan Rp29.000 dengan sisa 15 dari 30 hari → (Rp49.000 − Rp29.000) × 15/30 = Rp10.000. Naik paket boleh ditawarkan kapan pun.
 

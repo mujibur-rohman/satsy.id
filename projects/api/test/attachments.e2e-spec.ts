@@ -246,7 +246,7 @@ describe('Files and search (e2e)', () => {
       const attachment = await attach(rina, {
         storageKey: null,
         extractionStatus: 'skipped',
-        extractionError: 'quota',
+        extractionError: 'energy',
       });
 
       await api()

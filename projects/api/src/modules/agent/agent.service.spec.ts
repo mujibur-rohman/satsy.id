@@ -249,7 +249,11 @@ describe('AgentService', () => {
       text: 'oke',
       history: [
         { role: 'user', content: 'bisa hapus pengingat ga?' },
-        { role: 'assistant', content: 'Yang ada: • Pengingat — besok jam 9 malam. Mau aku hapus yang ini?' },
+        {
+          role: 'assistant',
+          content:
+            'Yang ada: • Pengingat — besok jam 9 malam. Mau aku hapus yang ini?',
+        },
       ],
     });
 
@@ -565,70 +569,39 @@ describe('AgentService', () => {
       const { agent, client } = build(
         [
           { toolCalls: [toolCall('c1', { kind: 'reminder', title: 'x' })] },
-          { text: 'Kuota penuh.' },
+          { text: 'Gagal menyimpan.' },
         ],
-        async () => JSON.stringify({ ok: false, reason: 'Paket gratis penuh' }),
+        async () =>
+          JSON.stringify({
+            ok: false,
+            reason: 'Format waktunya nggak kebaca.',
+          }),
       );
 
       const reply = await ask(agent, 'ingetin sesuatu');
 
-      expect(reply.text).toBe('Kuota penuh.');
+      expect(reply.text).toBe('Gagal menyimpan.');
       expect(client.requests[1].input.at(-1)).toMatchObject({
         type: 'function_call_output',
-        output: expect.stringContaining('Paket gratis penuh'),
+        output: expect.stringContaining('Format waktunya nggak kebaca.'),
       });
     });
 
-    it('returns a quota refusal directly instead of trusting a false model confirmation', async () => {
-      const reason =
-        'Jatah 3 pengingat hari ini sudah kepakai. Besok pagi penuh lagi, atau upgrade biar nggak dibatasi.';
+    it('returns a missing-time refusal directly instead of trusting a false model confirmation', async () => {
+      const reason = 'Jam berapa pengingatnya?';
       const { agent, client } = build(
         [
           { toolCalls: [toolCall('c1', { kind: 'reminder', title: 'x' })] },
           { text: 'Sudah aku simpan.' },
         ],
         async () =>
-          JSON.stringify({ ok: false, code: 'quota_exceeded', reason }),
+          JSON.stringify({ ok: false, code: 'reminder_time_required', reason }),
       );
 
       const reply = await ask(agent, 'ingetin sesuatu');
 
       expect(reply.text).toBe(reason);
       expect(reply.toolCalls).toBe(1);
-      expect(client.requests).toHaveLength(1);
-    });
-
-    it('uses the same deterministic quota refusal for notes', async () => {
-      const reason =
-        'Paketmu nyimpen 5 catatan, dan semuanya permanen. Ganti salah satu, atau upgrade buat nambah.';
-      const { agent, client } = build(
-        [
-          {
-            toolCalls: [
-              {
-                type: 'function_call',
-                call_id: 'c1',
-                name: 'save_memory',
-                arguments: JSON.stringify({
-                  title: 'Ide',
-                  content: 'Ide keenam',
-                  kind: 'note',
-                  importance: 3,
-                  tags: [],
-                }),
-              },
-            ],
-          },
-          { text: 'Sudah aku catat.' },
-        ],
-        async () =>
-          JSON.stringify({ ok: false, code: 'quota_exceeded', reason }),
-      );
-
-      const reply = await ask(agent, 'catat ide keenam');
-
-      expect(reply.text).toBe(reason);
-      expect(client.requests[0].toolChoice).toBe('required');
       expect(client.requests).toHaveLength(1);
     });
 

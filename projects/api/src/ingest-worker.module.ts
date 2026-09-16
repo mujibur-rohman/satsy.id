@@ -4,6 +4,7 @@ import { configuration } from './config/configuration.js';
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { IngestWorkerModule } from './modules/ingest/ingest-worker.module.js';
+import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { IngestWorkerModule } from './modules/ingest/ingest-worker.module.js';
     }),
     DatabaseModule,
     IngestWorkerModule,
+    HeartbeatModule.forProcess('ingest-worker'),
   ],
 })
 export class IngestWorkerAppModule {}

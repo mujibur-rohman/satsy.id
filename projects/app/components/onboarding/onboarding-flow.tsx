@@ -51,12 +51,11 @@ export function OnboardingFlow() {
     case "survey":
       return <StepSurvey />
     case "plan":
-      return <StepPlan trialAvailable={state.trialAvailable} />
+      return <StepPlan />
     case "channels":
       return (
         <StepChannels
           whatsappAvailable={state.whatsappAvailable}
-          trialAvailable={state.trialAvailable}
           onLinked={setSelection}
         />
       )

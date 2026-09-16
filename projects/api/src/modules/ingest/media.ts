@@ -13,13 +13,6 @@ export const MAX_AUDIO_SECONDS = 300;
 export const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
 
 /**
- * What a voice note is assumed to cost when the channel does not say. Telegram
- * always says; the WhatsApp path of F12 may not, and charging zero for an
- * unknown duration would make the quota optional.
- */
-export const ASSUMED_AUDIO_SECONDS = 60;
-
-/**
  * `messages.media_refs` is jsonb, so it comes back as `unknown`. Anything that
  * is not a media reference is dropped rather than trusted — the column is
  * written by an adapter today and by a future one tomorrow.

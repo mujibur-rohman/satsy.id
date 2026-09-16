@@ -17,7 +17,7 @@ export interface MediaRef {
   mimeType?: string;
   sizeBytes?: number;
   fileName?: string;
-  /** Audio only, and only when the channel says. What the STT quota is charged in. */
+  /** Audio only, and only when the channel says. Checked against the length cap. */
   durationSeconds?: number;
 }
 

@@ -10,11 +10,8 @@ import {
 import type { Channel } from '../../common/types/channel.type.js';
 import type { UserPreference } from './user-preference.entity.js';
 
-/**
- * What the account is paying for. `trial` is a state, not a tier — it carries
- * the Pro feature set and resolves to it in `planTier` (F11 §2).
- */
-export const USER_PLANS = ['free', 'trial', 'pro', 'max'] as const;
+/** What the account is paying for (F11 §2). */
+export const USER_PLANS = ['free', 'pro', 'max'] as const;
 export type UserPlan = (typeof USER_PLANS)[number];
 
 /** The onboarding screens of F01 §4, in order. */
@@ -57,7 +54,19 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   planCanceledAt: Date | null;
 
-  /** Free-plan file retention deadline. Null while storage is retained. */
+  /**
+   * Where the monthly energy cycle is measured from: the day a paid period
+   * started, or the signup date on Free. Energy refills on that day of every
+   * month, not on the 1st — the cycle a plan is billed on is the cycle its
+   * allowance belongs to (F11 §2).
+   */
+  @Column({ type: 'timestamptz', default: () => 'now()' })
+  energyAnchorAt: Date;
+
+  /**
+   * When files above the Free storage allowance get deleted, after a paid plan
+   * lapses. Null while everything fits.
+   */
   @Column({ type: 'timestamptz', nullable: true })
   storagePurgeAt: Date | null;
 
@@ -66,10 +75,6 @@ export class User {
 
   @Column({ type: 'timestamptz', nullable: true })
   storagePurgeFinalWarningAt: Date | null;
-
-  /** Null means the 7-day trial was never used by this live account. */
-  @Column({ type: 'timestamptz', nullable: true })
-  trialUsedAt: Date | null;
 
   @Column({ type: 'text', default: 'telegram' })
   primaryChannel: Channel;
@@ -90,6 +95,15 @@ export class User {
    */
   @Column({ type: 'timestamptz', nullable: true })
   remindersPausedAt: Date | null;
+
+  /**
+   * Last inbound message, whatever channel it arrived on, written at most
+   * once every five minutes. Denormalised on purpose: "active users today"
+   * and "last seen" in the admin list would otherwise be a `MAX(created_at)`
+   * subquery over `messages` for every row on the page.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  lastSeenAt: Date | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

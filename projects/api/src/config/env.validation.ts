@@ -103,8 +103,18 @@ export const envSchema = z
     // Jeda antar pesan keluar WhatsApp (F12 §6). Diserialkan per nomor lewat
     // Redis, bukan sekadar sleep: sepuluh pengirim bersamaan harus antre, bukan
     // tidur paralel lalu meledak serentak.
-    WHATSAPP_PACE_MIN_MS: z.coerce.number().int().min(0).max(60_000).default(1000),
-    WHATSAPP_PACE_MAX_MS: z.coerce.number().int().min(0).max(60_000).default(4000),
+    WHATSAPP_PACE_MIN_MS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(60_000)
+      .default(1000),
+    WHATSAPP_PACE_MAX_MS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(60_000)
+      .default(4000),
     // Ambang lunak: dilewati hanya menghasilkan peringatan di log, tidak pernah
     // menahan pesan. Angka di F12 §4 adalah model tanpa data lapangan — ini
     // yang mengumpulkan datanya sebelum batasnya dibuat mengikat.
@@ -119,7 +129,12 @@ export const envSchema = z
     // Pengingat berhenti setelah sekian hari tanpa satu pun pesan masuk
     // (F12 §6). Pesan keluar yang tidak pernah dibalas menarik reply rate
     // seluruh nomor ke bawah, dan reply rate lebih menentukan daripada volume.
-    REMINDER_INACTIVITY_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    REMINDER_INACTIVITY_DAYS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(365)
+      .default(30),
     OPENAI_API_KEY: z.string().optional(),
     AGENT_AI_PROVIDER: z.enum(['openai', 'kie']).default('openai'),
     KIE_API_KEY: z.string().trim().optional(),
@@ -238,6 +253,53 @@ export const envSchema = z
       (value) => (value === '' ? undefined : value),
       z.string().email().optional(),
     ),
+
+    // Admin app (admin.satsy.id). The key is typed by a human on the login
+    // screen and then sent as `X-Admin-Key` on every request, so it is the
+    // whole of the authentication — 32 characters is the floor, and the
+    // production refinement below refuses to boot without one. Fail closed:
+    // an empty key must never mean "no check".
+    ADMIN_API_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(32).optional(),
+    ),
+    /** Still accepted while a rotation is in flight. Remove once it is done. */
+    ADMIN_API_KEY_PREVIOUS: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(32).optional(),
+    ),
+    /** Browser origins allowed to call `/admin/*`. Comma separated. */
+    ADMIN_CORS_ORIGINS: z
+      .string()
+      .default('')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      ),
+    /** Where the alert job sends. Same bot as the product. */
+    ADMIN_ALERT_TELEGRAM_CHAT_ID: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().optional(),
+    ),
+    ADMIN_AI_DAILY_BUDGET_USD: z.coerce.number().min(0).default(5),
+
+    // Model prices change without a deploy, so they live in config. USD per
+    // 1M tokens, plus USD per minute for speech-to-text.
+    AI_PRICING: z
+      .string()
+      .default('{}')
+      .transform((value, ctx) => {
+        try {
+          return JSON.parse(value) as Record<string, unknown>;
+        } catch {
+          ctx.addIssue({ code: 'custom', message: 'must be valid JSON' });
+
+          return z.NEVER;
+        }
+      }),
+    USD_IDR_RATE: z.coerce.number().positive().default(16_500),
   })
   .superRefine((env, ctx) => {
     if (env.WHATSAPP_PACE_MIN_MS > env.WHATSAPP_PACE_MAX_MS) {
@@ -306,6 +368,8 @@ export const envSchema = z
       TELEGRAM_BOT_TOKEN: 'without it the gateway receives nothing',
       OPENAI_API_KEY: 'without it nothing a user sends can be understood',
       S3_BUCKET: 'without it a voice note has nowhere to be stored',
+      ADMIN_API_KEY:
+        'the admin guard refuses every request without one, so /admin would be dead weight',
     };
 
     for (const [key, why] of Object.entries(required)) {

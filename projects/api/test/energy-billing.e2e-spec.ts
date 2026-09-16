@@ -10,7 +10,7 @@ import {
   Payment,
   Subscription,
   User,
-  UsageCounter,
+  EnergyUsage,
 } from '../src/database/entities/index.js';
 import { BillingModule } from '../src/modules/billing/billing.module.js';
 import {
@@ -24,17 +24,16 @@ import {
   type GatewayStatus,
 } from '../src/modules/billing/payment-gateway.js';
 import { MailQueue } from '../src/modules/mail/mail-queue.service.js';
-import { UsageModule } from '../src/modules/usage/usage.module.js';
+import { EnergyModule } from '../src/modules/energy/energy.module.js';
 import {
-  TRIAL_AI_TURNS,
-  UsageService,
-  usagePeriod,
-} from '../src/modules/usage/usage.service.js';
+  EnergyService,
+  energyCycle,
+} from '../src/modules/energy/energy.service.js';
+import { PlanAccountService } from '../src/modules/energy/plan-account.service.js';
 import { PLAN_LIMITS } from '../src/modules/users/plan.js';
 
-/** Every counter row in these tests belongs to the user's own timezone. */
-const monthOf = (user: User) => usagePeriod('month', user.timezone);
-const dayOf = (user: User) => usagePeriod('day', user.timezone);
+/** Every energy row in these tests belongs to the user's own timezone. */
+const cycleOf = (user: User) => energyCycle(user).period;
 
 class FakeTripay extends PaymentGateway {
   readonly configured = true;
@@ -122,10 +121,11 @@ class FakeMail {
   }
 }
 
-describe('Usage and billing (e2e)', () => {
+describe('Energy and billing (e2e)', () => {
   let moduleRef: TestingModule;
   let source: DataSource;
-  let usage: UsageService;
+  let energy: EnergyService;
+  let accounts: PlanAccountService;
   let billing: BillingService;
   let gateway: FakeTripay;
   let mail: FakeMail;
@@ -143,7 +143,7 @@ describe('Usage and billing (e2e)', () => {
           envFilePath: ['.env.local', '.env'],
         }),
         DatabaseModule,
-        UsageModule,
+        EnergyModule,
         BillingModule,
       ],
     })
@@ -153,7 +153,8 @@ describe('Usage and billing (e2e)', () => {
       .useValue(mail)
       .compile();
     source = moduleRef.get(DataSource);
-    usage = moduleRef.get(UsageService);
+    energy = moduleRef.get(EnergyService);
+    accounts = moduleRef.get(PlanAccountService);
     billing = moduleRef.get(BillingService);
   });
 
@@ -178,117 +179,137 @@ describe('Usage and billing (e2e)', () => {
     await moduleRef.close();
   });
 
-  it('enforces the trial lifetime quota and marks Pro fair-use once', async () => {
-    user.plan = 'trial';
-    user.planExpiresAt = new Date(Date.now() + 86_400_000);
-    await source.getRepository(User).save(user);
-    await source.getRepository(UsageCounter).save({
+  it('stops a free account at 20 energy and warns on the way down', async () => {
+    await source.getRepository(EnergyUsage).save({
       userId: user.id,
-      periodKind: 'month',
-      period: monthOf(user),
-      aiTurns: TRIAL_AI_TURNS - 1,
-      trialAiTurns: TRIAL_AI_TURNS - 1,
-      captures: 0,
+      period: cycleOf(user),
+      spent: PLAN_LIMITS.free.energyPerMonth - 3,
     });
-    expect((await usage.consumeTurn(user)).allowed).toBe(true);
-    expect((await usage.consumeTurn(user)).allowed).toBe(false);
 
+    expect(await energy.spend(user)).toMatchObject({
+      allowed: true,
+      remaining: 2,
+      notice: 'low',
+    });
+    expect(await energy.spend(user)).toMatchObject({ notice: null });
+    expect(await energy.spend(user)).toMatchObject({
+      remaining: 0,
+      notice: 'last',
+    });
+    expect(await energy.spend(user)).toMatchObject({
+      allowed: false,
+      tier: 'free',
+    });
+    expect(await energy.summary(user)).toMatchObject({
+      limit: 20,
+      spent: 20,
+      remaining: 0,
+    });
+  });
+
+  it('stops a paid account too, instead of falling back to a cheaper model', async () => {
     user.plan = 'pro';
     user.planExpiresAt = new Date(Date.now() + 86_400_000);
     await source.getRepository(User).save(user);
-    await source
-      .getRepository(UsageCounter)
-      .update(
-        { userId: user.id, periodKind: 'month', period: monthOf(user) },
-        { aiTurns: PLAN_LIMITS.pro.aiTurnsPerMonth },
-      );
-    expect(await usage.consumeTurn(user)).toMatchObject({
-      allowed: true,
-      cheap: true,
-      notify: true,
+    await source.getRepository(EnergyUsage).save({
+      userId: user.id,
+      period: cycleOf(user),
+      spent: PLAN_LIMITS.pro.energyPerMonth,
     });
-    expect((await usage.consumeTurn(user)).notify).toBe(false);
+
+    expect(await energy.spend(user)).toMatchObject({
+      allowed: false,
+      tier: 'pro',
+    });
+
+    // Moving up to Max lifts the ceiling on what was already spent.
+    user.plan = 'max';
+    await source.getRepository(User).save(user);
+    expect(await energy.spend(user)).toMatchObject({
+      allowed: true,
+      remaining:
+        PLAN_LIMITS.max.energyPerMonth - PLAN_LIMITS.pro.energyPerMonth - 1,
+    });
   });
 
-  it('rolls usage back with a failed turn', async () => {
-    user.plan = 'free';
-    user.planExpiresAt = null;
-    await source.getRepository(User).save(user);
-
+  it('rolls energy back with a failed turn', async () => {
     await expect(
       inTransaction(source, async () => {
-        await usage.consumeTurn(user);
+        await energy.spend(user);
         throw new Error('reply was not persisted');
       }),
     ).rejects.toThrow('reply was not persisted');
-    expect((await usage.summary(user)).aiTurns).toBe(0);
+    expect((await energy.summary(user)).spent).toBe(0);
   });
 
-  it('stops a free account at its monthly turn budget', async () => {
-    user.plan = 'free';
-    user.planExpiresAt = null;
+  it('refills a month after the cycle started, not on the 1st', async () => {
+    // Signed up on the 20th: the cycle turns over on the 20th, whatever the
+    // calendar month is doing.
+    user.energyAnchorAt = new Date('2026-08-20T03:00:00.000Z');
     await source.getRepository(User).save(user);
-    await source.getRepository(UsageCounter).save({
+    await source.getRepository(EnergyUsage).save({
       userId: user.id,
-      periodKind: 'month',
-      period: monthOf(user),
-      aiTurns: PLAN_LIMITS.free.aiTurnsPerMonth - 1,
-      trialAiTurns: 0,
+      period: cycleOf(user),
+      spent: PLAN_LIMITS.free.energyPerMonth,
     });
+    const nextCycle = new Date(`${energyCycle(user).refillsOn}T12:00:00Z`);
 
-    // The last turn of the budget still runs, and already runs cheap: free
-    // traffic is on economy routing from the first turn, not past a line.
-    expect(await usage.consumeTurn(user)).toMatchObject({
-      allowed: true,
-      cheap: true,
-    });
-    expect((await usage.consumeTurn(user)).allowed).toBe(false);
+    expect(energyCycle(user).refillsOn.slice(-2)).toBe('20');
+    expect((await energy.spend(user)).allowed).toBe(false);
+    expect((await energy.spend(user, nextCycle)).allowed).toBe(true);
   });
 
-  it('caps reminders and tasks per day, and events per calendar month', async () => {
-    user.plan = 'free';
-    user.planExpiresAt = null;
-    await source.getRepository(User).save(user);
-
-    for (let i = 0; i < PLAN_LIMITS.free.remindersPerDay!; i++)
-      expect((await usage.consumeReminder(user)).allowed).toBe(true);
-    expect(await usage.consumeReminder(user)).toMatchObject({
-      allowed: false,
-      limit: 3,
-    });
-
-    // A different quota, counted separately: running out of reminders must not
-    // cost the day's tasks.
-    expect((await usage.consumeTask(user)).allowed).toBe(true);
-
-    for (let i = 0; i < PLAN_LIMITS.free.eventsPerMonth!; i++)
-      await usage.consumeEvent(user);
-    expect((await usage.consumeEvent(user)).allowed).toBe(false);
-
-    // Tomorrow's row is a different key, so the daily quota comes back on its
-    // own rather than needing a job to reset it.
-    const tomorrow = new Date(Date.now() + 86_400_000);
-    expect((await usage.consumeReminder(user, tomorrow)).allowed).toBe(true);
-    // The monthly one does not.
-    expect((await usage.consumeEvent(user, tomorrow)).allowed).toBe(false);
-  });
-
-  it('lifts the caps Max removes', async () => {
-    user.plan = 'max';
-    user.planExpiresAt = new Date(Date.now() + 86_400_000);
-    await source.getRepository(User).save(user);
-    await source.getRepository(UsageCounter).save({
+  it('refills the moment a paid period is activated', async () => {
+    await source.getRepository(EnergyUsage).save({
       userId: user.id,
-      periodKind: 'day',
-      period: dayOf(user),
-      tasksCreated: 500,
+      period: cycleOf(user),
+      spent: PLAN_LIMITS.free.energyPerMonth,
+    });
+    expect((await energy.spend(user)).allowed).toBe(false);
+
+    const payment = await billing.checkout(
+      user,
+      'pro_monthly',
+      'QRIS2',
+      randomUUID(),
+    );
+    gateway.current = { ...gateway.current, status: 'PAID' };
+    await billing.refresh(user.id, payment.id);
+
+    // Paying starts a new cycle today, so the tank is full again — and the
+    // energy spent on Free does not follow the user into it.
+    const paid = await source
+      .getRepository(User)
+      .findOneByOrFail({ id: user.id });
+    expect(await energy.summary(paid)).toMatchObject({
+      tier: 'pro',
+      spent: 0,
+      remaining: PLAN_LIMITS.pro.energyPerMonth,
+    });
+    expect(energyCycle(paid).period).toBe(
+      new Intl.DateTimeFormat('en-CA', { timeZone: paid.timezone }).format(
+        new Date(),
+      ),
+    );
+  });
+
+  it('never spends the same last unit twice under concurrent turns', async () => {
+    await source.getRepository(EnergyUsage).save({
+      userId: user.id,
+      period: cycleOf(user),
+      spent: PLAN_LIMITS.free.energyPerMonth - 1,
     });
 
-    expect(await usage.consumeTask(user)).toMatchObject({
-      allowed: true,
-      limit: null,
-    });
-    expect((await usage.consumeEvent(user)).limit).toBeNull();
+    const results = await Promise.all([
+      energy.spend(user),
+      energy.spend(user),
+      energy.spend(user),
+    ]);
+
+    expect(results.filter((result) => result.allowed)).toHaveLength(1);
+    expect((await energy.summary(user)).spent).toBe(
+      PLAN_LIMITS.free.energyPerMonth,
+    );
   });
 
   it('creates one checkout and activates one period for duplicate updates', async () => {
@@ -447,6 +468,11 @@ describe('Usage and billing (e2e)', () => {
       plan: 'max_monthly',
       amountIdr: 10_000,
     });
+    expect(summary.energy).toMatchObject({ tier: 'pro', limit: 500 });
+    expect(summary.storage).toEqual({
+      usedBytes: 0,
+      limitBytes: PLAN_LIMITS.pro.storageBytes,
+    });
 
     const payment = await billing.checkout(
       user,
@@ -498,7 +524,7 @@ describe('Usage and billing (e2e)', () => {
     await source
       .getRepository(User)
       .update(user.id, { planExpiresAt: new Date(Date.now() - 60_000) });
-    await usage.withUser(user.id, async () => undefined);
+    await accounts.withUser(user.id, async () => undefined);
     const lapsed = await source
       .getRepository(User)
       .findOneByOrFail({ id: user.id });

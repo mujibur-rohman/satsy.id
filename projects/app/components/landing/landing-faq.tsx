@@ -41,8 +41,15 @@ export function LandingFaq({ locale }: { locale: SupportedLocale }) {
     [
       t("Apakah Satsy gratis?", "Is Satsy free?"),
       t(
-        "Ada paket Gratis untuk mulai mencoba. Paket Pro dan Max menyediakan kapasitas dan fitur tambahan. Lihat bagian Paket untuk harga serta batas pemakaian yang berlaku.",
-        "There is a Free plan to get started. Pro and Max offer more capacity and features. See Plans for current pricing and usage limits."
+        "Ada paket Gratis untuk mulai mencoba dengan 20 energy sebulan. Pro dan Max memberi lebih banyak energy, penyimpanan, dan WhatsApp. Lihat bagian Paket untuk harganya.",
+        "There is a Free plan to get started, with 20 energy a month. Pro and Max give you more energy, more storage, and WhatsApp. See Plans for pricing."
+      ),
+    ],
+    [
+      t("Apa itu energy?", "What is energy?"),
+      t(
+        "Energy adalah jatah bulanan Satsy. Setiap pesan yang dibalas memakai 1 energy, entah kamu mengetik, mengirim voice note, atau mengirim file. Pengingat yang berbunyi dan semua yang kamu atur di dashboard tidak memakai energy. Energy terisi lagi tiap bulan, di tanggal yang sama dengan tanggal paketmu dimulai — untuk paket Gratis, tanggal kamu daftar.",
+        "Energy is Satsy's monthly allowance. Every message Satsy answers uses 1 energy, whether you type, send a voice note, or send a file. Reminders going off and anything you do in the dashboard cost no energy. Energy refills every month on the day your plan period started — for Free, the day you signed up."
       ),
     ],
     [

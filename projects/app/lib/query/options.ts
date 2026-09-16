@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query"
 import { attachmentsApi } from "@/lib/api/attachments"
 import { authApi } from "@/lib/api/auth"
 import { billingApi } from "@/lib/api/billing"
+import { energyApi } from "@/lib/api/energy"
 import { channelsApi } from "@/lib/api/channels"
 import { foldersApi } from "@/lib/api/folders"
 import { calendarApi } from "@/lib/api/calendar"
@@ -135,6 +136,14 @@ export const memoryNotesQuery = (query: MemoryNotesQuery = {}) =>
   queryOptions({
     queryKey: queryKeys.memories.noteList(query),
     queryFn: () => memoriesApi.listNotes(query),
+  })
+
+/** Energy hanya berkurang lewat chat, jadi semenit cukup segar untuk dashboard. */
+export const energyQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.energy.summary(),
+    queryFn: () => energyApi.summary(),
+    staleTime: 60 * 1000,
   })
 
 export const billingQuery = () =>

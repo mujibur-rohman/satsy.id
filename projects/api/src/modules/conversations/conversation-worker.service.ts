@@ -1,6 +1,6 @@
 import { AttachmentsService } from '../attachments/attachments.service.js';
-import { UsageService, usageCopy } from '../usage/usage.service.js';
-import { PLAN_LIMITS } from '../users/plan.js';
+import { energyCopy, refillDate } from '../energy/energy.copy.js';
+import { EnergyService } from '../energy/energy.service.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { AgentTurn, Message } from '../../database/entities/index.js';
@@ -79,7 +79,7 @@ export class ConversationWorker {
   private readonly lastTyping = new Map<string, number>();
   constructor(
     private readonly source: DataSource,
-    private readonly usage: UsageService,
+    private readonly energy: EnergyService,
     private readonly turns: ConversationsRepository,
     private readonly messages: MessagesRepository,
     private readonly agent: AgentService,
@@ -135,7 +135,7 @@ export class ConversationWorker {
           id: turn.inboundMessageId,
         });
         const copy = gatewayCopy(user.locale);
-        const usageMessages = usageCopy(user.locale);
+        const energyMessages = energyCopy(user.locale);
         const media = await this.ingest.prepare(
           inbound,
           turn.createdAt,
@@ -188,11 +188,13 @@ export class ConversationWorker {
             );
             if (current.reply || current.completedAt) return;
             const action = ACTION_PATTERN.exec(inbound.content?.trim() ?? '');
-            // A file that could not be read costs no AI turn: the model is
-            // never asked anything. Nor does a burst cost three of them.
-            const quota =
+            // One energy for whatever the model is asked, however it arrived:
+            // a voice note heard and answered is one, not two. A file that
+            // could not be read costs nothing — the model is never asked
+            // anything — and neither does a button, nor the rest of a burst.
+            const energy =
               !action && !mediaFailure && text
-                ? await this.usage.consumeTurn(user)
+                ? await this.energy.spend(user)
                 : null;
             const reply = action
               ? plainReply(await this.runAction(current, action[1], action[2]))
@@ -200,20 +202,20 @@ export class ConversationWorker {
                 ? plainReply(mediaFailure)
                 : !text
                   ? plainReply(copy.textOnly)
-                  : quota && !quota.allowed
-                    ? // Two ways to run out, and the way out differs: a spent
-                      // trial wants a subscription, a spent free budget wants
-                      // next month or an upgrade. F11 §5 keeps the message
-                      // itself either way — the text is still stored.
+                  : energy && !energy.allowed
+                    ? // Out of energy stops every plan alike. The message
+                      // itself is still stored (F11 §5); only the answer waits.
                       plainReply(
-                        user.plan === 'trial'
-                          ? usageMessages.trialLimit
-                          : usageMessages.freeTurnLimit(
-                              PLAN_LIMITS.free.aiTurnsPerMonth,
-                            ),
+                        energyMessages.empty(
+                          energy.tier,
+                          refillDate(energy.refillsOn, user.locale),
+                        ),
                       )
                     : await this.agent.respond({
-                        cheapModel: quota?.cheap,
+                        // Free traffic stays on economy routing (05 §6): a
+                        // unit of energy costs the same to spend on any plan,
+                        // not the same to serve.
+                        cheapModel: energy?.tier === 'free',
                         user,
                         preference: await this.preferences.find(leader.userId),
                         text,
@@ -226,10 +228,14 @@ export class ConversationWorker {
                         // Relative dates stay anchored to acceptance, even on retry.
                         now: leader.createdAt,
                       });
-            if (quota?.notify)
-              reply.text += `\n\n${usageMessages.fairUse(
-                PLAN_LIMITS[quota.tier].aiTurnsPerMonth,
-              )}`;
+            if (energy?.allowed && energy.notice) {
+              const refill = refillDate(energy.refillsOn, user.locale);
+              reply.text += `\n\n${
+                energy.notice === 'last'
+                  ? energyMessages.last(energy.tier, refill)
+                  : energyMessages.low(energy.remaining, refill)
+              }`;
+            }
             await this.turns.update(
               current.userId,
               { id: current.id },

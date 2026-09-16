@@ -2,7 +2,6 @@ import { createHash, randomBytes } from 'node:crypto';
 import { extname } from 'node:path';
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,7 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import type { SessionConfig } from '../../config/configuration.js';
 import type { Attachment, User } from '../../database/entities/index.js';
-import { canSendMedia, storageLimitBytes } from '../users/plan.js';
+import { storageLimitBytes } from '../users/plan.js';
 import { AttachmentsRepository } from './attachments.repository.js';
 import {
   groupOf,
@@ -143,7 +142,7 @@ export class AttachmentsService {
 
   /**
    * Into the trash. The bytes stay where they are and keep counting against
-   * the quota — that is what makes the restore below possible, and F07 §5's
+   * the storage allowance — that is what makes the restore below possible, and F07 §5's
    * number stays honest because emptying the trash is what frees the space.
    */
   async trash(userId: string, id: string): Promise<void> {
@@ -166,7 +165,12 @@ export class AttachmentsService {
         await this.attachments.update(
           userId,
           { id },
-          { folderId: await this.folders.systemFolderId(userId, groupOf(attachment)) },
+          {
+            folderId: await this.folders.systemFolderId(
+              userId,
+              groupOf(attachment),
+            ),
+          },
         );
       }
     }
@@ -274,9 +278,9 @@ export class AttachmentsService {
   /**
    * An upload from the dashboard.
    *
-   * It is stored, not read: reading is what the monthly file-read allowance
-   * pays for, and charging it for a file the user filed by hand rather than
-   * asked a question about would be a bill for something nobody requested.
+   * It is stored, not read, so it costs storage and no energy: charging for a
+   * file the user filed by hand rather than asked a question about would be a
+   * bill for something nobody requested.
    * What satsy heard and read still comes from chat.
    */
   async upload(
@@ -284,10 +288,6 @@ export class AttachmentsService {
     file: { originalname: string; mimetype: string; buffer: Buffer },
     folderId: string | null,
   ): Promise<Attachment> {
-    if (!canSendMedia(user)) {
-      throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
-    }
-
     if (!this.storage.isConfigured) {
       throw new NotFoundException(API_ERRORS.notFound('Penyimpanan'));
     }

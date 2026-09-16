@@ -34,6 +34,15 @@ import { UserAccountService } from './user-account.service.js';
     UserPreferencesService,
     DataPrivacyService,
   ],
-  exports: [UsersRepository, UserPreferencesRepository, UserPreferencesService],
+  // `DataPrivacyService` is exported so the admin module deletes accounts
+  // through the very same path a user's own request takes, S3 objects
+  // included. A second deletion route is a second set of rules to keep in
+  // sync, and the one that drifts is the one that leaves files behind.
+  exports: [
+    UsersRepository,
+    UserPreferencesRepository,
+    UserPreferencesService,
+    DataPrivacyService,
+  ],
 })
 export class UsersModule {}

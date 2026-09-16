@@ -1,5 +1,4 @@
 import { firstActionWelcome } from '../onboarding/first-action.js';
-import { canSendMedia } from '../users/plan.js';
 import { ConversationsRepository } from '../conversations/conversations.repository.js';
 import { ConversationQueue } from '../conversations/conversation-queue.service.js';
 import { IngestQueue } from '../ingest/ingest-queue.service.js';
@@ -13,8 +12,6 @@ import { UserPreferencesRepository } from '../users/user-preferences.repository.
 import type { InboundMessage } from './channel-adapter.js';
 import { ChannelRegistry } from './channel-registry.js';
 import { GATEWAY_COPY, gatewayCopy } from './gateway.copy.js';
-import { apiErrors } from '../../common/copy/api-errors.copy.js';
-import { ingestCopy } from '../ingest/ingest.copy.js';
 
 /** F01 §7: an unknown account gets one reply an hour, and nothing else. */
 const GATE_REPLY_INTERVAL_MS = 60 * 60 * 1000;
@@ -81,6 +78,8 @@ export class GatewayService {
     const user = await this.users.findById(link.userId);
     if (!user) return;
 
+    await this.users.touchLastSeen(user.id);
+
     // Any sign of life resumes reminders (F12 §6, InactivityPolicy). Done
     // before the primary-channel guard on purpose: someone writing from their
     // second channel is still someone who came back. The write only happens
@@ -121,12 +120,7 @@ export class GatewayService {
 
       await this.reply(
         inbound,
-        firstActionWelcome(
-          user?.locale,
-          persona,
-          preference?.needs,
-          !!user && canSendMedia(user),
-        ),
+        firstActionWelcome(user?.locale, persona, preference?.needs),
       );
       this.logger.log(`Linked ${inbound.channel} chat to user ${userId}`);
     } catch (error) {
@@ -157,24 +151,6 @@ export class GatewayService {
   }
 
   private async accept(inbound: InboundMessage, userId: string): Promise<void> {
-    const user = inbound.media?.length
-      ? await this.users.findById(userId)
-      : null;
-
-    // Reject Free media before accepting the turn, so no message or attachment
-    // row is created for a file the plan cannot use.
-    if (user && inbound.media?.length && !canSendMedia(user)) {
-      const hasVoice = inbound.media.some((media) => media.kind === 'audio');
-      await this.reply(
-        inbound,
-        hasVoice
-          ? ingestCopy(user.locale).voiceNeedsPro
-          : apiErrors(user.locale).mediaNeedsPro,
-      );
-
-      return;
-    }
-
     const turn = await this.conversations.accept(userId, inbound);
 
     // Media and links are handed to the ingest worker here rather than by the
@@ -219,7 +195,11 @@ export class GatewayService {
     return this.linking
       .identify(channel, channelUserId)
       .then((link) =>
-        link?.isActive ? this.users.findById(link.userId).then(user => user?.primaryChannel === channel ? user : null) : null,
+        link?.isActive
+          ? this.users
+              .findById(link.userId)
+              .then((user) => (user?.primaryChannel === channel ? user : null))
+          : null,
       );
   }
 }

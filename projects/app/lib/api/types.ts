@@ -145,7 +145,7 @@ export interface TaskBoardMove {
 }
 
 /** Sama persis dengan `USER_PLANS` di API — "plus" tidak pernah ada di sana. */
-export type UserPlan = "free" | "trial" | "pro" | "max"
+export type UserPlan = "free" | "pro" | "max"
 
 export interface CurrentUser {
   id: string
@@ -156,7 +156,7 @@ export interface CurrentUser {
   locale: SupportedLocale
   plan: UserPlan
   planExpiresAt: string | null
-  /** File lama tetap dapat diunduh sampai batas retensi ini. */
+  /** File paling lama dihapus pada tanggal ini kalau total file masih lebih dari 50 MB. */
   storagePurgeAt: string | null
   primaryChannel: Channel
   /** Null selama pengguna masih di onboarding (F01 §4). */
@@ -213,7 +213,6 @@ export interface OnboardingState {
   onboardedAt: string | null
   plan: string
   planExpiresAt: string | null
-  trialAvailable: boolean
   whatsappAvailable: boolean
   linkedChannels: Channel[]
 }
@@ -315,7 +314,7 @@ export interface Attachment {
   sizeBytes: number
   durationSeconds: number | null
   extractionStatus: ExtractionStatus
-  /** Kode alasan ditolak: too_long, too_large, quota, unsupported, unavailable. */
+  /** Kode alasan ditolak: too_long, too_large, energy, storage_full, unsupported, unavailable. */
   extractionError: string | null
   excerpt: string | null
   truncated: boolean
@@ -418,36 +417,30 @@ export interface MemorySearch {
   hits: MemoryHit[]
 }
 
-/* ── Pemakaian dan langganan (F11) ─────────────────────────────────────── */
+/* ── Energy dan langganan (F11) ────────────────────────────────────────── */
 
-export interface Usage {
-  /** Tingkat yang berlaku sekarang; trial ikut ke `pro`. */
-  tier: "free" | "pro" | "max"
+export type PlanTier = "free" | "pro" | "max"
+
+/**
+ * Energy bulan ini. Satu energy = satu pesan yang dijawab AI, entah diketik,
+ * voice note, atau file. Pengingat yang berbunyi dan apa pun yang dikerjakan
+ * di dashboard tidak memakai energy.
+ */
+export interface EnergySummary {
+  /** Tingkat yang berlaku sekarang. */
+  tier: PlanTier
   /** Bulan berjalan di zona waktu pengguna, format YYYY-MM-01. */
   period: string
-  /** Hari berjalan di zona waktu pengguna, format YYYY-MM-DD. */
-  day: string
-  aiTurns: number
-  captures: number
-  trialAiTurns: number
-  sttSeconds: number
-  fileReads: number
-  eventsCreated: number
-  remindersCreated: number
-  tasksCreated: number
-  limits: {
-    /** Null berarti tanpa batas. */
-    trialAiTurns: number
-    aiTurns: number
-    remindersPerDay: number | null
-    tasksPerDay: number | null
-    eventsPerMonth: number | null
-    notes: number | null
-    contacts: number | null
-    storageBytes: number
-    sttSeconds: number
-    fileReads: number
-  }
+  /** Tanggal energy penuh lagi, format YYYY-MM-DD di zona waktu pengguna. */
+  refillsOn: string
+  limit: number
+  spent: number
+  remaining: number
+}
+
+export interface StorageSummary {
+  usedBytes: number
+  limitBytes: number
 }
 
 export type BillingPlan =
@@ -523,7 +516,11 @@ export interface BillingSummary {
   subscription: Subscription | null
   /** Ada selama pengguna Pro bisa naik ke Max tanpa mengganti periodenya. */
   upgrade: UpgradeQuote | null
-  /** Batas waktu file lama sebelum dihapus setelah akun turun ke Gratis. */
+  /**
+   * Kapan file paling lama dihapus kalau total file masih melebihi 50 MB
+   * setelah akun turun ke Gratis. Null kalau semuanya muat.
+   */
   storagePurgeAt: string | null
-  usage: Usage
+  energy: EnergySummary
+  storage: StorageSummary
 }

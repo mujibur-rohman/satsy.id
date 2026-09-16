@@ -14,12 +14,11 @@ import type { MediaRef } from '../gateway/channel-adapter.js';
 import { ChannelRegistry } from '../gateway/channel-registry.js';
 import { MemoriesService } from '../memories/memories.service.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
-import { UsageService } from '../usage/usage.service.js';
-import { canSendMedia, canUseVoice, storageLimitBytes } from '../users/plan.js';
+import { EnergyService } from '../energy/energy.service.js';
+import { storageLimitBytes } from '../users/plan.js';
 import { UsersRepository } from '../users/users.repository.js';
 import type { IngestJob } from './ingest-job.js';
 import {
-  ASSUMED_AUDIO_SECONDS,
   DOCUMENT_PREVIEW_CHARACTERS,
   MAX_AUDIO_SECONDS,
   asFileBlock,
@@ -68,7 +67,7 @@ export class IngestWorker {
     private readonly messages: MessagesRepository,
     private readonly attachments: AttachmentsRepository,
     private readonly users: UsersRepository,
-    private readonly usage: UsageService,
+    private readonly energy: EnergyService,
     private readonly channels: ChannelRegistry,
     private readonly storage: ObjectStorage,
     private readonly transcriber: Transcriber,
@@ -230,12 +229,13 @@ export class IngestWorker {
       return;
     }
 
-    // The free plan takes no media at all (F02 §4), and this is the first
-    // thing checked so the bytes never leave the channel. Refusing after the
-    // download would already have paid the bandwidth and the worker time for
-    // work that was never going to happen.
-    if (!canSendMedia(user) || (ref.kind === 'audio' && !canUseVoice(user))) {
-      await refuse('plan');
+    // Reading a file is AI work, and the turn that answers it is what pays
+    // the one energy. With nothing left there will be no answer, so the file
+    // is refused before the bytes leave the channel — nothing is spent here,
+    // and the refusal is the reply. A duplicate is refused too: it would cost
+    // no reading, but it could still not be answered.
+    if (!(await this.energy.hasEnergy(user))) {
+      await refuse('energy');
 
       return;
     }
@@ -293,8 +293,7 @@ export class IngestWorker {
       message.id,
     );
 
-    // F02 §9: the same file is neither uploaded nor read a second time, and
-    // the quota is not charged for seeing what was already seen.
+    // F02 §9: the same file is neither uploaded nor read a second time.
     if (duplicate?.extractedText) {
       await record({
         sha256,
@@ -307,18 +306,12 @@ export class IngestWorker {
       return;
     }
 
-    // F07 §5. Checked before the quota is charged, because refusing to keep a
-    // file should not also cost the monthly allowance for reading one.
+    // F07 §5: every plan keeps what it reads, so a file with no room is a
+    // file that is not read either.
     const retain = await this.canRetain(user, bytes.byteLength);
 
     if (retain === 'full') {
       await refuse('storage_full');
-
-      return;
-    }
-
-    if (!(await this.charge(user, ref))) {
-      await refuse('quota');
 
       return;
     }
@@ -376,28 +369,15 @@ export class IngestWorker {
   /**
    * Whether there is room for this file's bytes.
    *
-   * `full` is a paid account that has used its 15 GB (Pro) or 35 GB (Max) —
-   * a refusal the user can act on by deleting something, which is why F07
-   * names the largest files rather than only stating the number.
-   *
-   * There is no free-plan branch any more: a free account is turned away
-   * before the download, so nothing reaches here with a zero quota.
+   * `full` is an account that has used its 50 MB (Free), 15 GB (Pro) or
+   * 35 GB (Max) — a refusal the user can act on by deleting something, which
+   * is why F07 names the largest files rather than only stating the number.
    */
   private async canRetain(user: User, bytes: number): Promise<'yes' | 'full'> {
     const limit = storageLimitBytes(user);
     const used = await this.attachments.storageUsedBytes(user.id);
 
     return used + bytes > limit ? 'full' : 'yes';
-  }
-
-  /** Speech is charged by the second, everything a model reads by the file. */
-  private charge(user: User, ref: MediaRef): Promise<boolean> {
-    return ref.kind === 'audio'
-      ? this.usage.consumeSpeech(
-          user,
-          ref.durationSeconds ?? ASSUMED_AUDIO_SECONDS,
-        )
-      : this.usage.consumeFileRead(user);
   }
 
   /**

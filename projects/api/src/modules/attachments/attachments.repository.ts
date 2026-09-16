@@ -13,6 +13,7 @@ import type {
 } from './dto/query-attachments.dto.js';
 import { Attachment } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
+import { storageUsedBytes } from '../storage-retention/storage-usage.js';
 
 /** Words that describe the retrieval request, not the file being sought. */
 const FILE_SEARCH_STOPWORDS = new Set([
@@ -229,28 +230,9 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
     return builder.getMany();
   }
 
-  /**
-   * What the account is using, in bytes, counted the way it is billed: one
-   * object per distinct `sha256`, because F07 §5 promises the same file sent
-   * twice does not cost the quota twice. Files that were refused before they
-   * were uploaded have no key and take up nothing.
-   */
-  async storageUsedBytes(userId: string): Promise<number> {
-    const [row] = await this.repository.query<{ total: string }[]>(
-      `SELECT COALESCE(SUM(size), 0)::bigint AS total
-         FROM (
-           SELECT MAX(size_bytes) AS size
-             FROM attachments
-            WHERE user_id = $1
-              AND deleted_at IS NULL
-              AND storage_key IS NOT NULL
-              AND sha256 IS NOT NULL
-            GROUP BY sha256
-         ) AS distinct_objects`,
-      [userId],
-    );
-
-    return Number(row?.total ?? 0);
+  /** Bytes counted against the plan; see `storageUsedBytes`. */
+  storageUsedBytes(userId: string): Promise<number> {
+    return storageUsedBytes(this.repository, userId);
   }
 
   /** How many objects the account actually has in the bucket. */

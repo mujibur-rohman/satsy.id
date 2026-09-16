@@ -60,16 +60,14 @@ describe('upgradeQuote', () => {
     });
   });
 
-  it('offers nothing to Max, a trial, or a plan about to run out', () => {
+  it('offers nothing to Max, Free, or a plan about to run out', () => {
     const halfway = new Date('2026-09-16T00:00:00Z');
     const minutesLeft = new Date(end.getTime() - 5 * 60_000);
 
     expect(
       upgradeQuote({ ...user, plan: 'max' }, proMonthly(), halfway),
     ).toBeNull();
-    expect(
-      upgradeQuote({ ...user, plan: 'trial' }, null, halfway),
-    ).toBeNull();
+    expect(upgradeQuote({ ...user, plan: 'free' }, null, halfway)).toBeNull();
     expect(upgradeQuote(user, proMonthly(), minutesLeft)).toBeNull();
   });
 });

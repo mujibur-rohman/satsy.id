@@ -1,4 +1,4 @@
-import { UsageModule } from '../usage/usage.module.js';
+import { EnergyModule } from '../energy/energy.module.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { Module } from '@nestjs/common';
 import { AgentModule } from '../agent/agent.module.js';
@@ -16,7 +16,7 @@ import { ConversationRecovery } from './conversation.recovery.js';
 @Module({
   imports: [
     AttachmentsModule,
-    UsageModule,
+    EnergyModule,
     ConversationsModule,
     AgentModule,
     GatewayModule,

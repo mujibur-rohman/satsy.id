@@ -1,4 +1,3 @@
-import { UsageModule } from '../usage/usage.module.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Item } from '../../database/entities/index.js';
@@ -17,7 +16,6 @@ import { ItemsService } from './items.service.js';
  */
 @Module({
   imports: [
-    UsageModule,
     TypeOrmModule.forFeature([Item]),
     RemindersModule,
     AttachmentsModule,

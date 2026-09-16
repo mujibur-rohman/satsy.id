@@ -11,8 +11,8 @@ export const INGEST_COPY = {
   tooLong: `Voice note-nya kepanjangan buat aku dengerin (maksimal ${maximumMinutes} menit). Boleh dipecah jadi beberapa, atau ketik poin-poinnya?`,
   tooLarge:
     'File suaranya kegedean buat aku proses. Boleh kirim yang lebih pendek, atau ketik aja isinya?',
-  quota:
-    'Kuota voice note kamu bulan ini udah habis. Ketik aja dulu ya — atau upgrade ke Pro biar aku bisa dengerin lagi.',
+  energy:
+    'Energy kamu udah habis, jadi voice note ini belum bisa aku dengerin. Cek halaman Langganan buat lihat kapan terisi lagi, atau upgrade paket biar bisa lanjut sekarang.',
   unavailable:
     'Aku lagi belum bisa dengerin voice note. Ketik aja dulu isinya ya.',
   imageUnreadable:
@@ -21,15 +21,11 @@ export const INGEST_COPY = {
     'Fotonya kegedean buat aku proses. Boleh kirim versi yang lebih kecil, atau ketik isinya?',
   imageUnsupported:
     'Format gambarnya belum bisa aku baca. Coba kirim sebagai foto biasa (JPG atau PNG) ya.',
-  imageQuota:
-    'Kuota baca foto kamu bulan ini udah habis. Ketik aja dulu isinya — atau upgrade ke Pro.',
+  fileEnergy:
+    'Energy kamu udah habis, jadi file ini belum bisa aku baca. Cek halaman Langganan buat lihat kapan terisi lagi, atau upgrade paket biar bisa lanjut sekarang.',
   imageUnavailable: 'Aku lagi belum bisa baca foto. Ketik aja dulu isinya ya.',
   storageFull:
     'Penyimpanan filemu udah penuh. Hapus beberapa file paling besar di dashboard dulu, baru kirim lagi ya.',
-  voiceNeedsPro:
-    'Voice note ada di paket Pro dan Max. Ketik aja isinya, aku tetap catat kok.',
-  fileNeedsPro:
-    'Kirim file ada di paket Pro dan Max. Ketik aja poin pentingnya, atau upgrade biar aku bisa baca dan simpen filenya.',
 } as const;
 
 export type IngestCopy = { [Key in keyof typeof INGEST_COPY]: string };
@@ -42,8 +38,8 @@ export const INGEST_COPY_EN: IngestCopy = {
   tooLong: `That voice note is too long for me to process (maximum ${maximumMinutes} minutes). Split it into shorter parts or type the key points.`,
   tooLarge:
     'That audio file is too large to process. Send a shorter version or type its contents.',
-  quota:
-    'Your voice-note allowance for this month is used up. Type it for now, or upgrade to Pro for more transcription.',
+  energy:
+    "You're out of energy, so I can't listen to this voice note yet. Check the Subscription page to see when it refills, or upgrade your plan to keep going now.",
   unavailable:
     "I can't process voice notes right now. Please type its contents for now.",
   imageUnreadable:
@@ -52,16 +48,12 @@ export const INGEST_COPY_EN: IngestCopy = {
     'That image is too large to process. Send a smaller version or type its contents.',
   imageUnsupported:
     "I can't read that image format yet. Send it as a regular JPG or PNG image.",
-  imageQuota:
-    'Your image-reading allowance for this month is used up. Type its contents for now, or upgrade to Pro.',
+  fileEnergy:
+    "You're out of energy, so I can't read this file yet. Check the Subscription page to see when it refills, or upgrade your plan to keep going now.",
   imageUnavailable:
     "I can't read images right now. Please type its contents for now.",
   storageFull:
     'Your file storage is full. Delete some of your largest files from the dashboard, then send this again.',
-  voiceNeedsPro:
-    'Voice notes are on Pro and Max. Type it out instead — I will still write it down.',
-  fileNeedsPro:
-    'Sending files is on Pro and Max. Type the key points, or upgrade so I can read and keep the file.',
 };
 
 export function ingestCopy(locale: string | undefined): IngestCopy {

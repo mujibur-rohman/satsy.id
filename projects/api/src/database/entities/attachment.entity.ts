@@ -31,14 +31,12 @@ export type ExtractionStatus = (typeof EXTRACTION_STATUSES)[number];
 export const SKIP_REASONS = [
   'too_long',
   'too_large',
-  'quota',
-  // The free plan, which takes no media at all rather than a smaller quota of
-  // it (F02 §4). Distinct from `quota` because nothing refills: the way out is
-  // an upgrade, not next month.
-  'plan',
-  // Different from `quota`, and the difference is what the user can do about
-  // it: `quota` is a monthly allowance that comes back next month, while this
-  // one is F07 §5's 15 GB and only goes away when something is deleted.
+  // The month's energy is spent. Refused before the download, because a file
+  // nobody can be answered about is not worth fetching.
+  'energy',
+  // Different from `energy`, and the difference is what the user can do about
+  // it: energy comes back on the 1st, while this is the plan's storage and
+  // only goes away when something is deleted.
   'storage_full',
   'unsupported',
   'unavailable',
@@ -48,7 +46,7 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 /**
  * 03-model-data.md §attachments. Everything a user sends that is not text.
  *
- * A row is written even when the file is refused — too long, over quota, or a
+ * A row is written even when the file is refused — too long, out of energy, or a
  * type nothing can read yet. That is deliberate: "this arrived and satsy did
  * nothing with it" is the only trace of a capture that did not happen, and
  * F02 §12 counts those at zero.

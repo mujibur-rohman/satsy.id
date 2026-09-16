@@ -56,7 +56,7 @@ export class ChannelsController {
   @Post('whatsapp/link-code')
   @ApiOperation({ summary: 'A code to send to the satsy WhatsApp number' })
   @ApiOkResponse({ type: WhatsAppLinkOfferDto })
-  @ApiForbiddenResponse({ description: 'WhatsApp is Pro and trial only' })
+  @ApiForbiddenResponse({ description: 'WhatsApp is Pro and Max only' })
   @ApiServiceUnavailableResponse({
     description: 'No pool number is available right now',
   })

@@ -81,14 +81,6 @@ describe('needs and speaking style onboarding', () => {
       'Mau mulai apa hari ini',
     );
   });
-  it('does not invite free accounts to upload unsupported files', () => {
-    expect(firstActionWelcome('id-ID', 'ramah', ['files'], false)).toContain(
-      'Pro atau Max',
-    );
-    expect(firstActionWelcome('en-US', 'ramah', ['files'], false)).toContain(
-      'For now, try a note',
-    );
-  });
 });
 
 describe('continuing onboarding after checkout', () => {
@@ -114,7 +106,7 @@ describe('continuing onboarding after checkout', () => {
 
   it.each([
     { plan: 'free', planExpiresAt: null },
-    { plan: 'trial', planExpiresAt: future },
+    { plan: 'max', planExpiresAt: new Date('2020-01-01') },
     { plan: 'pro', planExpiresAt: new Date('2020-01-01') },
   ])('refuses an account that has not paid: %j', async (state) => {
     const setOnboardingStep = vi.fn();

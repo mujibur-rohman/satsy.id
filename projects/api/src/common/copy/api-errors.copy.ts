@@ -14,7 +14,7 @@ import { isEnglishLocale } from '../types/locale.type.js';
 export const API_ERRORS = {
   notFound: (resource: string): string => `${resource} tidak ditemukan.`,
 
-  // Items — F03, F04, F11
+  // Items — F03, F04
   snoozeIntoThePast: 'Waktu tundanya harus di masa depan.',
   bulkPriorityMissing: 'Aksi ubah prioritas butuh nilai prioritasnya.',
   invalidRecurrence: 'Aturan pengulangannya nggak kebaca.',
@@ -44,24 +44,10 @@ export const API_ERRORS = {
     'Penyimpananmu penuh. Hapus file yang nggak kepakai dulu, atau upgrade paket.',
   linkHasNoFile: 'Tautan nggak punya file buat dibagikan.',
   shareLinkInvalid: 'Tautan berbaginya sudah nggak berlaku.',
-  dailyQuota: (kind: 'reminder' | 'task', limit: number): string =>
-    kind === 'reminder'
-      ? `Jatah ${limit} pengingat hari ini sudah kepakai. Besok pagi penuh lagi, atau upgrade biar nggak dibatasi.`
-      : `Jatah ${limit} tugas hari ini sudah kepakai. Besok pagi penuh lagi, atau upgrade biar nggak dibatasi.`,
-  eventQuota: (limit: number): string =>
-    `Jatah ${limit} acara bulan ini sudah kepakai. Tanggal 1 penuh lagi, atau upgrade biar nggak dibatasi.`,
-  contactLimit: (limit: number): string =>
-    `Paketmu nyimpen ${limit} kontak. Hapus salah satu dulu, atau upgrade buat kontak tanpa batas.`,
-  noteLimit: (limit: number): string =>
-    `Paketmu nyimpen ${limit} catatan, dan semuanya permanen. Ganti salah satu, atau upgrade buat nambah.`,
 
   // Channels — F01, F12
-  whatsappNeedsPro: 'WhatsApp cuma ada di paket Pro, Max, dan masa trial.',
-  mediaNeedsPro:
-    'Paket gratis belum bisa nerima file. Upgrade ke Pro buat kirim foto dan dokumen.',
-  voiceNeedsPro:
-    'Voice note cuma ada di paket Pro dan Max. Ketik aja, aku tetap catat.',
-  calendarSyncNeedsPro: 'Sinkron Google Calendar ada di paket Pro dan Max.',
+  whatsappNeedsPro: 'WhatsApp cuma ada di paket Pro dan Max.',
+  calendarSyncNeedsPro: 'Sinkron Google Calendar belum ada di paketmu.',
   groupsNeedMax:
     'Aku baru bisa masuk grup di paket Max. Di chat pribadi tetap jalan seperti biasa.',
   telegramNotConfigured: 'Penautan Telegram belum disiapkan di server ini.',
@@ -74,7 +60,6 @@ export const API_ERRORS = {
     `Akun ${channel} ini sudah tertaut ke akun satsy yang lain.`,
 
   // Onboarding — F01, F11
-  trialAlreadyUsed: 'Trial 7 hari sudah pernah dipakai di akun ini.',
   planNotPaid: 'Paketnya belum aktif. Selesaikan pembayarannya dulu.',
   pickAtLeastOneChannel:
     'Pilih minimal satu kanal — satsy hidupnya di dalam chat.',
@@ -133,22 +118,8 @@ export const API_ERRORS_EN: ApiErrors = {
     'Your storage is full. Delete files you no longer need, or upgrade your plan.',
   linkHasNoFile: 'A link has no file to share.',
   shareLinkInvalid: 'That share link is no longer valid.',
-  dailyQuota: (kind: 'reminder' | 'task', limit: number): string =>
-    kind === 'reminder'
-      ? `You have used today's ${limit} reminders. They refill tomorrow morning, or upgrade to remove the cap.`
-      : `You have used today's ${limit} tasks. They refill tomorrow morning, or upgrade to remove the cap.`,
-  eventQuota: (limit: number): string =>
-    `You have used this month's ${limit} events. They refill on the 1st, or upgrade to remove the cap.`,
-  contactLimit: (limit: number): string =>
-    `Your plan holds ${limit} contacts. Delete one first, or upgrade for unlimited contacts.`,
-  noteLimit: (limit: number): string =>
-    `Your plan holds ${limit} notes, and they are permanent. Replace one, or upgrade for more.`,
-  whatsappNeedsPro: 'WhatsApp is available on Pro, Max, and during the trial.',
-  mediaNeedsPro:
-    'The free plan cannot take files.  Upgrade to Pro to send photos and documents.',
-  voiceNeedsPro:
-    'Voice notes are on Pro and Max. Type it instead — I will still write it down.',
-  calendarSyncNeedsPro: 'Google Calendar sync is on Pro and Max.',
+  whatsappNeedsPro: 'WhatsApp is available on Pro and Max.',
+  calendarSyncNeedsPro: 'Google Calendar sync is not on your plan.',
   groupsNeedMax:
     'I can only join groups on Max. Private chat keeps working as usual.',
   telegramNotConfigured: 'Telegram linking is not configured on this server.',
@@ -158,7 +129,6 @@ export const API_ERRORS_EN: ApiErrors = {
   linkCodeSpent: 'That link code is no longer valid. Request a new one.',
   channelTakenByAnotherAccount: (channel: string): string =>
     `This ${channel} account is already linked to another satsy account.`,
-  trialAlreadyUsed: 'This account has already used its 7-day trial.',
   planNotPaid: 'The plan is not active yet. Finish the payment first.',
   pickAtLeastOneChannel:
     'Choose at least one channel — satsy lives inside chat.',
@@ -217,28 +187,12 @@ export function translateApiMessage(
   const missing = /^(.+) tidak ditemukan\.$/.exec(message);
   if (missing) return API_ERRORS_EN.notFound(englishResource(missing[1]));
 
-  const daily = /^Jatah (\d+) (pengingat|tugas) hari ini sudah kepakai\./.exec(
-    message,
-  );
-  if (daily)
-    return API_ERRORS_EN.dailyQuota(
-      daily[2] === 'pengingat' ? 'reminder' : 'task',
-      Number(daily[1]),
-    );
-
-  const events = /^Jatah (\d+) acara bulan ini sudah kepakai\./.exec(message);
-  if (events) return API_ERRORS_EN.eventQuota(Number(events[1]));
-
-  const contacts = /^Paketmu nyimpen (\d+) kontak\./.exec(message);
-  if (contacts) return API_ERRORS_EN.contactLimit(Number(contacts[1]));
-
-  const notes = /^Paketmu nyimpen (\d+) catatan,/.exec(message);
-  if (notes) return API_ERRORS_EN.noteLimit(Number(notes[1]));
-
   const folderTaken = /^Sudah ada folder bernama (.+) di sini\./.exec(message);
   if (folderTaken) return API_ERRORS_EN.folderNameTaken(folderTaken[1]);
 
-  const deep = /^Folder cuma bisa bersarang sampai (\d+) tingkat\.$/.exec(message);
+  const deep = /^Folder cuma bisa bersarang sampai (\d+) tingkat\.$/.exec(
+    message,
+  );
   if (deep) return API_ERRORS_EN.folderTooDeep(Number(deep[1]));
 
   const tooLarge = /^File ini lebih dari (.+)\. Kecilkan/.exec(message);

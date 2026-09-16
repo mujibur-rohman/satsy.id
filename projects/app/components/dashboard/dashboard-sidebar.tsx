@@ -29,6 +29,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import { DashboardUser } from "@/components/dashboard/dashboard-user"
+import { EnergyPill } from "@/components/dashboard/energy-pill"
 import { useI18n } from "@/components/locale-provider"
 import { useSession } from "@/hooks/use-session"
 import { useItemNavigationCounts } from "@/hooks/use-items"
@@ -138,6 +139,7 @@ export function DashboardSidebar() {
         />
       </SidebarContent>
 
+      <EnergyPill />
       <DashboardUser />
     </Sidebar>
   )

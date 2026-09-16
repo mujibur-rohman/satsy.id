@@ -10,7 +10,7 @@ import type { ObjectStorage } from '../attachments/object-storage.js';
 import type { ChannelAdapter } from '../gateway/channel-adapter.js';
 import type { ChannelRegistry } from '../gateway/channel-registry.js';
 import type { MessagesRepository } from '../messages/messages.repository.js';
-import type { UsageService } from '../usage/usage.service.js';
+import type { EnergyService } from '../energy/energy.service.js';
 import type { UsersRepository } from '../users/users.repository.js';
 import type { MemoriesService } from '../memories/memories.service.js';
 import { PLAN_LIMITS } from '../users/plan.js';
@@ -35,9 +35,8 @@ const EXTRACTED =
   'Tagihan listrik PLN\nPelanggan 5321 9087 4412\nJumlah Rp385.000\nJatuh tempo 20 September 2026';
 
 /**
- * Pro, because F07 §5 only keeps the bytes for Pro and these tests are about
- * what ingestion does with a file, not about what a plan is worth. The free
- * plan gets its own tests further down.
+ * Pro, because these tests are about what ingestion does with a file, not
+ * about what a plan is worth. The free plan gets its own tests further down.
  */
 const user = { id: 'user-1', plan: 'pro', planExpiresAt: null } as User;
 const freeUser = { id: 'user-1', plan: 'free', planExpiresAt: null } as User;
@@ -139,8 +138,7 @@ const setup = (
   const put = vi.fn(async (key: string, body: Buffer) => {
     stored.set(key, body);
   });
-  const consumeSpeech = vi.fn().mockResolvedValue(true);
-  const consumeFileRead = vi.fn().mockResolvedValue(true);
+  const hasEnergy = vi.fn().mockResolvedValue(true);
   const transcribe = vi.fn(over.transcribe ?? (async () => TRANSCRIPT));
   const read = vi.fn(over.read ?? (async () => EXTRACTED));
   const save = vi.fn().mockResolvedValue(undefined);
@@ -149,7 +147,7 @@ const setup = (
     messages as unknown as MessagesRepository,
     attachments as unknown as AttachmentsRepository,
     { findById: async () => account } as unknown as UsersRepository,
-    { consumeSpeech, consumeFileRead } as unknown as UsageService,
+    { hasEnergy } as unknown as EnergyService,
     {
       get: () => ({ fetchMedia }) as unknown as ChannelAdapter,
     } as unknown as ChannelRegistry,
@@ -168,8 +166,7 @@ const setup = (
     fetchMedia,
     put,
     stored,
-    consumeSpeech,
-    consumeFileRead,
+    hasEnergy,
     transcribe,
     read,
     follow,
@@ -228,8 +225,7 @@ describe('Voice note ingestion', () => {
   });
 
   it('reuses a file it has heard before instead of paying to hear it again', async () => {
-    const { worker, attachments, put, consumeSpeech, transcribe, messages } =
-      setup();
+    const { worker, attachments, put, transcribe, messages } = setup();
     attachments.rows.push({
       id: 'attachment-0',
       userId: 'user-1',
@@ -244,7 +240,6 @@ describe('Voice note ingestion', () => {
 
     expect(put).not.toHaveBeenCalled();
     expect(transcribe).not.toHaveBeenCalled();
-    expect(consumeSpeech).not.toHaveBeenCalled();
     expect(messages.update).toHaveBeenCalledWith(
       'user-1',
       { id: 'message-1' },
@@ -270,17 +265,27 @@ describe('Voice note ingestion', () => {
     expect(messages.update).not.toHaveBeenCalled();
   });
 
-  it('records the refusal when the month has run out of minutes', async () => {
-    const { worker, attachments, put, consumeSpeech, messages } = setup();
-    consumeSpeech.mockResolvedValue(false);
+  it('refuses a voice note without downloading it when energy is spent', async () => {
+    const {
+      worker,
+      attachments,
+      put,
+      fetchMedia,
+      hasEnergy,
+      transcribe,
+      messages,
+    } = setup();
+    hasEnergy.mockResolvedValue(false);
 
     await worker.run(job);
 
-    expect(consumeSpeech).toHaveBeenCalledWith(user, 15);
+    expect(hasEnergy).toHaveBeenCalledWith(user);
+    expect(fetchMedia).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
+    expect(transcribe).not.toHaveBeenCalled();
     expect(attachments.rows[0]).toMatchObject({
       extractionStatus: 'skipped',
-      extractionError: 'quota',
+      extractionError: 'energy',
     });
     expect(messages.update).not.toHaveBeenCalled();
   });
@@ -413,27 +418,28 @@ describe('Voice note ingestion', () => {
       });
     });
 
-    it('charges a photo to the picture quota, not the speech one', async () => {
+    it('refuses a photo the same way when energy is spent', async () => {
       const {
         worker,
         attachments,
         messages,
         fetchMedia,
         put,
-        consumeFileRead,
-        consumeSpeech,
+        hasEnergy,
+        read,
       } = setup();
       messages.findOne.mockResolvedValue(photo());
       fetchMedia.mockResolvedValue(IMAGE);
-      consumeFileRead.mockResolvedValue(false);
+      hasEnergy.mockResolvedValue(false);
 
       await worker.run(job);
 
-      expect(consumeSpeech).not.toHaveBeenCalled();
+      expect(fetchMedia).not.toHaveBeenCalled();
+      expect(read).not.toHaveBeenCalled();
       expect(put).not.toHaveBeenCalled();
       expect(attachments.rows[0]).toMatchObject({
         extractionStatus: 'skipped',
-        extractionError: 'quota',
+        extractionError: 'energy',
       });
     });
   });
@@ -526,16 +532,14 @@ describe('Voice note ingestion', () => {
       });
     });
 
-    it('charges a document to the file quota, like a photo', async () => {
-      const { worker, messages, fetchMedia, consumeFileRead, consumeSpeech } =
-        setup();
+    it('only checks energy for a document — the reply is what spends it', async () => {
+      const { worker, messages, fetchMedia, hasEnergy } = setup();
       messages.findOne.mockResolvedValue(pdf());
       fetchMedia.mockResolvedValue(PDF);
 
       await worker.run(job);
 
-      expect(consumeFileRead).toHaveBeenCalledTimes(1);
-      expect(consumeSpeech).not.toHaveBeenCalled();
+      expect(hasEnergy).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -608,25 +612,23 @@ describe('Voice note ingestion', () => {
       expect(follow).toHaveBeenCalledExactlyOnceWith('https://satsy.id/');
     });
 
-    it('costs no quota — nothing is downloaded and no model is called', async () => {
-      const { worker, consumeFileRead, consumeSpeech, put, messages } = setup({
+    it('needs no energy — nothing is downloaded and no model is called', async () => {
+      const { worker, hasEnergy, put, messages } = setup({
         link: async () => ({ url: 'https://satsy.id', title: 'satsy' }),
       });
       messages.findOne.mockResolvedValue(link('https://satsy.id'));
 
       await worker.run(job);
 
-      expect(consumeFileRead).not.toHaveBeenCalled();
-      expect(consumeSpeech).not.toHaveBeenCalled();
+      expect(hasEnergy).not.toHaveBeenCalled();
       expect(put).not.toHaveBeenCalled();
     });
   });
 });
 
 /**
- * F07 §"Penyimpanan" — who may send a file at all, and how much room they
- * have for it. The free plan is turned away before the download; the paid
- * tiers differ only in the size of the quota.
+ * F07 §"Penyimpanan" — every plan keeps files, and differs only in how much
+ * room it has for them: 50 MB on Free, 15 GB on Pro, 35 GB on Max.
  */
 describe('attachment storage (F07)', () => {
   const photo = () =>
@@ -634,53 +636,71 @@ describe('attachment storage (F07)', () => {
       mediaRefs: [{ id: 'file-1', kind: 'image', sizeBytes: IMAGE.byteLength }],
     });
 
-  it("refuses a free user's photo before a byte is downloaded", async () => {
-    const {
-      worker,
-      attachments,
-      messages,
-      fetchMedia,
-      put,
-      save,
-      consumeFileRead,
-    } = setup({ user: freeUser });
+  it("reads and keeps a free user's photo", async () => {
+    const { worker, attachments, messages, fetchMedia, put, read } = setup({
+      user: freeUser,
+    });
     messages.findOne.mockResolvedValue(photo());
     fetchMedia.mockResolvedValue(IMAGE);
 
     await worker.run(job);
 
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledTimes(1);
     expect(attachments.rows[0]).toMatchObject({
-      extractionStatus: 'skipped',
-      extractionError: 'plan',
+      extractionStatus: 'done',
+      extractedText: EXTRACTED,
     });
-    // The whole point of checking first: no download, no model call, no
-    // object, no quota spent on work that was never going to happen.
-    expect(fetchMedia).not.toHaveBeenCalled();
-    expect(put).not.toHaveBeenCalled();
-    expect(consumeFileRead).not.toHaveBeenCalled();
-    expect(save).not.toHaveBeenCalled();
   });
 
-  it("refuses a free user's voice note the same way", async () => {
-    const { worker, attachments, messages, fetchMedia, consumeSpeech } = setup({
+  it("hears a free user's voice note too", async () => {
+    const { worker, attachments, messages, transcribe } = setup({
       user: freeUser,
     });
     messages.findOne.mockResolvedValue(message({}));
-    fetchMedia.mockResolvedValue(AUDIO);
+
+    await worker.run(job);
+
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    expect(attachments.rows[0]).toMatchObject({ extractionStatus: 'done' });
+  });
+
+  it('refuses a free upload past 50 MB before reading it', async () => {
+    const { worker, attachments, messages, fetchMedia, put, read } = setup({
+      user: freeUser,
+    });
+    messages.findOne.mockResolvedValue(photo());
+    fetchMedia.mockResolvedValue(IMAGE);
+    vi.spyOn(attachments, 'storageUsedBytes').mockResolvedValue(
+      PLAN_LIMITS.free.storageBytes,
+    );
 
     await worker.run(job);
 
     expect(attachments.rows[0]).toMatchObject({
       extractionStatus: 'skipped',
-      extractionError: 'plan',
+      extractionError: 'storage_full',
     });
-    expect(fetchMedia).not.toHaveBeenCalled();
-    expect(consumeSpeech).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
   });
 
-  it('refuses a Pro upload that would go over the limit, before charging for it', async () => {
-    const { worker, attachments, messages, fetchMedia, put, consumeFileRead } =
-      setup();
+  it('gives Pro room a free account does not have', async () => {
+    const { worker, attachments, messages, fetchMedia, put } = setup();
+    messages.findOne.mockResolvedValue(photo());
+    fetchMedia.mockResolvedValue(IMAGE);
+    vi.spyOn(attachments, 'storageUsedBytes').mockResolvedValue(
+      PLAN_LIMITS.free.storageBytes,
+    );
+
+    await worker.run(job);
+
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(attachments.rows[0]).toMatchObject({ extractionStatus: 'done' });
+  });
+
+  it('refuses a Pro upload that would go over the limit', async () => {
+    const { worker, attachments, messages, fetchMedia, put } = setup();
     messages.findOne.mockResolvedValue(photo());
     fetchMedia.mockResolvedValue(IMAGE);
     vi.spyOn(attachments, 'storageUsedBytes').mockResolvedValue(
@@ -694,7 +714,5 @@ describe('attachment storage (F07)', () => {
       extractionError: 'storage_full',
     });
     expect(put).not.toHaveBeenCalled();
-    // A refused file must not also cost the monthly allowance for reading one.
-    expect(consumeFileRead).not.toHaveBeenCalled();
   });
 });

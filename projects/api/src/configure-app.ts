@@ -10,19 +10,25 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js';
-import type { AppConfig } from './config/configuration.js';
+import type { AdminConfig, AppConfig } from './config/configuration.js';
 
 export function configureApp(app: INestApplication): AppConfig {
-  const config = app.get(ConfigService).getOrThrow<AppConfig>('app');
+  const configService = app.get(ConfigService);
+  const config = configService.getOrThrow<AppConfig>('app');
+  const admin = configService.getOrThrow<AdminConfig>('admin');
 
   app.use(helmet());
   // The session arrives as a cookie, so it has to be parsed before any guard
   // looks for it.
   app.use(cookieParser());
+  // The admin app is a separate origin and sends its key in a header rather
+  // than a cookie, so it is listed here but needs no credentials.
+  const origins = [...config.corsOrigins, ...admin.corsOrigins];
+
   app.enableCors({
-    origin:
-      config.corsOrigins.length > 0 ? config.corsOrigins : !config.isProduction,
+    origin: origins.length > 0 ? origins : !config.isProduction,
     credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Key'],
   });
 
   app.setGlobalPrefix(config.apiPrefix);

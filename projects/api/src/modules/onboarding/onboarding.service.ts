@@ -11,12 +11,7 @@ import {
   type User,
 } from '../../database/entities/index.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
-import {
-  canStartTrial,
-  canUseWhatsApp,
-  planTier,
-  trialExpiryFrom,
-} from '../users/plan.js';
+import { canUseWhatsApp, planTier } from '../users/plan.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
@@ -50,7 +45,6 @@ export class OnboardingService {
       onboardedAt: user.onboardedAt?.toISOString() ?? null,
       plan: user.plan,
       planExpiresAt: user.planExpiresAt?.toISOString() ?? null,
-      trialAvailable: canStartTrial(user),
       whatsappAvailable: canUseWhatsApp(user),
       linkedChannels: links.map((link) => link.channel),
     };
@@ -66,18 +60,7 @@ export class OnboardingService {
   }
 
   async choosePlan(user: User, choice: ChoosePlanDto): Promise<void> {
-    if (choice.plan === 'trial') {
-      // F11 §2: one trial per Google account, and deleting the account does
-      // not give it back.
-      if (!canStartTrial(user)) {
-        throw new ConflictException(API_ERRORS.trialAlreadyUsed);
-      }
-
-      await this.users.startTrial(user.id, trialExpiryFrom());
-    }
-
-    // Checkout came first and already wrote the plan. A trial resolves to
-    // `pro` too, so the stored plan is checked rather than the tier alone.
+    // Checkout came first and already wrote the plan.
     if (
       choice.plan === 'paid' &&
       !(['pro', 'max'].includes(user.plan) && planTier(user) !== 'free')

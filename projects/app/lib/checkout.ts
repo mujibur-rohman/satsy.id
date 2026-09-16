@@ -82,7 +82,7 @@ export function yearlySavingPercent(
 
 /**
  * Paket berbayar yang sedang berjalan, dengan aturan yang sama seperti server:
- * trial dihitung Pro, dan paket yang sudah lewat masanya dihitung tidak ada.
+ * paket yang sudah lewat masanya dihitung tidak ada.
  */
 export function activeTierOf(
   user: { plan: string; planExpiresAt: string | null } | null,
@@ -92,7 +92,7 @@ export function activeTierOf(
     return null
   }
   if (user.plan === "max") return "max"
-  if (user.plan === "pro" || user.plan === "trial") return "pro"
+  if (user.plan === "pro") return "pro"
   return null
 }
 

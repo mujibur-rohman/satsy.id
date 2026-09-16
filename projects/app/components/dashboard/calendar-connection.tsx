@@ -142,8 +142,8 @@ export function CalendarConnection() {
               "Satsy only asks to read events from your own primary calendar."
             )
           : t(
-              "Sinkron Google Calendar tersedia di paket Pro dan Max.",
-              "Google Calendar sync is available on Pro and Max."
+              "Sinkron Google Calendar belum ada di paketmu.",
+              "Google Calendar sync is not on your plan."
             )}
       </p>
       {value.entitled ? (

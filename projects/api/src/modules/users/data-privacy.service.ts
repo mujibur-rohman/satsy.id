@@ -15,7 +15,7 @@ import {
   Message,
   Payment,
   Subscription,
-  UsageCounter,
+  EnergyUsage,
   User,
   UserPreference,
 } from '../../database/entities/index.js';
@@ -145,7 +145,7 @@ export class DataPrivacyService {
       await manager.delete(Message, { userId: user.id });
       await manager.delete(Payment, { userId: user.id });
       await manager.delete(Subscription, { userId: user.id });
-      await manager.delete(UsageCounter, { userId: user.id });
+      await manager.delete(EnergyUsage, { userId: user.id });
       await manager.delete(ChannelLinkCode, { userId: user.id });
       await manager.delete(ChannelLink, { userId: user.id });
       await manager.delete(UserPreference, { userId: user.id });
@@ -209,7 +209,7 @@ export class DataPrivacyService {
       folders,
       subscription,
       payments,
-      usage,
+      energy,
     ] = await Promise.all([
       this.source.getRepository(UserPreference).findOneBy({ userId: user.id }),
       this.source
@@ -244,7 +244,7 @@ export class DataPrivacyService {
         where: { userId: user.id },
         order: { createdAt: 'ASC' },
       }),
-      this.source.getRepository(UsageCounter).find({
+      this.source.getRepository(EnergyUsage).find({
         where: { userId: user.id },
         order: { period: 'ASC' },
       }),
@@ -274,13 +274,12 @@ export class DataPrivacyService {
       // the user's data: one names a private bucket path, the other *is* the
       // permission on a link, and an export is a file that gets emailed on.
       attachments: attachments.map(
-        ({ storageKey: _storageKey, shareToken: _shareToken, ...file }) =>
-          file,
+        ({ storageKey: _storageKey, shareToken: _shareToken, ...file }) => file,
       ),
       folders,
       subscription,
       payments,
-      usage,
+      energy,
     };
   }
 }

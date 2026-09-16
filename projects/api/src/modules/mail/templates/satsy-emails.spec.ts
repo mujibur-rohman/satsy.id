@@ -10,7 +10,6 @@ import {
   planEndedEmail,
   planExpiringEmail,
   storagePurgeTomorrowEmail,
-  trialEndingEmail,
   welcomeEmail,
   whatsappDisconnectedEmail,
 } from './satsy-emails.js';
@@ -36,12 +35,6 @@ const all = () => [
     renewUrl: 'https://satsy.id/dashboard/billing',
   }),
   calendarDisconnectedEmail({ name: 'Budi', reconnectUrl: 'https://satsy.id/dashboard/settings' }),
-  trialEndingEmail({
-    name: 'Budi',
-    expiresAt: new Date('2026-09-17T03:00:00Z'),
-    now: new Date('2026-09-14T03:00:00Z'),
-    subscribeUrl: 'https://satsy.id/langganan',
-  }),
   planCanceledEmail({
     name: 'Budi',
     tier: 'pro',
@@ -50,7 +43,7 @@ const all = () => [
   }),
   planEndedEmail({
     name: 'Budi',
-    previous: 'trial',
+    previous: 'pro',
     filesPurgeAt: new Date('2026-09-21T03:00:00Z'),
     subscribeUrl: 'https://satsy.id/langganan',
   }),
@@ -110,32 +103,60 @@ describe('Satsy email templates', () => {
   it('counts days by the calendar where the reader lives, not in 24-hour blocks', () => {
     const now = new Date('2026-09-14T16:00:00Z'); // 23.00 WIB on the 14th
     const email = (expiresAt: string) =>
-      planExpiringEmail({ name: 'Budi', tier: 'pro', expiresAt: new Date(expiresAt), now, renewUrl: 'https://satsy.id/langganan' });
+      planExpiringEmail({
+        name: 'Budi',
+        tier: 'pro',
+        expiresAt: new Date(expiresAt),
+        now,
+        renewUrl: 'https://satsy.id/langganan',
+      });
 
-    expect(email('2026-09-14T16:30:00Z').subject).toBe('Satsy Pro kamu berakhir hari ini');
-    expect(email('2026-09-15T02:00:00Z').subject).toBe('Satsy Pro kamu berakhir besok');
+    expect(email('2026-09-14T16:30:00Z').subject).toBe(
+      'Satsy Pro kamu berakhir hari ini',
+    );
+    expect(email('2026-09-15T02:00:00Z').subject).toBe(
+      'Satsy Pro kamu berakhir besok',
+    );
   });
 
   it('mentions the grace period only when the plan has one', () => {
-    const base = { name: 'Budi', tier: 'pro' as const, expiresAt: new Date('2026-09-17T03:00:00Z'), renewUrl: 'https://satsy.id/langganan' };
+    const base = {
+      name: 'Budi',
+      tier: 'pro' as const,
+      expiresAt: new Date('2026-09-17T03:00:00Z'),
+      renewUrl: 'https://satsy.id/langganan',
+    };
 
-    expect(planExpiringEmail({ ...base, graceDays: 3 }).text).toContain('masa tenggang 3 hari');
+    expect(planExpiringEmail({ ...base, graceDays: 3 }).text).toContain(
+      'masa tenggang 3 hari',
+    );
     expect(planExpiringEmail(base).text).not.toContain('masa tenggang');
   });
 
   it('tells a downgraded user when their files go, and says nothing of files they never had', () => {
-    const base = { name: 'Budi', previous: 'pro' as const, subscribeUrl: 'https://satsy.id/langganan' };
+    const base = {
+      name: 'Budi',
+      previous: 'pro' as const,
+      subscribeUrl: 'https://satsy.id/langganan',
+    };
 
-    expect(planEndedEmail({ ...base, filesPurgeAt: new Date('2026-09-21T03:00:00Z') }).text).toContain(
-      'File tersimpan dihapus permanen 21 September 2026.',
+    expect(
+      planEndedEmail({
+        ...base,
+        filesPurgeAt: new Date('2026-09-21T03:00:00Z'),
+      }).text,
+    ).toContain('File di atas 50 MB dihapus permanen 21 September 2026.');
+    expect(planEndedEmail({ ...base, filesPurgeAt: null }).text).not.toContain(
+      'dihapus permanen',
     );
-    expect(planEndedEmail({ ...base, filesPurgeAt: null }).text).not.toContain('dihapus permanen');
   });
 
   it('puts the pay code and deadline of a pending payment in the email', () => {
     const { subject, text } = all().at(-1)!;
 
-    expect(subject).toBe('Selesaikan pembayaran Satsy Max sebelum 15 September 2026 pukul 14.30 WIB');
+    expect(subject).toBe(
+      'Selesaikan pembayaran Satsy Max sebelum 15 September 2026 pukul 14.30 WIB',
+    );
     expect(text).toContain('Kode bayar: 1234567890123456');
     expect(text).toContain('Total: Rp49.000');
   });

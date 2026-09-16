@@ -36,7 +36,7 @@ const SCHEDULED_EVENT_CAPTURE =
   /\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|jadwalkan|create|add|schedule)\s+(?:sebuah\s+|an?\s+)?(?:acara|event)\b/i;
 
 const IN_SCOPE =
-  /(?:<isi-lampiran>|<attachment-content>|\b(?:pengingat|reminders?|ingatkan|ingetin|tugas|tasks?|assignments?|to-?do|kerjaan|acara|events?|jadwal|schedule|agenda|kalender|calendar|catat|catatan|notes?|memori|memor(?:y|ies)|simpan|nyimpen|save|tulis|tuliskan|write\s+down|note\s+down|kontak|contacts?|telepon|nomor|norek|rekening|email|perusahaan|company|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|gambar|images?|pdf|voice|audio|lampiran|attachments?|selesai|complete|done|tunda|snooze|hapus|delete|ubah|update|prioritas|priority|deadline|akun|account|paket|plan|trial|kuota|quota|langganan|subscription|bahasa|language|persona|gaya\s+bicara|timezone|zona\s+waktu|kanal|channel|telegram|whatsapp|hari\s+ini|besok|lusa|tanggal|today|tomorrow|kemampuan|bisa\s+kamu\s+lakukan|bisa\s+bantu\s+apa)\b)/i;
+  /(?:<isi-lampiran>|<attachment-content>|\b(?:pengingat|reminders?|ingatkan|ingetin|tugas|tasks?|assignments?|to-?do|kerjaan|acara|events?|jadwal|schedule|agenda|kalender|calendar|catat|catatan|notes?|memori|memor(?:y|ies)|simpan|nyimpen|save|tulis|tuliskan|write\s+down|note\s+down|kontak|contacts?|telepon|nomor|norek|rekening|email|perusahaan|company|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|gambar|images?|pdf|voice|audio|lampiran|attachments?|selesai|complete|done|tunda|snooze|hapus|delete|ubah|update|prioritas|priority|deadline|akun|account|paket|plan|kuota|quota|energi|energy|langganan|subscription|bahasa|language|persona|gaya\s+bicara|timezone|zona\s+waktu|kanal|channel|telegram|whatsapp|hari\s+ini|besok|lusa|tanggal|today|tomorrow|kemampuan|bisa\s+kamu\s+lakukan|bisa\s+bantu\s+apa)\b)/i;
 
 const PRODUCT_DATA =
   /\b(?:pengingat|reminders?|tugas|tasks?|assignments?|to-?do|acara|events?|jadwal|agenda|catatan|notes?|memori|memor(?:y|ies)|kontak|contacts?|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|lampiran|attachments?)\b/i;
@@ -248,7 +248,8 @@ export function continuesProductContext(
 
   return (
     IN_SCOPE.test(normalizeProductPossessive(previousAssistantMessage)) &&
-    (CONTEXTUAL_PRODUCT_FOLLOW_UP.test(text) || OFFER_ACCEPTANCE.test(text.trim()))
+    (CONTEXTUAL_PRODUCT_FOLLOW_UP.test(text) ||
+      OFFER_ACCEPTANCE.test(text.trim()))
   );
 }
 

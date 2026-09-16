@@ -7,18 +7,16 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useChoosePlan } from "@/hooks/use-onboarding"
 import { useI18n } from "@/components/locale-provider"
-import { plansFor } from "@/lib/plans"
+import { energyExplainer, plansFor } from "@/lib/plans"
 import { checkoutRoute } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 import { OnboardingShell } from "./onboarding-shell"
 
 /**
- * F01 §4.3. Trial tidak meminta pembayaran di muka dan tidak berubah jadi
- * langganan dengan sendirinya — jadi layar ini tidak pernah menampilkan form
- * pembayaran. Paket berbayar dibeli di `/checkout`, yang lalu memajukan
- * langkah ini sendiri.
+ * F01 §4.3. Layar ini tidak pernah menampilkan form pembayaran: paket berbayar
+ * dibeli di `/checkout`, yang lalu memajukan langkah ini sendiri.
  */
-export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
+export function StepPlan() {
   const { locale, t } = useI18n()
   const plans = plansFor(locale)
   const choose = useChoosePlan()
@@ -64,54 +62,16 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
             features={plans.pro.features}
             popularLabel={t("Paling populer", "Most popular")}
             action={
-              trialAvailable ? (
-                <div className="flex flex-col gap-1">
-                  <Button
-                    className="min-h-12 w-full"
-                    onClick={() => choose.mutate("trial")}
-                    disabled={choose.isPending}
-                  >
-                    {choose.isPending && choose.variables === "trial" ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : null}
-                    {t("Coba Pro 7 hari", "Try Pro for 7 days")}
-                  </Button>
-                  <Button
-                    variant="link"
-                    nativeButton={false}
-                    className="min-h-11 w-full"
-                    render={<Link href={checkoutRoute("pro")} />}
-                  >
-                    {t("Langsung langganan Pro", "Subscribe to Pro now")}
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <Button
-                    nativeButton={false}
-                    className="min-h-12 w-full"
-                    render={<Link href={checkoutRoute("pro")} />}
-                  >
-                    {t("Pilih Pro", "Choose Pro")}
-                  </Button>
-                  <p className="text-caption text-muted-foreground">
-                    {t(
-                      "Trial 7 hari sudah pernah dipakai di akun ini.",
-                      "The 7-day trial has already been used on this account."
-                    )}
-                  </p>
-                </div>
-              )
+              <Button
+                nativeButton={false}
+                className="min-h-12 w-full"
+                render={<Link href={checkoutRoute("pro")} />}
+              >
+                {t("Pilih Pro", "Choose Pro")}
+              </Button>
             }
           />
 
-          {/*
-            Max tidak punya trial, dan itu disengaja (F01 §4.3): menawarkan
-            masa coba di kolom termahal membuat orang memilihnya karena gratis,
-            bukan karena butuh. Kartunya ada terutama untuk menempatkan harga
-            Pro sebagai pilihan tengah; yang sudah yakin bisa langsung ke
-            checkout.
-          */}
           <PlanCard
             name={plans.max.name}
             price={plans.max.price}
@@ -131,9 +91,10 @@ export function StepPlan({ trialAvailable }: { trialAvailable: boolean }) {
         </div>
 
         <p className="border-t border-border pt-6 text-center text-caption text-muted-foreground">
+          {energyExplainer(locale)}{" "}
           {t(
-            "Coba Pro tanpa pembayaran di awal. Tidak otomatis berlangganan, dan paketnya bisa diganti kapan aja.",
-            "Try Pro with no upfront payment. It won't turn into a paid subscription automatically, and you can change plans at any time."
+            "Tidak ada tagihan otomatis, dan paketnya bisa diganti kapan aja.",
+            "There is no automatic billing, and you can change plans at any time."
           )}
         </p>
       </div>

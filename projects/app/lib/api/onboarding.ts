@@ -19,8 +19,7 @@ export const onboardingApi = {
   survey: (input: SurveyInput) => api.post<void>("/onboarding/survey", input),
 
   /** `paid` cuma memajukan layar — paketnya sudah diberikan oleh checkout. */
-  plan: (plan: "free" | "trial" | "paid") =>
-    api.post<void>("/onboarding/plan", { plan }),
+  plan: (plan: "free" | "paid") => api.post<void>("/onboarding/plan", { plan }),
 
   channels: (channels: Channel[]) =>
     api.post<ChannelSelection>("/onboarding/channels", { channels }),

@@ -103,7 +103,6 @@ describe('Auth (e2e)', () => {
     });
     // Columns the dashboard has no business seeing.
     expect(response.body).not.toHaveProperty('googleSub');
-    expect(response.body).not.toHaveProperty('trialUsedAt');
   });
 
   it('sends a failed callback back to the web app rather than showing an error', async () => {

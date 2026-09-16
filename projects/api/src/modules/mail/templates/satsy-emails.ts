@@ -12,8 +12,10 @@ const PERIOD_NAME: Record<BillingPeriod, string> = {
 
 /** F11 §4: what stops on Free. Structured data is never part of it. */
 const FREE_PLAN_STOPS =
-  'Satsy hanya bisa dipakai lewat Telegram. Voice note, file, dan sinkronisasi Google Calendar berhenti.';
-const FREE_PLAN_CHANGES = `${FREE_PLAN_STOPS} Pengingat, tugas, dan catatanmu tetap ada.`;
+  'Satsy hanya bisa dipakai lewat Telegram, energy jadi 20 per bulan, dan penyimpanan file jadi 50 MB.';
+const FREE_PLAN_CHANGES = `${FREE_PLAN_STOPS} Pengingat, tugas, catatan, dan sinkron Google Calendar tetap jalan.`;
+const FREE_PLAN_FILES =
+  'Kalau file-mu lebih dari 50 MB, file paling lama dihapus 7 hari kemudian sampai muat.';
 
 interface Recipient {
   name: string;
@@ -136,41 +138,17 @@ export function planExpiringEmail(
     : 'Setelah itu akunmu kembali ke paket Gratis.';
   return renderEmail({
     subject: `Satsy ${tier} kamu berakhir ${when}`,
-    preheader: `Aktif sampai ${date}. Perpanjang supaya WhatsApp dan file-mu tetap jalan.`,
+    preheader: `Aktif sampai ${date}. Perpanjang supaya energy dan WhatsApp-mu tetap jalan.`,
     mascot: { name: 'clock', alt: 'Satsy si tupai memegang jam weker' },
     heading: 'Langgananmu hampir habis',
     paragraphs: [`Satsy ${tier} kamu aktif sampai ${date}. ${afterwards}`],
     notice: {
       tone: 'warning',
       label: 'Yang berubah di paket Gratis:',
-      text: `${FREE_PLAN_CHANGES} File lama dihapus permanen 7 hari kemudian.`,
+      text: `${FREE_PLAN_CHANGES} ${FREE_PLAN_FILES}`,
     },
     action: { label: `Perpanjang Satsy ${tier}`, url: input.renewUrl },
     reason: `Kamu menerima email ini karena berlangganan Satsy ${tier}.`,
-  });
-}
-
-export function trialEndingEmail(
-  input: Recipient & { expiresAt: Date; subscribeUrl: string; now?: Date },
-): RenderedEmail {
-  const date = formatDate(input.expiresAt, input.timeZone);
-  const when = relativeDay(input.expiresAt, input.now ?? new Date(), input.timeZone);
-  return renderEmail({
-    subject: `Trial Satsy Pro kamu selesai ${when}`,
-    preheader: `Trial berakhir ${date}. Berlangganan supaya WhatsApp dan file-mu tetap jalan.`,
-    mascot: { name: 'clock', alt: 'Satsy si tupai memegang jam weker' },
-    heading: `Trial Pro selesai ${when}`,
-    paragraphs: [
-      `${firstName(input.name)}, trial Satsy Pro kamu berakhir ${date}. Tidak ada tagihan otomatis, jadi kalau kamu tidak berlangganan, akunmu kembali ke paket Gratis.`,
-      'Berlangganan Pro sekarang tidak memotong sisa trial: periodenya baru dihitung setelah trial selesai. Semua pengingat, tugas, dan catatan yang sudah kamu buat tetap di tempatnya.',
-    ],
-    notice: {
-      tone: 'warning',
-      label: 'Yang berubah di paket Gratis:',
-      text: FREE_PLAN_CHANGES,
-    },
-    action: { label: 'Pilih paket', url: input.subscribeUrl },
-    reason: 'Kamu menerima email ini karena sedang memakai trial Satsy Pro.',
   });
 }
 
@@ -194,7 +172,7 @@ export function planCanceledEmail(
     notice: {
       tone: 'warning',
       label: 'Yang berubah di paket Gratis:',
-      text: `${FREE_PLAN_CHANGES} File lama dihapus permanen 7 hari kemudian.`,
+      text: `${FREE_PLAN_CHANGES} ${FREE_PLAN_FILES}`,
     },
     action: { label: 'Lanjutkan langganan', url: input.resumeUrl },
     closing: ['Bukan kamu yang membatalkan? Buka halaman langganan dan lanjutkan dari sana, lalu ganti sandi akun Google-mu.'],
@@ -204,20 +182,20 @@ export function planCanceledEmail(
 
 export function planEndedEmail(
   input: Recipient & {
-    /** What ran out: a paid tier, or the trial. */
-    previous: PaidTier | 'trial';
-    /** When stored files go, or null when there were none. */
+    /** The paid tier that ran out. */
+    previous: PaidTier;
+    /** When files above the Free allowance go, or null when everything fits. */
     filesPurgeAt: Date | null;
     subscribeUrl: string;
   },
 ): RenderedEmail {
-  const trial = input.previous === 'trial';
-  const name = trial ? 'Trial Satsy Pro' : `Satsy ${TIER_NAME[input.previous as PaidTier]}`;
-  const purge = input.filesPurgeAt && formatDate(input.filesPurgeAt, input.timeZone);
+  const name = `Satsy ${TIER_NAME[input.previous]}`;
+  const purge =
+    input.filesPurgeAt && formatDate(input.filesPurgeAt, input.timeZone);
   return renderEmail({
     subject: `${name} kamu sudah berakhir`,
     preheader: purge
-      ? `Akunmu sekarang Gratis. File tersimpan dihapus ${purge}.`
+      ? `Akunmu sekarang Gratis. File di atas 50 MB dihapus ${purge}.`
       : 'Akunmu sekarang Gratis. Data yang sudah kamu buat tetap ada.',
     heading: 'Akunmu sekarang paket Gratis',
     paragraphs: [
@@ -227,14 +205,12 @@ export function planEndedEmail(
     notice: purge
       ? {
           tone: 'danger',
-          label: `File tersimpan dihapus permanen ${purge}.`,
-          text: 'Unduh yang masih kamu perlukan sebelum tanggal itu, atau berlangganan lagi supaya file tetap disimpan.',
+          label: `File di atas 50 MB dihapus permanen ${purge}.`,
+          text: 'Hapus atau unduh file sampai totalnya di bawah 50 MB sebelum tanggal itu, atau berlangganan lagi. Kalau masih lebih, file paling lama dihapus sampai muat.',
         }
       : undefined,
     action: { label: 'Berlangganan lagi', url: input.subscribeUrl },
-    reason: trial
-      ? 'Kamu menerima email ini karena trial Satsy Pro di akunmu berakhir.'
-      : `Kamu menerima email ini karena langganan Satsy ${TIER_NAME[input.previous as PaidTier]} di akunmu berakhir.`,
+    reason: `Kamu menerima email ini karena langganan ${name} di akunmu berakhir.`,
   });
 }
 
@@ -243,12 +219,12 @@ export function storagePurgeTomorrowEmail(
 ): RenderedEmail {
   const date = formatDate(input.purgeAt, input.timeZone);
   return renderEmail({
-    subject: 'File tersimpanmu di Satsy dihapus besok',
-    preheader: `Dihapus permanen ${date}. Unduh sekarang, atau berlangganan lagi untuk menyimpannya.`,
+    subject: 'Sebagian file tersimpanmu di Satsy dihapus besok',
+    preheader: `Dihapus permanen ${date}. Kurangi sampai di bawah 50 MB, atau berlangganan lagi.`,
     mascot: { name: 'document', alt: 'Satsy si tupai memeluk tumpukan dokumen' },
-    heading: 'File-mu dihapus besok',
+    heading: 'Sebagian file-mu dihapus besok',
     paragraphs: [
-      `${firstName(input.name)}, karena akunmu sekarang paket Gratis, file yang pernah kamu kirim ke Satsy akan dihapus permanen pada ${date}.`,
+      `${firstName(input.name)}, paket Gratis menyimpan file sampai 50 MB, dan file-mu masih lebih dari itu. Pada ${date}, file paling lama dihapus permanen sampai totalnya muat.`,
       'Pengingat, tugas, catatan, dan riwayat chat tidak ikut dihapus. Hanya file aslinya yang hilang.',
     ],
     notice: {
@@ -257,8 +233,11 @@ export function storagePurgeTomorrowEmail(
       text: 'Setelah dihapus, file tidak bisa dipulihkan, termasuk oleh tim Satsy.',
     },
     action: { label: 'Unduh atau simpan file', url: input.filesUrl },
-    closing: ['Berlangganan Pro atau Max sebelum tanggal itu membatalkan penghapusan.'],
-    reason: 'Kamu menerima email ini karena ada file tersimpan di akun Satsy-mu yang akan dihapus.',
+    closing: [
+      'Menghapus file sampai di bawah 50 MB, atau berlangganan Pro atau Max sebelum tanggal itu, membatalkan penghapusan.',
+    ],
+    reason:
+      'Kamu menerima email ini karena file tersimpan di akun Satsy-mu melebihi batas paket Gratis.',
   });
 }
 

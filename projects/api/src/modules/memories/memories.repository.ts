@@ -51,21 +51,6 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
     return 'Memori';
   }
 
-  /**
-   * How many memories count against the plan's note quota (F06 §2).
-   *
-   * `note`, `fact` and `preference` only: what the user deliberately saved.
-   * Document chunks are excluded and bounded by the storage quota instead —
-   * one 30-page PDF makes dozens of them, and counting those would let a
-   * single upload exhaust a Pro user's fifty notes.
-   */
-  countTowardNoteQuota(userId: string): Promise<number> {
-    return this.scopedQueryBuilder(userId, 'memory')
-      .andWhere('memory.deletedAt IS NULL')
-      .andWhere("memory.kind IN ('note', 'fact', 'preference')")
-      .getCount();
-  }
-
   listNotes(
     userId: string,
     options: ListNotesOptions,

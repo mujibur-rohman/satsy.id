@@ -41,7 +41,7 @@ export function useSaveSurvey() {
 }
 
 export function useChoosePlan() {
-  return useStepMutation((plan: "free" | "trial") => onboardingApi.plan(plan))
+  return useStepMutation((plan: "free") => onboardingApi.plan(plan))
 }
 
 /**

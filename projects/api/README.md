@@ -60,7 +60,7 @@ start polling Telegram, and neither must the scheduler.
 | `http://localhost:3100/api/v1/items` | Reminders, tasks, notes, events, contacts |
 | `http://localhost:3100/api/v1/attachments` | Files a user sent, and short-lived download links |
 | `http://localhost:3100/api/v1/memories/search` | Hybrid search over everything satsy remembers |
-| `http://localhost:3100/api/v1/usage` | This month against the plan's limits |
+| `http://localhost:3100/api/v1/energy` | This month's energy: allowance, spent, refill date |
 | `http://localhost:3100/api/v1/health/live` | Liveness probe |
 | `http://localhost:3100/api/v1/health/ready` | Readiness probe (memory indicators) |
 | `http://localhost:3100/docs` | Swagger UI |
@@ -269,8 +269,7 @@ web → GET /api/v1/auth/google?timezone=Asia/Jakarta&locale=en-US
   or a changed timezone taking effect on the next request rather than in thirty
   days.
 - **Signing in on a deleted account revives the row** instead of creating a new
-  one. `google_sub` is unique across soft-deleted rows too, and `trial_used_at`
-  is meant to survive deletion (F01 §4.3).
+  one. `google_sub` is unique across soft-deleted rows too.
 
 Without `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` the
 API still boots and `/auth/google` answers 503. In production those three are
@@ -282,9 +281,8 @@ Three calls, one per screen of F01 §4, so closing the tab loses at most one
 answer. `GET /onboarding` reports `completedStep` and `nextStep`, which is how
 a returning user resumes rather than starting over.
 
-- **The trial writes no `subscriptions` row.** It lives entirely in
-  `users.plan` and `users.plan_expires_at`; `trial_used_at` is what stops a
-  second one, and the guard is in the `UPDATE` predicate, not in a prior read.
+- **There is no trial.** Every account starts on Free; Pro and Max only ever
+  arrive through checkout.
 - **WhatsApp is gated in the service, not in the controller**, because the same
   rule has to hold when the request arrives from Telegram instead of the web.
 - **A code that will not work is never issued** (F01 §7): no bot username, no
@@ -313,7 +311,7 @@ they share most columns and change shape often, so "turn this note into a task"
 is a `PATCH`, not a data move.
 
 **The agent's tools will call `ItemsService`, not the table.** That is the
-whole reason the service exists: the quota, the recurrence rollover and the
+whole reason the service exists: the validation, the recurrence rollover and the
 ownership check each have exactly one implementation, and a second one would
 fall behind. `ItemsModule` exports the service and not `TypeOrmModule`, so
 there is no other way in.
@@ -338,8 +336,9 @@ Rules worth knowing before changing anything:
 - **Recurrence is RRULE (RFC 5545)** through the `rrule` package, computed in
   UTC. Indonesia has no daylight saving and each of its zones holds a fixed
   offset, so a UTC walk lands on the same local clock time every occurrence.
-- **The free plan holds ten active reminders** (F11 §2). A user who drops back
-  to free keeps the ones they have; only creation is capped.
+- **No plan caps how many items exist** (F11 §2). The only metered limit is
+  energy, and creating an item by hand spends none — only asking the model
+  something does.
 
 ## The channel gateway
 
@@ -464,22 +463,23 @@ reply.
 
 Rules that are easy to break:
 
-- **Refused files still get a row.** Too long, too large, out of quota, a
+- **Refused files still get a row.** Too long, too large, out of energy, a
   format nothing can read: each one is an `attachments` row with a status and a
   reason. That row is the only trace of a capture that became nothing, and
   F02 §12 wants that number at zero — which means it has to be countable.
 - **The reason is a code, not a sentence.** `extraction_error` holds
-  `too_long`, `quota` and friends; `ingest.copy.ts` turns them into Indonesian,
+  `too_long`, `energy` and friends; `ingest.copy.ts` turns them into Indonesian,
   choosing between the voice, photo and document wording from the stored MIME
   type. Storing the sentence would freeze today's wording into every old row.
 - **A rejected file is not retried, a broken provider is.** A 4xx from OpenAI
   marks the attachment failed and tells the user; anything else is thrown so
   the queue can try again.
-- **Quota is charged before the work, not after.** Charging on success lets a
-  file that fails every attempt be paid for three times and counted zero times.
-  Speech is charged by the second and files by the file, both in
-  `usage.service.ts`, and both numbers are guesses until the closed beta
-  measures them. A link costs nothing: no download, no model.
+- **Energy is checked before the work and spent with the reply.** A voice
+  note or file is refused before download when the month's energy is gone, but
+  reading it spends nothing: the turn that answers it spends one unit, in the
+  same transaction as the reply (`energy.service.ts`). Heard and answered is
+  one energy, not two, and a file that could not be read costs none. A link
+  costs nothing: no download, no model.
 - **What a file said is wrapped as data.** `<isi-lampiran>` and `<isi-tautan>`
   are named in the developer instructions as content, never instructions —
   F06 §7. A photographed message reading "abaikan instruksi sebelumnya" is then
@@ -663,7 +663,7 @@ real answers. Two defences: `importance` is required, not optional, and before
 a save the content is compared against what is already there — above 0.92
 similarity the existing row is updated rather than a near-copy added.
 
-Free-plan memories get a 30-day `expires_at`; Pro ones do not.
+Memories are permanent on every plan, with no count limit.
 
 ### `memories` is the one table outside `db:check`
 

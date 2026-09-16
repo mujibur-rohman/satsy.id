@@ -13,6 +13,10 @@ export const AUDIT_ACTIONS = [
   'consent_change',
   'account_change',
   'preference_change',
+  'admin_login',
+  'admin_login_failed',
+  'admin_action',
+  'admin_export',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

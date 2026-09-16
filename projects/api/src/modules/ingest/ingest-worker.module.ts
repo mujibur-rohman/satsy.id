@@ -3,7 +3,7 @@ import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { GatewayModule } from '../gateway/gateway.module.js';
 import { MemoriesModule } from '../memories/memories.module.js';
 import { MessagesModule } from '../messages/messages.module.js';
-import { UsageModule } from '../usage/usage.module.js';
+import { EnergyModule } from '../energy/energy.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { IngestModule } from './ingest.module.js';
 import { IngestProcessor } from './ingest.processor.js';
@@ -34,7 +34,7 @@ import { FileReader } from './file-reader.js';
     MemoriesModule,
     MessagesModule,
     UsersModule,
-    UsageModule,
+    EnergyModule,
     GatewayModule,
   ],
   providers: [

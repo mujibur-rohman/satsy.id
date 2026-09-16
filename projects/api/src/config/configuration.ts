@@ -107,6 +107,25 @@ export interface MailConfig {
   replyTo?: string;
 }
 
+/** USD per 1M tokens, except `perAudioMinute` which is USD per minute. */
+export interface ModelPrice {
+  in?: number;
+  cachedIn?: number;
+  out?: number;
+  perAudioMinute?: number;
+}
+
+export interface AdminConfig {
+  apiKey?: string;
+  previousApiKey?: string;
+  corsOrigins: string[];
+  alertTelegramChatId?: string;
+  aiDailyBudgetUsd: number;
+  /** Keyed by model id. Missing model = cost counted as zero, never guessed. */
+  aiPricing: Record<string, ModelPrice>;
+  usdIdrRate: number;
+}
+
 export interface Configuration {
   app: AppConfig;
   database: DatabaseConfig;
@@ -118,6 +137,7 @@ export interface Configuration {
   storage: StorageConfig;
   billing: BillingConfig;
   mail: MailConfig;
+  admin: AdminConfig;
 }
 
 /**
@@ -219,6 +239,15 @@ export const configuration = (): Configuration => {
       resendApiKey: env.RESEND_API_KEY,
       from: env.MAIL_FROM,
       replyTo: env.MAIL_REPLY_TO,
+    },
+    admin: {
+      apiKey: env.ADMIN_API_KEY,
+      previousApiKey: env.ADMIN_API_KEY_PREVIOUS,
+      corsOrigins: env.ADMIN_CORS_ORIGINS,
+      alertTelegramChatId: env.ADMIN_ALERT_TELEGRAM_CHAT_ID,
+      aiDailyBudgetUsd: env.ADMIN_AI_DAILY_BUDGET_USD,
+      aiPricing: env.AI_PRICING as Record<string, ModelPrice>,
+      usdIdrRate: env.USD_IDR_RATE,
     },
   };
 };

@@ -11,9 +11,9 @@ import type { ChannelLinksRepository } from './channel-links.repository.js';
 import { ChannelLinkingService } from './channel-linking.service.js';
 
 const freeUser = { id: 'user-1', plan: 'free', planExpiresAt: null } as User;
-const trialUser = {
+const proUser = {
   id: 'user-2',
-  plan: 'trial',
+  plan: 'pro',
   planExpiresAt: new Date(Date.now() + 86_400_000),
 } as User;
 
@@ -61,10 +61,10 @@ describe('ChannelLinkingService offers', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('opens WhatsApp during the trial', async () => {
+  it('opens WhatsApp on Pro', async () => {
     const offer = await build({
       whatsappPoolNumber: '+628123456789',
-    }).offerWhatsApp(trialUser);
+    }).offerWhatsApp(proUser);
 
     expect(offer.code).toMatch(/^SATSY-[2-9A-HJ-NP-Z]{4}$/);
     expect(offer.phoneNumber).toBe('+628123456789');
@@ -72,7 +72,7 @@ describe('ChannelLinkingService offers', () => {
 
   /** F01 §7: never hand out a code that will not work. */
   it('holds the code back when no pool number is available', async () => {
-    await expect(build({}).offerWhatsApp(trialUser)).rejects.toBeInstanceOf(
+    await expect(build({}).offerWhatsApp(proUser)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
   });
@@ -81,12 +81,33 @@ describe('ChannelLinkingService offers', () => {
 describe('WAHA sender discovery', () => {
   afterEach(() => vi.unstubAllGlobals());
   it('discovers the paired number when WHATSAPP_POOL_NUMBER is empty', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'WORKING', me: { id: '628123456789@c.us' } }))));
-    const offer = await build({ wahaApiKey: 'test' }).offerWhatsApp(trialUser);
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              status: 'WORKING',
+              me: { id: '628123456789@c.us' },
+            }),
+          ),
+        ),
+    );
+    const offer = await build({ wahaApiKey: 'test' }).offerWhatsApp(proUser);
     expect(offer.phoneNumber).toBe('+628123456789');
   });
   it('does not issue a code before QR pairing succeeds', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'SCAN_QR_CODE' }))));
-    await expect(build({ wahaApiKey: 'test' }).offerWhatsApp(trialUser)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ status: 'SCAN_QR_CODE' })),
+        ),
+    );
+    await expect(
+      build({ wahaApiKey: 'test' }).offerWhatsApp(proUser),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });

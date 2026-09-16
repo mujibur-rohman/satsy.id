@@ -13,7 +13,7 @@ import {
   EMBEDDING_DIMENSIONS,
   Item,
   Memory,
-  UsageCounter,
+  EnergyUsage,
   User,
 } from '../src/database/entities/index.js';
 import {
@@ -48,11 +48,8 @@ import {
   AGENT_QUEUE,
   INGEST_QUEUE,
 } from '../src/modules/queue/queue.module.js';
-import {
-  PRO_STT_SECONDS,
-  PRO_FILE_READS,
-  usagePeriod,
-} from '../src/modules/usage/usage.service.js';
+import { energyCycle } from '../src/modules/energy/energy.service.js';
+import { PLAN_LIMITS } from '../src/modules/users/plan.js';
 
 const AUDIO = Buffer.from('an indonesian voice note');
 const SHA = createHash('sha256').update(AUDIO).digest('hex');
@@ -239,6 +236,21 @@ describe('Voice note capture (e2e)', () => {
   });
 
   /** Everything that happens between "sent" and "answered", in order. */
+  const spent = async (): Promise<number> =>
+    (
+      await source.getRepository(EnergyUsage).findOneBy({
+        userId: user.id,
+        period: energyCycle(user).period,
+      })
+    )?.spent ?? 0;
+
+  const spendAll = () =>
+    source.getRepository(EnergyUsage).save({
+      userId: user.id,
+      period: energyCycle(user).period,
+      spent: PLAN_LIMITS.pro.energyPerMonth,
+    });
+
   const capture = async (inbound = voiceNote()): Promise<AgentTurn> => {
     await gateway.handle(inbound);
     const turn = await turns.findOneOrFail(user.id, {
@@ -359,14 +371,8 @@ describe('Voice note capture (e2e)', () => {
     expect(answered.inboundMessage!.content).toBe(TRANSCRIPT);
     expect(answered.completedAt).not.toBeNull();
 
-    const counter = await source
-      .getRepository(UsageCounter)
-      .findOneByOrFail({
-        userId: user.id,
-        periodKind: 'month',
-        period: usagePeriod('month', user.timezone),
-      });
-    expect(counter.sttSeconds).toBe(DURATION);
+    // Heard and answered is one energy, not two.
+    expect(await spent()).toBe(1);
   });
 
   it('shows it is busy while a long read runs, and only then', async () => {
@@ -430,18 +436,14 @@ describe('Voice note capture (e2e)', () => {
     expect(adapter.sent[0].text).toBe(INGEST_COPY.tooLong);
   });
 
-  it('stops listening once the month is spent, and says so', async () => {
-    await source.getRepository(UsageCounter).save({
-      userId: user.id,
-      periodKind: 'month',
-      period: usagePeriod('month', user.timezone),
-      sttSeconds: PRO_STT_SECONDS,
-    });
+  it('stops listening once the energy is spent, and says so', async () => {
+    await spendAll();
 
     await capture();
 
     expect(transcribe).not.toHaveBeenCalled();
-    expect(adapter.sent[0].text).toBe(INGEST_COPY.quota);
+    expect(storage.objects.size).toBe(0);
+    expect(adapter.sent[0].text).toBe(INGEST_COPY.energy);
   });
 
   it('hears the same file once, however many times it is sent', async () => {
@@ -453,14 +455,8 @@ describe('Voice note capture (e2e)', () => {
     expect(adapter.sent).toHaveLength(2);
     expect(adapter.sent[1].text).toBe(`Balasan ${TRANSCRIPT}`);
 
-    const counter = await source
-      .getRepository(UsageCounter)
-      .findOneByOrFail({
-        userId: user.id,
-        periodKind: 'month',
-        period: usagePeriod('month', user.timezone),
-      });
-    expect(counter.sttSeconds).toBe(DURATION);
+    // Heard once, but answered twice: the energy follows the answers.
+    expect(await spent()).toBe(2);
   });
 
   describe('photos', () => {
@@ -499,15 +495,7 @@ describe('Voice note capture (e2e)', () => {
         sourceMessageId: turn.inboundMessageId,
       });
 
-      const counter = await source
-        .getRepository(UsageCounter)
-        .findOneByOrFail({
-        userId: user.id,
-        periodKind: 'month',
-        period: usagePeriod('month', user.timezone),
-      });
-      expect(counter.fileReads).toBe(1);
-      expect(counter.sttSeconds).toBe(0);
+      expect(await spent()).toBe(1);
     });
 
     it('keeps the photo with the item it produced', async () => {
@@ -535,19 +523,14 @@ describe('Voice note capture (e2e)', () => {
       expect(attachment.itemId).toBe(item.id);
     });
 
-    it('stops reading photos once the month is spent, and says so', async () => {
-      await source.getRepository(UsageCounter).save({
-        userId: user.id,
-        periodKind: 'month',
-      period: usagePeriod('month', user.timezone),
-        fileReads: PRO_FILE_READS,
-      });
+    it('stops reading photos once the energy is spent, and says so', async () => {
+      await spendAll();
 
       await capture(photo());
 
       expect(read).not.toHaveBeenCalled();
       expect(respond).not.toHaveBeenCalled();
-      expect(adapter.sent[0].text).toBe(INGEST_COPY.imageQuota);
+      expect(adapter.sent[0].text).toBe(INGEST_COPY.fileEnergy);
     });
   });
 

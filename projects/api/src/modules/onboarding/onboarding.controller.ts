@@ -50,7 +50,7 @@ export class OnboardingController {
 
   @Post('plan')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Start on free, start the 7-day trial, or continue after checkout' })
+  @ApiOperation({ summary: 'Start on free, or continue after checkout' })
   @ApiNoContentResponse()
   plan(@CurrentUser() user: User, @Body() body: ChoosePlanDto): Promise<void> {
     return this.onboarding.choosePlan(user, body);

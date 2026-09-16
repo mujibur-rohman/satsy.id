@@ -4,6 +4,7 @@ import { configuration } from './config/configuration.js';
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { ConversationsWorkerModule } from './modules/conversations/conversations-worker.module.js';
+import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { ConversationsWorkerModule } from './modules/conversations/conversations
     }),
     DatabaseModule,
     ConversationsWorkerModule,
+    HeartbeatModule.forProcess('agent-worker'),
   ],
 })
 export class AgentWorkerAppModule {}

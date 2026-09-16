@@ -1,6 +1,6 @@
 import { Subscription } from './subscription.entity.js';
 import { Payment } from './payment.entity.js';
-import { UsageCounter } from './usage-counter.entity.js';
+import { EnergyUsage } from './energy-usage.entity.js';
 import { AgentTurn } from './agent-turn.entity.js';
 import { Attachment } from './attachment.entity.js';
 import { Folder } from './folder.entity.js';
@@ -23,7 +23,7 @@ import { CalendarEventLink } from './calendar-event-link.entity.js';
 export const entities = [
   Subscription,
   Payment,
-  UsageCounter,
+  EnergyUsage,
   AgentTurn,
   User,
   AuditLog,
@@ -56,7 +56,7 @@ export * from './folder.entity.js';
 
 export * from './attachment.entity.js';
 
-export * from './usage-counter.entity.js';
+export * from './energy-usage.entity.js';
 
 export * from './subscription.entity.js';
 export * from './payment.entity.js';

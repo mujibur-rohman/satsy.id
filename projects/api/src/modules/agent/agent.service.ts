@@ -339,7 +339,7 @@ export class AgentService {
 
       toolCalls += response.toolCalls.length;
 
-      // Quota and missing schedule are product facts, not prose for the model
+      // A missing schedule is a product fact, not prose for the model
       // to reinterpret. Their stable codes mark the reason as safe to return
       // directly; internal failures still go back through the model so tool
       // names and implementation details cannot leak.
@@ -548,8 +548,7 @@ function blockingFailureReason(output: string): string | undefined {
     };
 
     return result.ok === false &&
-      (result.code === 'quota_exceeded' ||
-        result.code === 'reminder_time_required') &&
+      result.code === 'reminder_time_required' &&
       typeof result.reason === 'string' &&
       result.reason.trim().length > 0
       ? result.reason.trim()

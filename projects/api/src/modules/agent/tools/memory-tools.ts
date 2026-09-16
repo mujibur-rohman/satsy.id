@@ -23,7 +23,6 @@ function failed(
 
     return JSON.stringify({
       ok: false,
-      ...(error.getStatus() === 403 ? { code: 'quota_exceeded' } : {}),
       reason: translateApiMessage(
         Array.isArray(message) ? message.join('; ') : message,
         locale,

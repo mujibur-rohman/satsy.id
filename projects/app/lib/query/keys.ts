@@ -67,6 +67,11 @@ export const queryKeys = {
     search: (q: string) => [...queryKeys.memories.searches(), q] as const,
   },
 
+  energy: {
+    all: ["energy"] as const,
+    summary: () => [...queryKeys.energy.all, "summary"] as const,
+  },
+
   billing: {
     all: ["billing"] as const,
     summary: () => [...queryKeys.billing.all, "summary"] as const,

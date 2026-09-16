@@ -2,7 +2,7 @@ import { CheckIcon } from "lucide-react"
 
 import { SignInCta } from "@/components/landing/sign-in-cta"
 import { translate, type SupportedLocale } from "@/lib/i18n"
-import { plansFor, type PlanCopy } from "@/lib/plans"
+import { energyExplainer, plansFor, type PlanCopy } from "@/lib/plans"
 import { cn } from "@/lib/utils"
 
 export function LandingPricing({ locale }: { locale: SupportedLocale }) {
@@ -22,8 +22,8 @@ export function LandingPricing({ locale }: { locale: SupportedLocale }) {
           <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
             {translate(
               locale,
-              "Mulai gratis selamanya, atau coba Pro tujuh hari tanpa pembayaran di awal. Paketnya bisa diganti kapan saja.",
-              "Start free forever, or try Pro for seven days with no upfront payment. Change plans at any time."
+              "Mulai gratis selamanya. Setiap paket dapat jatah energy bulanan yang terisi lagi tiap tanggal siklus paketmu, dan paketnya bisa diganti kapan saja.",
+              "Start free forever. Every plan gets a monthly energy allowance that refills on your own cycle day, and you can change plans at any time."
             )}
           </p>
         </div>
@@ -33,6 +33,10 @@ export function LandingPricing({ locale }: { locale: SupportedLocale }) {
           <PlanSummary plan={plans.pro} highlighted />
           <PlanSummary plan={plans.max} />
         </div>
+
+        <p className="max-w-[70ch] text-caption text-pretty text-muted-foreground">
+          {energyExplainer(locale)}
+        </p>
 
         <div className="flex flex-col items-start gap-3">
           <SignInCta />

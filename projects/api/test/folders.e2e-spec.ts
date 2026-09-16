@@ -459,7 +459,7 @@ describe('File manager (e2e)', () => {
       expect(body.folderId).toBe(contracts);
     });
 
-    it('turns away a free account, which may not upload at all', async () => {
+    it('lets a free account upload into its 50 MB', async () => {
       await dataSource
         .getRepository(User)
         .update({ id: rina.id }, { plan: 'free' });
@@ -471,7 +471,7 @@ describe('File manager (e2e)', () => {
           filename: 'catatan.txt',
           contentType: 'text/plain',
         })
-        .expect(403);
+        .expect(201);
     });
   });
 });

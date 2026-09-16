@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -19,10 +18,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import type { User } from '../../database/entities/index.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import { canAccessStoredFiles } from '../users/plan.js';
 import {
   CreateFolderDto,
   FolderDto,
@@ -52,8 +49,6 @@ export class FoldersController {
     @CurrentUser() user: User,
     @Query() query: QueryFoldersDto,
   ): Promise<FolderListDto> {
-    this.assertAllowed(user);
-
     return {
       folders: query.trashed
         ? await this.folders.trashed(user.id)
@@ -68,8 +63,6 @@ export class FoldersController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<FolderListDto> {
-    this.assertAllowed(user);
-
     return { folders: await this.folders.breadcrumb(user.id, id) };
   }
 
@@ -80,8 +73,6 @@ export class FoldersController {
     @CurrentUser() user: User,
     @Body() body: CreateFolderDto,
   ): Promise<FolderDto> {
-    this.assertAllowed(user);
-
     return this.folders.create(user.id, body);
   }
 
@@ -93,8 +84,6 @@ export class FoldersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateFolderDto,
   ): Promise<FolderDto> {
-    this.assertAllowed(user);
-
     return this.folders.update(user.id, id, body);
   }
 
@@ -106,7 +95,6 @@ export class FoldersController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
-    this.assertAllowed(user);
     await this.folders.trash(user.id, id);
   }
 
@@ -118,13 +106,6 @@ export class FoldersController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
-    this.assertAllowed(user);
     await this.folders.restore(user.id, id);
-  }
-
-  private assertAllowed(user: User): void {
-    if (!canAccessStoredFiles(user)) {
-      throw new ForbiddenException(API_ERRORS.mediaNeedsPro);
-    }
   }
 }

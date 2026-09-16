@@ -114,8 +114,8 @@ describe('Ingest readiness', () => {
         INGEST_COPY.tooLarge,
       ],
       [
-        { extractionStatus: 'skipped', extractionError: 'quota' },
-        INGEST_COPY.quota,
+        { extractionStatus: 'skipped', extractionError: 'energy' },
+        INGEST_COPY.energy,
       ],
       [
         { extractionStatus: 'skipped', extractionError: 'unavailable' },
@@ -147,12 +147,12 @@ describe('Ingest readiness', () => {
     expect(enqueue).toHaveBeenCalledWith('user-1', 'message-1');
   });
 
-  it('says which words are missing when a photo could not be read', async () => {
+  it('says a photo, not a voice note, went unread for want of energy', async () => {
     const { service } = setup([
       row({
         mimeType: 'image/jpeg',
         extractionStatus: 'skipped',
-        extractionError: 'quota',
+        extractionError: 'energy',
         channelMediaId: 'file-2',
       }),
     ]);
@@ -160,7 +160,7 @@ describe('Ingest readiness', () => {
 
     expect(await service.prepare(photo, accepted)).toEqual({
       state: 'failed',
-      reply: INGEST_COPY.imageQuota,
+      reply: INGEST_COPY.fileEnergy,
     });
   });
 
@@ -187,11 +187,11 @@ describe('Ingest readiness', () => {
 
   it('returns deterministic media failures in the user selected language', async () => {
     const { service } = setup([
-      row({ extractionStatus: 'skipped', extractionError: 'quota' }),
+      row({ extractionStatus: 'skipped', extractionError: 'energy' }),
     ]);
 
     expect(
       await service.prepare(message(), accepted, accepted, 'en-US'),
-    ).toEqual({ state: 'failed', reply: INGEST_COPY_EN.quota });
+    ).toEqual({ state: 'failed', reply: INGEST_COPY_EN.energy });
   });
 });

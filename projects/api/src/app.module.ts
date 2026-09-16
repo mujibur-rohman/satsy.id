@@ -1,5 +1,5 @@
 import { BillingModule } from './modules/billing/billing.module.js';
-import { UsageModule } from './modules/usage/usage.module.js';
+import { EnergyModule } from './modules/energy/energy.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { NotFoundModule } from './common/controllers/not-found.module.js';
@@ -16,6 +16,8 @@ import { ItemsModule } from './modules/items/items.module.js';
 import { MemoriesModule } from './modules/memories/memories.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
 
 @Module({
   imports: [
@@ -28,7 +30,7 @@ import { UsersModule } from './modules/users/users.module.js';
     }),
     DatabaseModule,
     BillingModule,
-    UsageModule,
+    EnergyModule,
     AuthModule,
     UsersModule,
     AuditModule,
@@ -39,6 +41,8 @@ import { UsersModule } from './modules/users/users.module.js';
     ItemsModule,
     AttachmentsModule,
     MemoriesModule,
+    AdminModule,
+    HeartbeatModule.forProcess('api'),
 
     NotFoundModule,
   ],

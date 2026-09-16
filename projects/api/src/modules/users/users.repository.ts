@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   ONBOARDING_STEPS,
   User,
   type OnboardingStep,
 } from '../../database/entities/index.js';
 import type { SupportedLocale } from '../../common/types/locale.type.js';
+
+const LAST_SEEN_THROTTLE_MS = 5 * 60_000;
 
 export interface GoogleProfile {
   googleSub: string;
@@ -61,12 +63,34 @@ export class UsersRepository {
   }
 
   /**
+   * Records a sign of life, at most once every five minutes per account.
+   *
+   * The throttle is in the WHERE clause rather than in a read-then-write: the
+   * gateway, the agent worker and a retry can all reach this within the same
+   * second, and three reads that all see a stale value produce three writes.
+   * One guarded UPDATE produces at most one.
+   */
+  async touchLastSeen(id: string, at = new Date()): Promise<void> {
+    const staleBefore = new Date(at.getTime() - LAST_SEEN_THROTTLE_MS);
+
+    await this.repository
+      .createQueryBuilder()
+      .update(User)
+      .set({ lastSeenAt: at })
+      .where('id = :id', { id })
+      .andWhere('(last_seen_at IS NULL OR last_seen_at < :staleBefore)', {
+        staleBefore,
+      })
+      .execute();
+  }
+
+  /**
    * Onboarding only ever moves forward.
    *
-   * F01 §4.5 puts a "start the trial" button on the **channels** screen, the
-   * last one, and it posts to `/onboarding/plan`. An unguarded write would set
-   * the step back to `plan`, and the user would be sent through a screen they
-   * had already finished.
+   * A screen can post again after a later one finished — a checkout that
+   * returns to the plan screen, a second tab. An unguarded write would set the
+   * step back, and the user would be sent through a screen they had already
+   * finished.
    *
    * Guarded in one statement rather than read-then-write: two screens finishing
    * at once must not be able to interleave into a step going backwards.
@@ -89,17 +113,5 @@ export class UsersRepository {
         { overwritable },
       )
       .execute();
-  }
-
-  /**
-   * F11 §2: the trial writes no `subscriptions` row — there is no gateway and
-   * no amount. `trial_used_at` is the record that it was spent, and it is only
-   * ever written once.
-   */
-  async startTrial(id: string, expiresAt: Date): Promise<void> {
-    await this.repository.update(
-      { id, trialUsedAt: IsNull() },
-      { plan: 'trial', planExpiresAt: expiresAt, trialUsedAt: new Date() },
-    );
   }
 }

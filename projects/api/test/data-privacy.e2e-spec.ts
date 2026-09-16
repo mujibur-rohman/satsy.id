@@ -74,7 +74,6 @@ describe('Data privacy (e2e)', () => {
         googleSub: `privacy-${randomUUID()}`,
         email: 'rina@example.test',
         displayName: 'Rina',
-        trialUsedAt: new Date('2026-01-01T00:00:00.000Z'),
       }),
     );
     other = await users.save(

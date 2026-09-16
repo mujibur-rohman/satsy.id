@@ -9,6 +9,7 @@ import { StorageRetentionModule } from './modules/storage-retention/storage-rete
 import { MailWorkerModule } from './modules/mail/mail-worker.module.js';
 import { PlanReminderModule } from './modules/billing/plan-reminder.module.js';
 import { WhatsAppOutageModule } from './modules/gateway/whatsapp/whatsapp-outage.module.js';
+import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
 
 /**
  * Root module of the scheduler process.
@@ -33,6 +34,7 @@ import { WhatsAppOutageModule } from './modules/gateway/whatsapp/whatsapp-outage
     MailWorkerModule,
     PlanReminderModule,
     WhatsAppOutageModule,
+    HeartbeatModule.forProcess('scheduler'),
   ],
 })
 export class SchedulerAppModule {}

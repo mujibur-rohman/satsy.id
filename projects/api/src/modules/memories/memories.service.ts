@@ -1,16 +1,10 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import type {
   Memory,
   MemoryKind,
   User,
 } from '../../database/entities/index.js';
-import { noteLimit } from '../users/plan.js';
 import { Embedder } from './embedder.js';
 import { MemoriesRepository, type HybridHit } from './memories.repository.js';
 
@@ -22,7 +16,6 @@ export const MAX_RETRIEVED_CHARS = 4500;
 
 /** F06 §5: above this, update what is there instead of adding a near-copy. */
 const DUPLICATE_SIMILARITY = 0.92;
-
 
 export interface SaveMemoryRequest {
   content: string;
@@ -76,7 +69,6 @@ export class MemoriesService {
   }
 
   async createNote(user: User, request: NoteMemoryInput): Promise<Memory> {
-    await this.assertNoteQuota(user, 'note');
     const title = this.noteTitle(request.title);
     const content = this.noteContent(request.content);
     const embedding = await this.embedder.embed(`${title}\n${content}`);
@@ -164,10 +156,6 @@ export class MemoriesService {
       };
     }
 
-    // Checked here rather than at the top of `save`: a merge is not a new
-    // memory, so someone at their limit can still correct what satsy knows.
-    await this.assertNoteQuota(user, request.kind);
-
     const memory = await this.memories.create(user.id, {
       content: request.content,
       summary: request.summary ?? null,
@@ -231,30 +219,6 @@ export class MemoriesService {
       query,
       limit,
     );
-  }
-
-  /**
-   * F06 §2: the plan caps how many notes exist, not how long they live.
-   *
-   * This inverts the earlier design, where a free account kept unlimited
-   * memories for thirty days and then lost them. A product sold as a second
-   * memory must not forget — a count can be explained in one sentence, a
-   * silent expiry cannot be explained at all.
-   *
-   * Only deliberate saves are checked. A merge into an existing memory is not
-   * a new one and never hits this, which is what lets someone at their limit
-   * keep correcting what satsy already knows.
-   */
-  private async assertNoteQuota(user: User, kind: MemoryKind): Promise<void> {
-    if (kind !== 'note' && kind !== 'fact' && kind !== 'preference') return;
-
-    const limit = noteLimit(user);
-    if (limit === null) return;
-
-    const saved = await this.memories.countTowardNoteQuota(user.id);
-    if (saved >= limit) {
-      throw new ForbiddenException(API_ERRORS.noteLimit(limit));
-    }
   }
 
   private noteTitle(value: string): string {

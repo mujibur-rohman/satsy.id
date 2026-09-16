@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { ArrowRightIcon, LockIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -11,8 +12,9 @@ import {
 } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
-import { useChoosePlan, useChooseChannels } from "@/hooks/use-onboarding"
+import { useChooseChannels } from "@/hooks/use-onboarding"
 import type { Channel, ChannelSelection } from "@/lib/api/types"
+import { checkoutRoute } from "@/lib/routes"
 import { OnboardingShell } from "./onboarding-shell"
 
 /**
@@ -20,15 +22,13 @@ import { OnboardingShell } from "./onboarding-shell"
  *
  * WhatsApp ditampilkan meski terkunci, bukan disembunyikan: pengguna gratis
  * perlu tahu apa yang mereka lewatkan, dan ini titik paling wajar untuk
- * menawarkan trial.
+ * menawarkan Pro.
  */
 export function StepChannels({
   whatsappAvailable,
-  trialAvailable,
   onLinked,
 }: {
   whatsappAvailable: boolean
-  trialAvailable: boolean
   onLinked: (selection: ChannelSelection) => void
 }) {
   const { t } = useI18n()
@@ -36,7 +36,6 @@ export function StepChannels({
   const [showEmptyError, setShowEmptyError] = React.useState(false)
 
   const submit = useChooseChannels(onLinked)
-  const startTrial = useChoosePlan()
 
   function onContinue() {
     // Minimal satu kanal wajib: akun tanpa kanal adalah akun yang tidak bisa
@@ -79,7 +78,7 @@ export function StepChannels({
           <Button
             className="min-h-14 w-full px-7 text-base sm:w-auto"
             onClick={onContinue}
-            disabled={submit.isPending || startTrial.isPending}
+            disabled={submit.isPending}
           >
             {submit.isPending ? <Spinner data-icon="inline-start" /> : null}
             {t("Hubungkan chat", "Connect chat")}
@@ -102,19 +101,13 @@ export function StepChannels({
           multiple={false}
           variant="outline"
           size="lg"
-          disabled={submit.isPending || startTrial.isPending}
+          disabled={submit.isPending}
           aria-label={t("Kanal aktif", "Active channel")}
         >
           <ToggleGroupItem value="telegram">Telegram</ToggleGroupItem>
           {whatsappAvailable ? <ToggleGroupItem value="whatsapp">WhatsApp</ToggleGroupItem> : null}
         </ToggleGroup>
-        {!whatsappAvailable ? (
-          <LockedWhatsApp
-            trialAvailable={trialAvailable}
-            pending={startTrial.isPending}
-            onStartTrial={() => startTrial.mutate("trial")}
-          />
-        ) : null}
+        {!whatsappAvailable ? <LockedWhatsApp /> : null}
 
         {showEmptyError ? (
           <FieldError>
@@ -129,15 +122,7 @@ export function StepChannels({
   )
 }
 
-function LockedWhatsApp({
-  trialAvailable,
-  pending,
-  onStartTrial,
-}: {
-  trialAvailable: boolean
-  pending: boolean
-  onStartTrial: () => void
-}) {
+function LockedWhatsApp() {
   const { t } = useI18n()
 
   return (
@@ -155,28 +140,23 @@ function LockedWhatsApp({
             </span>
           </p>
           <p className="text-body text-muted-foreground">
-            {trialAvailable
-              ? t(
-                  "Tersedia di Pro. Bisa dicoba gratis 7 hari.",
-                  "Available on Pro. Try it free for 7 days."
-                )
-              : t("Tersedia dengan paket Pro.", "Available with the Pro plan.")}
+            {t(
+              "Tersedia di Pro dan Max, lengkap dengan 500 energy sebulan.",
+              "Available on Pro and Max, with 500 energy a month."
+            )}
           </p>
         </div>
       </div>
 
-      {trialAvailable ? (
-        <Button
-          variant="secondary"
-          size="lg"
-          className="w-full sm:w-fit"
-          onClick={onStartTrial}
-          disabled={pending}
-        >
-          {pending ? <Spinner data-icon="inline-start" /> : null}
-          {t("Coba gratis 7 hari", "Try free for 7 days")}
-        </Button>
-      ) : null}
+      <Button
+        variant="secondary"
+        size="lg"
+        className="w-full sm:w-fit"
+        nativeButton={false}
+        render={<Link href={checkoutRoute("pro")} />}
+      >
+        {t("Lihat Pro", "See Pro")}
+      </Button>
     </div>
   )
 }

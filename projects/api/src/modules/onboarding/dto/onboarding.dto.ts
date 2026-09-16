@@ -35,12 +35,11 @@ export class SurveyDto {
 
 export class ChoosePlanDto {
   /**
-   * `trial` starts the 7 days; there is no payment step for it (F11 §2).
    * `paid` only moves the screen along — the plan itself was already granted
    * by checkout, so it is refused for an account that has not paid.
    */
-  @IsIn(['free', 'trial', 'paid'])
-  plan: 'free' | 'trial' | 'paid';
+  @IsIn(['free', 'paid'])
+  plan: 'free' | 'paid';
 }
 
 export class ChooseChannelsDto {
@@ -59,7 +58,6 @@ export class OnboardingStateDto {
   onboardedAt: string | null;
   plan: string;
   planExpiresAt: string | null;
-  trialAvailable: boolean;
   whatsappAvailable: boolean;
   linkedChannels: Channel[];
 }

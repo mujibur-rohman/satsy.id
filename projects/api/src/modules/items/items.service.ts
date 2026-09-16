@@ -1,9 +1,4 @@
-import { UsageService } from '../usage/usage.service.js';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   And,
   ArrayOverlap,
@@ -20,7 +15,6 @@ import {
   type ItemStatus,
   type User,
 } from '../../database/entities/index.js';
-import { contactLimit } from '../users/plan.js';
 import type {
   BulkItemsDto,
   QueryItemsDto,
@@ -48,7 +42,7 @@ const OPEN_STATUSES: ItemStatus[] = ['active', 'in_progress', 'snoozed'];
  * Every rule about items lives here, and nowhere else.
  *
  * The agent's `create_reminder` tool will call this same service rather than
- * writing to the table itself — otherwise the quota, the recurrence rollover
+ * writing to the table itself — otherwise the validation, the recurrence rollover
  * and the ownership check would each need a second implementation, and the
  * second one would fall behind (02-arsitektur-teknis.md §3.5).
  *
@@ -61,19 +55,12 @@ const OPEN_STATUSES: ItemStatus[] = ['active', 'in_progress', 'snoozed'];
 export class ItemsService {
   constructor(
     private readonly items: ItemsRepository,
-    private readonly usage: UsageService,
     private readonly reminders: ReminderSchedulerService,
     private readonly attachments: AttachmentsRepository,
     private readonly calendarQueue: CalendarQueue,
   ) {}
 
   async create(user: User, dto: CreateItemDto): Promise<Item> {
-    return this.usage.withUser(user.id, async (current) => {
-      return this.createCaptured(current, dto);
-    });
-  }
-
-  private async createCaptured(user: User, dto: CreateItemDto): Promise<Item> {
     const recurrence = this.validateRecurrence(dto.recurrence);
     const dueAt = this.resolveDueAt(
       dto.dueAt ?? null,
@@ -83,12 +70,6 @@ export class ItemsService {
     );
     const endsAt = this.parseDate(dto.endsAt);
     this.validateEventSchedule(dto.kind, dueAt, endsAt);
-
-    // Quota last among the validations, so a request that was going to be
-    // rejected anyway does not spend somebody's daily allowance on the way to
-    // being rejected.
-    await this.assertKindQuota(user, dto.kind);
-    await this.usage.recordCapture(user);
 
     const created = await this.items.create(user.id, {
       kind: dto.kind,
@@ -690,46 +671,5 @@ export class ItemsService {
     }
 
     return first;
-  }
-
-  /**
-   * The per-kind quotas of F11 §2, charged at creation.
-   *
-   * Two shapes, and the difference is the point. Reminders, tasks and events
-   * are *rate* limits: they refill, so what is counted is how many were
-   * created in this period, and a user who drops to the free plan keeps every
-   * reminder they already have. Contacts are a *stock* limit: what is counted
-   * is how many exist right now, so deleting one frees the slot immediately.
-   *
-   * Counting stock from a counter instead would drift on every delete, and
-   * "I deleted a contact and it still says I'm full" is a bug report, filed
-   * correctly.
-   */
-  private async assertKindQuota(user: User, kind: Item['kind']): Promise<void> {
-    if (kind === 'contact') {
-      const limit = contactLimit(user);
-      if (limit === null) return;
-
-      const saved = await this.items.count(user.id, { kind: 'contact' });
-      if (saved >= limit) {
-        throw new ForbiddenException(API_ERRORS.contactLimit(limit));
-      }
-      return;
-    }
-
-    const outcome =
-      kind === 'reminder'
-        ? await this.usage.consumeReminder(user)
-        : kind === 'task'
-          ? await this.usage.consumeTask(user)
-          : await this.usage.consumeEvent(user);
-
-    if (!outcome.allowed) {
-      throw new ForbiddenException(
-        kind === 'event'
-          ? API_ERRORS.eventQuota(outcome.limit ?? 0)
-          : API_ERRORS.dailyQuota(kind, outcome.limit ?? 0),
-      );
-    }
   }
 }

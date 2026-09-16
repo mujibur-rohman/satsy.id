@@ -103,8 +103,8 @@ export function CalendarSyncCard() {
                   "Connect Google Calendar so work meetings show up here too."
                 )
               : t(
-                  "Sinkron Google Calendar tersedia di paket Pro dan Max.",
-                  "Google Calendar sync is available on Pro and Max."
+                  "Sinkron Google Calendar belum ada di paketmu.",
+                  "Google Calendar sync is not on your plan."
                 )}
           </p>
           {value.entitled ? (

@@ -16,11 +16,11 @@ export function storageRetentionCopy(
 
   return user.locale === 'en-US'
     ? {
-        started: `Your plan is now Free. Existing files remain available until ${date}, then they will be permanently deleted. Upgrade before that date to keep them.`,
-        final: `Your stored files will be permanently deleted tomorrow. Upgrade before ${date} to keep them.`,
+        started: `Your plan is now Free, which keeps up to 50 MB of files, and yours are over that. On ${date} your oldest files will be permanently deleted until the rest fits. Delete some first, or upgrade before then to keep them all.`,
+        final: `Tomorrow your oldest files will be permanently deleted until the rest fits in 50 MB. Delete some, or upgrade before ${date} to keep them all.`,
       }
     : {
-        started: `Paketmu sekarang Gratis. File lama tetap tersedia sampai ${date}, lalu akan dihapus permanen. Upgrade sebelum tanggal tersebut untuk mempertahankannya.`,
-        final: `File tersimpanmu akan dihapus permanen besok. Upgrade sebelum ${date} untuk mempertahankannya.`,
+        started: `Paketmu sekarang Gratis, yang menyimpan file sampai 50 MB, dan file-mu lebih dari itu. Pada ${date}, file paling lama dihapus permanen sampai sisanya muat. Hapus sebagian dulu, atau upgrade sebelum tanggal itu untuk menyimpan semuanya.`,
+        final: `Besok file paling lamamu dihapus permanen sampai sisanya muat di 50 MB. Hapus sebagian, atau upgrade sebelum ${date} untuk menyimpan semuanya.`,
       };
 }

@@ -152,14 +152,12 @@ function replyFor(attachment: Attachment, locale?: string): string {
       return copy.tooLong;
     case 'too_large':
       return image ? copy.imageTooLarge : copy.tooLarge;
-    case 'quota':
-      return image ? copy.imageQuota : copy.quota;
+    case 'energy':
+      return attachment.mimeType?.startsWith('audio/')
+        ? copy.energy
+        : copy.fileEnergy;
     case 'storage_full':
       return copy.storageFull;
-    case 'plan':
-      return attachment.mimeType?.startsWith('audio/')
-        ? copy.voiceNeedsPro
-        : copy.fileNeedsPro;
     case 'unsupported':
       return image ? copy.imageUnsupported : gateway.textOnly;
     case 'unavailable':
