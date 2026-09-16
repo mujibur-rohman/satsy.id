@@ -257,14 +257,19 @@ describe('Agent tools (e2e)', () => {
       const result = await run('create_item', {
         kind: 'reminder',
         title: 'bayar listrik',
+        body: 'https://example.com/invoice',
         due_at: soon(),
-        tags: [],
+        priority: 2,
+        tags: ['tagihan'],
       });
 
       expect(result).toMatchObject({
         ok: true,
         kind: 'reminder',
         title: 'bayar listrik',
+        body: 'https://example.com/invoice',
+        priority: 2,
+        tags: ['tagihan'],
       });
       expect(result.due_at).toMatch(/\+07:00$/);
     });
@@ -429,6 +434,65 @@ describe('Agent tools (e2e)', () => {
       expect(
         (result.items as { title: string }[]).map((item) => item.title).sort(),
       ).toEqual(['kirim proposal klien B', 'revisi proposal klien A']);
+    });
+
+    it('returns the stored body so meeting links can be read back', async () => {
+      await items.create(user, {
+        kind: 'reminder',
+        title: 'Meet',
+        body: 'https://meet.jit.si/nvpmeet',
+        dueAt: soon(DAY),
+        tags: ['kerja'],
+      });
+
+      const result = await run('search_items', {
+        query: 'Meet',
+        kind: 'reminder',
+        status: null,
+      });
+
+      expect(result.items).toEqual([
+        expect.objectContaining({
+          title: 'Meet',
+          body: 'https://meet.jit.si/nvpmeet',
+          tags: ['kerja'],
+        }),
+      ]);
+
+      const wrongKind = await run('search_items', {
+        query: 'Meet',
+        kind: 'event',
+        status: null,
+        due_after: new Date(Date.now() + DAY - HOUR).toISOString(),
+        due_before: new Date(Date.now() + DAY + HOUR).toISOString(),
+      });
+      expect(wrongKind.items).toEqual([
+        expect.objectContaining({
+          kind: 'reminder',
+          title: 'Meet',
+          body: 'https://meet.jit.si/nvpmeet',
+        }),
+      ]);
+
+      await items.create(user, {
+        kind: 'reminder',
+        title: 'Meeting famget',
+        body: 'Meeting offline di Sudirman dengan anak kantor',
+        dueAt: soon(2 * DAY),
+      });
+      const byDescription = await run('search_items', {
+        query: 'anak kantor',
+        kind: 'event',
+        status: null,
+        due_after: new Date(Date.now() + 2 * DAY - HOUR).toISOString(),
+        due_before: new Date(Date.now() + 2 * DAY + HOUR).toISOString(),
+      });
+      expect(byDescription.items).toEqual([
+        expect.objectContaining({
+          title: 'Meeting famget',
+          body: 'Meeting offline di Sudirman dengan anak kantor',
+        }),
+      ]);
     });
 
     it('reports how old a task is, because the number does the work', async () => {

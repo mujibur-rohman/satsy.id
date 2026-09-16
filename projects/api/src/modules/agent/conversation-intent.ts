@@ -76,7 +76,7 @@ const OFFER_ACCEPTANCE =
   /^(?:(?:ya|yaudah|yaudh|yadah|yauda|udah|iya|iyaa|iyap|yup|yes|yep|ok(?:e|ay)?|sip|siap|boleh|gas|lanjut(?:kan|in)?|jadi(?:in|kan)?|buat(?:in|kan)?|bikin(?:in|kan)?|hapus(?:in|kan)?|ubah(?:in|kan)?|ganti(?:in|kan)?|tunda(?:in|kan)?|selesai(?:in|kan)?|simpan(?:in|kan)?|catat(?:in|kan)?|tolong|please|sure|go|ahead|dong|aja|deh|sekalian|lagi|ulang)[\s,.!]*)+$/i;
 
 const SCOPE_BOUNDARY_REPLY =
-  /^(?:Itu di luar yang aku kerjakan\.|That is outside what I handle\.|Hai\. Aku bantu mengelola|Hi\. I handle your|Kalau kamu mungkin dalam bahaya|If you may be in immediate danger)/i;
+  /^(?:Itu di luar yang aku kerjakan\.|Waduh, yang itu di luar lapak gua\.|That is outside what I handle\.|Hai\. Aku bantu mengelola|Yo, gua standby|Hi\. I handle your|Kalau kamu mungkin dalam bahaya|If you may be in immediate danger)/i;
 
 /**
  * Returns true only for a high-confidence acknowledgement or conversation
@@ -128,10 +128,12 @@ export function needsEventStart(text: string): boolean {
   );
 }
 
-export function eventStartQuestion(locale: string | undefined): string {
-  return locale?.toLowerCase().startsWith('en')
-    ? 'When does the event start?'
-    : 'Acaranya mulai kapan?';
+export function eventStartQuestion(
+  locale: string | undefined,
+  persona: 'ringkas' | 'ramah' | 'tegas' = 'ramah',
+): string {
+  if (locale?.toLowerCase().startsWith('en')) return 'When does the event start?';
+  return persona === 'ramah' ? 'Acaranya mulai kapan nih?' : 'Acaranya mulai kapan?';
 }
 
 export function reminderTimeQuestion(
@@ -152,7 +154,7 @@ export function reminderTimeQuestion(
     ? 'Jam berapa pengingatnya?'
     : persona === 'tegas'
       ? 'Tentukan jam pengingatnya.'
-      : 'Jam berapa kamu mau aku ingatkan?';
+      : 'Jam berapa lu mau gua ingetin?';
 }
 
 /** Returns the ambiguous 1–12 clock label, or undefined when it is explicit. */
@@ -183,9 +185,13 @@ export function ambiguousReminderClock(
 export function reminderDayPeriodQuestion(
   clock: string,
   locale: string | undefined,
+  persona: 'ringkas' | 'ramah' | 'tegas' = 'ramah',
 ): string {
-  return locale?.toLowerCase().startsWith('en')
-    ? `Do you mean ${clock} AM or PM?`
+  if (locale?.toLowerCase().startsWith('en')) {
+    return `Do you mean ${clock} AM or PM?`;
+  }
+  return persona === 'ramah'
+    ? `Jam ${clock} pagi atau malam nih?`
     : `Jam ${clock} pagi atau malam?`;
 }
 
@@ -263,8 +269,10 @@ export function strictScopeReply(
   locale: string | undefined,
   hasPendingQuestion = false,
   contextualFollowUp = false,
+  persona: 'ringkas' | 'ramah' | 'tegas' = 'ramah',
 ): string | undefined {
   const english = locale?.toLowerCase().startsWith('en');
+  const casual = !english && persona === 'ramah';
 
   if (IMMEDIATE_SAFETY_RISK.test(text)) {
     return english ? SAFETY_REPLY.en : SAFETY_REPLY.id;
@@ -279,12 +287,18 @@ export function strictScopeReply(
   }
 
   if (GREETING.test(text)) {
-    return english ? GREETING_REPLY.en : GREETING_REPLY.id;
+    return english
+      ? GREETING_REPLY.en
+      : casual
+        ? 'Yo, gua standby—pengingat, tugas, acara, catatan, kontak, atau file, lempar sini.'
+        : GREETING_REPLY.id;
   }
 
   return english
     ? 'That is outside what I handle. I only manage your reminders, tasks, events, notes, contacts, agenda, and files.'
-    : 'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.';
+    : casual
+      ? 'Waduh, yang itu di luar lapak gua. Gua pegang pengingat, tugas, acara, catatan, kontak, agenda, sama file lu.'
+      : 'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.';
 }
 
 function normalizeProductPossessive(text: string): string {

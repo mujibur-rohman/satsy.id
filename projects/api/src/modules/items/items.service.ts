@@ -506,19 +506,18 @@ export class ItemsService {
       where.tags = ArrayOverlap(query.tags);
     }
 
-    if (query.q) {
-      where.title = ILike(`%${query.q}%`);
-    }
-
     if (query.completedAfter) {
       where.completedAt = MoreThanOrEqual(new Date(query.completedAfter));
     }
 
     if (query.overlaps && query.dueAfter && query.dueBefore) {
-      return this.spanningWindow(
-        where,
-        new Date(query.dueAfter),
-        new Date(query.dueBefore),
+      return this.withTextSearch(
+        this.spanningWindow(
+          where,
+          new Date(query.dueAfter),
+          new Date(query.dueBefore),
+        ),
+        query.q,
       );
     }
 
@@ -533,7 +532,20 @@ export class ItemsService {
       where.dueAt = LessThanOrEqual(new Date(query.dueBefore));
     }
 
-    return where;
+    return this.withTextSearch(where, query.q);
+  }
+
+  /** A user's identifying detail may live in the title or the item body. */
+  private withTextSearch(
+    where: FindOptionsWhere<Item> | FindOptionsWhere<Item>[],
+    query: string | undefined,
+  ): FindOptionsWhere<Item> | FindOptionsWhere<Item>[] {
+    if (!query) return where;
+    const clauses = Array.isArray(where) ? where : [where];
+    return clauses.flatMap((clause) => [
+      { ...clause, title: ILike(`%${query}%`) },
+      { ...clause, body: ILike(`%${query}%`) },
+    ]);
   }
 
   /**

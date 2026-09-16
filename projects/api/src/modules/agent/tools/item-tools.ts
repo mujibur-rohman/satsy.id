@@ -3,6 +3,7 @@ import {
   ITEM_KINDS,
   ITEM_STATUSES,
   type Item,
+  type ItemKind,
 } from '../../../database/entities/index.js';
 import { ItemsService } from '../../items/items.service.js';
 import { toOffsetIso } from '../local-time.js';
@@ -60,6 +61,7 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     kind: item.kind,
     status: item.status,
     title: item.title,
+    body: item.body,
     contact_email: item.contactEmail,
     contact_phone: item.contactPhone,
     contact_company: item.contactCompany,
@@ -74,6 +76,7 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
       : null,
     lead_minutes: item.leadMinutes,
     priority: item.priority,
+    tags: item.tags,
     display_state: displayState(item),
     board_column:
       item.kind === 'task'
@@ -187,22 +190,35 @@ export class SearchItemsTool implements AgentTool {
       'Search the user’s items. Use this before completing, snoozing, changing, ' +
       'or deleting an item identified in words so the exact item is known. ' +
       'Also use it to list reminders, tasks, events, or contacts. Prefer only ' +
-      'title words; extra action and schedule words are tolerated.',
+      'title or body/detail words; extra action and schedule words are tolerated. Results include ' +
+      'the stored body, including meeting links and other details; use it when the ' +
+      'user asks for those details. Use due_after and due_before whenever the user ' +
+      'names a date or relative day, so similarly named meetings are distinguished. ' +
+      'When unsure whether a meeting was stored as a reminder or event, use kind ' +
+      'null; a missed reminder/event search checks both.',
     strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['query', 'kind', 'status', 'offset'],
+      required: ['query', 'kind', 'status', 'due_after', 'due_before', 'offset'],
       properties: {
         query: {
           type: ['string', 'null'],
-          description: 'Full or partial title to search for',
+          description: 'Full or partial title, description, place, participant, or other body detail to search for',
         },
         kind: { type: ['string', 'null'], enum: [...ITEM_KINDS, null] },
         status: {
           type: ['string', 'null'],
           enum: [...ITEM_STATUSES, null],
           description: 'Use null to include active and snoozed items only',
+        },
+        due_after: {
+          type: ['string', 'null'],
+          description: 'Inclusive start of the requested local date/range as ISO 8601 with timezone offset',
+        },
+        due_before: {
+          type: ['string', 'null'],
+          description: 'Inclusive end of the requested local date/range as ISO 8601 with timezone offset',
         },
         offset: {
           type: ['integer', 'null'],
@@ -225,6 +241,10 @@ export class SearchItemsTool implements AgentTool {
         kind: typeof args.kind === 'string' ? [args.kind as never] : undefined,
         status:
           typeof args.status === 'string' ? [args.status as never] : undefined,
+        dueAfter:
+          typeof args.due_after === 'string' ? args.due_after : undefined,
+        dueBefore:
+          typeof args.due_before === 'string' ? args.due_before : undefined,
         limit: TOOL_PAGE_SIZE,
         offset,
       };
@@ -239,6 +259,32 @@ export class SearchItemsTool implements AgentTool {
           query,
           filters,
         );
+      }
+
+      // People say "meeting" whether they saved a point-in-time reminder or
+      // a calendar event. If that distinction was guessed wrong, search both
+      // scheduled kinds before claiming their data does not exist.
+      if (
+        query &&
+        total === 0 &&
+        filters.kind?.length === 1 &&
+        ['reminder', 'event'].includes(filters.kind[0])
+      ) {
+        const scheduledFilters = {
+          ...filters,
+          kind: ['reminder', 'event'] as ItemKind[],
+        };
+        [items, total] = await this.items.list(context.user.id, {
+          ...scheduledFilters,
+          q: query,
+        });
+        if (total === 0) {
+          [items, total] = await this.relaxedSearch(
+            context.user.id,
+            query,
+            scheduledFilters,
+          );
+        }
       }
 
       const next = nextOffset(offset, items.length, total);
@@ -265,8 +311,10 @@ export class SearchItemsTool implements AgentTool {
     userId: string,
     query: string,
     filters: {
-      kind: never[] | undefined;
+      kind: ItemKind[] | undefined;
       status: never[] | undefined;
+      dueAfter: string | undefined;
+      dueBefore: string | undefined;
       limit: number;
       offset: number;
     },

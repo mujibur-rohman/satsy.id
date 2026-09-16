@@ -21,14 +21,19 @@ import {
   requiresProductTool,
   strictScopeReply,
 } from './conversation-intent.js';
-import { developerInstructions, turnMessage, userProfile } from './prompt.js';
+import {
+  developerInstructions,
+  ensurePersonaEmoji,
+  turnMessage,
+  userProfile,
+} from './prompt.js';
 import {
   ResponsesClient,
   type ResponseInput,
   type ResponseUsage,
   type ToolDefinition,
 } from './responses-client.js';
-import { classify, cohort, allowedTools, divergenceOf, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
+import { classify, cohort, allowedTools, divergenceOf, failedRouterReadFallback, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
 import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 
@@ -102,6 +107,12 @@ export class AgentService {
   }
 
   async respond(request: AgentRequest): Promise<AgentReply> {
+    const reply = await this.respondRaw(request);
+    const persona = request.preference?.persona ?? 'ramah';
+    return { ...reply, text: ensurePersonaEmoji(reply.text, persona) };
+  }
+
+  private async respondRaw(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
     const locale = supportedLocale(request.user.locale);
     const asked = request.history?.at(-1);
@@ -116,26 +127,35 @@ export class AgentService {
       now.getTime() - new Date(request.conversationState.at).getTime() < 30 * 60_000
       ? request.conversationState : undefined;
 
+    // A bare acknowledgement after a completed reply closes the conversation
+    // in every router mode. Only an actual pending question may turn "oke"
+    // into confirmation for more work.
+    if (!pending && isConversationClose(request.text)) {
+      return {
+        text: quickReplyFor(request.user.locale),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
+
     // Enforce mode decides from the semantic router alone. The keyword gates
     // below are the legacy path (off, shadow, or users outside the cohort),
     // and in shadow they still run so the intent_route line can compare.
     let contextualFollowUp = false;
     let scopedReply: string | undefined;
     if (!enforcing) {
-      // "oke" answering "Mau aku hapus yang ini?" is a confirmation, not a goodbye.
-      if (!pending && isConversationClose(request.text)) {
-        return {
-          text: quickReplyFor(request.user.locale),
-          model: 'deterministic',
-          usage: emptyUsage(),
-          toolCalls: 0,
-        };
-      }
       const previousAssistantMessage = [...(request.history ?? [])]
         .reverse()
         .find((message) => message.role === 'assistant')?.content;
       contextualFollowUp = continuesProductContext(request.text, previousAssistantMessage);
-      scopedReply = strictScopeReply(request.text, request.user.locale, pending !== undefined, contextualFollowUp);
+      scopedReply = strictScopeReply(
+        request.text,
+        request.user.locale,
+        pending !== undefined,
+        contextualFollowUp,
+        request.preference?.persona ?? 'ramah',
+      );
     }
 
     if (enforcing || (routerEnabled && !isSafetyOrGreeting(request.text))) {
@@ -155,8 +175,9 @@ export class AgentService {
         latencyMs: Date.now() - started,
         inputTokens: classified.usage.inputTokens, outputTokens: classified.usage.outputTokens }));
       if (enforcing) {
-        intent = classified.intent;
-        routerFailed = classified.failed;
+        const recovered = classified.failed ? failedRouterReadFallback(request.text, request.history) : undefined;
+        intent = recovered ?? classified.intent;
+        routerFailed = classified.failed && !recovered;
       }
     }
     if (scopedReply) {
@@ -172,9 +193,16 @@ export class AgentService {
       const answeringTimeQuestion = pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending);
       const ambiguousClock = ambiguousReminderClock(request.text, answeringTimeQuestion);
       const text = ambiguousClock
-        ? reminderDayPeriodQuestion(ambiguousClock, request.user.locale)
+        ? reminderDayPeriodQuestion(
+            ambiguousClock,
+            request.user.locale,
+            request.preference?.persona ?? 'ramah',
+          )
         : needsEventStart(request.text)
-          ? eventStartQuestion(request.user.locale)
+          ? eventStartQuestion(
+              request.user.locale,
+              request.preference?.persona ?? 'ramah',
+            )
           : needsReminderTime(request.text)
             ? reminderTimeQuestion(request.user.locale, request.preference?.persona)
             : undefined;
@@ -231,16 +259,23 @@ export class AgentService {
     const finish = async (proposed: string): Promise<Pick<AgentReply, 'text' | 'conversationState'>> => {
       if (!intent) return { text: proposed };
       const stepFailed = evidence.some((e) => e.result.ok !== true);
-      const issues = replyIssues(intent, evidence, proposed);
+      const issues = replyIssues(intent, evidence, proposed, request.text);
       let text: string | undefined = proposed;
       if (stepFailed || issues.length) {
         const rewrite = await this.writeReply([...input, { role: 'assistant', content: proposed }], route, request,
           `Rewrite your last reply to the user. ${issues.join(' ')} ${stepFailed ? 'Some steps were not done: say plainly which, without technical details.' : ''} Verified outcome of this turn: ${outcomeLedger(evidence)}. Only what is under "changed" happened; name each changed item by its title. Keep your persona and the user's language.`,
           total);
-        text = rewrite && replyIssues(intent, evidence, rewrite).length === 0 ? rewrite : undefined;
+        text = rewrite && replyIssues(intent, evidence, rewrite, request.text).length === 0 ? rewrite : undefined;
         this.logger.log(JSON.stringify({ event: 'agent_reply_check', messageId: request.messageId, issues, stepFailed, rewritten: !!text }));
       }
-      text ??= groundedReply(intent, evidence, proposed, locale === 'en-US', request.user.timezone);
+      text ??= groundedReply(
+        intent,
+        evidence,
+        proposed,
+        locale === 'en-US',
+        request.user.timezone,
+        request.preference?.persona ?? 'ramah',
+      );
       return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
     };
     let toolCalls = 0;

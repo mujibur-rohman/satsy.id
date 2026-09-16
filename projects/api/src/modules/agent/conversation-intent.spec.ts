@@ -59,7 +59,7 @@ describe('ambiguous reminder clock guard', () => {
 
   it('renders the clarification in the account language', () => {
     expect(reminderDayPeriodQuestion('8', 'id-ID')).toBe(
-      'Jam 8 pagi atau malam?',
+      'Jam 8 pagi atau malam nih?',
     );
     expect(reminderDayPeriodQuestion('8', 'en-US')).toBe(
       'Do you mean 8 AM or PM?',
@@ -95,7 +95,7 @@ describe('required capture tool', () => {
   it('lets an event without a time ask before using a tool', () => {
     expect(requiresCaptureTool('buat acara besok meeting')).toBe(false);
     expect(needsEventStart('buat acara besok meeting')).toBe(true);
-    expect(eventStartQuestion('id-ID')).toBe('Acaranya mulai kapan?');
+    expect(eventStartQuestion('id-ID')).toBe('Acaranya mulai kapan nih?');
   });
 
   it('clarifies a 12-hour event clock before creating it', () => {
@@ -111,9 +111,7 @@ describe('strict product scope', () => {
     'siapa presiden Indonesia?',
     'tolong jelaskan cara membuat aplikasi',
   ])('blocks general-chat input: %s', (text) => {
-    expect(strictScopeReply(text, 'id-ID')).toContain(
-      'di luar yang aku kerjakan',
-    );
+    expect(strictScopeReply(text, 'id-ID')).toContain('di luar lapak gua');
   });
 
   it.each([
@@ -136,7 +134,7 @@ describe('strict product scope', () => {
 
   it('answers a greeting without opening a chatbot conversation', () => {
     expect(strictScopeReply('hai', 'id-ID')).toBe(
-      'Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu.',
+      'Yo, gua standby—pengingat, tugas, acara, catatan, kontak, atau file, lempar sini.',
     );
   });
 
@@ -239,7 +237,7 @@ describe('reminder time guard', () => {
 
   it('keeps the deterministic question localized and persona-aware', () => {
     expect(reminderTimeQuestion('id-ID', 'ramah')).toBe(
-      'Jam berapa kamu mau aku ingatkan?',
+      'Jam berapa lu mau gua ingetin?',
     );
     expect(reminderTimeQuestion('en-US', 'ringkas')).toBe(
       'What time should I set the reminder for?',

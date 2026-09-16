@@ -144,7 +144,7 @@ describe('AgentService', () => {
     const reply = await ask(agent, 'buatin pengingat besok pawai');
 
     expect(reply).toMatchObject({
-      text: 'Jam berapa kamu mau aku ingatkan?',
+      text: 'Jam berapa lu mau gua ingetin? 👀',
       model: 'deterministic',
       toolCalls: 0,
     });
@@ -171,7 +171,7 @@ describe('AgentService', () => {
     });
 
     expect(reply).toMatchObject({
-      text: 'Jam 8 pagi atau malam?',
+      text: 'Jam 8 pagi atau malam nih? 👀',
       model: 'deterministic',
       toolCalls: 0,
     });
@@ -187,7 +187,7 @@ describe('AgentService', () => {
     const reply = await ask(agent, 'buat acara besok meeting tim');
 
     expect(reply).toMatchObject({
-      text: 'Acaranya mulai kapan?',
+      text: 'Acaranya mulai kapan nih? 👀',
       model: 'deterministic',
       toolCalls: 0,
     });
@@ -208,7 +208,7 @@ describe('AgentService', () => {
     const reply = await ask(agent, text);
 
     expect(reply).toMatchObject({
-      text: expect.stringContaining('di luar yang aku kerjakan'),
+      text: expect.stringContaining('di luar lapak gua'),
       model: 'deterministic',
       toolCalls: 0,
     });
@@ -525,7 +525,7 @@ describe('AgentService', () => {
         name: 'create_item',
         args: { kind: 'reminder', title: 'meeting' },
       });
-      expect(reply.text).toBe('Oke, besok jam 9 aku ingetin meeting.');
+      expect(reply.text).toBe('Oke, besok jam 9 aku ingetin meeting. 😎');
       expect(reply.toolCalls).toBe(1);
       expect(client.requests[0].toolChoice).toBe('required');
       expect(client.requests[1].toolChoice).toBeUndefined();
@@ -580,7 +580,7 @@ describe('AgentService', () => {
 
       const reply = await ask(agent, 'ingetin sesuatu');
 
-      expect(reply.text).toBe('Gagal menyimpan.');
+      expect(reply.text).toBe('Gagal menyimpan. 🙏');
       expect(client.requests[1].input.at(-1)).toMatchObject({
         type: 'function_call_output',
         output: expect.stringContaining('Format waktunya nggak kebaca.'),
@@ -600,7 +600,7 @@ describe('AgentService', () => {
 
       const reply = await ask(agent, 'ingetin sesuatu');
 
-      expect(reply.text).toBe(reason);
+      expect(reply.text).toBe(`${reason} 👀`);
       expect(reply.toolCalls).toBe(1);
       expect(client.requests).toHaveLength(1);
     });
@@ -669,7 +669,7 @@ describe('AgentService', () => {
 
       const reply = await ask(agent, 'hapus tugas yang ditolak');
 
-      expect(reply.text).toBe('Maaf, yang itu nggak bisa aku bantu.');
+      expect(reply.text).toBe('Maaf, yang itu nggak bisa aku bantu. 🙏');
       expect(reply.text).not.toContain('cannot help');
     });
 
@@ -695,9 +695,9 @@ describe('AgentService', () => {
         text: 'show my agenda',
       });
 
-      expect(refusedReply.text).toBe("Sorry, I can't help with that.");
+      expect(refusedReply.text).toBe("Sorry, I can't help with that. 🙏");
       expect(emptyReply.text).toBe(
-        "I didn't catch that. Could you say it another way?",
+        "I didn't catch that. Could you say it another way? 🙏",
       );
     });
   });
@@ -752,7 +752,7 @@ describe('durable file replies', () => {
       fileDelivery: true,
     });
     expect(JSON.parse(JSON.stringify(reply))).toMatchObject({
-      text: 'Ini filenya.',
+      text: 'Ini filenya. 📎',
       attachmentIds: ['file-id'],
     });
   });

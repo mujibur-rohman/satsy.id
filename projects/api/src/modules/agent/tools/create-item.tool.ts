@@ -180,6 +180,7 @@ export class CreateItemTool implements AgentTool {
         id: item.id,
         kind: item.kind,
         title: item.title,
+        body: item.body,
         contact_email: item.contactEmail,
         contact_phone: item.contactPhone,
         contact_company: item.contactCompany,
@@ -199,6 +200,8 @@ export class CreateItemTool implements AgentTool {
           ? toOffsetIso(item.recurrenceUntil, context.user.timezone)
           : null,
         lead_minutes: item.leadMinutes,
+        priority: item.priority,
+        tags: item.tags,
         conflicts: conflicts.map((conflict) => ({
           id: conflict.id,
           title: conflict.title,

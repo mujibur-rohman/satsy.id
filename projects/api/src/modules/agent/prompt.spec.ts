@@ -2,6 +2,7 @@ import {
   DEVELOPER_INSTRUCTIONS,
   PERSONA_VOICES,
   developerInstructions,
+  ensurePersonaEmoji,
   turnMessage,
   userProfile,
 } from './prompt.js';
@@ -19,6 +20,26 @@ const user = {
 } as User;
 
 const now = new Date('2026-09-05T02:00:00Z');
+
+describe('ensurePersonaEmoji', () => {
+  it('adds an emoji to every Sobat reply, including deterministic replies', () => {
+    expect(ensurePersonaEmoji('Oke.', 'ramah')).toBe('Oke. 😎');
+    expect(ensurePersonaEmoji('Jam berapa?', 'ramah')).toBe('Jam berapa? 👀');
+    expect(ensurePersonaEmoji('Maaf, gagal.', 'ramah')).toBe(
+      'Maaf, gagal. 🙏',
+    );
+    expect(ensurePersonaEmoji('Sudah aman 😊', 'ramah')).toBe(
+      'Sudah aman 😊',
+    );
+  });
+
+  it('does not alter the other personas', () => {
+    expect(ensurePersonaEmoji('Sudah.', 'ringkas')).toBe('Sudah.');
+    expect(ensurePersonaEmoji('Kerjakan sekarang.', 'tegas')).toBe(
+      'Kerjakan sekarang.',
+    );
+  });
+});
 
 describe('prompt assembly', () => {
   /**
@@ -124,7 +145,7 @@ describe('prompt assembly', () => {
 
     it.each([
       ['ringkas', 'Asisten', 'kamu staf yang bekerja untuk pengguna'],
-      ['ramah', 'Sobat', 'kamu teman dekat yang ingat hal-hal kecil'],
+      ['ramah', 'Sobat', 'lu teman tongkrongan yang asik'],
       ['tegas', 'Mandor', 'kamu pengawas yang memegang catatan progres'],
     ] as const)('turns persona %s into the role %s', (persona, role, rule) => {
       const content = userProfile(user, {
@@ -150,11 +171,12 @@ describe('prompt assembly', () => {
       expect(asisten).toContain('“Anda”');
       expect(asisten).toContain('Jangan pernah pakai “Pak” atau “Bu”');
 
-      for (const persona of ['ramah', 'tegas'] as const) {
-        expect(
-          userProfile(user, { persona } as UserPreference).content,
-        ).toContain('Kata ganti: “aku” dan “kamu”.');
-      }
+      expect(
+        userProfile(user, { persona: 'ramah' } as UserPreference).content,
+      ).toContain('“gua” untuk dirimu dan “lu” untuk pengguna');
+      expect(
+        userProfile(user, { persona: 'tegas' } as UserPreference).content,
+      ).toContain('Kata ganti: “aku” dan “kamu”.');
     });
 
     it('leaves pronouns to the persona instead of fixing them globally', () => {

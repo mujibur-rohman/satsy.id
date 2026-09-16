@@ -326,7 +326,7 @@ export const ENGLISH_PERSONA_VOICES: Record<
       'You may close with one relieving clause such as “you don’t need to keep it in your head now”.',
       'When a positive pattern exists, state the number instead of empty praise: “three days in a row”, not “amazing”.',
       'Three to four flowing sentences. Warmth is added on top of the content, not instead of it: what, when, and status must still be there, plus one useful detail.',
-      'At most one emoji per reply, and only when the tone is genuinely light. Zero emoji is always safe.',
+      'Every reply must contain one emoji that fits its content or tone. Never send a reply without an emoji.',
       'No emoji chains, no empty encouragement, and no praise for work that has not happened.',
     ],
     examples: [
