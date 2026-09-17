@@ -8,7 +8,7 @@ import { validate } from 'class-validator';
 const inbound: InboundMessage = { channel: 'whatsapp', channelUserId: '628123@c.us', channelMessageId: 'm1', text: 'hello', receivedAt: new Date(), raw: null };
 function setup(selected = 'telegram') {
   const linking = { identify: vi.fn().mockResolvedValue({ userId: 'user', isActive: true }), redeem: vi.fn().mockResolvedValue({ userId: 'user' }) };
-  const users = { findById: vi.fn().mockResolvedValue({ id: 'user', primaryChannel: selected }) };
+  const users = { findById: vi.fn().mockResolvedValue({ id: 'user', primaryChannel: selected }), touchLastSeen: vi.fn().mockResolvedValue(undefined), setRemindersPausedAt: vi.fn().mockResolvedValue(undefined) };
   const conversations = { accept: vi.fn().mockResolvedValue({ id: 'turn-1' }) };
   const queue = { enqueue: vi.fn() };
   const send = vi.fn();
