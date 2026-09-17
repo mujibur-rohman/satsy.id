@@ -138,8 +138,11 @@ export interface FinanceSummary {
   income: number
   expense: number
   needsReview: number
+  transactionCount: number
   categories: { category: string; amount: number }[]
   budgets: FinancialBudget[]
+  timeline: { bucket: string; income: number; expense: number }[]
+  comparison: { from: string; to: string; income: number; expense: number }
 }
 
 export interface CreateItemInput {

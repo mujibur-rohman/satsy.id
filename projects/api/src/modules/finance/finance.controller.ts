@@ -19,6 +19,7 @@ export class FinanceController {
   @Delete('transactions/:id') remove(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) { return this.finance.remove(user.id, id); }
   @Get('budgets') budgets(@CurrentUser() user: User) { return this.finance.budgetsList(user.id); }
   @Post('budgets') createBudget(@CurrentUser() user: User, @Body() body: CreateBudgetDto) { return this.finance.createBudget(user, body); }
+  @Patch('budgets/:id') updateBudget(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() body: Partial<CreateBudgetDto>) { return this.finance.updateBudget(user.id, id, body); }
   @Delete('budgets/:id') deleteBudget(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) { return this.finance.deleteBudget(user.id, id); }
   @Get('summary') summary(@CurrentUser() user: User, @Query('from') from: string, @Query('to') to: string) {
     const now = new Date();
