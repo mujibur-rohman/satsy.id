@@ -18,6 +18,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
+import { FinanceModule } from './modules/finance/finance.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
     AttachmentsModule,
     MemoriesModule,
     AdminModule,
+    FinanceModule,
     HeartbeatModule.forProcess('api'),
 
     NotFoundModule,

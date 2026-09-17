@@ -228,11 +228,11 @@ Skenario: Dashboard tidak memakai energy
   Ketika dia membuat pengingat atau mengunggah file dari dashboard
   Maka itemnya tetap dibuat dan energy tidak berubah
 
-Skenario: Pengguna gratis mengirim file
-  Diberikan pengguna paket gratis dengan energy tersisa mengirim PDF 2 MB
+Skenario: Pengguna gratis mengirim file yang tidak tersedia di paketnya
+  Diberikan pengguna paket gratis mengirim PDF 2 MB
   Ketika lampiran itu diterima
-  Maka satsy menyimpan dan membacanya
-  Dan energy berkurang 1 saat satsy membalas
+  Maka satsy menolak sebelum file diunduh
+  Dan energy tidak berkurang
 
 Skenario: Max bisa dimasukkan ke grup, Pro tidak
   Diberikan pengguna paket Pro menambahkan satsy ke grup WhatsApp

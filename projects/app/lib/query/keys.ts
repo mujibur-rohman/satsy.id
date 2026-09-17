@@ -80,6 +80,14 @@ export const queryKeys = {
     payment: (id: string) => [...queryKeys.billing.payments(), id] as const,
   },
 
+  finance: {
+    all: ["finance"] as const,
+    transactions: () => [...queryKeys.finance.all, "transactions"] as const,
+    budgets: () => [...queryKeys.finance.all, "budgets"] as const,
+    summary: (from: string, to: string) =>
+      [...queryKeys.finance.all, "summary", from, to] as const,
+  },
+
   onboarding: {
     all: ["onboarding"] as const,
     state: () => [...queryKeys.onboarding.all, "state"] as const,

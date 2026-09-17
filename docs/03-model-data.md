@@ -324,6 +324,83 @@ Batas periode dihitung di **zona waktu pengguna** (`users.timezone`), bukan UTC.
 
 Tidak ada indeks baru yang diperlukan untuk itu: `idx_items_user_kind` dan `idx_memories_user` sama-sama sudah berbentuk `(user_id, kind) WHERE deleted_at IS NULL`, yang persis kueri hitungnya.
 
+### financial_transactions, budgets & recurring bills (F15)
+
+F15 menambahkan `financial_transactions`, `financial_budgets`,
+`financial_budget_notifications`, `financial_bill_templates`, dan
+`financial_bill_occurrences`. Semua tabel memiliki `user_id` dan repository
+yang scoped. Transaksi memakai `type` `income | expense`, `amount_idr` integer
+positif, `occurred_at`, `category`, `payment_source`, `status`
+`confirmed | needs_review`, provenance snapshot, serta referensi asal yang
+memakai composite foreign key dengan `user_id` yang sama.
+
+Budget menyimpan `period_start`, `period_end`, `period_timezone`, kategori
+opsional, dan limit. `financial_budget_notifications` memiliki unique key
+`(budget_id, period, threshold)` untuk threshold 80 dan 100. Template tagihan
+memakai RRULE di timezone pengguna; occurrence memiliki unique key
+`(template_id, occurrence_key)` dan dapat menunjuk satu transaksi pembayaran.
+
+Attachment berulang tetap boleh memiliki beberapa baris kedatangan, tetapi
+transaksi keuangan memakai kunci deduplikasi kanonis `(user_id, sha256)` pada
+tabel `financial_attachment_keys`, yang menunjuk transaksi pertama. Kedatangan
+berikutnya merujuk kunci kanonis itu, sehingga retry atau pengiriman ulang file
+tidak membuat transaksi kedua. `source_attachment_id` pada transaksi memakai
+`ON DELETE SET NULL`; filename, hash, dan waktu capture disalin ke provenance
+snapshot sebelum purge attachment.
+
+Semua tabel F15 ikut `ON DELETE CASCADE` saat akun dihapus dan ikut ekspor data.
+
+```sql
+CREATE TABLE financial_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+  amount_idr INTEGER NOT NULL CHECK (amount_idr > 0),
+  occurred_at TIMESTAMPTZ NOT NULL,
+  occurred_timezone TEXT NOT NULL,
+  merchant TEXT,
+  description TEXT,
+  category TEXT NOT NULL DEFAULT 'lainnya',
+  payment_source TEXT,
+  status TEXT NOT NULL CHECK (status IN ('confirmed', 'needs_review')),
+  confidence REAL CHECK (confidence >= 0 AND confidence <= 1),
+  source_message_id UUID,
+  source_attachment_id UUID,
+  provenance_snapshot JSONB NOT NULL DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at TIMESTAMPTZ,
+  UNIQUE (id, user_id)
+);
+
+CREATE TABLE financial_attachment_keys (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sha256 TEXT NOT NULL,
+  transaction_id UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, sha256),
+  UNIQUE (transaction_id, user_id),
+  FOREIGN KEY (transaction_id, user_id)
+    REFERENCES financial_transactions(id, user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE financial_budget_notifications (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  budget_id UUID NOT NULL,
+  period DATE NOT NULL,
+  threshold SMALLINT NOT NULL CHECK (threshold IN (80, 100)),
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (budget_id, period, threshold)
+);
+```
+
+Budget, bill template, dan bill occurrence memakai pola ownership dan cascade
+yang sama; `financial_bill_occurrences` memiliki `UNIQUE (template_id,
+occurrence_key)` dan `transaction_id` nullable yang hanya dapat menunjuk satu
+transaksi milik user yang sama. Indeks wajib: transaksi `(user_id,
+occurred_at)`, transaksi `(user_id, category, occurred_at)`, dan notifikasi
+`(user_id, period)`.
+
 ### wa_numbers
 
 Pool nomor WhatsApp. Detail di [F12](features/F12-ketahanan-kanal-whatsapp.md).
@@ -378,7 +455,8 @@ users ─┬─< channel_links >── wa_numbers
        ├─< messages ──< (referensi asal untuk items, attachments, memories)
        ├─< subscriptions ──< payments
        ├─< usage_counters
-       └─< audit_log
+       ├─< audit_log
+       └─< financial_transactions ──< financial_bill_occurrences
 ```
 
 ## Migrasi & retensi

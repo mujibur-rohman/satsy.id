@@ -14,6 +14,9 @@ import { UserPreference } from './user-preference.entity.js';
 import { User } from './user.entity.js';
 import { CalendarConnection } from './calendar-connection.entity.js';
 import { CalendarEventLink } from './calendar-event-link.entity.js';
+import { FinancialTransaction } from './financial-transaction.entity.js';
+import { FinancialBudget } from './financial-budget.entity.js';
+import { FinancialBudgetNotification } from './financial-budget-notification.entity.js';
 
 /**
  * Listed by hand rather than by glob: a glob resolves differently between
@@ -37,6 +40,9 @@ export const entities = [
   Memory,
   CalendarConnection,
   CalendarEventLink,
+  FinancialTransaction,
+  FinancialBudget,
+  FinancialBudgetNotification,
 ];
 
 export * from './audit-log.entity.js';
@@ -60,3 +66,6 @@ export * from './energy-usage.entity.js';
 
 export * from './subscription.entity.js';
 export * from './payment.entity.js';
+export * from './financial-transaction.entity.js';
+export * from './financial-budget.entity.js';
+export * from './financial-budget-notification.entity.js';

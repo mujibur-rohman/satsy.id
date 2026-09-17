@@ -170,6 +170,14 @@ export abstract class ScopedRepository<T extends UserOwned> {
     }
   }
 
+  /** Save an already-owned entity after a service has validated its identity. */
+  saveOwned(userId: string, entity: T): Promise<T> {
+    if (entity.userId !== userId) {
+      throw new NotFoundException(API_ERRORS.notFound(this.resourceLabel));
+    }
+    return this.repository.save(entity);
+  }
+
   async softDelete(userId: string, where: FindOptionsWhere<T>): Promise<void> {
     const result = await this.repository.softDelete(
       this.writeScope(userId, where),

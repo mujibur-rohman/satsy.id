@@ -1,0 +1,11 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
+import { FINANCIAL_TYPES, FINANCIAL_STATUSES, type FinancialStatus, type FinancialType } from '../../../database/entities/index.js';
+
+export class QueryFinanceDto {
+  @ApiPropertyOptional() @IsOptional() @IsDateString() from?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string;
+  @ApiPropertyOptional({ enum: FINANCIAL_TYPES }) @IsOptional() @IsEnum(FINANCIAL_TYPES) type?: FinancialType;
+  @ApiPropertyOptional({ enum: FINANCIAL_STATUSES }) @IsOptional() @IsEnum(FINANCIAL_STATUSES) status?: FinancialStatus;
+  @ApiPropertyOptional() @IsOptional() @IsString() category?: string;
+}

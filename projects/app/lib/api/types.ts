@@ -107,6 +107,41 @@ export interface ItemNavigationCounts {
   tasks: number
 }
 
+export type FinancialType = "income" | "expense"
+export type FinancialStatus = "confirmed" | "needs_review"
+export interface FinancialTransaction {
+  id: string
+  type: FinancialType
+  amountIdr: number
+  occurredAt: string
+  occurredTimezone: string
+  merchant: string | null
+  description: string | null
+  category: string
+  paymentSource: string | null
+  status: FinancialStatus
+  createdAt: string
+}
+export interface FinancialBudget {
+  id: string
+  periodStart: string
+  periodEnd: string
+  periodTimezone: string
+  category: string | null
+  limitIdr: number
+  active: boolean
+  spentIdr?: number
+}
+export interface FinanceSummary {
+  from: string
+  to: string
+  income: number
+  expense: number
+  needsReview: number
+  categories: { category: string; amount: number }[]
+  budgets: FinancialBudget[]
+}
+
 export interface CreateItemInput {
   kind: ItemKind
   title: string

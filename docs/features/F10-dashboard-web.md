@@ -59,6 +59,7 @@ Rancangan sebelumnya memakai kode enam digit yang dikirim lewat chat. Itu digant
 | **File** | Semua lampiran, bisa diurutkan berdasarkan ukuran dan tanggal, dengan pratinjau |
 | **Pengaturan** | Persona, zona waktu, kanal tertaut |
 | **Langganan** | Paket, riwayat pembayaran, pemakaian terhadap setiap batas paket: kuota harian pengingat dan tugas, kuota bulanan acara dan giliran AI, jumlah catatan dan kontak, penyimpanan terpakai ([F11](F11-langganan-dan-pembayaran.md#2-paket)) |
+| **Keuangan** | Ringkasan, histori transaksi, filter kategori, budget, dan tagihan berulang ([F15](../superpowers/specs/2026-09-17-keuangan-personal-design.md)) |
 | **Data & Privasi** | Ekspor, hapus akun, daftar subprosesor, riwayat persetujuan |
 
 Halaman **Item** dengan aksi massal adalah alasan utama dashboard ini ada. Membereskan 40 tugas lewat chat adalah pekerjaan yang menyakitkan; lewat daftar dengan kotak centang, lima menit.
@@ -67,9 +68,9 @@ Halaman **Item** dengan aksi massal adalah alasan utama dashboard ini ada. Membe
 
 | Format | Isi |
 |--------|-----|
-| JSON | Seluruh item, memori, preferensi, riwayat langganan |
+| JSON | Seluruh item, memori, preferensi, riwayat langganan, transaksi keuangan, budget, template tagihan, occurrence, dan provenance |
 | ZIP | Semua lampiran, nama file asli dipulihkan |
-| CSV | Item saja, untuk yang mau membuka di spreadsheet |
+| CSV | Item dan transaksi keuangan, untuk yang mau membuka di spreadsheet |
 
 Ekspor dibuat secara asinkron dan tautan unduhnya dikirim ke chat. Tautan berumur 24 jam.
 

@@ -13,6 +13,7 @@ import {
   PaperclipIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  WalletCardsIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -67,6 +68,7 @@ const WORK: NavItem[] = [
   },
   { label: ["Catatan", "Notes"], icon: NotebookPenIcon, href: ROUTES.notes },
   { label: ["Acara", "Events"], icon: CalendarDaysIcon, href: ROUTES.events },
+  { label: ["Keuangan", "Finance"], icon: WalletCardsIcon, href: ROUTES.finance },
   {
     label: ["Manajemen File", "Files"],
     icon: PaperclipIcon,

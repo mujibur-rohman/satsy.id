@@ -17,6 +17,7 @@ export const ROUTES = {
   tasks: "/tugas",
   notes: "/catatan",
   events: "/acara",
+  finance: "/keuangan",
   contacts: "/kontak",
   /** Manajer berkas: akar, berisi empat folder bawaan dan semua berkas. */
   files: "/file",

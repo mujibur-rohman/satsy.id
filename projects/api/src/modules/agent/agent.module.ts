@@ -24,6 +24,8 @@ import {
   UpdateMemoryTool,
 } from './tools/memory-tools.js';
 import { UpdatePreferencesTool } from './tools/update-preferences.tool.js';
+import { FinanceModule } from '../finance/finance.module.js';
+import { CreateFinancialTransactionTool } from './tools/finance-tools.js';
 
 const TOOLS = [
   CreateItemTool,
@@ -43,10 +45,11 @@ const TOOLS = [
   // leaves every earlier tool's position alone.
   SearchFilesTool,
   DownloadFileTool,
+  CreateFinancialTransactionTool,
 ];
 
 @Module({
-  imports: [AttachmentsModule, ItemsModule, MemoriesModule, UsersModule],
+  imports: [AttachmentsModule, ItemsModule, MemoriesModule, UsersModule, FinanceModule],
   providers: [
     AgentService,
     ...TOOLS,
