@@ -56,7 +56,7 @@ export function DragGhost({
           <span className="min-w-0 flex-1 truncate text-label text-foreground">
             {label}
           </span>
-          {count > 1 ? <Badge variant="secondary">{count}</Badge> : null}
+          {count > 1 ? <Badge variant="light">{count}</Badge> : null}
         </div>
         <div className="flex h-28 items-center justify-center rounded-lg bg-secondary text-primary-text">
           <Icon className="size-10" aria-hidden="true" />
@@ -78,7 +78,7 @@ export function DragGhost({
       <span className="min-w-0 flex-1 truncate text-label text-foreground">
         {label}
       </span>
-      {count > 1 ? <Badge variant="secondary">{count}</Badge> : null}
+      {count > 1 ? <Badge variant="light">{count}</Badge> : null}
     </div>
   )
 }

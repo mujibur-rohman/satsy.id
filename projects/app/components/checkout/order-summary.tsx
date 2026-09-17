@@ -3,9 +3,12 @@
 import { FlaskConicalIcon, InfoIcon } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  CompoundAlert,
+  CompoundAlertDescription,
+  CompoundAlertTitle,
+} from "@/components/ui/compound-alert"
 import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
 import type {
   BillingPeriod,
   BillingPlan,
@@ -123,9 +126,9 @@ export function OrderSummary({
           <Button
             className="min-h-12 w-full"
             onClick={onPay}
+            loading={pending}
             disabled={pending || !channel}
           >
-            {pending ? <Spinner data-icon="inline-start" /> : null}
             {t(
               `Bayar ${formatRupiah(total)}`,
               `Pay ${formatRupiah(total, locale)}`
@@ -142,22 +145,24 @@ export function OrderSummary({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <Alert>
+          <CompoundAlert>
             <FlaskConicalIcon />
-            <AlertTitle>{t("Mode uji", "Test mode")}</AlertTitle>
-            <AlertDescription>
-              {t(
-                "Pembayaran belum aktif, jadi paketnya langsung aktif tanpa ditagih.",
-                "Payments aren't live yet, so the plan turns on without a charge."
-              )}
-            </AlertDescription>
-          </Alert>
+            <div>
+              <CompoundAlertTitle>{t("Mode uji", "Test mode")}</CompoundAlertTitle>
+              <CompoundAlertDescription>
+                {t(
+                  "Pembayaran belum aktif, jadi paketnya langsung aktif tanpa ditagih.",
+                  "Payments aren't live yet, so the plan turns on without a charge."
+                )}
+              </CompoundAlertDescription>
+            </div>
+          </CompoundAlert>
           <Button
             className="min-h-12 w-full"
             onClick={onPay}
+            loading={pending}
             disabled={pending}
           >
-            {pending ? <Spinner data-icon="inline-start" /> : null}
             {t(`Aktifkan ${name}`, `Activate ${name}`)}
           </Button>
         </div>

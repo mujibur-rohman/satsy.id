@@ -4,7 +4,11 @@ import { TriangleAlertIcon } from "lucide-react"
 
 import { FileManager } from "@/components/dashboard/file-manager"
 import { Localized } from "@/components/localized"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  CompoundAlert,
+  CompoundAlertDescription,
+  CompoundAlertTitle,
+} from "@/components/ui/compound-alert"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useSession } from "@/hooks/use-session"
 import { useI18n } from "@/components/locale-provider"
@@ -44,21 +48,23 @@ export function FileAccessView() {
         </p>
       </header>
       {user?.storagePurgeAt ? (
-        <Alert variant="destructive" className="px-3 py-3 sm:px-4">
+        <CompoundAlert variant="destructive" className="px-3 py-3 sm:px-4">
           <TriangleAlertIcon />
-          <AlertTitle>
-            {t(
-              "File-mu melebihi 50 MB paket Gratis",
-              "Your files are over Free's 50 MB"
-            )}
-          </AlertTitle>
-          <AlertDescription>
-            {t(
-              `Pada ${formatDate(user.storagePurgeAt, user.timezone)}, file paling lama dihapus permanen sampai sisanya muat. Hapus file yang nggak kepakai, atau upgrade paket untuk menyimpan semuanya.`,
-              `On ${formatDate(user.storagePurgeAt, user.timezone, locale)}, your oldest files are permanently deleted until the rest fits. Delete files you no longer need, or upgrade to keep them all.`
-            )}
-          </AlertDescription>
-        </Alert>
+          <div>
+            <CompoundAlertTitle>
+              {t(
+                "File-mu melebihi 50 MB paket Gratis",
+                "Your files are over Free's 50 MB"
+              )}
+            </CompoundAlertTitle>
+            <CompoundAlertDescription>
+              {t(
+                `Pada ${formatDate(user.storagePurgeAt, user.timezone)}, file paling lama dihapus permanen sampai sisanya muat. Hapus file yang nggak kepakai, atau upgrade paket untuk menyimpan semuanya.`,
+                `On ${formatDate(user.storagePurgeAt, user.timezone, locale)}, your oldest files are permanently deleted until the rest fits. Delete files you no longer need, or upgrade to keep them all.`
+              )}
+            </CompoundAlertDescription>
+          </div>
+        </CompoundAlert>
       ) : null}
       <FileManager canUpload />
     </section>

@@ -150,8 +150,8 @@ export function EventsView() {
             </div>
             <div className="flex items-center gap-2">
               <Button
-                variant="outline"
-                size="icon"
+                variant="outlined"
+                iconOnly
                 className="size-11"
                 aria-label={stepLabel(view, -1, t)}
                 onClick={() => step(-1)}
@@ -159,8 +159,8 @@ export function EventsView() {
                 <ChevronLeftIcon />
               </Button>
               <Button
-                variant="outline"
-                size="icon"
+                variant="outlined"
+                iconOnly
                 className="size-11"
                 aria-label={stepLabel(view, 1, t)}
                 onClick={() => step(1)}
@@ -185,7 +185,7 @@ export function EventsView() {
                 )}
               </p>
               <Button
-                variant="outline"
+                variant="outlined"
                 className="mt-4 min-h-11"
                 onClick={() => void result.refetch()}
               >

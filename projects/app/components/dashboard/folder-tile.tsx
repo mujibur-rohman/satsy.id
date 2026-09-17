@@ -117,8 +117,8 @@ export function FolderTile({
           <DropdownMenuTrigger
             render={
               <Button
-                variant="ghost"
-                size="icon"
+                variant="text"
+                iconOnly
                 className="size-11 shrink-0"
                 aria-label={t(`Aksi untuk ${name}`, `Actions for ${name}`)}
               />

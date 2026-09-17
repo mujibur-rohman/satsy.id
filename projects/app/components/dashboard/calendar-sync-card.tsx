@@ -4,9 +4,8 @@ import { CalendarSyncIcon, RefreshCwIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
 import {
   useCalendarConnection,
@@ -42,7 +41,7 @@ export function CalendarSyncCard() {
           {t("Sinkronisasi", "Sync")}
         </h2>
         {value.connected ? (
-          <Badge variant="secondary">
+          <Badge variant="light">
             {value.writeEnabled
               ? t("Dua arah", "Two-way")
               : t("Baca saja", "Read only")}
@@ -70,8 +69,10 @@ export function CalendarSyncCard() {
           </p>
           <Button
             type="button"
-            variant="outline"
+            variant="outlined"
             className="mt-3 min-h-11 w-full"
+            loading={sync.isPending}
+            leftIcon={<RefreshCwIcon className="size-4" />}
             disabled={sync.isPending}
             onClick={() =>
               sync.mutate(undefined, {
@@ -86,11 +87,6 @@ export function CalendarSyncCard() {
               })
             }
           >
-            {sync.isPending ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <RefreshCwIcon data-icon="inline-start" />
-            )}
             {t("Sinkronkan sekarang", "Sync now")}
           </Button>
         </>
@@ -108,18 +104,19 @@ export function CalendarSyncCard() {
                 )}
           </p>
           {value.entitled ? (
-            <Button
-              nativeButton={false}
-              variant="outline"
-              className="mt-3 min-h-11 w-full"
-              render={<a href={googleCalendarConnectUrl()} />}
+            <a
+              href={googleCalendarConnectUrl()}
+              className={buttonVariants({
+                variant: "outlined",
+                className: "mt-3 min-h-11 w-full",
+              })}
             >
               {t("Hubungkan Google Calendar", "Connect Google Calendar")}
-            </Button>
+            </a>
           ) : (
             <Button
               type="button"
-              variant="outline"
+              variant="outlined"
               className="mt-3 min-h-11 w-full"
               disabled
             >

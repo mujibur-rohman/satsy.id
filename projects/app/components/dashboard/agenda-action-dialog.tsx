@@ -19,7 +19,6 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
 
 export type AgendaAction = "complete" | "snooze" | "advance" | "delete"
@@ -244,12 +243,13 @@ export function AgendaActionDialog({
             {t("Batal", "Cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
-            variant={action === "delete" ? "destructive" : "default"}
+            variant={action === "delete" ? "light" : "filled"}
+            color={action === "delete" ? "error" : undefined}
+            loading={mutation.isPending}
             disabled={mutation.isPending || cannotAdvance}
             onClick={() => mutation.mutate()}
             className="min-h-12"
           >
-            {mutation.isPending && <Spinner />}
             {t(
               labels[action],
               (

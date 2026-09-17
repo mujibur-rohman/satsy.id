@@ -21,7 +21,7 @@ function Calendar({
   classNames,
   showOutsideDays = true,
   captionLayout = "label",
-  buttonVariant = "ghost",
+  buttonVariant = "text",
   locale,
   formatters,
   components,
@@ -193,7 +193,9 @@ function CalendarDayButton({
   modifiers,
   locale,
   ...props
-}: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> }) {
+}: Omit<React.ComponentProps<typeof DayButton>, "color"> & {
+  locale?: Partial<Locale>
+}) {
   const defaultClassNames = getDefaultClassNames()
 
   const ref = React.useRef<HTMLButtonElement>(null)
@@ -203,8 +205,8 @@ function CalendarDayButton({
 
   return (
     <Button
-      variant="ghost"
-      size="icon"
+      variant="text"
+      iconOnly
       data-day={day.date.toLocaleDateString(locale?.code)}
       data-selected-single={
         modifiers.selected &&

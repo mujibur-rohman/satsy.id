@@ -18,7 +18,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { useCreateNote, useNotes, useUpdateNote } from "@/hooks/use-notes"
 import { MAX_TAGS, MAX_TAG_LENGTH, parseTags } from "@/lib/tags"
@@ -158,7 +157,7 @@ export function NoteEditor({
                     <Button
                       key={tag}
                       type="button"
-                      variant="outline"
+                      variant="outlined"
                       size="sm"
                       className="h-8 rounded-full px-3 text-xs font-normal"
                       onClick={() => addLabel(tag)}
@@ -173,7 +172,7 @@ export function NoteEditor({
           <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
             <Button
               type="button"
-              variant="outline"
+              variant="outlined"
               className="min-h-12"
               disabled={busy}
               onClick={onClose}
@@ -183,9 +182,9 @@ export function NoteEditor({
             <Button
               type="submit"
               className="min-h-12"
+              loading={busy}
               disabled={busy || !title.trim()}
             >
-              {busy && <Spinner />}
               {t("Simpan catatan", "Save note")}
             </Button>
           </div>

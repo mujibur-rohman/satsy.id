@@ -66,16 +66,16 @@ export function DashboardCalendar({
         </CardTitle>
         <CardAction className="flex">
           <Button
-            variant="ghost"
-            size="icon-sm"
+            variant="text"
+            iconOnly size="sm"
             onClick={() => setMonth(moveMonth(month, -1))}
             aria-label={t("Bulan sebelumnya", "Previous month")}
           >
             <ChevronLeftIcon />
           </Button>
           <Button
-            variant="ghost"
-            size="icon-sm"
+            variant="text"
+            iconOnly size="sm"
             onClick={() => setMonth(moveMonth(month, 1))}
             aria-label={t("Bulan berikutnya", "Next month")}
           >
@@ -126,7 +126,7 @@ export function DashboardCalendar({
         </div>
         {selectedDay !== today && (
           <Button
-            variant="outline"
+            variant="outlined"
             size="sm"
             onClick={() => {
               setMonth(today.slice(0, 7))
@@ -140,7 +140,7 @@ export function DashboardCalendar({
           <h3 className="text-xs font-medium tracking-wide uppercase">
             {t("Acara berikutnya", "Upcoming events")}
           </h3>
-          <Badge variant="secondary">{events.length}</Badge>
+          <Badge variant="light">{events.length}</Badge>
         </div>
         {events.length ? (
           <div className="flex flex-col gap-3">

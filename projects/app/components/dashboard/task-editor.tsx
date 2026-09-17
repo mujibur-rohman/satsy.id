@@ -18,7 +18,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { DateTimePicker } from "./date-time-picker"
@@ -207,7 +206,7 @@ export function TaskEditor({
           <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
             <Button
               type="button"
-              variant="outline"
+              variant="outlined"
               className="min-h-12"
               disabled={busy}
               onClick={onClose}
@@ -217,9 +216,9 @@ export function TaskEditor({
             <Button
               type="submit"
               className="min-h-12"
+              loading={busy}
               disabled={busy || !title.trim()}
             >
-              {busy && <Spinner />}
               {t("Simpan tugas", "Save task")}
             </Button>
           </div>

@@ -41,7 +41,12 @@ import {
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import {
+  CompoundTabs,
+  CompoundTabsList,
+  CompoundTabsTrigger,
+  CompoundTabsContent,
+} from "@/components/ui/compound-tabs"
 import {
   InputGroup,
   InputGroupAddon,
@@ -224,7 +229,7 @@ export function TasksView() {
   }
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-7">
-      <Tabs
+      <CompoundTabs
         value={view}
         onValueChange={(value) => {
           if (!dragging) setView(String(value))
@@ -234,7 +239,7 @@ export function TasksView() {
         <header className="flex flex-wrap items-start justify-between gap-5">
           <div className="flex max-w-xl flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">
+              <Badge variant="light">
                 {t("Ruang pribadi", "Personal workspace")}
               </Badge>
               <span className="text-xs text-muted-foreground">
@@ -259,16 +264,16 @@ export function TasksView() {
               )}
             </p>
           </div>
-          <TabsList className="h-11">
-            <TabsTrigger value="board">
+          <CompoundTabsList className="h-11">
+            <CompoundTabsTrigger value="board">
               <Columns3Icon />
               {t("Papan Kanban", "Kanban")}
-            </TabsTrigger>
-            <TabsTrigger value="list">
+            </CompoundTabsTrigger>
+            <CompoundTabsTrigger value="list">
               <ListTodoIcon />
               {t("Daftar", "List")}
-            </TabsTrigger>
-          </TabsList>
+            </CompoundTabsTrigger>
+          </CompoundTabsList>
         </header>
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card p-3">
           <InputGroup className="min-h-11 min-w-48 flex-1">
@@ -349,7 +354,7 @@ export function TasksView() {
                   )}
                 </span>
               </div>
-              <TabsContent value="board">
+              <CompoundTabsContent value="board">
                 <DndContext
                   id="tasks-board"
                   sensors={sensors}
@@ -422,7 +427,7 @@ export function TasksView() {
                         )}
                         {status === "active" && (
                           <Button
-                            variant="ghost"
+                            variant="text"
                             className="w-full"
                             disabled={busy || !!dragging}
                             onClick={() => setEditing("new")}
@@ -437,7 +442,7 @@ export function TasksView() {
                   <DragOverlay>
                     {dragging ? (
                       <div className="rounded-xl border border-primary bg-card p-5 shadow-card">
-                        <Badge variant="secondary">
+                        <Badge variant="light">
                           {priorityLabel(dragging.priority, locale)}
                         </Badge>
                         <p className="mt-3 font-medium break-words">
@@ -447,14 +452,14 @@ export function TasksView() {
                     ) : null}
                   </DragOverlay>
                 </DndContext>
-              </TabsContent>
-              <TabsContent value="list">
+              </CompoundTabsContent>
+              <CompoundTabsContent value="list">
                 <div className="flex flex-col gap-6">
                   {taskStatuses.map((status) => (
                     <section key={status} className="flex flex-col gap-3">
                       <h2 className="flex items-center gap-2 text-h3">
                         {t(titles[status][0], titles[status][1])}
-                        <Badge variant="secondary">
+                        <Badge variant="light">
                           {
                             visible.filter((item) => item.status === status)
                               .length
@@ -469,12 +474,12 @@ export function TasksView() {
                     </section>
                   ))}
                 </div>
-              </TabsContent>
+              </CompoundTabsContent>
             </div>
             <TaskInsights items={cards} zone={zone} />
           </div>
         )}
-      </Tabs>
+      </CompoundTabs>
       {editing && (
         <TaskEditor
           key={editing === "new" ? "new" : editing.id}
@@ -525,7 +530,7 @@ function BoardColumn({
           <h2 className="text-h3">{title}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{description}</p>
         </div>
-        <Badge variant="secondary">{count}</Badge>
+        <Badge variant="light">{count}</Badge>
       </header>
       {children}
     </section>

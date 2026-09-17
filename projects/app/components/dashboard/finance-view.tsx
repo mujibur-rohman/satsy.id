@@ -57,7 +57,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  CompoundTabs,
+  CompoundTabsContent,
+  CompoundTabsList,
+  CompoundTabsTrigger,
+} from "@/components/ui/compound-tabs"
 import {
   Table,
   TableBody,
@@ -80,11 +85,11 @@ import type {
 } from "@/lib/api/finance"
 import type { FinancialBudget, FinancialTransaction } from "@/lib/api/types"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+  CompoundTooltip,
+  CompoundTooltipContent,
+  CompoundTooltipProvider,
+  CompoundTooltipTrigger,
+} from "@/components/ui/compound-tooltip"
 import { FinanceReportCharts } from "./finance-report-charts"
 
 const categories = [
@@ -172,7 +177,7 @@ export function FinanceView() {
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-7">
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex max-w-2xl flex-col gap-2">
-          <Badge variant="secondary">
+          <Badge variant="light">
             {t("Ruang pribadi", "Personal workspace")}
           </Badge>
           <h1 className="text-h1">{t("Laporan keuangan", "Finance report")}</h1>
@@ -194,7 +199,7 @@ export function FinanceView() {
             {t("Transaksi", "Transaction")}
           </Button>
           <Button
-            variant="outline"
+            variant="outlined"
             onClick={() => {
               setEditingBudget(null)
               setBudgetDialogOpen(true)
@@ -203,7 +208,7 @@ export function FinanceView() {
             {t("Buat budget", "Create budget")}
           </Button>
           <Button
-            variant="outline"
+            variant="outlined"
             onClick={() => exportCsv(transactions)}
             disabled={!transactions.length}
           >
@@ -220,7 +225,7 @@ export function FinanceView() {
               <Button
                 key={value}
                 size="sm"
-                variant={preset === value ? "default" : "ghost"}
+                variant={preset === value ? "filled" : "text"}
                 onClick={() => selectPreset(value)}
               >
                 {value === "week"
@@ -241,7 +246,7 @@ export function FinanceView() {
             />
             <Button
               size="sm"
-              variant={preset === "custom" ? "default" : "outline"}
+              variant={preset === "custom" ? "filled" : "outlined"}
               onClick={applyCustomRange}
             >
               {t("Terapkan", "Apply")}
@@ -317,14 +322,16 @@ export function FinanceView() {
         </Card>
       )}
 
-      <Tabs defaultValue="transactions" className="w-full">
-        <TabsList>
-          <TabsTrigger value="transactions">
+      <CompoundTabs defaultValue="transactions" className="w-full">
+        <CompoundTabsList>
+          <CompoundTabsTrigger value="transactions">
             {t("Transaksi", "Transactions")}
-          </TabsTrigger>
-          <TabsTrigger value="budgets">{t("Budget", "Budgets")}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="transactions">
+          </CompoundTabsTrigger>
+          <CompoundTabsTrigger value="budgets">
+            {t("Budget", "Budgets")}
+          </CompoundTabsTrigger>
+        </CompoundTabsList>
+        <CompoundTabsContent value="transactions">
           <Card>
             <CardHeader>
               <CardTitle>
@@ -349,8 +356,8 @@ export function FinanceView() {
               />
             </CardContent>
           </Card>
-        </TabsContent>
-        <TabsContent value="budgets">
+        </CompoundTabsContent>
+        <CompoundTabsContent value="budgets">
           <div className="grid gap-4 md:grid-cols-2">
             {budgets.length ? (
               budgets.map((budget) => {
@@ -374,43 +381,45 @@ export function FinanceView() {
                           </CardDescription>
                         </div>
                         <div className="flex gap-1">
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Edit budget"
-                                    onClick={() => {
-                                      setEditingBudget(budget)
-                                      setBudgetDialogOpen(true)
-                                    }}
-                                  />
-                                }
-                              >
-                                <PencilIcon />
-                              </TooltipTrigger>
-                              <TooltipContent>Edit budget</TooltipContent>
-                            </Tooltip>
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Hapus budget"
-                                    onClick={() =>
-                                      finance.deleteBudget.mutate(budget.id)
-                                    }
-                                  />
-                                }
-                              >
-                                <Trash2Icon />
-                              </TooltipTrigger>
-                              <TooltipContent>Hapus budget</TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
+                          <CompoundTooltipProvider>
+                            <CompoundTooltip>
+                              <CompoundTooltipTrigger asChild>
+                                <Button
+                                  variant="text"
+                                  iconOnly
+                                  size="sm"
+                                  aria-label="Edit budget"
+                                  onClick={() => {
+                                    setEditingBudget(budget)
+                                    setBudgetDialogOpen(true)
+                                  }}
+                                >
+                                  <PencilIcon />
+                                </Button>
+                              </CompoundTooltipTrigger>
+                              <CompoundTooltipContent>
+                                Edit budget
+                              </CompoundTooltipContent>
+                            </CompoundTooltip>
+                            <CompoundTooltip>
+                              <CompoundTooltipTrigger asChild>
+                                <Button
+                                  variant="text"
+                                  iconOnly
+                                  size="sm"
+                                  aria-label="Hapus budget"
+                                  onClick={() =>
+                                    finance.deleteBudget.mutate(budget.id)
+                                  }
+                                >
+                                  <Trash2Icon />
+                                </Button>
+                              </CompoundTooltipTrigger>
+                              <CompoundTooltipContent>
+                                Hapus budget
+                              </CompoundTooltipContent>
+                            </CompoundTooltip>
+                          </CompoundTooltipProvider>
                         </div>
                       </div>
                       <p className="text-sm text-muted-foreground">
@@ -443,8 +452,8 @@ export function FinanceView() {
               </Card>
             )}
           </div>
-        </TabsContent>
-      </Tabs>
+        </CompoundTabsContent>
+      </CompoundTabs>
     </div>
   )
 }
@@ -559,40 +568,42 @@ function TransactionTable({
               {money.format(transaction.amountIdr)}
             </TableCell>
             <TableCell className="text-right">
-              <TooltipProvider>
+              <CompoundTooltipProvider>
                 <div className="flex justify-end gap-1">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Edit transaksi"
-                          onClick={() => onEdit(transaction)}
-                        />
-                      }
-                    >
-                      <PencilIcon />
-                    </TooltipTrigger>
-                    <TooltipContent>Edit transaksi</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Hapus transaksi"
-                          onClick={() => onDelete(transaction.id)}
-                        />
-                      }
-                    >
-                      <Trash2Icon />
-                    </TooltipTrigger>
-                    <TooltipContent>Hapus transaksi</TooltipContent>
-                  </Tooltip>
+                  <CompoundTooltip>
+                    <CompoundTooltipTrigger asChild>
+                      <Button
+                        variant="text"
+                        iconOnly
+                        size="sm"
+                        aria-label="Edit transaksi"
+                        onClick={() => onEdit(transaction)}
+                      >
+                        <PencilIcon />
+                      </Button>
+                    </CompoundTooltipTrigger>
+                    <CompoundTooltipContent>
+                      Edit transaksi
+                    </CompoundTooltipContent>
+                  </CompoundTooltip>
+                  <CompoundTooltip>
+                    <CompoundTooltipTrigger asChild>
+                      <Button
+                        variant="text"
+                        iconOnly
+                        size="sm"
+                        aria-label="Hapus transaksi"
+                        onClick={() => onDelete(transaction.id)}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </CompoundTooltipTrigger>
+                    <CompoundTooltipContent>
+                      Hapus transaksi
+                    </CompoundTooltipContent>
+                  </CompoundTooltip>
                 </div>
-              </TooltipProvider>
+              </CompoundTooltipProvider>
             </TableCell>
           </TableRow>
         ))}
@@ -618,7 +629,7 @@ function FinanceDateRangePicker({
         render={
           <Button
             type="button"
-            variant="outline"
+            variant="outlined"
             className="min-h-10 min-w-[250px] justify-between font-normal"
           />
         }
@@ -785,7 +796,7 @@ function TransactionDialog({
           <DialogFooter className="mt-5">
             <Button
               type="button"
-              variant="ghost"
+              variant="text"
               onClick={() => onOpenChange(false)}
             >
               {t("Batal", "Cancel")}
@@ -910,7 +921,7 @@ function BudgetDialog({
           <DialogFooter className="mt-5">
             <Button
               type="button"
-              variant="ghost"
+              variant="text"
               onClick={() => onOpenChange(false)}
             >
               {t("Batal", "Cancel")}

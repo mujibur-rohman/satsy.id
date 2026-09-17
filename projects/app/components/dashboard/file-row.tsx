@@ -23,7 +23,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Spinner } from "@/components/ui/spinner"
 import { useDownloadAttachment } from "@/hooks/use-attachments"
 import type { Attachment } from "@/lib/api/types"
 import { extensionOf } from "@/lib/file-icons"
@@ -83,7 +82,7 @@ export function FileRow({
         <div className="flex items-center gap-2">
           <Checkbox
             checked={selected}
-            onCheckedChange={(value) => onSelect(file.id, value === true)}
+            onChange={(event) => onSelect(file.id, event.target.checked)}
             aria-label={t(`Pilih ${file.filename}`, `Select ${file.filename}`)}
           />
           <p className="min-w-0 flex-1 truncate text-label text-foreground">
@@ -138,17 +137,13 @@ export function FileRow({
 
         {file.downloadable ? (
           <Button
-            variant="outline"
+            variant="outlined"
             size="sm"
             className="w-full"
             onClick={() => download.mutate(file.id)}
-            disabled={download.isPending}
+            loading={download.isPending && download.variables === file.id}
+            leftIcon={<DownloadIcon className="size-4" />}
           >
-            {download.isPending && download.variables === file.id ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <DownloadIcon data-icon="inline-start" />
-            )}
             {t("Unduh", "Download")}
           </Button>
         ) : null}
@@ -167,7 +162,7 @@ export function FileRow({
       <div className="flex items-center gap-3">
         <Checkbox
           checked={selected}
-          onCheckedChange={(value) => onSelect(file.id, value === true)}
+          onChange={(event) => onSelect(file.id, event.target.checked)}
           aria-label={t(`Pilih ${file.filename}`, `Select ${file.filename}`)}
         />
 
@@ -199,16 +194,12 @@ export function FileRow({
         <div className="flex shrink-0 items-center gap-1">
           {file.downloadable ? (
             <Button
-              variant="outline"
+              variant="outlined"
               size="sm"
               onClick={() => download.mutate(file.id)}
-              disabled={download.isPending}
+              loading={download.isPending && download.variables === file.id}
+              leftIcon={<DownloadIcon className="size-4" />}
             >
-              {download.isPending && download.variables === file.id ? (
-                <Spinner />
-              ) : (
-                <DownloadIcon />
-              )}
               <span className="sr-only sm:not-sr-only">
                 {t("Unduh", "Download")}
               </span>
@@ -219,8 +210,8 @@ export function FileRow({
             <DropdownMenuTrigger
               render={
                 <Button
-                  variant="ghost"
-                  size="icon"
+                  variant="text"
+                  iconOnly
                   className="size-11"
                   aria-label={t(
                     `Aksi untuk ${file.filename}`,
@@ -321,8 +312,8 @@ function FileActionMenu({
       <DropdownMenuTrigger
         render={
           <Button
-            variant="ghost"
-            size="icon"
+            variant="text"
+            iconOnly
             className="size-9"
             aria-label={t(
               `Aksi untuk ${file.filename}`,

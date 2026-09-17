@@ -72,7 +72,10 @@ export function TaskCard({
           {dragHandle}
           <div className="min-w-0 flex-1">
             <div className="mb-3 flex flex-wrap gap-1.5">
-              <Badge variant={item.priority === 1 ? "default" : "secondary"}>
+              <Badge
+                variant={item.priority === 1 ? "filled" : "light"}
+                color={item.priority === 1 ? "primary" : undefined}
+              >
                 {priorityLabel(item.priority, locale)}
               </Badge>
               {item.tags.map((tag) => (
@@ -108,9 +111,9 @@ export function TaskCard({
             <DropdownMenuTrigger
               render={
                 <Button
-                  variant="ghost"
+                  variant="text"
                   disabled={disabled}
-                  size="icon"
+                  iconOnly
                   className="size-11 shrink-0"
                   aria-label={t(
                     `Aksi: ${item.title}`,
@@ -208,7 +211,8 @@ export function TaskCard({
               {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant="light"
+              color="error"
               className="min-h-12"
               disabled={remove.isPending}
               onClick={() =>

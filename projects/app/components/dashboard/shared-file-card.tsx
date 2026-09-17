@@ -9,7 +9,6 @@ import { useI18n } from "@/components/locale-provider"
 import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Spinner } from "@/components/ui/spinner"
 import { attachmentsApi } from "@/lib/api/attachments"
 import { messageForUser } from "@/lib/api/error"
 import type { SharedFile } from "@/lib/api/types"
@@ -77,8 +76,7 @@ export function SharedFileCard({
           </div>
         </div>
 
-        <Button onClick={download} disabled={busy}>
-          {busy ? <Spinner /> : <DownloadIcon />}
+        <Button onClick={download} loading={busy} leftIcon={<DownloadIcon className="size-4" />}>
           {t("Unduh file", "Download file")}
         </Button>
 

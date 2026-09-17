@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import { useI18n } from "@/components/locale-provider"
 import { Mascot } from "@/components/mascot"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { useSession } from "@/hooks/use-session"
 import type { Payment } from "@/lib/api/types"
 import { tierOfPlan } from "@/lib/checkout"
@@ -65,30 +65,29 @@ export function PaymentPaid({
 
       <div className="flex flex-col gap-3 sm:flex-row">
         {onboarding ? (
-          <Button
-            className="min-h-12"
-            nativeButton={false}
-            render={<Link href={ROUTES.onboarding} />}
+          <Link
+            href={ROUTES.onboarding}
+            className={buttonVariants({ className: "min-h-12" })}
           >
             {t("Lanjut pilih kanal chat", "Continue to pick a chat app")}
-          </Button>
+          </Link>
         ) : (
           <>
-            <Button
-              className="min-h-12"
-              nativeButton={false}
-              render={<Link href={ROUTES.dashboard} />}
+            <Link
+              href={ROUTES.dashboard}
+              className={buttonVariants({ className: "min-h-12" })}
             >
               {t("Ke dashboard", "Go to dashboard")}
-            </Button>
-            <Button
-              variant="outline"
-              className="min-h-12"
-              nativeButton={false}
-              render={<Link href={ROUTES.subscription} />}
+            </Link>
+            <Link
+              href={ROUTES.subscription}
+              className={buttonVariants({
+                variant: "outlined",
+                className: "min-h-12",
+              })}
             >
               {t("Lihat langganan", "View subscription")}
-            </Button>
+            </Link>
           </>
         )}
       </div>

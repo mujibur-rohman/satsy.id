@@ -1,6 +1,10 @@
 import { Mascot } from "@/components/mascot"
 import { Button } from "@/components/ui/button"
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
+import {
+  CompoundAlert,
+  CompoundAlertTitle,
+  CompoundAlertDescription,
+} from "@/components/ui/compound-alert"
 import {
   Empty,
   EmptyHeader,
@@ -25,20 +29,22 @@ export function AgendaLoading() {
 export function AgendaError({ retry }: { retry: () => void }) {
   const { t } = useI18n()
   return (
-    <Alert variant="destructive">
-      <AlertTitle>
-        {t("Agenda belum bisa dimuat", "Agenda could not be loaded")}
-      </AlertTitle>
-      <AlertDescription>
-        {t(
-          "Periksa koneksi lalu coba lagi.",
-          "Check your connection and try again."
-        )}
-        <Button variant="outline" onClick={retry} className="mt-3 min-h-11">
-          {t("Coba lagi", "Try again")}
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <CompoundAlert variant="destructive">
+      <div>
+        <CompoundAlertTitle>
+          {t("Agenda belum bisa dimuat", "Agenda could not be loaded")}
+        </CompoundAlertTitle>
+        <CompoundAlertDescription>
+          {t(
+            "Periksa koneksi lalu coba lagi.",
+            "Check your connection and try again."
+          )}
+          <Button variant="outlined" onClick={retry} className="mt-3 min-h-11">
+            {t("Coba lagi", "Try again")}
+          </Button>
+        </CompoundAlertDescription>
+      </div>
+    </CompoundAlert>
   )
 }
 export function AgendaEmpty({
@@ -71,7 +77,7 @@ export function AgendaEmpty({
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button variant="outline" onClick={onCreate} className="min-h-11">
+        <Button variant="outlined" onClick={onCreate} className="min-h-11">
           {t("Tambah pengingat", "Add reminder")}
         </Button>
       </EmptyContent>

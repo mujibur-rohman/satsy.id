@@ -11,7 +11,12 @@ import {
   InputGroupInput,
   InputGroupAddon,
 } from "@/components/ui/input-group"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import {
+  CompoundTabs,
+  CompoundTabsList,
+  CompoundTabsTrigger,
+  CompoundTabsContent,
+} from "@/components/ui/compound-tabs"
 import { ReminderEditor } from "./reminder-editor"
 import { AgendaRow } from "./agenda-row"
 import { AgendaLoading, AgendaError, AgendaEmpty } from "./agenda-feedback"
@@ -78,7 +83,7 @@ export function RemindersView() {
           {t("Tambah pengingat", "Add reminder")}
         </Button>
       </header>
-      <Tabs
+      <CompoundTabs
         value={filter}
         onValueChange={(v) => {
           setFilter(String(v))
@@ -87,17 +92,17 @@ export function RemindersView() {
         className="gap-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <TabsList className="min-h-10 w-full sm:w-fit">
+          <CompoundTabsList className="min-h-10 w-full sm:w-fit">
             {filters.map((f) => (
-              <TabsTrigger
+              <CompoundTabsTrigger
                 key={f.value}
                 value={f.value}
                 className="min-h-9 px-3"
               >
                 {t(...f.label)}
-              </TabsTrigger>
+              </CompoundTabsTrigger>
             ))}
-          </TabsList>
+          </CompoundTabsList>
           <form
             className="w-full sm:w-80"
             onSubmit={(e) => {
@@ -128,7 +133,7 @@ export function RemindersView() {
           </form>
         </div>
         {filters.map((f) => (
-          <TabsContent key={f.value} value={f.value}>
+          <CompoundTabsContent key={f.value} value={f.value}>
             <section
               className="overflow-hidden rounded-2xl border border-border bg-card"
               aria-label={t(...f.label)}
@@ -172,7 +177,7 @@ export function RemindersView() {
               {(offset > 0 || (result.data?.total ?? 0) > 20) && (
                 <div className="flex items-center justify-between border-t border-border p-4">
                   <Button
-                    variant="outline"
+                    variant="outlined"
                     disabled={offset === 0 || result.isFetching}
                     onClick={() => setOffset(Math.max(0, offset - 20))}
                     className="min-h-11"
@@ -183,7 +188,7 @@ export function RemindersView() {
                     {t(`Halaman ${offset / 20 + 1}`, `Page ${offset / 20 + 1}`)}
                   </span>
                   <Button
-                    variant="outline"
+                    variant="outlined"
                     disabled={
                       !result.data ||
                       offset + 20 >= result.data.total ||
@@ -197,9 +202,9 @@ export function RemindersView() {
                 </div>
               )}
             </section>
-          </TabsContent>
+          </CompoundTabsContent>
         ))}
-      </Tabs>
+      </CompoundTabs>
 
       {editing && (
         <ReminderEditor

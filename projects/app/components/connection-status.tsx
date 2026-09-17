@@ -3,7 +3,7 @@
 import { PlugZapIcon, TriangleAlertIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useI18n } from "@/components/locale-provider"
 import { useSession } from "@/hooks/use-session"
@@ -56,13 +56,13 @@ export function ConnectionStatus() {
             "The API is connected. You're not signed in."
           )}
         </p>
-        <Button
-          nativeButton={false}
-          render={<a href={googleSignInUrl(undefined, locale)} />}
+        <a
+          href={googleSignInUrl(undefined, locale)}
+          className={buttonVariants()}
         >
           <PlugZapIcon data-icon="inline-start" />
           {t("Lanjutkan dengan Google", "Continue with Google")}
-        </Button>
+        </a>
       </div>
     )
   }

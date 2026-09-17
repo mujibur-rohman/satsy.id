@@ -8,7 +8,6 @@ import {
   FolderSearchIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useSaveSurvey } from "@/hooks/use-onboarding"
 import type { OnboardingNeed, UserPersona } from "@/lib/api/types"
@@ -93,7 +92,7 @@ export function StepSurvey() {
       actions={
         <>
           <Button
-            variant="ghost"
+            variant="text"
             onClick={() => save.mutate({})}
             disabled={save.isPending}
           >
@@ -101,9 +100,8 @@ export function StepSurvey() {
           </Button>
           <Button
             onClick={() => save.mutate({ needs, persona })}
-            disabled={save.isPending}
+            loading={save.isPending}
           >
-            {save.isPending ? <Spinner data-icon="inline-start" /> : null}
             {t("Selanjutnya", "Next")}
           </Button>
         </>

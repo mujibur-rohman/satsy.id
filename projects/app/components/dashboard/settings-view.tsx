@@ -36,7 +36,6 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
 import {
   Combobox,
   ComboboxContent,
@@ -181,9 +180,9 @@ function AccountSettings({ initial }: { initial: CurrentUser }) {
             <Button
               type="submit"
               className="min-h-12 sm:min-w-36"
+              loading={update.isPending}
               disabled={!changed || !name || update.isPending}
             >
-              {update.isPending ? <Spinner data-icon="inline-start" /> : null}
               {t("Simpan nama", "Save name")}
             </Button>
           </div>
@@ -466,7 +465,7 @@ function SettingsForm({
         <div className="sticky bottom-3 z-10 flex flex-col-reverse gap-2 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur sm:static sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
           <Button
             type="button"
-            variant="outline"
+            variant="outlined"
             className="min-h-12 sm:min-w-28"
             disabled={!changed || update.isPending}
             onClick={() => setDraft(initial)}

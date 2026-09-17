@@ -160,7 +160,7 @@ export function NotesView() {
             )}
           </p>
           <Button
-            variant="outline"
+            variant="outlined"
             className="mt-4 min-h-11"
             onClick={() => void result.refetch()}
           >
@@ -194,7 +194,7 @@ export function NotesView() {
           </EmptyHeader>
           <EmptyContent>
             <Button
-              variant="outline"
+              variant="outlined"
               onClick={() => {
                 setSearch("")
                 setLabel("all")

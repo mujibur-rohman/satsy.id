@@ -2,16 +2,18 @@
 
 import { LogOutIcon } from "lucide-react"
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import {
+  CompoundAvatar,
+  CompoundAvatarFallback,
+} from "@/components/ui/compound-avatar"
 import { Button } from "@/components/ui/button"
 import { SidebarFooter } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+  CompoundTooltip,
+  CompoundTooltipContent,
+  CompoundTooltipTrigger,
+} from "@/components/ui/compound-tooltip"
 import { useLogout, useSession } from "@/hooks/use-session"
 import { useI18n } from "@/components/locale-provider"
 
@@ -23,11 +25,11 @@ export function DashboardUser() {
   return (
     <SidebarFooter className="border-t border-sidebar-border p-3">
       <div className="flex items-center gap-3">
-        <Avatar>
-          <AvatarFallback>
+        <CompoundAvatar>
+          <CompoundAvatarFallback>
             {initialsOf(user?.displayName, user?.email)}
-          </AvatarFallback>
-        </Avatar>
+          </CompoundAvatarFallback>
+        </CompoundAvatar>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {user ? (
@@ -47,23 +49,23 @@ export function DashboardUser() {
           )}
         </div>
 
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon"
-                className="min-h-11 min-w-11"
-                onClick={() => logout.mutate()}
-                disabled={logout.isPending}
-              >
-                {logout.isPending ? <Spinner /> : <LogOutIcon />}
-                <span className="sr-only">{t("Keluar", "Sign out")}</span>
-              </Button>
-            }
-          />
-          <TooltipContent side="top">{t("Keluar", "Sign out")}</TooltipContent>
-        </Tooltip>
+        <CompoundTooltip>
+          <CompoundTooltipTrigger asChild>
+            <Button
+              variant="text"
+              iconOnly
+              className="min-h-11 min-w-11"
+              onClick={() => logout.mutate()}
+              loading={logout.isPending}
+              leftIcon={logout.isPending ? undefined : <LogOutIcon className="size-4" />}
+            >
+              <span className="sr-only">{t("Keluar", "Sign out")}</span>
+            </Button>
+          </CompoundTooltipTrigger>
+          <CompoundTooltipContent side="top">
+            {t("Keluar", "Sign out")}
+          </CompoundTooltipContent>
+        </CompoundTooltip>
       </div>
     </SidebarFooter>
   )

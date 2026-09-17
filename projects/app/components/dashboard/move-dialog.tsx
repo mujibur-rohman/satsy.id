@@ -14,7 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Spinner } from "@/components/ui/spinner"
 import type { Folder } from "@/lib/api/types"
 import {
   FOLDER_ICONS,
@@ -97,15 +96,15 @@ export function MoveDialog({
         </ul>
 
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="text" onClick={onClose} disabled={busy}>
             {t("Batal", "Cancel")}
           </Button>
           <Button
             type="button"
             onClick={submit}
+            loading={busy}
             disabled={busy || target === currentParentId}
           >
-            {busy ? <Spinner /> : null}
             {t("Pindahkan", "Move")}
           </Button>
         </DialogFooter>

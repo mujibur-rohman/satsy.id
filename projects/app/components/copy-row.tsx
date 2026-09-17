@@ -33,8 +33,8 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
         </span>
       </div>
       <Button
-        variant="ghost"
-        size="icon"
+        variant="text"
+        iconOnly
         className="min-h-12 min-w-12"
         onClick={copy}
         aria-label={t(

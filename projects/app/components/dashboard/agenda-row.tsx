@@ -58,11 +58,11 @@ export function AgendaRow({
             }
           </Badge>
           {item.status === "snoozed" && (
-            <Badge variant="secondary">{t("Ditunda", "Snoozed")}</Badge>
+            <Badge variant="light">{t("Ditunda", "Snoozed")}</Badge>
           )}
-          {done && <Badge variant="secondary">{t("Selesai", "Done")}</Badge>}
+          {done && <Badge variant="light">{t("Selesai", "Done")}</Badge>}
           {item.priority && item.priority <= 2 && (
-            <Badge variant="secondary">
+            <Badge variant="light">
               {t("Prioritas tinggi", "High priority")}
             </Badge>
           )}

@@ -10,7 +10,12 @@ import { PhonePreview } from "@/components/landing/phone-preview"
 import { useI18n } from "@/components/locale-provider"
 import { Mascot } from "@/components/mascot"
 import { Badge } from "@/components/ui/badge"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  CompoundTabs,
+  CompoundTabsContent,
+  CompoundTabsList,
+  CompoundTabsTrigger,
+} from "@/components/ui/compound-tabs"
 
 /**
  * Pilar kedua: file, foto, dan tools. Satu tab satu mockup, supaya pengunjung
@@ -45,16 +50,16 @@ export function LandingFileTools() {
           </p>
         </div>
 
-        <Tabs defaultValue={tools[0].id} className="gap-10">
-          <TabsList
+        <CompoundTabs defaultValue={tools[0].id} className="gap-10">
+          <CompoundTabsList
             aria-label={t("Pilih contoh", "Choose an example")}
-            className="h-auto w-full flex-wrap justify-start gap-2 bg-transparent p-0 group-data-horizontal/tabs:h-auto"
+            className="h-auto w-full flex-wrap justify-start gap-2 bg-transparent p-0"
           >
             {tools.map(({ id, icon: Icon, label, available }) => (
-              <TabsTrigger
+              <CompoundTabsTrigger
                 key={id}
                 value={id}
-                className="h-auto min-h-11 flex-none gap-2 rounded-4xl border-border bg-card px-4 py-2 text-label text-foreground hover:border-border-strong data-active:border-primary data-active:bg-secondary data-active:shadow-none dark:data-active:border-primary dark:data-active:bg-secondary"
+                className="h-auto min-h-11 flex-none gap-2 rounded-4xl border-border bg-card px-4 py-2 text-label text-foreground hover:border-border-strong data-[state=active]:border-primary data-[state=active]:bg-secondary data-[state=active]:shadow-none dark:data-[state=active]:border-primary dark:data-[state=active]:bg-secondary"
               >
                 <Icon aria-hidden="true" className="size-4 text-primary-text" />
                 {label}
@@ -63,16 +68,16 @@ export function LandingFileTools() {
                     {t("· segera", "· soon")}
                   </span>
                 )}
-              </TabsTrigger>
+              </CompoundTabsTrigger>
             ))}
-          </TabsList>
+          </CompoundTabsList>
 
           {tools.map((tool) => (
-            <TabsContent key={tool.id} value={tool.id}>
+            <CompoundTabsContent key={tool.id} value={tool.id}>
               <ToolPanel tool={tool} />
-            </TabsContent>
+            </CompoundTabsContent>
           ))}
-        </Tabs>
+        </CompoundTabs>
       </div>
     </section>
   )

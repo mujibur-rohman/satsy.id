@@ -3,8 +3,7 @@
 import Link from "next/link"
 import { CheckIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { useChoosePlan } from "@/hooks/use-onboarding"
 import { useI18n } from "@/components/locale-provider"
 import { energyExplainer, plansFor } from "@/lib/plans"
@@ -41,14 +40,12 @@ export function StepPlan() {
             features={plans.free.features}
             action={
               <Button
-                variant="outline"
+                variant="outlined"
                 className="min-h-12 w-full"
                 onClick={() => choose.mutate("free")}
+                loading={choose.isPending && choose.variables === "free"}
                 disabled={choose.isPending}
               >
-                {choose.isPending && choose.variables === "free" ? (
-                  <Spinner data-icon="inline-start" />
-                ) : null}
                 {t("Mulai gratis", "Start free")}
               </Button>
             }
@@ -62,13 +59,12 @@ export function StepPlan() {
             features={plans.pro.features}
             popularLabel={t("Paling populer", "Most popular")}
             action={
-              <Button
-                nativeButton={false}
-                className="min-h-12 w-full"
-                render={<Link href={checkoutRoute("pro")} />}
+              <Link
+                href={checkoutRoute("pro")}
+                className={buttonVariants({ className: "min-h-12 w-full" })}
               >
                 {t("Pilih Pro", "Choose Pro")}
-              </Button>
+              </Link>
             }
           />
 
@@ -78,14 +74,15 @@ export function StepPlan() {
             priceNote={plans.max.priceNote}
             features={plans.max.features}
             action={
-              <Button
-                variant="outline"
-                nativeButton={false}
-                className="min-h-12 w-full"
-                render={<Link href={checkoutRoute("max")} />}
+              <Link
+                href={checkoutRoute("max")}
+                className={buttonVariants({
+                  variant: "outlined",
+                  className: "min-h-12 w-full",
+                })}
               >
                 {t("Pilih Max", "Choose Max")}
-              </Button>
+              </Link>
             }
           />
         </div>

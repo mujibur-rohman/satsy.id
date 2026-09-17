@@ -26,12 +26,20 @@ import type { Item } from "@/lib/api/types"
 import { localInput, inputToUtc, scheduledAt, displayTime } from "@/lib/agenda"
 import { dayLabel } from "@/lib/event-calendar"
 import { ROUTES } from "@/lib/routes"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
+import { ProgressBar } from "@/components/ui/progress-bar"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import {
+  CompoundAvatar,
+  CompoundAvatarFallback,
+} from "@/components/ui/compound-avatar"
+import {
+  CompoundTabs,
+  CompoundTabsList,
+  CompoundTabsTrigger,
+  CompoundTabsContent,
+} from "@/components/ui/compound-tabs"
 import { Empty, EmptyHeader, EmptyDescription } from "@/components/ui/empty"
 import {
   Card,
@@ -77,15 +85,10 @@ function Heading({
 }
 function SeeAll({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      nativeButton={false}
-      render={<Link href={href} />}
-    >
+    <Link href={href} className={buttonVariants({ variant: "text", size: "sm" })}>
       {children}
       <ArrowRightIcon data-icon="inline-end" />
-    </Button>
+    </Link>
   )
 }
 
@@ -261,15 +264,13 @@ export function TodayView() {
               <PlusIcon data-icon="inline-start" />
               {t("Tambah pengingat", "Add reminder")}
             </Button>
-            <Button
-              nativeButton={false}
-              render={<Link href={ROUTES.settings} />}
-              variant="ghost"
-              size="icon"
+            <Link
+              href={ROUTES.settings}
               aria-label={t("Pengaturan", "Settings")}
+              className={buttonVariants({ variant: "text", iconOnly: true })}
             >
               <Settings2Icon />
-            </Button>
+            </Link>
           </div>
         </div>
         <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
@@ -280,7 +281,7 @@ export function TodayView() {
             )}
           </span>
           <Button
-            variant="ghost"
+            variant="text"
             size="sm"
             disabled={result.isFetching || !today}
             onClick={() => void result.refetch()}
@@ -323,8 +324,9 @@ export function TodayView() {
                 </span>
               </div>
               {stat.progress && (
-                <Progress
-                  value={ready ? progress : null}
+                <ProgressBar
+                  value={ready ? progress : 0}
+                  showPercentage={false}
                   aria-label={t("Progres hari ini", "Today's progress")}
                 />
               )}
@@ -341,14 +343,14 @@ export function TodayView() {
       </section>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Tabs
+          <CompoundTabs
             value={filter}
             onValueChange={(value) => setFilter(String(value))}
           >
             <div className="overflow-x-auto pb-1">
-              <TabsList className="h-10">
+              <CompoundTabsList className="h-10">
                 {filters.map((entry) => (
-                  <TabsTrigger
+                  <CompoundTabsTrigger
                     key={entry.value}
                     value={entry.value}
                     className="px-3"
@@ -357,11 +359,11 @@ export function TodayView() {
                     <span className="text-xs opacity-70">
                       {ready ? entry.count : ""}
                     </span>
-                  </TabsTrigger>
+                  </CompoundTabsTrigger>
                 ))}
-              </TabsList>
+              </CompoundTabsList>
             </div>
-            <TabsContent value={filter}>
+            <CompoundTabsContent value={filter}>
               <Card>
                 <Heading
                   icon={<BellRingIcon className={iconClass} />}
@@ -424,8 +426,8 @@ export function TodayView() {
                   )}
                 </CardContent>
               </Card>
-            </TabsContent>
-          </Tabs>
+            </CompoundTabsContent>
+          </CompoundTabs>
           {ready && overdue.length > 0 && (
             <Card>
               <Heading
@@ -518,7 +520,7 @@ export function TodayView() {
                               onClick={() => setEditing(item)}
                               className="flex flex-col gap-3 rounded-lg bg-card p-3 text-left shadow-xs transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring"
                             >
-                              <Badge variant="secondary">
+                              <Badge variant="light">
                                 {status === "done"
                                   ? t("Selesai", "Done")
                                   : (item.priority ?? 3) <= 2
@@ -576,7 +578,7 @@ export function TodayView() {
                 </div>
               )}
               <Button
-                variant="ghost"
+                variant="text"
                 size="sm"
                 onClick={() => setEditing("task")}
                 className="mt-4"
@@ -658,16 +660,16 @@ export function TodayView() {
                       href={ROUTES.contacts}
                       className="flex min-w-0 items-center gap-3 rounded-lg p-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      <Avatar>
-                        <AvatarFallback>
+                      <CompoundAvatar>
+                        <CompoundAvatarFallback>
                           {contact.title
                             .split(/\s+/)
                             .slice(0, 2)
                             .map((part) => part[0])
                             .join("")
                             .toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
+                        </CompoundAvatarFallback>
+                      </CompoundAvatar>
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="truncate text-sm font-medium">
                           {contact.title}

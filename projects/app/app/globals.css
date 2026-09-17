@@ -256,6 +256,500 @@
     color: var(--primary-foreground);
 }
 
+/* ---------------------------------------------------------------------------
+   Token kompatibilitas @merdeka/ui.
+   Komponen dibawa dari design system Merdeka; warnanya dipetakan ke tema Satsy.
+   Nama token Merdeka (primary-500, bg-0, text-primary, dst.) menjadi alias
+   token Satsy — tidak ada warna baru di luar palet di CLAUDE.md.
+--------------------------------------------------------------------------- */
+
+@theme inline {
+    /* Font — Arimo (Merdeka) dipetakan ke Plus Jakarta Sans (Satsy). */
+    --font-arimo: var(--font-sans);
+
+    /* Skala tipografi Merdeka → skala Satsy. */
+    --text-caption: 13px;
+    --text-caption--line-height: 1.5;
+    --text-caption--font-weight: 400;
+    --text-paragraph-s: 14px;
+    --text-paragraph-s--line-height: 1.4;
+    --text-paragraph-s--font-weight: 500;
+    --text-paragraph-m: 15px;
+    --text-paragraph-m--line-height: 1.6;
+    --text-paragraph-m--font-weight: 400;
+    --text-paragraph-l: 17px;
+    --text-paragraph-l--line-height: 1.6;
+    --text-paragraph-l--font-weight: 400;
+    --text-subtitle: 19px;
+    --text-subtitle--line-height: 1.4;
+    --text-subtitle--font-weight: 600;
+    --text-h6: 19px;
+    --text-h6--line-height: 1.4;
+    --text-h6--font-weight: 600;
+    --text-h5: 24px;
+    --text-h5--line-height: 1.3;
+    --text-h5--font-weight: 600;
+    --text-h4: 32px;
+    --text-h4--line-height: 1.2;
+    --text-h4--font-weight: 700;
+    --text-h3: 32px;
+    --text-h3--line-height: 1.2;
+    --text-h3--font-weight: 700;
+    --text-h2: 32px;
+    --text-h2--line-height: 1.2;
+    --text-h2--font-weight: 700;
+    --text-h1: 44px;
+    --text-h1--line-height: 1.15;
+    --text-h1--font-weight: 700;
+
+    /* Radius tambahan Merdeka (Satsy sudah punya sm..4xl). */
+    --radius-xxxs: 2px;
+    --radius-xxs: 4px;
+    --radius-xs: 6px;
+
+    /* Bayangan tambahan Merdeka. */
+    --shadow-button: 0 1px 2px rgba(61, 43, 31, 0.04);
+    --shadow-tabs: 0 1px 2px rgba(61, 43, 31, 0.05);
+    --shadow-s: 0 1px 3px rgba(61, 43, 31, 0.06);
+    --shadow-m: 0 2px 8px rgba(61, 43, 31, 0.06);
+    --shadow-l: 0 8px 24px rgba(61, 43, 31, 0.12);
+    --shadow-xxl: 0 12px 32px rgba(61, 43, 31, 0.14);
+
+    /* Warna semantik Merdeka → token Satsy. */
+    --color-text-primary: var(--mra-text-primary);
+    --color-text-secondary: var(--mra-text-secondary);
+    --color-text-tertiary: var(--mra-text-tertiary);
+    --color-text-quaternary: var(--mra-text-quaternary);
+    --color-text-disabled: var(--mra-text-disabled);
+
+    --color-bg-0: var(--mra-bg-0);
+    --color-bg-0-hover: var(--mra-bg-0-hover);
+    --color-bg-50: var(--mra-bg-50);
+    --color-bg-50-hover: var(--mra-bg-50-hover);
+    --color-bg-100: var(--mra-bg-100);
+    --color-bg-100-hover: var(--mra-bg-100-hover);
+    --color-bg-200: var(--mra-bg-200);
+    --color-bg-disabled: var(--mra-bg-disabled);
+    --color-bg-primary: var(--mra-bg-primary);
+    --color-bg-primary-hover: var(--mra-bg-primary-hover);
+    --color-bg-primary-a10: var(--mra-bg-primary-a10);
+    --color-bg-primary-a10-hover: var(--mra-bg-primary-a10-hover);
+    --color-bg-error: var(--mra-bg-error);
+    --color-bg-error-hover: var(--mra-bg-error-hover);
+    --color-bg-error-a10: var(--mra-bg-error-a10);
+    --color-bg-error-a10-hover: var(--mra-bg-error-a10-hover);
+
+    --color-border-100: var(--mra-border-100);
+    --color-border-100-hover: var(--mra-border-100-hover);
+    --color-border-200: var(--mra-border-200);
+    --color-border-200-hover: var(--mra-border-200-hover);
+    --color-border-300: var(--mra-border-300);
+    --color-border-300-hover: var(--mra-border-300-hover);
+    --color-border-400: var(--mra-border-400);
+    --color-border-400-hover: var(--mra-border-400-hover);
+    --color-border-800: var(--mra-border-800);
+    --color-border-800-hover: var(--mra-border-800-hover);
+    --color-border-900: var(--mra-border-900);
+    --color-border-disabled: var(--mra-border-disabled);
+    --color-border-primary: var(--mra-border-primary);
+    --color-border-primary-hover: var(--mra-border-primary-hover);
+    --color-border-error: var(--mra-border-error);
+    --color-border-error-hover: var(--mra-border-error-hover);
+
+    --color-foreground-01: var(--mra-foreground-01);
+    --color-foreground-02: var(--mra-foreground-02);
+    --color-foreground-02-hover: var(--mra-foreground-02-hover);
+    --color-foreground-03: var(--mra-foreground-03);
+    --color-foreground-03-hover: var(--mra-foreground-03-hover);
+    --color-foreground-04: var(--mra-foreground-04);
+    --color-foreground-04-hover: var(--mra-foreground-04-hover);
+    --color-foreground-05: var(--mra-foreground-05);
+    --color-foreground-05-hover: var(--mra-foreground-05-hover);
+    --color-foreground-06: var(--mra-foreground-06);
+    --color-foreground-06-hover: var(--mra-foreground-06-hover);
+    --color-foreground-07: var(--mra-foreground-07);
+    --color-foreground-07-hover: var(--mra-foreground-07-hover);
+
+    --color-icon-0: var(--mra-icon-0);
+    --color-icon-50: var(--mra-icon-50);
+    --color-icon-100: var(--mra-icon-100);
+    --color-icon-200: var(--mra-icon-200);
+    --color-icon-300: var(--mra-icon-300);
+    --color-icon-400: var(--mra-icon-400);
+    --color-icon-500: var(--mra-icon-500);
+    --color-icon-600: var(--mra-icon-600);
+    --color-icon-700: var(--mra-icon-700);
+    --color-icon-800: var(--mra-icon-800);
+    --color-icon-900: var(--mra-icon-900);
+
+    /* Skala palet Merdeka → palet Satsy. */
+    --color-primary-50: var(--mra-primary-50);
+    --color-primary-100: var(--mra-primary-100);
+    --color-primary-200: var(--mra-primary-200);
+    --color-primary-300: var(--mra-primary-300);
+    --color-primary-400: var(--mra-primary-400);
+    --color-primary-500: var(--mra-primary-500);
+    --color-primary-600: var(--mra-primary-600);
+    --color-primary-700: var(--mra-primary-700);
+    --color-primary-800: var(--mra-primary-800);
+    --color-primary-900: var(--mra-primary-900);
+
+    --color-error-50: var(--mra-error-50);
+    --color-error-100: var(--mra-error-100);
+    --color-error-200: var(--mra-error-200);
+    --color-error-300: var(--mra-error-300);
+    --color-error-400: var(--mra-error-400);
+    --color-error-500: var(--mra-error-500);
+    --color-error-600: var(--mra-error-600);
+    --color-error-700: var(--mra-error-700);
+    --color-error-800: var(--mra-error-800);
+    --color-error-900: var(--mra-error-900);
+
+    --color-success-50: var(--mra-success-50);
+    --color-success-100: var(--mra-success-100);
+    --color-success-200: var(--mra-success-200);
+    --color-success-300: var(--mra-success-300);
+    --color-success-400: var(--mra-success-400);
+    --color-success-500: var(--mra-success-500);
+    --color-success-600: var(--mra-success-600);
+    --color-success-700: var(--mra-success-700);
+    --color-success-800: var(--mra-success-800);
+    --color-success-900: var(--mra-success-900);
+
+    --color-warning-50: var(--mra-warning-50);
+    --color-warning-100: var(--mra-warning-100);
+    --color-warning-200: var(--mra-warning-200);
+    --color-warning-300: var(--mra-warning-300);
+    --color-warning-400: var(--mra-warning-400);
+    --color-warning-500: var(--mra-warning-500);
+    --color-warning-600: var(--mra-warning-600);
+    --color-warning-700: var(--mra-warning-700);
+    --color-warning-800: var(--mra-warning-800);
+    --color-warning-900: var(--mra-warning-900);
+
+    --color-info-50: var(--mra-info-50);
+    --color-info-100: var(--mra-info-100);
+    --color-info-200: var(--mra-info-200);
+    --color-info-300: var(--mra-info-300);
+    --color-info-400: var(--mra-info-400);
+    --color-info-500: var(--mra-info-500);
+    --color-info-600: var(--mra-info-600);
+    --color-info-700: var(--mra-info-700);
+    --color-info-800: var(--mra-info-800);
+    --color-info-900: var(--mra-info-900);
+
+    --color-indigo-50: var(--mra-info-50);
+    --color-indigo-100: var(--mra-info-100);
+    --color-indigo-200: var(--mra-info-200);
+    --color-indigo-300: var(--mra-info-300);
+    --color-indigo-400: var(--mra-info-400);
+    --color-indigo-500: var(--mra-info-500);
+    --color-indigo-600: var(--mra-info-600);
+    --color-indigo-700: var(--mra-info-700);
+    --color-indigo-800: var(--mra-info-800);
+    --color-indigo-900: var(--mra-info-900);
+
+    --color-violet-50: var(--mra-violet-50);
+    --color-violet-100: var(--mra-violet-100);
+    --color-violet-400: var(--mra-violet-400);
+    --color-violet-500: var(--mra-violet-500);
+    --color-violet-600: var(--mra-violet-600);
+    --color-violet-700: var(--mra-violet-700);
+
+    --color-base-50: var(--mra-base-50);
+    --color-base-100: var(--mra-base-100);
+    --color-base-200: var(--mra-base-200);
+    --color-base-300: var(--mra-base-300);
+    --color-base-400: var(--mra-base-400);
+    --color-base-500: var(--mra-base-500);
+    --color-base-600: var(--mra-base-600);
+    --color-base-700: var(--mra-base-700);
+    --color-base-800: var(--mra-base-800);
+    --color-base-900: var(--mra-base-900);
+}
+
+:root {
+    --mra-text-primary: #3d2b1f;
+    --mra-text-secondary: #6b5344;
+    --mra-text-tertiary: #9c8574;
+    --mra-text-quaternary: #ffffff;
+    --mra-text-disabled: #9c8574;
+
+    --mra-bg-0: #ffffff;
+    --mra-bg-0-hover: #fbf7f1;
+    --mra-bg-50: #fbf7f1;
+    --mra-bg-50-hover: #f6ece1;
+    --mra-bg-100: #f6ece1;
+    --mra-bg-100-hover: #eae0d3;
+    --mra-bg-200: #eae0d3;
+    --mra-bg-disabled: #eae0d3;
+    --mra-bg-primary: #f97a3d;
+    --mra-bg-primary-hover: #e8661f;
+    --mra-bg-primary-a10: rgba(249, 122, 61, 0.1);
+    --mra-bg-primary-a10-hover: rgba(249, 122, 61, 0.15);
+    --mra-bg-error: #db4b4b;
+    --mra-bg-error-hover: #c23b3b;
+    --mra-bg-error-a10: rgba(219, 75, 75, 0.1);
+    --mra-bg-error-a10-hover: rgba(219, 75, 75, 0.15);
+
+    --mra-border-100: #f6ece1;
+    --mra-border-100-hover: #eae0d3;
+    --mra-border-200: #eae0d3;
+    --mra-border-200-hover: #d9c3ab;
+    --mra-border-300: #d9c3ab;
+    --mra-border-300-hover: #bfa893;
+    --mra-border-400: #bfa893;
+    --mra-border-400-hover: #9c8574;
+    --mra-border-800: #3d2b1f;
+    --mra-border-800-hover: #2b1e15;
+    --mra-border-900: #2b1e15;
+    --mra-border-disabled: #eae0d3;
+    --mra-border-primary: #f97a3d;
+    --mra-border-primary-hover: #e8661f;
+    --mra-border-error: #db4b4b;
+    --mra-border-error-hover: #c23b3b;
+
+    --mra-foreground-01: #3d2b1f;
+    --mra-foreground-02: #4e3b2e;
+    --mra-foreground-02-hover: #3d2b1f;
+    --mra-foreground-03: #6b5344;
+    --mra-foreground-03-hover: #4e3b2e;
+    --mra-foreground-04: #9c8574;
+    --mra-foreground-04-hover: #6b5344;
+    --mra-foreground-05: #bfa893;
+    --mra-foreground-05-hover: #9c8574;
+    --mra-foreground-06: #d9c3ab;
+    --mra-foreground-06-hover: #bfa893;
+    --mra-foreground-07: #eae0d3;
+    --mra-foreground-07-hover: #d9c3ab;
+
+    --mra-icon-0: #ffffff;
+    --mra-icon-50: #fbf7f1;
+    --mra-icon-100: #f6ece1;
+    --mra-icon-200: #eae0d3;
+    --mra-icon-300: #d9c3ab;
+    --mra-icon-400: #bfa893;
+    --mra-icon-500: #9c8574;
+    --mra-icon-600: #6b5344;
+    --mra-icon-700: #4e3b2e;
+    --mra-icon-800: #3d2b1f;
+    --mra-icon-900: #2b1e15;
+
+    --mra-primary-50: #fff1e6;
+    --mra-primary-100: #ffe0c7;
+    --mra-primary-200: #ffc79a;
+    --mra-primary-300: #ffa566;
+    --mra-primary-400: #fc8c47;
+    --mra-primary-500: #f97a3d;
+    --mra-primary-600: #e8661f;
+    --mra-primary-700: #c34e14;
+    --mra-primary-800: #9a3b10;
+    --mra-primary-900: #b24a16;
+
+    --mra-error-50: #fce9e9;
+    --mra-error-100: #fad5d5;
+    --mra-error-200: #f5a9a9;
+    --mra-error-300: #ee7b7b;
+    --mra-error-400: #e56060;
+    --mra-error-500: #db4b4b;
+    --mra-error-600: #c23b3b;
+    --mra-error-700: #9e2e2e;
+    --mra-error-800: #7e2525;
+    --mra-error-900: #8e2626;
+
+    --mra-success-50: #e3f5ec;
+    --mra-success-100: #c6ead8;
+    --mra-success-200: #8ed5b2;
+    --mra-success-300: #56bf8d;
+    --mra-success-400: #3aae78;
+    --mra-success-500: #2e9e6b;
+    --mra-success-600: #258556;
+    --mra-success-700: #1b6b43;
+    --mra-success-800: #145233;
+    --mra-success-900: #1b5f41;
+
+    --mra-warning-50: #fef3dc;
+    --mra-warning-100: #fde8bd;
+    --mra-warning-200: #fbd184;
+    --mra-warning-300: #f9ba4c;
+    --mra-warning-400: #f5ab28;
+    --mra-warning-500: #f0a81e;
+    --mra-warning-600: #d48b14;
+    --mra-warning-700: #a96e0f;
+    --mra-warning-800: #7a5407;
+    --mra-warning-900: #523503;
+
+    --mra-info-50: #e3f7f2;
+    --mra-info-100: #c4eee2;
+    --mra-info-200: #8adfc5;
+    --mra-info-300: #51cfa9;
+    --mra-info-400: #38bfa0;
+    --mra-info-500: #2fbfa0;
+    --mra-info-600: #269d84;
+    --mra-info-700: #1e7c68;
+    --mra-info-800: #175f50;
+    --mra-info-900: #0f5c4c;
+
+    --mra-violet-50: #fbf7f1;
+    --mra-violet-100: #f6ece1;
+    --mra-violet-400: #bfa893;
+    --mra-violet-500: #9c8574;
+    --mra-violet-600: #6b5344;
+    --mra-violet-700: #4e3b2e;
+
+    --mra-base-50: #fbf7f1;
+    --mra-base-100: #f6ece1;
+    --mra-base-200: #eae0d3;
+    --mra-base-300: #d9c3ab;
+    --mra-base-400: #bfa893;
+    --mra-base-500: #9c8574;
+    --mra-base-600: #6b5344;
+    --mra-base-700: #4e3b2e;
+    --mra-base-800: #3d2b1f;
+    --mra-base-900: #2b1e15;
+}
+
+.dark {
+    --mra-text-primary: #f5e9de;
+    --mra-text-secondary: #bfa893;
+    --mra-text-tertiary: #8c7563;
+    --mra-text-quaternary: #1b1310;
+    --mra-text-disabled: #8c7563;
+
+    --mra-bg-0: #291d18;
+    --mra-bg-0-hover: #33241d;
+    --mra-bg-50: #33241d;
+    --mra-bg-50-hover: #3f2e25;
+    --mra-bg-100: #3f2e25;
+    --mra-bg-100-hover: #55402f;
+    --mra-bg-200: #55402f;
+    --mra-bg-disabled: #3f2e25;
+    --mra-bg-primary: #ff9557;
+    --mra-bg-primary-hover: #ffab7a;
+    --mra-bg-primary-a10: rgba(255, 149, 87, 0.1);
+    --mra-bg-primary-a10-hover: rgba(255, 149, 87, 0.15);
+    --mra-bg-error: #e26a6a;
+    --mra-bg-error-hover: #f08a8a;
+    --mra-bg-error-a10: rgba(226, 106, 106, 0.12);
+    --mra-bg-error-a10-hover: rgba(226, 106, 106, 0.18);
+
+    --mra-border-100: #33241d;
+    --mra-border-100-hover: #3f2e25;
+    --mra-border-200: #3f2e25;
+    --mra-border-200-hover: #55402f;
+    --mra-border-300: #55402f;
+    --mra-border-300-hover: #6b5344;
+    --mra-border-400: #6b5344;
+    --mra-border-400-hover: #8c7563;
+    --mra-border-800: #f5e9de;
+    --mra-border-800-hover: #ffffff;
+    --mra-border-900: #ffffff;
+    --mra-border-disabled: #3f2e25;
+    --mra-border-primary: #ff9557;
+    --mra-border-primary-hover: #ffab7a;
+    --mra-border-error: #e26a6a;
+    --mra-border-error-hover: #f08a8a;
+
+    --mra-foreground-01: #ffffff;
+    --mra-foreground-02: #f5e9de;
+    --mra-foreground-02-hover: #ffffff;
+    --mra-foreground-03: #bfa893;
+    --mra-foreground-03-hover: #f5e9de;
+    --mra-foreground-04: #bfa893;
+    --mra-foreground-04-hover: #f5e9de;
+    --mra-foreground-05: #8c7563;
+    --mra-foreground-05-hover: #bfa893;
+    --mra-foreground-06: #6b5344;
+    --mra-foreground-06-hover: #8c7563;
+    --mra-foreground-07: #55402f;
+    --mra-foreground-07-hover: #6b5344;
+
+    --mra-icon-0: #1b1310;
+    --mra-icon-50: #33241d;
+    --mra-icon-100: #3f2e25;
+    --mra-icon-200: #55402f;
+    --mra-icon-300: #6b5344;
+    --mra-icon-400: #8c7563;
+    --mra-icon-500: #bfa893;
+    --mra-icon-600: #d9c3ab;
+    --mra-icon-700: #f5e9de;
+    --mra-icon-800: #fbf7f1;
+    --mra-icon-900: #ffffff;
+
+    --mra-primary-50: #33241d;
+    --mra-primary-100: #3b2a1e;
+    --mra-primary-200: #4a3120;
+    --mra-primary-300: #6b4430;
+    --mra-primary-400: #c9703f;
+    --mra-primary-500: #ff9557;
+    --mra-primary-600: #ffab7a;
+    --mra-primary-700: #ffb183;
+    --mra-primary-800: #ffc79a;
+    --mra-primary-900: #ffb183;
+
+    --mra-error-50: #3b2320;
+    --mra-error-100: #4a2424;
+    --mra-error-200: #5e2a2a;
+    --mra-error-300: #8a3838;
+    --mra-error-400: #b84a4a;
+    --mra-error-500: #e26a6a;
+    --mra-error-600: #f08a8a;
+    --mra-error-700: #ffa5a5;
+    --mra-error-800: #ffc2c2;
+    --mra-error-900: #ffa5a5;
+
+    --mra-success-50: #1f3329;
+    --mra-success-100: #224034;
+    --mra-success-200: #285843;
+    --mra-success-300: #33805f;
+    --mra-success-400: #3ea378;
+    --mra-success-500: #4ec18c;
+    --mra-success-600: #6fd0a3;
+    --mra-success-700: #7fd9ac;
+    --mra-success-800: #a8e5c6;
+    --mra-success-900: #7fd9ac;
+
+    --mra-warning-50: #3a2c15;
+    --mra-warning-100: #45341a;
+    --mra-warning-200: #5e481f;
+    --mra-warning-300: #8a6b24;
+    --mra-warning-400: #c28f2e;
+    --mra-warning-500: #f5bb4a;
+    --mra-warning-600: #f7c96b;
+    --mra-warning-700: #f7cf7f;
+    --mra-warning-800: #fadea5;
+    --mra-warning-900: #f7cf7f;
+
+    --mra-info-50: #16352c;
+    --mra-info-100: #1a4436;
+    --mra-info-200: #1f5c4a;
+    --mra-info-300: #2a8a6d;
+    --mra-info-400: #35b48b;
+    --mra-info-500: #4fd6b8;
+    --mra-info-600: #74e0c8;
+    --mra-info-700: #8fe8d6;
+    --mra-info-800: #b5f0e5;
+    --mra-info-900: #8fe8d6;
+
+    --mra-violet-50: #33241d;
+    --mra-violet-100: #3f2e25;
+    --mra-violet-400: #6b5344;
+    --mra-violet-500: #8c7563;
+    --mra-violet-600: #bfa893;
+    --mra-violet-700: #d9c3ab;
+
+    --mra-base-50: #2b1e15;
+    --mra-base-100: #33241d;
+    --mra-base-200: #3f2e25;
+    --mra-base-300: #55402f;
+    --mra-base-400: #6b5344;
+    --mra-base-500: #8c7563;
+    --mra-base-600: #bfa893;
+    --mra-base-700: #d9c3ab;
+    --mra-base-800: #f5e9de;
+    --mra-base-900: #ffffff;
+}
+
 @layer base {
     * {
         @apply border-border;

@@ -78,7 +78,7 @@ export function DatePicker({
               type="button"
               id={id}
               aria-label={ariaLabel}
-              variant="outline"
+              variant="outlined"
               className={cn(
                 "min-h-11 w-full min-w-0 flex-1 justify-between font-normal",
                 !selected && "text-muted-foreground"
@@ -118,8 +118,8 @@ export function DatePicker({
       {clearable && value && (
         <Button
           type="button"
-          variant="ghost"
-          size="icon"
+          variant="text"
+          iconOnly
           className="size-11 shrink-0"
           aria-label={t("Kosongkan tanggal", "Clear the date")}
           onClick={() => onChange("")}

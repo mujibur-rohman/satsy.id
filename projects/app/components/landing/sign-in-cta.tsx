@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { ArrowRightIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { googleSignInUrl } from "@/lib/api/auth"
 import { useSession } from "@/hooks/use-session"
@@ -20,10 +20,10 @@ import { cn } from "@/lib/utils"
  * jadi keadaannya sudah benar sejak render pertama.
  */
 export function SignInCta({
-  variant = "default",
+  variant = "filled",
   className,
 }: {
-  variant?: "default" | "outline"
+  variant?: "filled" | "outlined"
   className?: string
 }) {
   const { user, isPending } = useSession()
@@ -36,41 +36,35 @@ export function SignInCta({
 
   if (!user) {
     return (
-      <Button
-        variant={variant}
-        className={shape}
-        nativeButton={false}
-        render={<a href={googleSignInUrl(undefined, locale)} />}
+      <a
+        href={googleSignInUrl(undefined, locale)}
+        className={buttonVariants({ variant, className: shape })}
       >
         {t("Lanjutkan dengan Google", "Continue with Google")}
         <ArrowRightIcon data-icon="inline-end" />
-      </Button>
+      </a>
     )
   }
 
   if (!user.onboardedAt) {
     return (
-      <Button
-        variant={variant}
-        className={shape}
-        nativeButton={false}
-        render={<Link href={ROUTES.onboarding} />}
+      <Link
+        href={ROUTES.onboarding}
+        className={buttonVariants({ variant, className: shape })}
       >
         {t("Lanjutkan onboarding", "Continue onboarding")}
         <ArrowRightIcon data-icon="inline-end" />
-      </Button>
+      </Link>
     )
   }
 
   return (
-    <Button
-      variant={variant}
-      className={shape}
-      nativeButton={false}
-      render={<Link href={ROUTES.dashboard} />}
+    <Link
+      href={ROUTES.dashboard}
+      className={buttonVariants({ variant, className: shape })}
     >
       {t("Buka dashboard", "Open dashboard")}
       <ArrowRightIcon data-icon="inline-end" />
-    </Button>
+    </Link>
   )
 }

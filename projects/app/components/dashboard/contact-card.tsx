@@ -20,7 +20,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import {
+  CompoundAvatar,
+  CompoundAvatarFallback,
+} from "@/components/ui/compound-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -56,11 +59,11 @@ export function ContactCard({
     <>
       <article className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5">
         <div className="flex min-w-0 items-start gap-3">
-          <Avatar className="size-12" aria-hidden="true">
-            <AvatarFallback className="bg-secondary font-medium text-secondary-foreground">
+          <CompoundAvatar className="size-12" aria-hidden="true">
+            <CompoundAvatarFallback className="bg-secondary font-medium text-secondary-foreground">
               {initials || "?"}
-            </AvatarFallback>
-          </Avatar>
+            </CompoundAvatarFallback>
+          </CompoundAvatar>
           <div className="min-w-0 flex-1 pt-0.5">
             <h2 className="truncate font-medium">{contact.title}</h2>
             {contact.contactCompany && (
@@ -74,8 +77,8 @@ export function ContactCard({
             <DropdownMenuTrigger
               render={
                 <Button
-                  variant="ghost"
-                  size="icon"
+                  variant="text"
+                  iconOnly
                   className="-mt-1 size-11 shrink-0"
                   aria-label={t(
                     `Aksi: ${contact.title}`,
@@ -148,7 +151,7 @@ export function ContactCard({
         {contact.tags.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-1.5">
             {contact.tags.slice(0, 4).map((tag) => (
-              <Badge key={tag} variant="secondary">
+              <Badge key={tag} variant="light">
                 {tag}
               </Badge>
             ))}
@@ -177,7 +180,8 @@ export function ContactCard({
               {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant="light"
+              color="error"
               className="min-h-12"
               disabled={remove.isPending}
               onClick={() =>

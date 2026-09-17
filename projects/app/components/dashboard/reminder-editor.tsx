@@ -34,7 +34,6 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Combobox,
@@ -498,7 +497,7 @@ export function ReminderEditor({
           <div className="flex justify-end gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="outlined"
               disabled={busy}
               onClick={onClose}
               className="min-h-11"
@@ -507,10 +506,10 @@ export function ReminderEditor({
             </Button>
             <Button
               type="submit"
+              loading={busy}
               disabled={busy || !title.trim()}
               className="min-h-11"
             >
-              {busy && <Spinner />}
               {t("Simpan pengingat", "Save reminder")}
             </Button>
           </div>

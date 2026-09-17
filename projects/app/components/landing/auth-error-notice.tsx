@@ -1,4 +1,8 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  CompoundAlert,
+  CompoundAlertDescription,
+  CompoundAlertTitle,
+} from "@/components/ui/compound-alert"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 /** Alasan kegagalan yang dikirim `failureUrl()` di API. */
@@ -28,12 +32,16 @@ export function AuthErrorNotice({
 
   return (
     <div className="mx-auto w-full max-w-5xl px-6 pt-6">
-      <Alert variant="destructive">
-        <AlertTitle>
-          {translate(locale, "Masuk nggak jadi", "Sign-in didn't work")}
-        </AlertTitle>
-        <AlertDescription>{translate(locale, ...message)}</AlertDescription>
-      </Alert>
+      <CompoundAlert variant="destructive">
+        <div>
+          <CompoundAlertTitle>
+            {translate(locale, "Masuk nggak jadi", "Sign-in didn't work")}
+          </CompoundAlertTitle>
+          <CompoundAlertDescription>
+            {translate(locale, ...message)}
+          </CompoundAlertDescription>
+        </div>
+      </CompoundAlert>
     </div>
   )
 }

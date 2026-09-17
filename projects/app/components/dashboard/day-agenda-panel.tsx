@@ -15,7 +15,6 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
 import { useCreateItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
@@ -104,7 +103,7 @@ export function DayAgendaPanel({
           </h2>
         </div>
         {events.length > 0 && (
-          <Badge variant="secondary" className="shrink-0" data-numeric>
+          <Badge variant="light" className="shrink-0" data-numeric>
             {t(`${events.length} acara`, `${events.length} events`)}
           </Badge>
         )}
@@ -137,7 +136,7 @@ export function DayAgendaPanel({
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button variant="outline" className="min-h-11" onClick={onAdd}>
+            <Button variant="outlined" className="min-h-11" onClick={onAdd}>
               {t("Atur acara lengkap", "Set up a full event")}
             </Button>
           </EmptyContent>
@@ -166,9 +165,10 @@ export function DayAgendaPanel({
           <Button
             type="submit"
             className="min-h-11 shrink-0"
+            loading={create.isPending}
+            leftIcon={<PlusIcon className="size-4" />}
             disabled={create.isPending || !title.trim()}
           >
-            {create.isPending ? <Spinner /> : <PlusIcon />}
             {t("Tambah", "Add")}
           </Button>
         </div>

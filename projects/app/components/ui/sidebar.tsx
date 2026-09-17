@@ -8,7 +8,6 @@ import { cn } from "cn"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import {
   Sheet,
@@ -19,10 +18,11 @@ import {
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+  CompoundTooltip,
+  CompoundTooltipContent,
+  CompoundTooltipProvider,
+  CompoundTooltipTrigger,
+} from "@/components/ui/compound-tooltip"
 import { PanelLeftIcon } from "lucide-react"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
@@ -262,8 +262,9 @@ function SidebarTrigger({
     <Button
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
-      variant="ghost"
-      size="icon-sm"
+      variant="text"
+      iconOnly
+      size="sm"
       className={cn(className)}
       onClick={(event) => {
         onClick?.(event)
@@ -318,9 +319,9 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
 function SidebarInput({
   className,
   ...props
-}: React.ComponentProps<typeof Input>) {
+}: React.ComponentProps<"input">) {
   return (
-    <Input
+    <input
       data-slot="sidebar-input"
       data-sidebar="input"
       className={cn("h-8 w-full bg-background shadow-none", className)}
@@ -507,7 +508,7 @@ function SidebarMenuButton({
 }: useRender.ComponentProps<"button"> &
   React.ComponentProps<"button"> & {
     isActive?: boolean
-    tooltip?: string | React.ComponentProps<typeof TooltipContent>
+    tooltip?: string | { children?: React.ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; className?: string }
   } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar()
   const comp = useRender({
@@ -518,7 +519,7 @@ function SidebarMenuButton({
       },
       props
     ),
-    render: !tooltip ? render : <TooltipTrigger render={render} />,
+    render,
     state: {
       slot: "sidebar-menu-button",
       sidebar: "menu-button",
@@ -531,22 +532,22 @@ function SidebarMenuButton({
     return comp
   }
 
-  if (typeof tooltip === "string") {
-    tooltip = {
-      children: tooltip,
-    }
-  }
+  const { children: tooltipContent, side = "right", align = "center", ...tooltipProps } =
+    typeof tooltip === "string" ? { children: tooltip } : tooltip
+
+  const showTooltip = state === "collapsed" && !isMobile
 
   return (
-    <Tooltip>
-      {comp}
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltip}
-      />
-    </Tooltip>
+    <CompoundTooltipProvider>
+      <CompoundTooltip>
+        <CompoundTooltipTrigger asChild>{comp}</CompoundTooltipTrigger>
+        {showTooltip && (
+          <CompoundTooltipContent side={side} align={align} {...tooltipProps}>
+            {tooltipContent}
+          </CompoundTooltipContent>
+        )}
+      </CompoundTooltip>
+    </CompoundTooltipProvider>
   )
 }
 

@@ -4,7 +4,11 @@ import * as React from "react"
 import { TriangleAlertIcon } from "lucide-react"
 
 import { EnergyMeter } from "@/components/dashboard/energy-meter"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  CompoundAlert,
+  CompoundAlertDescription,
+  CompoundAlertTitle,
+} from "@/components/ui/compound-alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,7 +39,7 @@ import type { UpgradeQuote, UserPlan } from "@/lib/api/types"
 import { formatDate, formatRupiah } from "@/lib/format"
 import { planName } from "@/lib/plans"
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { checkoutRoute } from "@/lib/routes"
 import Link from "next/link"
 
@@ -68,21 +72,23 @@ export function SubscriptionSummary() {
   return (
     <div className="flex flex-col gap-6">
       {billing.storagePurgeAt ? (
-        <Alert variant="destructive">
+        <CompoundAlert variant="destructive">
           <TriangleAlertIcon />
-          <AlertTitle>
-            {t(
-              "File-mu melebihi 50 MB paket Gratis",
-              "Your files are over Free's 50 MB"
-            )}
-          </AlertTitle>
-          <AlertDescription>
-            {t(
-              `Pada ${formatDate(billing.storagePurgeAt, user?.timezone)}, file paling lama dihapus permanen sampai sisanya muat. Hapus sebagian file, atau upgrade sebelum tanggal itu untuk menyimpan semuanya.`,
-              `On ${formatDate(billing.storagePurgeAt, user?.timezone, locale)}, your oldest files are permanently deleted until the rest fits. Delete some files, or upgrade before then to keep them all.`
-            )}
-          </AlertDescription>
-        </Alert>
+          <div>
+            <CompoundAlertTitle>
+              {t(
+                "File-mu melebihi 50 MB paket Gratis",
+                "Your files are over Free's 50 MB"
+              )}
+            </CompoundAlertTitle>
+            <CompoundAlertDescription>
+              {t(
+                `Pada ${formatDate(billing.storagePurgeAt, user?.timezone)}, file paling lama dihapus permanen sampai sisanya muat. Hapus sebagian file, atau upgrade sebelum tanggal itu untuk menyimpan semuanya.`,
+                `On ${formatDate(billing.storagePurgeAt, user?.timezone, locale)}, your oldest files are permanently deleted until the rest fits. Delete some files, or upgrade before then to keep them all.`
+              )}
+            </CompoundAlertDescription>
+          </div>
+        </CompoundAlert>
       ) : null}
 
       <Card>
@@ -92,7 +98,7 @@ export function SubscriptionSummary() {
             {canceled ? (
               <Badge variant="outline">{t("Dibatalkan", "Cancelled")}</Badge>
             ) : billing.subscription?.status === "past_due" ? (
-              <Badge variant="destructive">
+              <Badge variant="light" color="error">
                 {t("Perlu diperpanjang", "Renewal needed")}
               </Badge>
             ) : null}
@@ -212,36 +218,35 @@ function PlanActions({
       <div className="flex flex-wrap items-center gap-2">
         {canceled && running ? <ResumeButton /> : null}
         {cancelOnly ? null : (
-          <Button
-            variant={canceled && running ? "outline" : "default"}
-            nativeButton={false}
-            render={<Link href={checkoutRoute(plan, renewPeriod)} />}
+          <Link
+            href={checkoutRoute(plan, renewPeriod)}
+            className={buttonVariants({
+              variant: canceled && running ? "outlined" : "filled",
+            })}
           >
             {t(
               `Perpanjang ${planName(plan, "id-ID")}`,
               `Renew ${planName(plan, "en-US")}`
             )}
-          </Button>
+          </Link>
         )}
         {cancelOnly || plan !== "pro" ? null : upgrade ? (
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={checkoutRoute("max", renewPeriod)} />}
+          <Link
+            href={checkoutRoute("max", renewPeriod)}
+            className={buttonVariants({ variant: "outlined" })}
           >
             {t(
               `Upgrade ke Max · ${formatRupiah(upgrade.amountIdr)}`,
               `Upgrade to Max · ${formatRupiah(upgrade.amountIdr, locale)}`
             )}
-          </Button>
+          </Link>
         ) : endsSoon ? (
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={checkoutRoute("max")} />}
+          <Link
+            href={checkoutRoute("max")}
+            className={buttonVariants({ variant: "outlined" })}
           >
             {t("Pindah ke Max", "Switch to Max")}
-          </Button>
+          </Link>
         ) : null}
         {!canceled && running && until ? (
           <CancelPlanButton plan={plan} until={until} timeZone={timeZone} />
@@ -252,19 +257,15 @@ function PlanActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button
-        nativeButton={false}
-        render={<Link href={checkoutRoute("pro")} />}
-      >
+      <Link href={checkoutRoute("pro")} className={buttonVariants()}>
         {t("Langganan Pro", "Subscribe to Pro")}
-      </Button>
-      <Button
-        variant="outline"
-        nativeButton={false}
-        render={<Link href={checkoutRoute("max")} />}
+      </Link>
+      <Link
+        href={checkoutRoute("max")}
+        className={buttonVariants({ variant: "outlined" })}
       >
         {t("Pilih Max", "Choose Max")}
-      </Button>
+      </Link>
     </div>
   )
 }
@@ -302,7 +303,7 @@ function CancelPlanButton({
   return (
     <>
       <Button
-        variant="ghost"
+        variant="text"
         className="text-muted-foreground sm:ml-auto"
         onClick={() => setOpen(true)}
       >
@@ -331,7 +332,8 @@ function CancelPlanButton({
               {t("Tetap berlangganan", "Keep subscription")}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant="light"
+              color="error"
               disabled={cancel.isPending}
               onClick={() =>
                 cancel.mutate(undefined, { onSuccess: () => setOpen(false) })
@@ -358,7 +360,7 @@ function TestPlanControls({ currentPlan }: { currentPlan: UserPlan }) {
         plan === "free" ? (
           <Button
             key={plan}
-            variant="outline"
+            variant="outlined"
             disabled={changePlan.isPending}
             onClick={() => changePlan.mutate("free")}
           >
@@ -366,17 +368,16 @@ function TestPlanControls({ currentPlan }: { currentPlan: UserPlan }) {
           </Button>
         ) : (
           // Paket berbayar lewat checkout, sama seperti dari onboarding.
-          <Button
+          <Link
             key={plan}
-            variant="secondary"
-            nativeButton={false}
-            render={<Link href={checkoutRoute(plan as "pro" | "max")} />}
+            href={checkoutRoute(plan as "pro" | "max")}
+            className={buttonVariants({ variant: "light" })}
           >
             {t(
               `Pakai ${planName(plan, "id-ID")}`,
               `Use ${planName(plan, "en-US")}`
             )}
-          </Button>
+          </Link>
         )
       )}
     </div>

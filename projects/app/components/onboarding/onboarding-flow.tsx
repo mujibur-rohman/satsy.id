@@ -4,7 +4,7 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 
 import { Mascot } from "@/components/mascot"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { useOnboardingState } from "@/hooks/use-onboarding"
@@ -91,13 +91,12 @@ function OnboardingError({ error }: { error: Error }) {
         {messageForUser(error)}
       </p>
       {needsSignIn ? (
-        <Button
-          nativeButton={false}
-          className="w-fit"
-          render={<a href={googleSignInUrl(undefined, locale)} />}
+        <a
+          href={googleSignInUrl(undefined, locale)}
+          className={buttonVariants({ className: "w-fit" })}
         >
           {t("Lanjutkan dengan Google", "Continue with Google")}
-        </Button>
+        </a>
       ) : null}
     </div>
   )

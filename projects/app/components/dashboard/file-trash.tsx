@@ -162,7 +162,7 @@ function TrashRow({
       </div>
       <div className={cn("flex gap-2", view === "grid" && "mt-auto")}>
         <Button
-          variant="outline"
+          variant="outlined"
           size="sm"
           className={cn(view === "grid" && "flex-1")}
           disabled={busy}
@@ -173,7 +173,8 @@ function TrashRow({
         </Button>
         {onPurge ? (
           <Button
-            variant="destructive"
+            variant="light"
+            color="error"
             size="sm"
             className={cn(view === "grid" && "flex-1")}
             disabled={busy}

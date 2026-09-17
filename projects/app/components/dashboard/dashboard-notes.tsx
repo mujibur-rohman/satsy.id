@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { ArrowUpRightIcon, NotebookPenIcon } from "lucide-react"
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardHeader,
@@ -63,15 +63,13 @@ export function DashboardNotes({
           )}
         </CardDescription>
         <CardAction>
-          <Button
-            nativeButton={false}
-            render={<Link href={ROUTES.notes} />}
-            variant="ghost"
-            size="icon"
+          <Link
+            href={ROUTES.notes}
             aria-label={t("Semua catatan", "All notes")}
+            className={buttonVariants({ variant: "text", iconOnly: true })}
           >
             <ArrowUpRightIcon />
-          </Button>
+          </Link>
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
@@ -104,7 +102,7 @@ export function DashboardNotes({
             </p>
             <Button
               type="submit"
-              variant="secondary"
+              variant="light"
               disabled={!draft.trim() || save.isPending}
             >
               {save.isPending

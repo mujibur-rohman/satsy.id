@@ -357,7 +357,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
             {list.length < (files.data?.total ?? 0) ? (
               <div className="flex justify-center">
                 <Button
-                  variant="outline"
+                  variant="outlined"
                   onClick={() => setLimit((current) => current + PAGE)}
                 >
                   {t("Muat lebih banyak", "Load more")}

@@ -4,7 +4,7 @@ import { ExternalLinkIcon } from "lucide-react"
 
 import { CopyRow } from "@/components/copy-row"
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import type { Payment } from "@/lib/api/types"
 
 /**
@@ -22,25 +22,21 @@ export function PayTarget({
 }) {
   const { t } = useI18n()
   const hostedPage = payment.checkoutUrl ? (
-    <Button
-      variant={payment.qrUrl || payment.payCode ? "link" : "default"}
-      className={
-        payment.qrUrl || payment.payCode ? "h-11 w-fit px-0" : "min-h-12 w-full"
-      }
-      nativeButton={false}
-      render={
-        <a
-          href={payment.checkoutUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        />
-      }
+    <a
+      href={payment.checkoutUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={buttonVariants({
+        variant: payment.qrUrl || payment.payCode ? "text" : "filled",
+        className:
+          payment.qrUrl || payment.payCode ? "h-11 w-fit px-0" : "min-h-12 w-full",
+      })}
     >
       {payment.qrUrl || payment.payCode
         ? t("Buka halaman bayar Tripay", "Open Tripay's payment page")
         : t(`Bayar di ${method}`, `Pay with ${method}`)}
       <ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
-    </Button>
+    </a>
   ) : null
 
   if (payment.qrUrl) {

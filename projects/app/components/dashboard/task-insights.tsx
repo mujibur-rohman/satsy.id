@@ -10,7 +10,6 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card"
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/components/locale-provider"

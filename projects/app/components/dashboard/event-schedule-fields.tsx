@@ -69,7 +69,7 @@ export function EventScheduleFields({
         {!showEnd && (
           <Button
             type="button"
-            variant="ghost"
+            variant="text"
             className="min-h-11 self-start px-2 text-primary-text"
             onClick={() => setShowEnd(true)}
           >
@@ -93,8 +93,8 @@ export function EventScheduleFields({
             />
             <Button
               type="button"
-              variant="ghost"
-              size="icon"
+              variant="text"
+              iconOnly
               className="size-11 shrink-0"
               aria-label={t(
                 "Jadikan acara sehari",

@@ -2,15 +2,14 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { CheckIcon, SendIcon } from "lucide-react"
+import { CheckIcon, LoaderCircleIcon, SendIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { CopyRow } from "@/components/copy-row"
 import { Mascot } from "@/components/mascot"
 import { useI18n } from "@/components/locale-provider"
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
+import { buttonVariants } from "@/components/ui/button"
 import { useChannels } from "@/hooks/use-channels"
 import type { Channel, ChannelSelection } from "@/lib/api/types"
 import { ROUTES } from "@/lib/routes"
@@ -82,16 +81,15 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
               )}
             </p>
           </div>
-          <Button
-            nativeButton={false}
-            className="min-h-12 w-full sm:w-fit"
-            render={
-              <a href={telegram.deepLink} target="_blank" rel="noreferrer" />
-            }
+          <a
+            href={telegram.deepLink}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ className: "min-h-12 w-full sm:w-fit" })}
           >
             <SendIcon data-icon="inline-start" />
             {t("Buka satsy di Telegram", "Open Satsy in Telegram")}
-          </Button>
+          </a>
           <Waiting linked={linked.has("telegram")} />
         </section>
       ) : null}
@@ -110,18 +108,14 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
 
           <CopyRow label={t("Nomor", "Number")} value={whatsapp.phoneNumber} />
           <CopyRow label={t("Kode", "Code")} value={whatsapp.code} />
-          <Button
-            nativeButton={false}
-            render={
-              <a
-                href={`https://wa.me/${whatsapp.phoneNumber.replace(/\D/g, "")}?text=${encodeURIComponent(whatsapp.code)}`}
-                target="_blank"
-                rel="noreferrer"
-              />
-            }
+          <a
+            href={`https://wa.me/${whatsapp.phoneNumber.replace(/\D/g, "")}?text=${encodeURIComponent(whatsapp.code)}`}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants()}
           >
             {t("Buka satsy di WhatsApp", "Open Satsy in WhatsApp")}
-          </Button>
+          </a>
           <Waiting linked={linked.has("whatsapp")} />
         </section>
       ) : null}
@@ -137,14 +131,15 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
 
       {/* Jalan keluar yang selalu ada: menyambungkan nanti tidak boleh berarti
           terjebak di layar ini. */}
-      <Button
-        variant="ghost"
-        nativeButton={false}
-        className="min-h-12 w-full sm:w-fit"
-        render={<a href={ROUTES.dashboard} />}
+      <a
+        href={ROUTES.dashboard}
+        className={buttonVariants({
+          variant: "text",
+          className: "min-h-12 w-full sm:w-fit",
+        })}
       >
         {t("Nanti aja, buka dashboard", "Do it later, open dashboard")}
-      </Button>
+      </a>
     </div>
   )
 }
@@ -165,7 +160,7 @@ function Waiting({ linked }: { linked: boolean }) {
       className="flex items-center gap-2 text-caption text-muted-foreground"
       aria-live="polite"
     >
-      <Spinner className="size-4 shrink-0" />
+      <LoaderCircleIcon className="size-4 shrink-0 animate-spin" aria-hidden="true" />
       {t("Nunggu kamu menyambungkan…", "Waiting for you to connect…")}
     </p>
   )

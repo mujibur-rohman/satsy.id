@@ -37,7 +37,7 @@ export function MemoryHit({ hit }: { hit: Hit }) {
       <p className="text-body text-pretty text-foreground">{content}</p>
 
       <div className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
-        <Badge variant="secondary" className="gap-1">
+        <Badge variant="light" className="gap-1">
           <Icon className="size-3.5" aria-hidden="true" />
           {locale === "en-US"
             ? (

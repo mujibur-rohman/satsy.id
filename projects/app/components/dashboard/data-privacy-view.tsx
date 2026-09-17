@@ -30,7 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -49,7 +49,6 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
 import { useDataExport, useDeleteAccount } from "@/hooks/use-data-privacy"
 import { ROUTES } from "@/lib/routes"
@@ -260,15 +259,16 @@ export function DataPrivacyView() {
               />
             </CardContent>
             <CardFooter>
-              <Button
-                variant="outline"
-                className="w-full sm:w-auto"
-                nativeButton={false}
-                render={<Link href={ROUTES.files} />}
+              <Link
+                href={ROUTES.files}
+                className={buttonVariants({
+                  variant: "outlined",
+                  className: "w-full sm:w-auto",
+                })}
               >
                 <Link2Icon data-icon="inline-start" />
                 {t("Kelola tautan file", "Manage file links")}
-              </Button>
+              </Link>
             </CardFooter>
           </Card>
         </div>
@@ -293,7 +293,7 @@ export function DataPrivacyView() {
                       <h3 className="font-heading text-base font-medium text-foreground">
                         {processor.name}
                       </h3>
-                      <Badge variant="secondary">
+                      <Badge variant="light">
                         {processor.category[isEnglish ? 1 : 0]}
                       </Badge>
                     </div>
@@ -410,7 +410,8 @@ export function DataPrivacyView() {
           </CardHeader>
           <CardFooter>
             <Button
-              variant="destructive"
+              variant="light"
+              color="error"
               className="w-full sm:w-auto"
               onClick={() => setWarningOpen(true)}
             >
@@ -442,7 +443,8 @@ export function DataPrivacyView() {
               {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant="light"
+              color="error"
               className="min-h-11"
               onClick={continueDeletion}
             >
@@ -487,7 +489,7 @@ export function DataPrivacyView() {
           />
           <DialogFooter className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:flex">
             <Button
-              variant="outline"
+              variant="outlined"
               className="min-h-11"
               disabled={deleteAccount.isPending}
               onClick={() => setDeleteOpen(false)}
@@ -495,8 +497,11 @@ export function DataPrivacyView() {
               {t("Batal", "Cancel")}
             </Button>
             <Button
-              variant="destructive"
+              variant="light"
+              color="error"
               className="min-h-11"
+              loading={deleteAccount.isPending}
+              leftIcon={<Trash2Icon className="size-4" />}
               disabled={
                 confirmation !==
                   (isEnglish ? "DELETE ACCOUNT" : "HAPUS AKUN") ||
@@ -504,11 +509,6 @@ export function DataPrivacyView() {
               }
               onClick={() => deleteAccount.mutate()}
             >
-              {deleteAccount.isPending ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Trash2Icon data-icon="inline-start" />
-              )}
               {t("Hapus permanen", "Delete permanently")}
             </Button>
           </DialogFooter>
@@ -612,16 +612,13 @@ function ExportOption({
       </CardHeader>
       <CardFooter className="mt-auto">
         <Button
-          variant="outline"
+          variant="outlined"
           className="w-full"
+          loading={busy}
+          leftIcon={busy ? undefined : <DownloadIcon className="size-4" />}
           disabled={disabled}
           onClick={onClick}
         >
-          {busy ? (
-            <Spinner data-icon="inline-start" />
-          ) : (
-            <DownloadIcon data-icon="inline-start" />
-          )}
           {busy ? t("Menyiapkan...", "Preparing...") : action}
         </Button>
       </CardFooter>

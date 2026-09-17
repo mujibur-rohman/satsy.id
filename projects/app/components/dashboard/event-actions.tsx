@@ -49,8 +49,8 @@ export function EventActions({
           render={
             <Button
               ref={trigger}
-              variant="ghost"
-              size="icon"
+              variant="text"
+              iconOnly
               className={cn("size-11 shrink-0", className)}
               aria-label={t(`Aksi: ${item.title}`, `Actions: ${item.title}`)}
             />
@@ -112,7 +112,8 @@ export function EventActions({
               {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant="light"
+              color="error"
               className="min-h-12"
               disabled={remove.isPending}
               onClick={() =>

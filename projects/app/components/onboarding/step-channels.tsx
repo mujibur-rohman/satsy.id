@@ -4,13 +4,12 @@ import * as React from "react"
 import Link from "next/link"
 import { ArrowRightIcon, LockIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   FieldError,
   FieldGroup,
 } from "@/components/ui/field"
-import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
 import { useChooseChannels } from "@/hooks/use-onboarding"
 import type { Channel, ChannelSelection } from "@/lib/api/types"
@@ -78,11 +77,10 @@ export function StepChannels({
           <Button
             className="min-h-14 w-full px-7 text-base sm:w-auto"
             onClick={onContinue}
-            disabled={submit.isPending}
+            loading={submit.isPending}
+            rightIcon={<ArrowRightIcon className="size-4" />}
           >
-            {submit.isPending ? <Spinner data-icon="inline-start" /> : null}
             {t("Hubungkan chat", "Connect chat")}
-            <ArrowRightIcon data-icon="inline-end" />
           </Button>
         </div>
       }
@@ -148,15 +146,16 @@ function LockedWhatsApp() {
         </div>
       </div>
 
-      <Button
-        variant="secondary"
-        size="lg"
-        className="w-full sm:w-fit"
-        nativeButton={false}
-        render={<Link href={checkoutRoute("pro")} />}
+      <Link
+        href={checkoutRoute("pro")}
+        className={buttonVariants({
+          variant: "light",
+          size: "lg",
+          className: "w-full sm:w-fit",
+        })}
       >
         {t("Lihat Pro", "See Pro")}
-      </Button>
+      </Link>
     </div>
   )
 }

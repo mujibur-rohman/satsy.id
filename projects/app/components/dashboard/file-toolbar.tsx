@@ -104,7 +104,7 @@ export function FileToolbar({
           </ToggleGroup>
 
           <Button
-            variant={inTrash ? "secondary" : "ghost"}
+            variant={inTrash ? "light" : "text"}
             size="sm"
             onClick={onToggleTrash}
             className="size-11 sm:w-auto sm:px-3"
@@ -119,7 +119,7 @@ export function FileToolbar({
           {!inTrash && (
             <>
               <Button
-                variant="outline"
+                variant="outlined"
                 size="sm"
                 onClick={onNewFolder}
                 className="size-11 sm:w-auto sm:px-3"

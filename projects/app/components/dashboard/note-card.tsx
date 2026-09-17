@@ -61,7 +61,7 @@ export function NoteCard({
         >
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-h3 break-words">{note.title}</h2>
-            <Badge variant="secondary" className="shrink-0">
+            <Badge variant="light" className="shrink-0">
               {locale === "en-US"
                 ? (
                     {
@@ -106,8 +106,8 @@ export function NoteCard({
             <DropdownMenuTrigger
               render={
                 <Button
-                  variant="ghost"
-                  size="icon"
+                  variant="text"
+                  iconOnly
                   className="size-11 shrink-0"
                   aria-label={t(
                     `Aksi: ${note.title}`,
@@ -168,7 +168,8 @@ export function NoteCard({
               {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant="light"
+              color="error"
               className="min-h-12"
               disabled={remove.isPending}
               onClick={() =>

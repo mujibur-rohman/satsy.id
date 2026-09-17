@@ -10,7 +10,7 @@ import {
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { useI18n } from "@/components/locale-provider"
 import type { Item } from "@/lib/api/types"
 import { localInput } from "@/lib/agenda"
@@ -107,19 +107,20 @@ export function AgendaEventCard({
           )}
 
           {link && (
-            <Button
-              nativeButton={false}
-              size="sm"
-              variant="outline"
-              className="mt-3 min-h-11 bg-card"
-              render={
-                <a href={link.url} target="_blank" rel="noopener noreferrer" />
-              }
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({
+                variant: "outlined",
+                size: "sm",
+                className: "mt-3 min-h-11 bg-card",
+              })}
             >
               <VideoIcon data-icon="inline-start" />
               {t("Gabung lewat", "Join on")} {link.label}
               <SquareArrowOutUpRightIcon data-icon="inline-end" />
-            </Button>
+            </a>
           )}
         </div>
 

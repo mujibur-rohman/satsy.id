@@ -6,7 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { LocaleProvider } from "@/components/locale-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { CompoundTooltipProvider } from "@/components/ui/compound-tooltip"
 import { getQueryClient } from "@/lib/query/client"
 
 const ReactQueryDevtools = React.lazy(() =>
@@ -30,10 +30,10 @@ export function Providers({
     <LocaleProvider locale={locale} syncDocumentLanguage={false}>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <TooltipProvider>
+          <CompoundTooltipProvider>
             {children}
             <Toaster />
-          </TooltipProvider>
+          </CompoundTooltipProvider>
         </ThemeProvider>
         {process.env.NODE_ENV === "development" ? (
           <React.Suspense fallback={null}>

@@ -4,7 +4,7 @@ import { BatteryLowIcon, ZapIcon, ZapOffIcon } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
 import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
+import { ProgressBarBase } from "@/components/ui/progress-bar"
 import type { EnergySummary, StorageSummary } from "@/lib/api/types"
 import { energyLevel, energyPercent, formatRefill } from "@/lib/energy"
 import { formatBytes } from "@/lib/format"
@@ -12,9 +12,9 @@ import { cn } from "cn"
 
 /** Warna bar mengikuti status, tapi status selalu juga ditulis — bukan cuma warna. */
 export const ENERGY_INDICATOR = {
-  ok: "[&_[data-slot=progress-indicator]]:bg-primary",
-  low: "[&_[data-slot=progress-indicator]]:bg-warning",
-  empty: "[&_[data-slot=progress-indicator]]:bg-destructive",
+  ok: "[&>div]:bg-primary",
+  low: "[&>div]:bg-warning",
+  empty: "[&>div]:bg-destructive",
 } as const
 
 /**
@@ -53,7 +53,7 @@ export function EnergyMeter({
           <EnergyBadge level={level} />
         </div>
 
-        <Progress
+        <ProgressBarBase
           value={energyPercent(energy)}
           className={ENERGY_INDICATOR[level]}
           aria-label={t(
@@ -182,7 +182,7 @@ function StorageRow({ storage }: { storage: StorageSummary }) {
           {value}
         </span>
       </div>
-      <Progress
+      <ProgressBarBase
         value={percent}
         className={
           percent >= 100 ? ENERGY_INDICATOR.empty : ENERGY_INDICATOR.ok

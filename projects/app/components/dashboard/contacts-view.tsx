@@ -122,7 +122,7 @@ export function ContactsView() {
             )}
           </p>
           <Button
-            variant="outline"
+            variant="outlined"
             className="mt-4 min-h-11"
             onClick={() => void result.refetch()}
           >
@@ -159,7 +159,7 @@ export function ContactsView() {
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button variant="outline" onClick={() => setSearch("")}>
+            <Button variant="outlined" onClick={() => setSearch("")}>
               {t("Hapus pencarian", "Clear search")}
             </Button>
           </EmptyContent>

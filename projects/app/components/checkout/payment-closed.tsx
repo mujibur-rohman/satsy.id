@@ -4,8 +4,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { useCheckout } from "@/hooks/use-checkout"
 import { useSession } from "@/hooks/use-session"
 import type { Payment } from "@/lib/api/types"
@@ -83,34 +82,34 @@ export function PaymentClosed({ payment }: { payment: Payment }) {
       <PaymentFacts payment={payment} timeZone={user?.timezone} />
 
       {payment.status === "refunded" ? (
-        <Button
-          variant="outline"
-          className="min-h-12"
-          nativeButton={false}
-          render={<Link href={ROUTES.subscription} />}
+        <Link
+          href={ROUTES.subscription}
+          className={buttonVariants({
+            variant: "outlined",
+            className: "min-h-12",
+          })}
         >
           {t("Lihat langganan", "View subscription")}
-        </Button>
+        </Link>
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row">
           <Button
             className="min-h-12"
             onClick={retry}
+            loading={checkout.isPending || checkout.isSuccess}
             disabled={checkout.isPending || checkout.isSuccess}
           >
-            {checkout.isPending || checkout.isSuccess ? (
-              <Spinner data-icon="inline-start" />
-            ) : null}
             {t("Buat kode bayar baru", "Make a new payment code")}
           </Button>
-          <Button
-            variant="outline"
-            className="min-h-12"
-            nativeButton={false}
-            render={<Link href={checkoutRoute(tier, period)} />}
+          <Link
+            href={checkoutRoute(tier, period)}
+            className={buttonVariants({
+              variant: "outlined",
+              className: "min-h-12",
+            })}
           >
             {t("Ganti metode bayar", "Change payment method")}
-          </Button>
+          </Link>
         </div>
       )}
     </div>

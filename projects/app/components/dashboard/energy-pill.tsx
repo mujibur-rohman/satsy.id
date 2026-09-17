@@ -6,7 +6,7 @@ import { ZapIcon } from "lucide-react"
 
 import { ENERGY_INDICATOR } from "@/components/dashboard/energy-meter"
 import { useI18n } from "@/components/locale-provider"
-import { Progress } from "@/components/ui/progress"
+import { ProgressBarBase } from "@/components/ui/progress-bar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useEnergy } from "@/hooks/use-energy"
 import { energyLevel, energyPercent, formatRefill } from "@/lib/energy"
@@ -47,7 +47,7 @@ export function EnergyPill() {
           {energy.remaining}/{energy.limit}
         </span>
       </span>
-      <Progress
+      <ProgressBarBase
         value={energyPercent(energy)}
         className={ENERGY_INDICATOR[level]}
         aria-hidden="true"

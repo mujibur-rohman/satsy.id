@@ -42,8 +42,8 @@ export function AgendaActions({
           render={
             <Button
               ref={trigger}
-              variant="ghost"
-              size="icon"
+              variant="text"
+              iconOnly
               className="size-11"
               aria-label={t(`Aksi: ${item.title}`, `Actions: ${item.title}`)}
             />

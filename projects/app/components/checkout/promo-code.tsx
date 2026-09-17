@@ -25,7 +25,8 @@ export function PromoCode() {
   if (!open) {
     return (
       <Button
-        variant="link"
+        variant="text"
+        color="primary"
         className="h-11 w-fit px-0 text-label"
         onClick={() => setOpen(true)}
       >
@@ -64,7 +65,7 @@ export function PromoCode() {
         />
         <Button
           type="submit"
-          variant="outline"
+          variant="outlined"
           className="h-11 px-4"
           disabled={!code.trim()}
         >

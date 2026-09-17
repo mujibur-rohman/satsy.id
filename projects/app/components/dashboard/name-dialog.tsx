@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
 
 /**
  * Satu dialog untuk tiga hal yang bentuknya sama: bikin folder, ganti nama
@@ -85,11 +84,10 @@ export function NameDialog({
             />
           </Field>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+            <Button type="button" variant="text" onClick={onClose} disabled={busy}>
               {t("Batal", "Cancel")}
             </Button>
-            <Button type="submit" disabled={busy || !trimmed}>
-              {busy ? <Spinner /> : null}
+            <Button type="submit" loading={busy} disabled={busy || !trimmed}>
               {submitLabel}
             </Button>
           </DialogFooter>

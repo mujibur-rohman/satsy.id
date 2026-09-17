@@ -1,10 +1,9 @@
 "use client"
 
-import { UploadCloudIcon, XIcon } from "lucide-react"
+import { LoaderCircleIcon, UploadCloudIcon, XIcon } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
 
 /**
  * Apa yang sedang terjadi di manajer berkas, dalam satu baris.
@@ -37,7 +36,7 @@ export function FileManagerStatus({
           className="flex items-center gap-2 text-body text-muted-foreground"
           aria-live="polite"
         >
-          <Spinner />
+          <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
           {t("Lagi diunggah…", "Uploading…")}
         </p>
       ) : null}
@@ -56,7 +55,7 @@ export function FileManagerStatus({
               "Drag any of them onto a folder or a breadcrumb above to move them all."
             )}
           </p>
-          <Button variant="ghost" size="sm" onClick={onClearSelection}>
+          <Button variant="text" size="sm" onClick={onClearSelection}>
             <XIcon />
             {t("Batal pilih", "Clear")}
           </Button>

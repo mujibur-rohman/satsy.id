@@ -18,7 +18,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { useI18n } from "@/components/locale-provider"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
@@ -247,7 +246,7 @@ export function EventEditor({
           <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
             <Button
               type="button"
-              variant="outline"
+              variant="outlined"
               className="min-h-12"
               disabled={busy}
               onClick={onClose}
@@ -257,9 +256,9 @@ export function EventEditor({
             <Button
               type="submit"
               className="min-h-12"
+              loading={busy}
               disabled={busy || !title.trim()}
             >
-              {busy && <Spinner />}
               {t("Simpan acara", "Save event")}
             </Button>
           </div>

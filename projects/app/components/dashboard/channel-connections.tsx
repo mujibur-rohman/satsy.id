@@ -15,8 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { useI18n } from "@/components/locale-provider"
 import { useChannels } from "@/hooks/use-channels"
 import { channelsApi } from "@/lib/api/channels"
@@ -146,7 +145,7 @@ export function ChannelConnections({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-label text-foreground">{label}</span>
                   {link ? (
-                    <Badge variant={isPrimary ? "secondary" : "outline"}>
+                    <Badge variant={isPrimary ? "light" : "outline"}>
                       {isPrimary
                         ? t("Aktif", "Active")
                         : t("Terhubung", "Connected")}
@@ -176,16 +175,14 @@ export function ChannelConnections({
               <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="outlined"
+                  loading={connect.isPending && connect.variables === channel}
                   disabled={busy}
                   onClick={() => {
                     setOffer(null)
                     connect.mutate(channel)
                   }}
                 >
-                  {connect.isPending && connect.variables === channel ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : null}
                   {link
                     ? t("Ganti akun", "Change account")
                     : t(`Hubungkan ${label}`, `Connect ${label}`)}
@@ -193,7 +190,7 @@ export function ChannelConnections({
                 {link ? (
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="text"
                     disabled={busy}
                     onClick={() => setConfirmUnlink(link)}
                   >
@@ -222,16 +219,17 @@ export function ChannelConnections({
             <strong className="text-foreground">{offer.code}</strong>
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              nativeButton={false}
-              render={<a href={offer.url} target="_blank" rel="noreferrer" />}
+            <a
+              href={offer.url}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ variant: "light" })}
             >
               {t("Buka chat", "Open chat")}
-            </Button>
+            </a>
             <Button
               type="button"
-              variant="ghost"
+              variant="text"
               onClick={() => setOffer(null)}
             >
               {t("Batalkan", "Cancel")}
@@ -275,13 +273,14 @@ export function ChannelConnections({
               {t("Batal", "Cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant="light"
+              color="error"
+              loading={unlink.isPending}
               disabled={!confirmUnlink || unlink.isPending}
               onClick={() => {
                 if (confirmUnlink) unlink.mutate(confirmUnlink)
               }}
             >
-              {unlink.isPending ? <Spinner data-icon="inline-start" /> : null}
               {t("Putuskan koneksi", "Disconnect")}
             </AlertDialogAction>
           </AlertDialogFooter>

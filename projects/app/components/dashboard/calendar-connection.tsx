@@ -1,9 +1,8 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
 import { useI18n } from "@/components/locale-provider"
 import {
   useCalendarConnection,
@@ -35,7 +34,7 @@ export function CalendarConnection() {
         </p>
         <Button
           type="button"
-          variant="outline"
+          variant="outlined"
           onClick={() => void connection.refetch()}
         >
           {t("Coba lagi", "Try again")}
@@ -60,7 +59,7 @@ export function CalendarConnection() {
     return (
       <div className="flex flex-col items-start gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">{t("Terhubung", "Connected")}</Badge>
+          <Badge variant="light">{t("Terhubung", "Connected")}</Badge>
           {value.writeEnabled ? (
             <Badge variant="outline">
               {t("Sinkron dua arah", "Two-way sync")}
@@ -81,16 +80,16 @@ export function CalendarConnection() {
         </p>
         <div className="flex flex-wrap gap-2">
           {!value.writeEnabled ? (
-            <Button
-              nativeButton={false}
-              variant="outline"
-              render={<a href={googleCalendarConnectUrl("write")} />}
+            <a
+              href={googleCalendarConnectUrl("write")}
+              className={buttonVariants({ variant: "outlined" })}
             >
               {t("Aktifkan sinkron dua arah", "Enable two-way sync")}
-            </Button>
+            </a>
           ) : null}
           <Button
             type="button"
+            loading={sync.isPending}
             disabled={sync.isPending || disconnect.isPending}
             onClick={() =>
               sync.mutate(undefined, {
@@ -105,12 +104,12 @@ export function CalendarConnection() {
               })
             }
           >
-            {sync.isPending ? <Spinner data-icon="inline-start" /> : null}
             {t("Sinkronkan sekarang", "Sync now")}
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="outlined"
+            loading={disconnect.isPending}
             disabled={sync.isPending || disconnect.isPending}
             onClick={() =>
               disconnect.mutate(undefined, {
@@ -125,7 +124,6 @@ export function CalendarConnection() {
               })
             }
           >
-            {disconnect.isPending ? <Spinner data-icon="inline-start" /> : null}
             {t("Putuskan koneksi", "Disconnect")}
           </Button>
         </div>
@@ -147,12 +145,12 @@ export function CalendarConnection() {
             )}
       </p>
       {value.entitled ? (
-        <Button
-          nativeButton={false}
-          render={<a href={googleCalendarConnectUrl()} />}
+        <a
+          href={googleCalendarConnectUrl()}
+          className={buttonVariants()}
         >
           {t("Hubungkan Google Calendar", "Connect Google Calendar")}
-        </Button>
+        </a>
       ) : (
         <Button type="button" disabled>
           {t("Hubungkan Google Calendar", "Connect Google Calendar")}
