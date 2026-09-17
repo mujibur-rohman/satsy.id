@@ -5,7 +5,7 @@ export interface ToolEvidence {
   args: Record<string, unknown>;
   result: Record<string, unknown>;
 }
-const readTools = new Set(['search_items', 'get_agenda', 'search_memory', 'search_files']);
+const readTools = new Set(['search_items', 'get_agenda', 'search_memory', 'search_files', 'search_financial_transactions']);
 export function decodeResult(raw: string): Record<string, unknown> {
   try {
     const result: unknown = JSON.parse(raw);
@@ -14,20 +14,20 @@ export function decodeResult(raw: string): Record<string, unknown> {
   return { ok: false };
 }
 export function rows(result: Record<string, unknown>): Record<string, unknown>[] {
-  return ['items', 'scheduled', 'open_tasks', 'memories', 'files'].flatMap((key) =>
+  return ['items', 'scheduled', 'open_tasks', 'memories', 'files', 'transactions'].flatMap((key) =>
     Array.isArray(result[key]) ? (result[key] as unknown[]).filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r)) : []);
 }
 
 export function permitsCall(intent: Intent, name: string, args: Record<string, unknown>, evidence: ToolEvidence[]): boolean {
   if (!allowedTools(intent).has(name)) return false;
   if (name === 'create_item') return intent.actions.some((a) => a.entity === args.kind && a.operation === 'create' && a.explicitMutation);
-  if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file'].includes(name)) {
+  if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file', 'update_financial_transaction', 'delete_financial_transaction'].includes(name)) {
     // Re-read each turn. Persisted IDs are hints, never fresh authorization.
     const candidates = evidence.filter((e) => e.result.ok === true && readTools.has(e.name))
       .flatMap((e) => rows(e.result).map((row) => ({ row, tool: e.name })));
     const target = candidates.find(({ row }) => row.id === args.id);
     if (!target) return false;
-    const entity = target.tool === 'search_memory' ? 'memory' : target.tool === 'search_files' ? 'file' : target.row.kind;
+    const entity = target.tool === 'search_financial_transactions' ? 'finance' : target.tool === 'search_memory' ? 'memory' : target.tool === 'search_files' ? 'file' : target.row.kind;
     if (!intent.actions.some((a) => a.entity === entity && toolsForAction(a).includes(name))) return false;
     if (name === 'update_item' && args.kind && args.kind !== entity) return false;
   }

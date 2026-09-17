@@ -1,0 +1,100 @@
+/** Local-only smoke test. Run after API build, with the app and API dev servers running.
+ * node --env-file-if-exists=.env scripts/finance-browser-smoke.mjs
+ * PLAYWRIGHT_MODULE may point at an existing Playwright installation.
+ */
+import 'reflect-metadata';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { JwtService } from '@nestjs/jwt';
+import source from '../dist/database/data-source.js';
+import { User } from '../dist/database/entities/index.js';
+import { configuration } from '../dist/config/configuration.js';
+
+const config = configuration();
+assert.ok(['localhost', '127.0.0.1'].includes(new URL(config.database.url).hostname), 'Local database required');
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const output = await mkdtemp(join(tmpdir(), 'satsy-finance-smoke-'));
+let user;
+let browser;
+let page;
+await source.initialize();
+try {
+  const repo = source.getRepository(User);
+  user = await repo.save(repo.create({ googleSub: `finance-smoke-${randomUUID()}`, email: 'finance-smoke@example.invalid', displayName: 'Finance Preview', timezone: 'Asia/Jakarta', locale: 'id-ID', onboardedAt: new Date() }));
+  const token = new JwtService({ secret: config.session.secret }).sign({ typ: 'session', sub: user.id }, { expiresIn: '15m' });
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Los_Angeles' });
+  await context.addCookies([{ name: 'satsy_session', value: token, domain: 'localhost', path: '/', httpOnly: true, sameSite: 'Lax' }]);
+  page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('response', (response) => { if (response.url().includes('/finance') && response.status() >= 400) console.log('Finance response', response.status(), new URL(response.url()).pathname); });
+  await page.goto('http://localhost:3000/keuangan');
+  await page.getByRole('heading', { name: 'Keuangan', exact: true }).waitFor();
+  await page.getByText('Mulai dari satu transaksi').waitFor();
+  await page.getByRole('button', { name: 'Catat transaksi', exact: true }).click();
+  await page.getByLabel('Nominal (Rp)', { exact: true }).fill('35.000');
+  await page.getByLabel('Merchant / judul', { exact: true }).fill('Makan siang smoke');
+  await page.getByRole('button', { name: 'Simpan transaksi', exact: true }).click();
+  await page.getByText('Transaksi tersimpan.', { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Transaksi' }).click();
+  await page.getByText('Makan siang smoke', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Edit transaksi', exact: true }).click();
+  await page.getByLabel('Nominal (Rp)', { exact: true }).fill('30.000');
+  await page.getByRole('button', { name: 'Simpan transaksi', exact: true }).click();
+  await page.getByText(/−Rp\s*30\.000/).waitFor();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Ekspor hasil filter', exact: true }).click();
+  await (await download).saveAs(join(output, 'transactions.csv'));
+  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await page.getByRole('button', { name: 'Buat budget', exact: true }).click();
+  await page.getByLabel('Batas pengeluaran (Rp)', { exact: true }).fill('1.000.000');
+  await page.getByText('Ulangi setiap bulan', { exact: true }).click();
+  assert.equal(await page.getByLabel('Ulangi setiap bulan', { exact: true }).isChecked(), true);
+  await page.getByRole('button', { name: 'Simpan budget', exact: true }).click();
+  await page.getByText('Berulang bulanan', { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Ringkasan', exact: true }).click();
+  await page.getByText(/Rp\s*970\.000/).waitFor();
+  await page.screenshot({ path: join(output, 'desktop.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await page.waitForFunction(() => [...document.querySelectorAll('.apexcharts-canvas')].every((chart) => chart.getBoundingClientRect().width <= window.innerWidth));
+  await page.screenshot({ path: join(output, 'mobile.png'), fullPage: true });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Mobile horizontal overflow');
+  await page.evaluate(() => { localStorage.setItem('theme', 'dark'); });
+  await page.reload();
+  await page.getByRole('tab', { name: 'Ringkasan', exact: true }).waitFor();
+  await page.screenshot({ path: join(output, 'mobile-dark.png'), fullPage: true });
+  await page.getByRole('tab', { name: 'Transaksi' }).click();
+  await page.getByRole('button', { name: 'Edit transaksi', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Status', { exact: true }).click();
+  await page.getByRole('option', { name: 'Perlu dicek', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Simpan transaksi', exact: true }).click();
+  await page.getByText('Perlu dicek · belum masuk laporan', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Periksa', exact: true }).click();
+  await dialog.getByLabel('Status', { exact: true }).click();
+  await page.getByRole('option', { name: 'Terkonfirmasi', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Simpan transaksi', exact: true }).click();
+  await page.getByRole('button', { name: 'Hapus transaksi', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Hapus', exact: true }).click();
+  await page.getByText('Tidak ada transaksi', { exact: true }).waitFor();
+  assert.deepEqual(errors, [], 'Browser runtime errors');
+  console.log(JSON.stringify({ passed: true, checks: ['create', 'edit', 'export', 'monthly budget', 'review', 'confirm', 'delete', 'mobile overflow', 'runtime errors'], output }));
+} catch (error) {
+  if (page) {
+    await page.screenshot({ path: join(output, 'failure.png'), fullPage: true });
+    console.log('Failure view:', (await page.locator('body').innerText()).slice(-2200));
+    console.log('Artifacts:', output);
+  }
+  throw error;
+} finally {
+  if (browser) await browser.close();
+  // Only this synthetic fixture is removed, including its finance rows via FK cascade.
+  if (user) await source.getRepository(User).delete({ id: user.id, googleSub: user.googleSub });
+  await source.destroy();
+}

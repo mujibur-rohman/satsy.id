@@ -8,7 +8,7 @@ export const intentSchema = z.object({
   scope: z.enum(['in_scope', 'unclear', 'out_of_scope']),
   confidence: z.number().min(0).max(1),
   actions: z.array(z.object({
-    entity: z.enum(['reminder', 'task', 'event', 'memory', 'contact', 'file', 'agenda', 'settings', 'help']),
+    entity: z.enum(['reminder', 'task', 'event', 'memory', 'contact', 'file', 'agenda', 'settings', 'help', 'finance']),
     operation: z.enum(['create', 'read', 'update', 'delete', 'complete', 'snooze', 'download', 'explain']),
     explicitMutation: z.boolean(),
   }).strict()).max(8),
@@ -33,7 +33,7 @@ export interface ConversationState {
   /** Actual tool results, never IDs invented by a language model. */
   results: { tool: string; ids: string[]; total: number | null; nextOffset: number | null }[];
 }
-export const ROUTER_VERSION = 'semantic-v2';
+export const ROUTER_VERSION = 'semantic-v3-finance';
 /** Cohort buckets stay put across schema versions so rollout percentages do not reshuffle users. */
 const COHORT_SALT = 'semantic-v1';
 export const unclearIntent = (): Intent => ({ scope: 'unclear', confidence: 0,
@@ -88,7 +88,7 @@ const reads: Record<Action['entity'], string[]> = {
   reminder: ['search_items', 'get_agenda'], task: ['search_items', 'get_agenda'],
   event: ['search_items', 'get_agenda'], contact: ['search_items'],
   memory: ['search_memory'], file: ['search_files'], agenda: ['get_agenda', 'search_items'],
-  settings: [], help: [],
+  settings: [], help: [], finance: ['search_financial_transactions'],
 };
 
 /** Includes lookup prerequisites. The executor checks this again, independently of the API. */
@@ -96,7 +96,10 @@ export function toolsForAction(action: Action): string[] {
   const result = [...reads[action.entity]];
   if (action.operation === 'download' && action.entity === 'file') result.push('download_file');
   if (!action.explicitMutation) return result;
-  if (action.entity === 'memory') {
+  if (action.entity === 'finance') {
+    const tool = { create: 'create_financial_transaction', update: 'update_financial_transaction', delete: 'delete_financial_transaction' }[action.operation as 'create' | 'update' | 'delete'];
+    if (tool) result.push(tool);
+  } else if (action.entity === 'memory') {
     const tool = { create: 'save_memory', update: 'update_memory', delete: 'delete_memory' }[action.operation as 'create' | 'update' | 'delete'];
     if (tool) result.push(tool);
   } else if (action.entity === 'settings' && action.operation === 'update') {
@@ -127,6 +130,7 @@ const definition: ToolDefinition = {
 export const ROUTER_INSTRUCTIONS = `You classify requests for satsy, a personal organizer. Return exactly one classify_intent call. Never answer the user or execute tasks.
 Classify meaning, including Indonesian slang, typos, English and code switching, not keyword matches.
 Allowed: managing the user's reminders, tasks/assignments, events, notes/memories, contacts, files, agenda, account settings; explaining these features or dates/time calculations.
+Personal income/expense capture, lookup and correction are finance/create, finance/read, finance/update or finance/delete, not financial advice. Concrete capture such as 'tadi makan 35rb pakai GoPay' is finance/create with explicitMutation=true. Hypothetical spending is not authorization. Missing amount/type requires clarification. Own-account transfers or e-wallet top-ups are not income/expense: clarify, do not capture. 'Ubah jadi 30rb' after financial capture is finance/update. Financial budgets and bill tracking are not finance transactions; do not promise unsupported budget tools. Bill reminder requests can use reminder actions.
 Disallowed: general chat, emotional companionship, general knowledge, creative writing, homework, coding, financial/medical advice. A product word inside such a request does not make it product work.
 Writing down supplied facts (bank account, address, allergies, preferences) is memory create. Generating an essay or poem is out_of_scope. Merely mentioning a bank account without a clear save request is unclear. Do not confuse storing financial facts with financial advice.
 Use conversation history and recent state to resolve 'yang tadi', 'satu lagi', 'jam 8', pronouns and corrections. A pending question NEVER authorizes an unrelated new topic. Clear topic switches replace the old context. Acknowledgements like 'oke' authorize a mutation only when answering a specific pending confirmation; optional 'anything else?' does not.

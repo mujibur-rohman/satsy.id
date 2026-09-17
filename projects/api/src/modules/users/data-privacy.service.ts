@@ -10,6 +10,9 @@ import {
   ChannelLink,
   ChannelLinkCode,
   Folder,
+  FinancialTransaction,
+  FinancialBudget,
+  FinancialBudgetNotification,
   Item,
   Memory,
   Message,
@@ -210,6 +213,9 @@ export class DataPrivacyService {
       subscription,
       payments,
       energy,
+      financialTransactions,
+      financialBudgets,
+      financialBudgetNotifications,
     ] = await Promise.all([
       this.source.getRepository(UserPreference).findOneBy({ userId: user.id }),
       this.source
@@ -248,6 +254,9 @@ export class DataPrivacyService {
         where: { userId: user.id },
         order: { period: 'ASC' },
       }),
+      this.source.getRepository(FinancialTransaction).find({ where: { userId: user.id }, withDeleted: true, order: { createdAt: 'ASC' } }),
+      this.source.getRepository(FinancialBudget).find({ where: { userId: user.id }, withDeleted: true, order: { createdAt: 'ASC' } }),
+      this.source.getRepository(FinancialBudgetNotification).find({ where: { userId: user.id } }),
     ]);
 
     return {
@@ -280,6 +289,9 @@ export class DataPrivacyService {
       subscription,
       payments,
       energy,
+      financialTransactions,
+      financialBudgets,
+      financialBudgetNotifications,
     };
   }
 }

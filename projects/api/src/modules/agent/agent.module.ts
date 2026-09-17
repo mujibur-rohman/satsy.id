@@ -25,7 +25,7 @@ import {
 } from './tools/memory-tools.js';
 import { UpdatePreferencesTool } from './tools/update-preferences.tool.js';
 import { FinanceModule } from '../finance/finance.module.js';
-import { CreateFinancialTransactionTool } from './tools/finance-tools.js';
+import { CreateFinancialTransactionTool, SearchFinancialTransactionsTool, UpdateFinancialTransactionTool, DeleteFinancialTransactionTool } from './tools/finance-tools.js';
 
 const TOOLS = [
   CreateItemTool,
@@ -46,6 +46,9 @@ const TOOLS = [
   SearchFilesTool,
   DownloadFileTool,
   CreateFinancialTransactionTool,
+  SearchFinancialTransactionsTool,
+  UpdateFinancialTransactionTool,
+  DeleteFinancialTransactionTool,
 ];
 
 @Module({

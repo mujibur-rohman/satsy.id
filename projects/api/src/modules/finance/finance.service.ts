@@ -1,9 +1,22 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { And, Between, LessThan, MoreThanOrEqual } from 'typeorm';
-import type { FinancialBudget, User } from '../../database/entities/index.js';
+import { And, ILike, LessThan, MoreThanOrEqual } from 'typeorm';
+import { plainToInstance, type ClassConstructor } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import type { User } from '../../database/entities/index.js';
 import { CreateBudgetDto } from './dto/create-budget.dto.js';
 import { CreateTransactionDto } from './dto/create-transaction.dto.js';
 import { QueryFinanceDto } from './dto/query-finance.dto.js';
+import {
+  UpdateBudgetDto,
+  UpdateTransactionDto,
+} from './dto/update-finance.dto.js';
+import {
+  addDay,
+  budgetPeriods,
+  fillTimeline,
+  monthRange,
+  validateRange,
+} from './finance-period.js';
 import {
   FinanceBudgetRepository,
   FinanceRepository,
@@ -33,24 +46,61 @@ export class FinanceService {
   ) {}
 
   async list(userId: string, query: QueryFinanceDto) {
+    const options = this.listOptions(query);
+    const limit = query.limit ?? 30;
+    const offset = query.offset ?? 0;
+    const [rows, total] = await this.transactions.findAndCount(userId, {
+      ...options,
+      take: limit,
+      skip: offset,
+    });
+    return {
+      items: rows.map(toTransactionView),
+      total,
+      offset,
+      limit,
+      nextOffset: offset + rows.length < total ? offset + rows.length : null,
+    };
+  }
+
+  async export(userId: string, query: QueryFinanceDto) {
+    return (await this.transactions.find(userId, this.listOptions(query))).map(
+      toTransactionView,
+    );
+  }
+
+  private listOptions(query: QueryFinanceDto) {
+    validateDto(QueryFinanceDto, query);
+    validateRange(query.from, query.to);
     const where: Record<string, unknown> = {};
     if (query.type) where.type = query.type;
     if (query.status) where.status = query.status;
     if (query.category) where.category = query.category;
-    if (query.from && query.to)
+    if (query.from || query.to)
       where.occurredAt = And(
-        MoreThanOrEqual(new Date(query.from)),
-        LessThan(new Date(query.to)),
+        ...(query.from ? [MoreThanOrEqual(new Date(query.from))] : []),
+        ...(query.to ? [LessThan(new Date(query.to))] : []),
       );
-    const rows = await this.transactions.find(userId, {
-      where,
-      order: { occurredAt: 'DESC', createdAt: 'DESC' },
-      take: 100,
-    });
-    return rows.map(toTransactionView);
+    const search = query.search?.trim();
+    const match = search
+      ? ILike(`%${search.replace(/[\\%_]/g, '\\$&')}%`)
+      : undefined;
+    return {
+      where: match
+        ? ['merchant', 'description', 'category', 'paymentSource'].map(
+            (key) => ({ ...where, [key]: match }),
+          )
+        : where,
+      order: { occurredAt: 'DESC', createdAt: 'DESC', id: 'DESC' } as const,
+    };
   }
 
-  async create(user: User, dto: CreateTransactionDto) {
+  async create(
+    user: User,
+    dto: CreateTransactionDto,
+    sourceMessageId?: string,
+  ) {
+    validateDto(CreateTransactionDto, dto);
     const category = normalizeCategory(dto.category);
     return toTransactionView(
       await this.transactions.create(user.id, {
@@ -62,22 +112,28 @@ export class FinanceService {
         description: dto.description?.trim() || null,
         category,
         paymentSource: dto.paymentSource?.trim() || null,
-        status: 'confirmed',
-        confidence: 1,
+        status: dto.status ?? 'confirmed',
+        confidence: null,
         provenanceSnapshot: {},
-        sourceMessageId: dto.sourceMessageId ?? null,
+        sourceMessageId: sourceMessageId ?? null,
         sourceAttachmentId: null,
       }),
     );
   }
 
   async update(userId: string, id: string, dto: Partial<CreateTransactionDto>) {
+    validateDto(UpdateTransactionDto, dto);
     const transaction = await this.transactions.findOneOrFail(userId, { id });
-    Object.assign(transaction, {
-      ...dto,
-      ...(dto.occurredAt ? { occurredAt: new Date(dto.occurredAt) } : {}),
-      ...(dto.category ? { category: normalizeCategory(dto.category) } : {}),
-    });
+    for (const key of ['type', 'amountIdr', 'status'] as const) {
+      if (dto[key] !== undefined)
+        Object.assign(transaction, { [key]: dto[key] });
+    }
+    for (const key of ['merchant', 'description', 'paymentSource'] as const) {
+      if (dto[key] !== undefined) transaction[key] = dto[key]?.trim() || null;
+    }
+    if (dto.occurredAt) transaction.occurredAt = new Date(dto.occurredAt);
+    if (dto.category !== undefined)
+      transaction.category = normalizeCategory(dto.category);
     return toTransactionView(
       await this.transactions.saveOwned(userId, transaction),
     );
@@ -87,41 +143,46 @@ export class FinanceService {
     return this.transactions.softDelete(userId, { id });
   }
 
-  async summary(userId: string, from: string, to: string) {
+  async summary(
+    userId: string,
+    from: string,
+    to: string,
+    timezone = 'Asia/Jakarta',
+  ) {
+    validateRange(from, to);
     const { bucket, previousFrom, previousTo } = reportPeriod(from, to);
     const [summary, budgets, timeline, previous] = await Promise.all([
       this.transactions.summary(userId, from, to),
       this.budgets.find(userId, {
-        where: {
-          active: true,
-          periodStart: Between(from.slice(0, 10), to.slice(0, 10)),
-        },
+        where: { active: true },
         order: { category: 'ASC' },
       }),
-      this.transactions.timeline(userId, from, to, bucket),
+      this.transactions.timeline(userId, from, to, bucket, timezone),
       this.transactions.summary(userId, previousFrom, previousTo),
     ]);
-    const transactions = await this.transactions.find(userId, {
-      where: {
-        status: 'confirmed',
-        type: 'expense',
-        occurredAt: And(
-          MoreThanOrEqual(new Date(from)),
-          LessThan(new Date(to)),
+    const occurrences = budgets.flatMap((budget) =>
+      budgetPeriods(budget, from, to).map((period) => ({ budget, period })),
+    );
+    const budgetViews = await Promise.all(
+      occurrences.map(async ({ budget, period }) => ({
+        ...toBudgetView(budget),
+        periodStart: period.start,
+        periodEnd: period.end,
+        templateStart: budget.periodStart,
+        templateEnd: budget.periodEnd,
+        spentIdr: await this.transactions.budgetSpent(
+          userId,
+          period.start,
+          addDay(period.end),
+          budget.periodTimezone,
+          budget.category,
         ),
-      },
-    });
+      })),
+    );
     return {
       ...summary,
-      budgets: budgets.map((budget: FinancialBudget) => ({
-        ...toBudgetView(budget),
-        spentIdr: transactions
-          .filter(
-            (item) => !budget.category || item.category === budget.category,
-          )
-          .reduce((sum, item) => sum + item.amountIdr, 0),
-      })),
-      timeline,
+      budgets: budgetViews,
+      timeline: fillTimeline(timeline, from, to, timezone, bucket),
       comparison: {
         from: previousFrom,
         to: previousTo,
@@ -143,11 +204,14 @@ export class FinanceService {
   }
 
   createBudget(user: User, dto: CreateBudgetDto) {
-    if (dto.periodEnd < dto.periodStart)
-      throw new BadRequestException('Period budget tidak valid');
+    validateDto(CreateBudgetDto, dto);
+    validateBudgetPeriod(dto);
     return this.budgets
       .create(user.id, {
-        ...dto,
+        periodStart: dto.periodStart,
+        periodEnd: dto.periodEnd,
+        limitIdr: dto.limitIdr,
+        repeatMonthly: dto.repeatMonthly ?? false,
         periodTimezone: user.timezone,
         category: dto.category ? normalizeCategory(dto.category) : null,
         active: true,
@@ -160,13 +224,20 @@ export class FinanceService {
     id: string,
     dto: Partial<CreateBudgetDto>,
   ) {
+    validateDto(UpdateBudgetDto, dto);
     const budget = await this.budgets.findOneOrFail(userId, { id });
     const periodStart = dto.periodStart ?? budget.periodStart;
     const periodEnd = dto.periodEnd ?? budget.periodEnd;
-    if (periodEnd < periodStart)
-      throw new BadRequestException('Period budget tidak valid');
+    validateBudgetPeriod({
+      periodStart,
+      periodEnd,
+      repeatMonthly: dto.repeatMonthly ?? budget.repeatMonthly,
+    });
     Object.assign(budget, {
-      ...dto,
+      ...(dto.limitIdr !== undefined ? { limitIdr: dto.limitIdr } : {}),
+      ...(dto.repeatMonthly !== undefined
+        ? { repeatMonthly: dto.repeatMonthly }
+        : {}),
       periodStart,
       periodEnd,
       ...(dto.category !== undefined
@@ -210,6 +281,7 @@ function toBudgetView(
     category: budget.category,
     limitIdr: budget.limitIdr,
     active: budget.active,
+    repeatMonthly: budget.repeatMonthly,
   };
 }
 
@@ -233,4 +305,33 @@ function reportPeriod(from: string, to: string) {
     previousFrom: new Date(start - duration).toISOString(),
     previousTo: new Date(start).toISOString(),
   };
+}
+
+function validateDto<T extends object>(type: ClassConstructor<T>, dto: object) {
+  const errors = validateSync(plainToInstance(type, dto), {
+    whitelist: true,
+    forbidNonWhitelisted: true,
+  });
+  if (errors.length)
+    throw new BadRequestException(
+      errors
+        .flatMap((error) => Object.values(error.constraints ?? {}))
+        .join('; '),
+    );
+}
+
+function validateBudgetPeriod(dto: {
+  periodStart: string;
+  periodEnd: string;
+  repeatMonthly?: boolean;
+}) {
+  if (dto.periodEnd < dto.periodStart)
+    throw new BadRequestException('Periode budget tidak valid');
+  if (dto.repeatMonthly) {
+    const month = monthRange(dto.periodStart);
+    if (dto.periodStart !== month.start || dto.periodEnd !== month.end)
+      throw new BadRequestException(
+        'Budget bulanan berulang harus mencakup satu bulan kalender penuh.',
+      );
+  }
 }

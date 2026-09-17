@@ -131,6 +131,9 @@ export interface FinancialBudget {
   limitIdr: number
   active: boolean
   spentIdr?: number
+  repeatMonthly: boolean
+  templateStart?: string
+  templateEnd?: string
 }
 export interface FinanceSummary {
   from: string

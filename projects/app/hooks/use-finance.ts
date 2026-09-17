@@ -8,18 +8,28 @@ import {
   type CreateFinancialBudgetInput,
   type CreateFinancialTransactionInput,
   type UpdateFinancialBudgetInput,
+  type FinanceFilters,
 } from "@/lib/api/finance"
 import { queryKeys } from "@/lib/query/keys"
 
-export function useFinance(from: string, to: string) {
+export function useFinance(
+  from: string,
+  to: string,
+  filters: FinanceFilters = {}
+) {
   const queryClient = useQueryClient()
   const summary = useQuery({
     queryKey: queryKeys.finance.summary(from, to),
     queryFn: () => financeApi.summary(from, to),
   })
   const transactions = useQuery({
-    queryKey: [...queryKeys.finance.transactions(), from, to],
-    queryFn: () => financeApi.transactions(from, to),
+    queryKey: [...queryKeys.finance.transactions(), from, to, filters],
+    queryFn: () => financeApi.transactions(from, to, filters),
+  })
+  const categories = useQuery({
+    queryKey: [...queryKeys.finance.all, "categories"],
+    queryFn: financeApi.categories,
+    staleTime: Infinity,
   })
   const budgets = useQuery({
     queryKey: queryKeys.finance.budgets(),
@@ -67,12 +77,13 @@ export function useFinance(from: string, to: string) {
       input,
     }: {
       id: string
-      input: CreateFinancialTransactionInput
+      input: Partial<CreateFinancialTransactionInput>
     }) => financeApi.updateTransaction(id, input),
     onSuccess: invalidate,
     onError: (error) => toast.error(messageForUser(error)),
   })
   return {
+    categories,
     summary,
     transactions,
     budgets,

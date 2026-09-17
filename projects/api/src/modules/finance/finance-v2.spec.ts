@@ -1,0 +1,355 @@
+import 'reflect-metadata';
+import { describe, expect, it, vi } from 'vitest';
+import { FinanceService } from './finance.service.js';
+import {
+  FinanceBudgetRepository,
+  FinanceRepository,
+} from './finance.repository.js';
+import {
+  budgetPeriods,
+  dayStart,
+  fillTimeline,
+  validateRange,
+} from './finance-period.js';
+import type {
+  FinancialBudget,
+  FinancialTransaction,
+  User,
+} from '../../database/entities/index.js';
+import {
+  allowedTools,
+  acceptedIntent,
+  type Intent,
+} from '../agent/semantic-router.js';
+import { permitsCall, decodeResult } from '../agent/turn-evidence.js';
+import {
+  CreateFinancialTransactionTool,
+  UpdateFinancialTransactionTool,
+} from '../agent/tools/finance-tools.js';
+
+const owner = { id: 'owner', timezone: 'Asia/Jakarta' } as User;
+const budget = {
+  id: 'budget',
+  userId: owner.id,
+  periodStart: '2026-09-01',
+  periodEnd: '2026-09-30',
+  periodTimezone: owner.timezone,
+  category: null,
+  limitIdr: 1000000,
+  active: true,
+  repeatMonthly: false,
+} as FinancialBudget;
+const transaction = {
+  id: 'transaction',
+  userId: owner.id,
+  type: 'expense',
+  amountIdr: 35000,
+  occurredAt: new Date('2026-09-17T05:00:00Z'),
+  occurredTimezone: owner.timezone,
+  category: 'makanan',
+  merchant: 'Lunch',
+  status: 'confirmed',
+  createdAt: new Date('2026-09-17T05:00:00Z'),
+} as FinancialTransaction;
+const input = {
+  type: 'expense' as const,
+  amountIdr: 35000,
+  occurredAt: '2026-09-17T05:00:00Z',
+};
+
+function setup() {
+  const transactions = {
+    findAndCount: vi.fn().mockResolvedValue([[transaction], 131]),
+    find: vi
+      .fn()
+      .mockResolvedValue(
+        Array.from({ length: 131 }, (_, i) => ({
+          ...transaction,
+          id: `tx-${i}`,
+        })),
+      ),
+    findOneOrFail: vi.fn().mockResolvedValue({ ...transaction }),
+    saveOwned: vi.fn().mockImplementation(async (_owner, row) => row),
+    create: vi
+      .fn()
+      .mockImplementation(async (userId, row) => ({
+        id: transaction.id,
+        userId,
+        ...row,
+      })),
+    summary: vi
+      .fn()
+      .mockResolvedValue({
+        income: 0,
+        expense: 35000,
+        categories: [],
+        needsReview: 0,
+        transactionCount: 1,
+      }),
+    timeline: vi.fn().mockResolvedValue([]),
+    budgetSpent: vi.fn().mockResolvedValue(125000),
+  };
+  const budgets = {
+    find: vi.fn().mockResolvedValue([budget]),
+    create: vi
+      .fn()
+      .mockImplementation(async (userId, row) => ({
+        id: budget.id,
+        userId,
+        ...row,
+      })),
+    findOneOrFail: vi.fn().mockResolvedValue({ ...budget }),
+    saveOwned: vi.fn().mockImplementation(async (_owner, row) => row),
+  };
+  return {
+    transactions,
+    budgets,
+    service: new FinanceService(
+      transactions as unknown as FinanceRepository,
+      budgets as unknown as FinanceBudgetRepository,
+    ),
+  };
+}
+
+describe('finance accuracy', () => {
+  it('converts a local boundary and a DST boundary independently', () => {
+    expect(dayStart('2026-09-01', owner.timezone)).toBe(
+      '2026-08-31T17:00:00.000Z',
+    );
+    expect(
+      Date.parse(dayStart('2026-03-09', 'America/New_York')) -
+        Date.parse(dayStart('2026-03-08', 'America/New_York')),
+    ).toBe(23 * 3600000);
+  });
+  it('includes a full-month budget in a weekly report and excludes touching boundaries', () => {
+    expect(
+      budgetPeriods(budget, '2026-09-13T17:00:00Z', '2026-09-20T17:00:00Z'),
+    ).toEqual([{ start: '2026-09-01', end: '2026-09-30' }]);
+    expect(
+      budgetPeriods(budget, '2026-08-01T00:00:00Z', '2026-08-31T17:00:00Z'),
+    ).toEqual([]);
+  });
+  it('repeats calendar budgets across leap years without generating past occurrences', () => {
+    const recurring = {
+      ...budget,
+      repeatMonthly: true,
+      periodStart: '2028-01-01',
+      periodEnd: '2028-01-31',
+    };
+    expect(
+      budgetPeriods(recurring, '2027-12-01T00:00:00Z', '2028-03-01T00:00:00Z'),
+    ).toEqual([
+      { start: '2028-01-01', end: '2028-01-31' },
+      { start: '2028-02-01', end: '2028-02-29' },
+      { start: '2028-03-01', end: '2028-03-31' },
+    ]);
+  });
+  it('fills quiet days with zero instead of connecting unrelated nonzero days', () => {
+    expect(
+      fillTimeline(
+        [{ bucket: '2026-09-02', income: 10, expense: 0 }],
+        '2026-08-31T17:00:00Z',
+        '2026-09-03T17:00:00Z',
+        owner.timezone,
+        'day',
+      ),
+    ).toEqual([
+      { bucket: '2026-09-01', income: 0, expense: 0 },
+      { bucket: '2026-09-02', income: 10, expense: 0 },
+      { bucket: '2026-09-03', income: 0, expense: 0 },
+    ]);
+  });
+  it.each([
+    ['invalid', '2026-09-01'],
+    ['2026-09-01', '2026-09-01'],
+    ['2026-09-02', '2026-09-01'],
+    ['2000-01-01', '2026-09-01'],
+  ])('rejects invalid range %s to %s', (from, to) =>
+    expect(() => validateRange(from, to)).toThrow(),
+  );
+  it('uses each budget full period even when the report is one week', async () => {
+    const { service, transactions } = setup();
+    const summary = await service.summary(
+      owner.id,
+      '2026-09-13T17:00:00Z',
+      '2026-09-20T17:00:00Z',
+      owner.timezone,
+    );
+    expect(transactions.budgetSpent).toHaveBeenCalledWith(
+      owner.id,
+      '2026-09-01',
+      '2026-10-01',
+      owner.timezone,
+      null,
+    );
+    expect(summary.budgets[0].spentIdr).toBe(125000);
+    expect(summary.expense).toBe(35000);
+  });
+  it('paginates listing but exports all matches using the same filters', async () => {
+    const { service, transactions } = setup();
+    const query = {
+      search: 'Lunch',
+      status: 'confirmed' as const,
+      from: '2026-09-01T00:00:00Z',
+      to: '2026-10-01T00:00:00Z',
+      offset: 30,
+    };
+    const page = await service.list(owner.id, query);
+    const exported = await service.export(owner.id, query);
+    expect(page).toMatchObject({ total: 131, offset: 30, nextOffset: 31 });
+    expect(exported).toHaveLength(131);
+    const options = transactions.findAndCount.mock.calls[0][1];
+    expect(options.skip).toBe(30);
+    expect(options.take).toBe(30);
+    expect(transactions.find.mock.calls[0]).toEqual([
+      owner.id,
+      { where: options.where, order: options.order },
+    ]);
+  });
+  it('persists review status and does not invent confidence', async () => {
+    const { service, transactions } = setup();
+    const result = await service.create(owner, {
+      ...input,
+      status: 'needs_review',
+    });
+    expect(result.status).toBe('needs_review');
+    expect(transactions.create.mock.calls[0][1].confidence).toBeNull();
+  });
+  it('updates the original transaction and clears optional fields', async () => {
+    const { service, transactions } = setup();
+    const result = await service.update(owner.id, transaction.id, {
+      amountIdr: 30000,
+      status: 'confirmed',
+      merchant: '',
+    });
+    expect(result).toMatchObject({
+      id: transaction.id,
+      amountIdr: 30000,
+      merchant: null,
+    });
+    expect(transactions.create).not.toHaveBeenCalled();
+    expect(transactions.findOneOrFail).toHaveBeenCalledWith(owner.id, {
+      id: transaction.id,
+    });
+  });
+  it.each([
+    { amountIdr: -1 },
+    { amountIdr: 1.5 },
+    { amountIdr: 2147483648 },
+    { amountIdr: null },
+    { status: null },
+    { occurredAt: '2026-09-17' },
+    { occurredAt: 'bad' },
+    { userId: 'other' },
+    { sourceMessageId: 'forged' },
+  ])('rejects invalid or identity-changing patches %j', async (patch) => {
+    const { service, transactions } = setup();
+    await expect(
+      service.update(owner.id, transaction.id, patch as never),
+    ).rejects.toThrow();
+    expect(transactions.saveOwned).not.toHaveBeenCalled();
+  });
+  it('rejects a partial-month recurring budget', () => {
+    const { service } = setup();
+    expect(() =>
+      service.createBudget(owner, {
+        periodStart: '2026-09-02',
+        periodEnd: '2026-09-30',
+        limitIdr: 1000,
+        repeatMonthly: true,
+      }),
+    ).toThrow('bulan kalender');
+  });
+});
+
+const financeIntent = (
+  operation: 'read' | 'create' | 'update' | 'delete',
+): Intent =>
+  acceptedIntent({
+    scope: 'in_scope',
+    confidence: 0.99,
+    actions: [
+      { entity: 'finance', operation, explicitMutation: operation !== 'read' },
+    ],
+    needsClarification: false,
+    conversation: 'none',
+    effort: 'simple',
+    needsMemory: false,
+    hasOutOfScopePart: false,
+    allResults: false,
+    requestedLimit: null,
+  });
+
+describe('finance chat authorization', () => {
+  it('exposes capture only for authorized finance create', () => {
+    expect(
+      allowedTools(financeIntent('create')).has('create_financial_transaction'),
+    ).toBe(true);
+    expect(
+      allowedTools(financeIntent('read')).has('create_financial_transaction'),
+    ).toBe(false);
+  });
+  it('requires a fresh finance lookup before update, not a memory with the same ID', () => {
+    const intent = financeIntent('update');
+    expect(
+      permitsCall(intent, 'update_financial_transaction', { id: 'tx' }, []),
+    ).toBe(false);
+    expect(
+      permitsCall(intent, 'update_financial_transaction', { id: 'tx' }, [
+        {
+          name: 'search_memory',
+          args: {},
+          result: { ok: true, memories: [{ id: 'tx' }] },
+        },
+      ]),
+    ).toBe(false);
+    expect(
+      permitsCall(intent, 'update_financial_transaction', { id: 'tx' }, [
+        {
+          name: 'search_financial_transactions',
+          args: {},
+          result: { ok: true, transactions: [{ id: 'tx' }] },
+        },
+      ]),
+    ).toBe(true);
+  });
+  it('returns structured capture evidence and pins provenance to trusted context', async () => {
+    const { service, transactions } = setup();
+    const tool = new CreateFinancialTransactionTool(service);
+    const result = decodeResult(
+      await tool.run(
+        {
+          type: 'expense',
+          amount_idr: 35000,
+          occurred_at: input.occurredAt,
+          merchant: 'Lunch',
+          status: 'confirmed',
+        },
+        { user: owner, now: new Date(), messageId: 'trusted-message' },
+      ),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      amountIdr: 35000,
+      title: 'Lunch',
+    });
+    expect(transactions.create.mock.calls[0][1].sourceMessageId).toBe(
+      'trusted-message',
+    );
+  });
+  it('does not overwrite fields left null in a chat correction', async () => {
+    const { service } = setup();
+    const tool = new UpdateFinancialTransactionTool(service);
+    const result = decodeResult(
+      await tool.run(
+        { id: transaction.id, amount_idr: 30000, merchant: null },
+        { user: owner, now: new Date() },
+      ),
+    );
+    expect(result).toMatchObject({
+      id: transaction.id,
+      merchant: 'Lunch',
+      amountIdr: 30000,
+    });
+  });
+});

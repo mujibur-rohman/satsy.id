@@ -4,14 +4,13 @@ import { useState } from "react"
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
-  CalendarIcon,
+  CheckIcon,
   DownloadIcon,
   PencilIcon,
   PlusIcon,
   Trash2Icon,
   WalletCardsIcon,
 } from "lucide-react"
-import type { DateRange } from "react-day-picker"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -29,14 +28,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Calendar } from "@/components/ui/calendar"
+import { Field, FieldLabel } from "@/components/ui/field"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Dialog,
   DialogContent,
@@ -46,976 +40,963 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   CompoundTabs,
   CompoundTabsContent,
   CompoundTabsList,
   CompoundTabsTrigger,
 } from "@/components/ui/compound-tabs"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+  CompoundAlert,
+  CompoundAlertDescription,
+  CompoundAlertTitle,
+} from "@/components/ui/compound-alert"
 import { useI18n } from "@/components/locale-provider"
 import { useFinance } from "@/hooks/use-finance"
 import { useSession } from "@/hooks/use-session"
-import {
-  DatePicker,
-  dateToDay,
-  dayToDate,
-} from "@/components/dashboard/date-picker"
-import type {
-  CreateFinancialBudgetInput,
-  CreateFinancialTransactionInput,
-} from "@/lib/api/finance"
+import { financeApi, type FinanceFilters } from "@/lib/api/finance"
+import { messageForUser } from "@/lib/api/error"
 import type { FinancialBudget, FinancialTransaction } from "@/lib/api/types"
 import {
-  CompoundTooltip,
-  CompoundTooltipContent,
-  CompoundTooltipProvider,
-  CompoundTooltipTrigger,
-} from "@/components/ui/compound-tooltip"
+  financeBounds,
+  financeCsv,
+  financeMoney as money,
+  financeRange,
+  type FinancePreset,
+} from "@/lib/finance"
+import { localInput } from "@/lib/agenda"
+import { cn } from "@/lib/utils"
 import { FinanceReportCharts } from "./finance-report-charts"
-
-const categories = [
-  "makanan",
-  "transportasi",
-  "hunian",
-  "utilitas",
-  "belanja",
-  "hiburan",
-  "kesehatan",
-  "langganan",
-  "lainnya",
-]
-const money = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-})
-type Preset = "week" | "month" | "quarter" | "custom"
+import {
+  FinanceSelect,
+  FinanceTransactionDialog,
+  FinanceBudgetDialog,
+} from "./finance-forms"
 
 export function FinanceView() {
+  const { user, isError } = useSession()
+  if (isError) return <FinanceError onRetry={() => window.location.reload()} />
+  if (!user) return <Skeleton className="h-80 w-full" />
+  return <FinanceWorkspace key={user.timezone} timezone={user.timezone} />
+}
+
+function FinanceWorkspace({ timezone }: { timezone: string }) {
   const { t } = useI18n()
-  const { user } = useSession()
-  const [period, setPeriod] = useState(() => getPeriod("month"))
-  const [preset, setPreset] = useState<Preset>("month")
-  const [customFrom, setCustomFrom] = useState(period.from.slice(0, 10))
-  const [customTo, setCustomTo] = useState(period.to.slice(0, 10))
-  const finance = useFinance(period.from, period.to)
-  const [transactionDialogOpen, setTransactionDialogOpen] = useState(false)
-  const [budgetDialogOpen, setBudgetDialogOpen] = useState(false)
-  const [editingTransaction, setEditingTransaction] =
-    useState<FinancialTransaction | null>(null)
-  const [editingBudget, setEditingBudget] = useState<FinancialBudget | null>(
-    null
-  )
+  const [range, setRange] = useState(() => financeRange("month", timezone))
+  const [draftRange, setDraftRange] = useState(range)
+  const [preset, setPreset] = useState<FinancePreset>("month")
+  const [tab, setTab] = useState("overview")
+  const [filters, setFilters] = useState<FinanceFilters>({})
+  const [search, setSearch] = useState("")
+  const [transactionEditor, setTransactionEditor] = useState<
+    FinancialTransaction | "new" | null
+  >(null)
+  const [budgetEditor, setBudgetEditor] = useState<
+    FinancialBudget | "new" | null
+  >(null)
+  const [deleting, setDeleting] = useState<{
+    id: string
+    kind: "transaction" | "budget"
+    title: string
+    recurring?: boolean
+  } | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const bounds = financeBounds(range.from, range.to, timezone)
+  const finance = useFinance(bounds.from, bounds.to, filters)
   const summary = finance.summary.data
-  const transactions = finance.transactions.data ?? []
-  const budgets = summary?.budgets ?? finance.budgets.data ?? []
-  const net = (summary?.income ?? 0) - (summary?.expense ?? 0)
+  const page = finance.transactions.data
+  const budgets = summary?.budgets ?? []
+  const categories = finance.categories.data ?? []
+  const busy =
+    finance.createTransaction.isPending || finance.updateTransaction.isPending
+  const changeFilter = (patch: FinanceFilters) =>
+    setFilters((value) => ({ ...value, ...patch, offset: 0 }))
+  const totals = budgets.filter((budget) => !budget.category)
+  const totalBudget = totals.length === 1 ? totals[0] : undefined
+  const overspent = budgets.filter(
+    (budget) => (budget.spentIdr ?? 0) > budget.limitIdr
+  )
 
-  async function saveTransaction(input: CreateFinancialTransactionInput) {
-    if (editingTransaction) {
-      await finance.updateTransaction.mutateAsync({
-        id: editingTransaction.id,
-        input,
-      })
-    } else {
-      await finance.createTransaction.mutateAsync(input)
+  function selectPeriod(value: string) {
+    setPreset(value as FinancePreset)
+    if (value === "custom") return
+    const next = financeRange(
+      value as Exclude<FinancePreset, "custom">,
+      timezone
+    )
+    setRange(next)
+    setDraftRange(next)
+    changeFilter({})
+  }
+
+  async function exportTransactions() {
+    setExporting(true)
+    try {
+      const rows = await financeApi.exportTransactions(
+        bounds.from,
+        bounds.to,
+        filters
+      )
+      if (!rows.length)
+        return void toast.info(
+          t("Tidak ada transaksi sesuai filter.", "No matching transactions.")
+        )
+      const url = URL.createObjectURL(
+        new Blob([financeCsv(rows, timezone)], {
+          type: "text/csv;charset=utf-8",
+        })
+      )
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `satsy-keuangan-${range.from}-${range.to}.csv`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      toast.success(
+        t(
+          `${rows.length} transaksi diekspor.`,
+          `${rows.length} transactions exported.`
+        )
+      )
+    } catch (error) {
+      toast.error(messageForUser(error))
+    } finally {
+      setExporting(false)
     }
-    setTransactionDialogOpen(false)
-    setEditingTransaction(null)
-    toast.success(t("Transaksi tersimpan.", "Transaction saved."))
-  }
-
-  async function saveBudget(input: CreateFinancialBudgetInput) {
-    if (editingBudget) {
-      await finance.updateBudget.mutateAsync({ id: editingBudget.id, input })
-    } else {
-      await finance.createBudget.mutateAsync(input)
-    }
-    setBudgetDialogOpen(false)
-    setEditingBudget(null)
-    toast.success(t("Budget tersimpan.", "Budget saved."))
-  }
-
-  function selectPreset(value: Exclude<Preset, "custom">) {
-    const next = getPeriod(value)
-    setPreset(value)
-    setPeriod(next)
-    setCustomFrom(next.from.slice(0, 10))
-    setCustomTo(next.to.slice(0, 10))
-  }
-
-  function applyCustomRange() {
-    if (!customFrom || !customTo || customTo < customFrom)
-      return toast.error(t("Range tanggal tidak valid.", "Invalid date range."))
-    setPreset("custom")
-    setPeriod({
-      from: `${customFrom}T00:00:00.000Z`,
-      to: `${addDaysIso(customTo, 1)}T00:00:00.000Z`,
-    })
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-7">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <Badge variant="light">
-            {t("Ruang pribadi", "Personal workspace")}
-          </Badge>
-          <h1 className="text-h1">{t("Laporan keuangan", "Finance report")}</h1>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-h1">{t("Keuangan", "Finance")}</h1>
           <p className="text-muted-foreground">
             {t(
-              "Lihat pola uang masuk, keluar, dan budget dalam satu tampilan.",
-              "See income, spending, and budget patterns in one view."
+              "Catat keseharian. Kenali pengeluaran. Jaga budget.",
+              "Track your day. Understand spending. Stay on budget."
             )}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={() => {
-              setEditingTransaction(null)
-              setTransactionDialogOpen(true)
-            }}
-          >
-            <PlusIcon data-icon="inline-start" />
-            {t("Transaksi", "Transaction")}
-          </Button>
-          <Button
-            variant="outlined"
-            onClick={() => {
-              setEditingBudget(null)
-              setBudgetDialogOpen(true)
-            }}
-          >
-            {t("Buat budget", "Create budget")}
-          </Button>
-          <Button
-            variant="outlined"
-            onClick={() => exportCsv(transactions)}
-            disabled={!transactions.length}
-          >
-            <DownloadIcon data-icon="inline-start" />
-            CSV
-          </Button>
-        </div>
+        <Button onClick={() => setTransactionEditor("new")}>
+          <PlusIcon data-icon="inline-start" />
+          {t("Catat transaksi", "Add transaction")}
+        </Button>
       </header>
 
-      <Card className="overflow-hidden">
-        <CardContent className="flex flex-wrap items-center gap-3 p-4">
-          <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
-            {(["week", "month", "quarter"] as const).map((value) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={preset === value ? "filled" : "text"}
-                onClick={() => selectPreset(value)}
-              >
-                {value === "week"
-                  ? t("Minggu ini", "This week")
-                  : value === "month"
-                    ? t("Bulan ini", "This month")
-                    : t("3 bulan", "3 months")}
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <FinanceDateRangePicker
-              value={{ from: dayToDate(customFrom), to: dayToDate(customTo) }}
-              onChange={(range) => {
-                setCustomFrom(range?.from ? dateToDay(range.from) : "")
-                setCustomTo(range?.to ? dateToDay(range.to) : "")
-              }}
-            />
-            <Button
-              size="sm"
-              variant={preset === "custom" ? "filled" : "outlined"}
-              onClick={applyCustomRange}
-            >
+      <div className="flex flex-wrap items-end gap-3">
+        <FinanceSelect
+          label={t("Periode laporan", "Report period")}
+          value={preset}
+          onChange={selectPeriod}
+          options={[
+            ["week", t("Minggu ini", "This week")],
+            ["month", t("Bulan ini", "This month")],
+            ["quarter", t("3 bulan", "3 months")],
+            ["custom", t("Pilih tanggal", "Custom dates")],
+          ]}
+        />
+        {preset === "custom" && (
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              try {
+                financeBounds(draftRange.from, draftRange.to, timezone)
+                setRange(draftRange)
+                changeFilter({})
+              } catch (error) {
+                toast.error((error as Error).message)
+              }
+            }}
+          >
+            <Field className="w-auto">
+              <FieldLabel htmlFor="finance-from">
+                {t("Dari", "From")}
+              </FieldLabel>
+              <Input
+                id="finance-from"
+                type="date"
+                required
+                value={draftRange.from}
+                onChange={(event) =>
+                  setDraftRange({ ...draftRange, from: event.target.value })
+                }
+              />
+            </Field>
+            <Field className="w-auto">
+              <FieldLabel htmlFor="finance-to">{t("Sampai", "To")}</FieldLabel>
+              <Input
+                id="finance-to"
+                type="date"
+                required
+                value={draftRange.to}
+                min={draftRange.from}
+                onChange={(event) =>
+                  setDraftRange({ ...draftRange, to: event.target.value })
+                }
+              />
+            </Field>
+            <Button variant="outlined" type="submit">
               {t("Terapkan", "Apply")}
             </Button>
-          </div>
-          <span className="ml-auto text-xs text-muted-foreground">
-            {formatRange(period.from, period.to)}
-          </span>
-        </CardContent>
-      </Card>
-
-      <TransactionDialog
-        key={`transaction-${editingTransaction?.id ?? "new"}-${transactionDialogOpen}`}
-        open={transactionDialogOpen}
-        transaction={editingTransaction}
-        onOpenChange={(open) => {
-          setTransactionDialogOpen(open)
-          if (!open) setEditingTransaction(null)
-        }}
-        onSubmit={saveTransaction}
-        pending={
-          finance.createTransaction.isPending ||
-          finance.updateTransaction.isPending
-        }
-      />
-      <BudgetDialog
-        key={`budget-${editingBudget?.id ?? "new"}-${budgetDialogOpen}`}
-        open={budgetDialogOpen}
-        budget={editingBudget}
-        onOpenChange={(open) => {
-          setBudgetDialogOpen(open)
-          if (!open) setEditingBudget(null)
-        }}
-        onSubmit={saveBudget}
-        pending={
-          finance.createBudget.isPending || finance.updateBudget.isPending
-        }
-      />
-
-      <div className="grid gap-4 md:grid-cols-4">
-        <Metric
-          title={t("Pemasukan", "Income")}
-          value={summary?.income ?? 0}
-          icon={<ArrowDownLeftIcon />}
-          tone="success"
-        />
-        <Metric
-          title={t("Pengeluaran", "Expenses")}
-          value={summary?.expense ?? 0}
-          icon={<ArrowUpRightIcon />}
-          tone="danger"
-        />
-        <Metric
-          title={t("Saldo bersih", "Net balance")}
-          value={net}
-          icon={<WalletCardsIcon />}
-          tone="neutral"
-        />
-        <Metric
-          title={t("Transaksi", "Transactions")}
-          value={summary?.transactionCount ?? 0}
-          icon={<WalletCardsIcon />}
-          tone="neutral"
-          numeric
-        />
+          </form>
+        )}
+        <p className="pb-2 text-xs text-muted-foreground">
+          {range.from} – {range.to} · {timezone}
+        </p>
       </div>
 
-      {summary && (
-        <Card>
-          <CardContent className="p-5">
-            <FinanceReportCharts summary={summary} />
-          </CardContent>
-        </Card>
+      {finance.summary.isError && (
+        <FinanceError onRetry={() => void finance.summary.refetch()} />
+      )}
+      {finance.summary.isPending ? (
+        <Skeleton className="h-40 w-full" />
+      ) : (
+        summary && (
+          <div className="grid gap-6 border-y border-border py-6 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-muted-foreground">
+                {t("Sisa budget total", "Total budget remaining")}
+              </p>
+              <p
+                className={cn(
+                  "text-3xl font-semibold tabular-nums",
+                  totalBudget &&
+                    totalBudget.limitIdr < (totalBudget.spentIdr ?? 0) &&
+                    "text-destructive"
+                )}
+              >
+                {totalBudget
+                  ? money.format(
+                      totalBudget.limitIdr - (totalBudget.spentIdr ?? 0)
+                    )
+                  : "—"}
+              </p>
+              {totalBudget ? (
+                <p className="text-xs text-muted-foreground">
+                  {totalBudget.periodStart} – {totalBudget.periodEnd}
+                </p>
+              ) : (
+                <Button
+                  variant="text"
+                  size="sm"
+                  className="w-fit"
+                  onClick={() =>
+                    totals.length ? setTab("budgets") : setBudgetEditor("new")
+                  }
+                >
+                  {totals.length
+                    ? t("Lihat budget per periode", "View budgets by period")
+                    : t("Tetapkan budget", "Set a budget")}
+                </Button>
+              )}
+            </div>
+            <FinanceMetric
+              title={t("Pengeluaran tercatat", "Recorded spending")}
+              amount={summary.expense}
+              icon={<ArrowUpRightIcon />}
+            />
+            <FinanceMetric
+              title={t("Pemasukan tercatat", "Recorded income")}
+              amount={summary.income}
+              icon={<ArrowDownLeftIcon />}
+            />
+            <FinanceMetric
+              title={t("Selisih masuk–keluar", "Income minus expenses")}
+              amount={summary.income - summary.expense}
+              caption={t("Bukan saldo rekening", "Not your bank balance")}
+            />
+          </div>
+        )
       )}
 
-      <CompoundTabs defaultValue="transactions" className="w-full">
-        <CompoundTabsList>
+      <CompoundTabs value={tab} onValueChange={setTab}>
+        <CompoundTabsList className="max-w-full overflow-x-auto">
+          <CompoundTabsTrigger value="overview">
+            {t("Ringkasan", "Overview")}
+          </CompoundTabsTrigger>
           <CompoundTabsTrigger value="transactions">
             {t("Transaksi", "Transactions")}
+            {!!summary?.needsReview && (
+              <Badge variant="light">{summary.needsReview}</Badge>
+            )}
           </CompoundTabsTrigger>
           <CompoundTabsTrigger value="budgets">
             {t("Budget", "Budgets")}
           </CompoundTabsTrigger>
         </CompoundTabsList>
-        <CompoundTabsContent value="transactions">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {t(
-                  "Transaksi pada periode aktif",
-                  "Transactions in active period"
-                )}
-              </CardTitle>
-              <CardDescription>
-                {formatRange(period.from, period.to)} ·{" "}
-                {user?.timezone ?? "Asia/Jakarta"}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <TransactionTable
-                transactions={transactions}
-                onEdit={(transaction) => {
-                  setEditingTransaction(transaction)
-                  setTransactionDialogOpen(true)
-                }}
-                onDelete={(id) => finance.deleteTransaction.mutate(id)}
-              />
-            </CardContent>
-          </Card>
+        <CompoundTabsContent
+          value="overview"
+          className="flex flex-col gap-6 pt-4"
+        >
+          {summary && summary.transactionCount === 0 && (
+            <FinanceEmpty
+              title={t(
+                "Mulai dari satu transaksi",
+                "Start with one transaction"
+              )}
+              description={t(
+                "Catat di sini atau lewat chat: “makan siang 35rb pakai GoPay”.",
+                "Add one here or in chat: “lunch 35k using GoPay”."
+              )}
+            />
+          )}
+          {summary && summary.transactionCount > 0 && (
+            <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    {t("Yang perlu diperhatikan", "Needs your attention")}
+                  </CardTitle>
+                  <CardDescription>
+                    {t(
+                      "Angka laporan hanya menghitung transaksi terkonfirmasi.",
+                      "Reports include confirmed transactions only."
+                    )}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                  {summary.needsReview > 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p>
+                        {t(
+                          `${summary.needsReview} transaksi perlu dicek`,
+                          `${summary.needsReview} transactions need review`
+                        )}
+                      </p>
+                      <Button
+                        variant="outlined"
+                        onClick={() => {
+                          changeFilter({
+                            status: "needs_review",
+                            search: undefined,
+                            category: undefined,
+                            type: undefined,
+                          })
+                          setSearch("")
+                          setTab("transactions")
+                        }}
+                      >
+                        {t("Periksa", "Review")}
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="flex items-center gap-2 text-sm">
+                      <CheckIcon className="size-4 text-success-text" />
+                      {t(
+                        "Semua transaksi periode ini sudah dikonfirmasi.",
+                        "All transactions in this period are confirmed."
+                      )}
+                    </p>
+                  )}
+                  {overspent.length > 0 && (
+                    <Button
+                      variant="text"
+                      className="w-fit"
+                      onClick={() => setTab("budgets")}
+                    >
+                      {t(
+                        `${overspent.length} budget melewati batas`,
+                        `${overspent.length} budgets exceeded`
+                      )}
+                    </Button>
+                  )}
+                  {!budgets.length && (
+                    <Button
+                      variant="outlined"
+                      className="w-fit"
+                      onClick={() => setBudgetEditor("new")}
+                    >
+                      {t("Buat budget pertama", "Create your first budget")}
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    {t("Pengeluaran terbesar", "Largest spending category")}
+                  </CardTitle>
+                  <CardDescription>
+                    {t(
+                      "Berdasarkan catatan pada periode aktif.",
+                      "Based on records in this period."
+                    )}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  {summary.categories[0] ? (
+                    <>
+                      <p className="text-xl font-semibold capitalize">
+                        {summary.categories[0].category}
+                      </p>
+                      <p className="text-2xl tabular-nums">
+                        {money.format(summary.categories[0].amount)}
+                      </p>
+                      <Button
+                        variant="text"
+                        className="w-fit"
+                        onClick={() => {
+                          setFilters({
+                            category: summary.categories[0].category,
+                            type: "expense",
+                            status: "confirmed",
+                          })
+                          setSearch("")
+                          setTab("transactions")
+                        }}
+                      >
+                        {t("Lihat transaksinya", "View transactions")}
+                      </Button>
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {t(
+                        "Belum ada pengeluaran terkonfirmasi.",
+                        "No confirmed expenses yet."
+                      )}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+          {summary && summary.transactionCount > 0 && (
+            <FinanceReportCharts summary={summary} />
+          )}
         </CompoundTabsContent>
-        <CompoundTabsContent value="budgets">
-          <div className="grid gap-4 md:grid-cols-2">
-            {budgets.length ? (
-              budgets.map((budget) => {
+
+        <CompoundTabsContent
+          value="transactions"
+          className="flex flex-col gap-5 pt-4"
+        >
+          <div className="flex flex-wrap items-end gap-3">
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                changeFilter({ search: search.trim() || undefined })
+              }}
+            >
+              <Field>
+                <FieldLabel htmlFor="finance-search">
+                  {t("Cari transaksi", "Search transactions")}
+                </FieldLabel>
+                <Input
+                  id="finance-search"
+                  placeholder={t(
+                    "Keterangan, kategori, sumber",
+                    "Description, category, source"
+                  )}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  maxLength={200}
+                />
+              </Field>
+              <Button type="submit" variant="outlined">
+                {t("Cari", "Search")}
+              </Button>
+            </form>
+            <FinanceSelect
+              label={t("Jenis", "Type")}
+              value={filters.type ?? "all"}
+              onChange={(value) =>
+                changeFilter({
+                  type:
+                    value === "all"
+                      ? undefined
+                      : (value as FinanceFilters["type"]),
+                })
+              }
+              options={[
+                ["all", t("Semua jenis", "All types")],
+                ["income", t("Pemasukan", "Income")],
+                ["expense", t("Pengeluaran", "Expense")],
+              ]}
+            />
+            <FinanceSelect
+              label="Status"
+              value={filters.status ?? "all"}
+              onChange={(value) =>
+                changeFilter({
+                  status:
+                    value === "all"
+                      ? undefined
+                      : (value as FinanceFilters["status"]),
+                })
+              }
+              options={[
+                ["all", t("Semua status", "All statuses")],
+                ["confirmed", t("Terkonfirmasi", "Confirmed")],
+                ["needs_review", t("Perlu dicek", "Needs review")],
+              ]}
+            />
+            <FinanceSelect
+              label={t("Kategori", "Category")}
+              value={filters.category ?? "all"}
+              onChange={(value) =>
+                changeFilter({ category: value === "all" ? undefined : value })
+              }
+              options={[
+                ["all", t("Semua kategori", "All categories")],
+                ...categories.map((category): [string, string] => [
+                  category,
+                  category,
+                ]),
+              ]}
+            />
+            <Button
+              variant="text"
+              onClick={() => {
+                setFilters({})
+                setSearch("")
+              }}
+            >
+              {t("Reset filter", "Reset filters")}
+            </Button>
+            <Button
+              variant="outlined"
+              disabled={
+                exporting || !page?.total || finance.transactions.isFetching
+              }
+              onClick={() => void exportTransactions()}
+            >
+              <DownloadIcon data-icon="inline-start" />
+              {exporting
+                ? t("Mengekspor…", "Exporting…")
+                : t("Ekspor hasil filter", "Export filtered results")}
+            </Button>
+          </div>
+          {finance.transactions.isError ? (
+            <FinanceError onRetry={() => void finance.transactions.refetch()} />
+          ) : finance.transactions.isPending ? (
+            <Skeleton className="h-64 w-full" />
+          ) : !page?.items.length ? (
+            <FinanceEmpty
+              title={t("Tidak ada transaksi", "No transactions")}
+              description={t(
+                "Coba ubah filter atau catat transaksi baru.",
+                "Try different filters or add a transaction."
+              )}
+            />
+          ) : (
+            <>
+              <div className="flex flex-col">
+                {page.items.map((transaction) => (
+                  <div
+                    key={transaction.id}
+                    className="flex flex-wrap items-center gap-3 border-b border-border py-4"
+                  >
+                    <div
+                      className={cn(
+                        "flex size-10 shrink-0 items-center justify-center rounded-full",
+                        transaction.type === "income"
+                          ? "bg-success-tint text-success-text"
+                          : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {transaction.type === "income" ? (
+                        <ArrowDownLeftIcon className="size-5" />
+                      ) : (
+                        <ArrowUpRightIcon className="size-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">
+                        {transaction.merchant ||
+                          transaction.description ||
+                          transaction.category}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {localInput(
+                          new Date(transaction.occurredAt),
+                          timezone
+                        ).slice(0, 10)}{" "}
+                        · {transaction.category} ·{" "}
+                        {transaction.paymentSource ||
+                          t("Tanpa sumber", "No source")}
+                      </p>
+                      {transaction.status === "needs_review" && (
+                        <Badge variant="light">
+                          {t(
+                            "Perlu dicek · belum masuk laporan",
+                            "Needs review · excluded from reports"
+                          )}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="font-semibold tabular-nums">
+                      {transaction.type === "income" ? "+" : "−"}
+                      {money.format(transaction.amountIdr)}
+                    </p>
+                    <div className="flex w-full justify-end gap-1 sm:w-auto">
+                      {transaction.status === "needs_review" && (
+                        <Button
+                          size="sm"
+                          variant="outlined"
+                          onClick={() => setTransactionEditor(transaction)}
+                        >
+                          {t("Periksa", "Review")}
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="text"
+                        iconOnly
+                        aria-label={t("Edit transaksi", "Edit transaction")}
+                        onClick={() => setTransactionEditor(transaction)}
+                      >
+                        <PencilIcon />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="text"
+                        iconOnly
+                        aria-label={t("Hapus transaksi", "Delete transaction")}
+                        onClick={() =>
+                          setDeleting({
+                            id: transaction.id,
+                            kind: "transaction",
+                            title:
+                              transaction.merchant ||
+                              transaction.description ||
+                              transaction.category,
+                          })
+                        }
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p aria-live="polite" className="text-sm text-muted-foreground">
+                  {page.offset + 1}–{page.offset + page.items.length} /{" "}
+                  {page.total} {t("transaksi", "transactions")}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outlined"
+                    disabled={!page.offset}
+                    onClick={() =>
+                      setFilters({
+                        ...filters,
+                        offset: Math.max(0, page.offset - page.limit),
+                      })
+                    }
+                  >
+                    {t("Sebelumnya", "Previous")}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    disabled={page.nextOffset === null}
+                    onClick={() =>
+                      setFilters({ ...filters, offset: page.nextOffset ?? 0 })
+                    }
+                  >
+                    {t("Berikutnya", "Next")}
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </CompoundTabsContent>
+
+        <CompoundTabsContent
+          value="budgets"
+          className="flex flex-col gap-5 pt-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "Progress mengikuti periode setiap budget, bukan filter laporan.",
+                "Progress follows each budget's own period, not the report filter."
+              )}
+            </p>
+            <Button variant="outlined" onClick={() => setBudgetEditor("new")}>
+              <PlusIcon data-icon="inline-start" />
+              {t("Buat budget", "Create budget")}
+            </Button>
+          </div>
+          {finance.summary.isPending ? (
+            <Skeleton className="h-52 w-full" />
+          ) : finance.summary.isError ? (
+            <FinanceError onRetry={() => void finance.summary.refetch()} />
+          ) : !budgets.length ? (
+            <FinanceEmpty
+              title={t(
+                "Beri pengeluaran sebuah batas",
+                "Give spending a limit"
+              )}
+              description={t(
+                "Mulai dari budget total bulanan atau kategori yang sering kamu pakai.",
+                "Start with a monthly total or a frequently used category."
+              )}
+            />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {budgets.map((budget) => {
                 const spent = budget.spentIdr ?? 0
-                const percent = Math.min(
-                  100,
-                  Math.round((spent / budget.limitIdr) * 100)
-                )
+                const remaining = budget.limitIdr - spent
+                const percent = Math.round((spent / budget.limitIdr) * 100)
                 return (
-                  <Card key={budget.id}>
+                  <Card key={budget.id + budget.periodStart}>
                     <CardHeader>
                       <div className="flex items-start justify-between gap-3">
-                        <div>
+                        <div className="flex flex-col gap-2">
                           <CardTitle>
                             {budget.category ||
-                              t("Semua pengeluaran", "All expenses")}
+                              t("Total pengeluaran", "Total spending")}
                           </CardTitle>
                           <CardDescription>
-                            {formatDateOnly(budget.periodStart)} –{" "}
-                            {formatDateOnly(budget.periodEnd)}
+                            {budget.periodStart} – {budget.periodEnd} ·{" "}
+                            {budget.periodTimezone}
                           </CardDescription>
+                          {budget.repeatMonthly && (
+                            <Badge variant="light" className="w-fit">
+                              {t("Berulang bulanan", "Repeats monthly")}
+                            </Badge>
+                          )}
                         </div>
-                        <div className="flex gap-1">
-                          <CompoundTooltipProvider>
-                            <CompoundTooltip>
-                              <CompoundTooltipTrigger asChild>
-                                <Button
-                                  variant="text"
-                                  iconOnly
-                                  size="sm"
-                                  aria-label="Edit budget"
-                                  onClick={() => {
-                                    setEditingBudget(budget)
-                                    setBudgetDialogOpen(true)
-                                  }}
-                                >
-                                  <PencilIcon />
-                                </Button>
-                              </CompoundTooltipTrigger>
-                              <CompoundTooltipContent>
-                                Edit budget
-                              </CompoundTooltipContent>
-                            </CompoundTooltip>
-                            <CompoundTooltip>
-                              <CompoundTooltipTrigger asChild>
-                                <Button
-                                  variant="text"
-                                  iconOnly
-                                  size="sm"
-                                  aria-label="Hapus budget"
-                                  onClick={() =>
-                                    finance.deleteBudget.mutate(budget.id)
-                                  }
-                                >
-                                  <Trash2Icon />
-                                </Button>
-                              </CompoundTooltipTrigger>
-                              <CompoundTooltipContent>
-                                Hapus budget
-                              </CompoundTooltipContent>
-                            </CompoundTooltip>
-                          </CompoundTooltipProvider>
+                        <div className="flex">
+                          <Button
+                            variant="text"
+                            size="sm"
+                            iconOnly
+                            aria-label={t("Edit budget", "Edit budget")}
+                            onClick={() => setBudgetEditor(budget)}
+                          >
+                            <PencilIcon />
+                          </Button>
+                          <Button
+                            variant="text"
+                            size="sm"
+                            iconOnly
+                            aria-label={t("Hapus budget", "Delete budget")}
+                            onClick={() =>
+                              setDeleting({
+                                id: budget.id,
+                                kind: "budget",
+                                title:
+                                  budget.category ||
+                                  t("Total pengeluaran", "Total spending"),
+                                recurring: budget.repeatMonthly,
+                              })
+                            }
+                          >
+                            <Trash2Icon />
+                          </Button>
                         </div>
                       </div>
-                      <p className="text-sm text-muted-foreground">
-                        {money.format(spent)} / {money.format(budget.limitIdr)}
-                      </p>
                     </CardHeader>
-                    <CardContent>
-                      <div className="h-2 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={
-                            percent >= 100
-                              ? "h-full bg-destructive"
-                              : "h-full bg-success"
-                          }
-                          style={{ width: `${percent}%` }}
-                        />
-                      </div>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {percent}% terpakai
+                    <CardContent className="flex flex-col gap-3">
+                      <p
+                        className={cn(
+                          "text-2xl font-semibold tabular-nums",
+                          remaining < 0 && "text-destructive"
+                        )}
+                      >
+                        {money.format(Math.abs(remaining))}{" "}
+                        <span className="text-sm font-normal">
+                          {remaining < 0
+                            ? t("melewati batas", "over budget")
+                            : t("tersisa", "remaining")}
+                        </span>
+                      </p>
+                      <progress
+                        aria-label={t("Pemakaian budget", "Budget usage")}
+                        value={Math.min(100, percent)}
+                        max={100}
+                        className="h-2 w-full accent-primary"
+                      />
+                      <p className="text-sm text-muted-foreground">
+                        {money.format(spent)} / {money.format(budget.limitIdr)}{" "}
+                        · {percent}%
                       </p>
                     </CardContent>
                   </Card>
                 )
-              })
-            ) : (
-              <Card>
-                <CardContent className="p-6 text-sm text-muted-foreground">
-                  Belum ada budget pada periode ini.
-                </CardContent>
-              </Card>
-            )}
-          </div>
+              })}
+            </div>
+          )}
         </CompoundTabsContent>
       </CompoundTabs>
+
+      {transactionEditor && (
+        <FinanceTransactionDialog
+          transaction={transactionEditor === "new" ? null : transactionEditor}
+          categories={categories}
+          timezone={timezone}
+          pending={busy}
+          onClose={() => setTransactionEditor(null)}
+          onSave={async (input) => {
+            if (transactionEditor === "new")
+              await finance.createTransaction.mutateAsync(input)
+            else
+              await finance.updateTransaction.mutateAsync({
+                id: transactionEditor.id,
+                input,
+              })
+            setTransactionEditor(null)
+            changeFilter({})
+            toast.success(t("Transaksi tersimpan.", "Transaction saved."))
+          }}
+        />
+      )}
+      {budgetEditor && (
+        <FinanceBudgetDialog
+          budget={budgetEditor === "new" ? null : budgetEditor}
+          categories={categories}
+          timezone={timezone}
+          pending={
+            finance.createBudget.isPending || finance.updateBudget.isPending
+          }
+          onClose={() => setBudgetEditor(null)}
+          onSave={async (input) => {
+            if (budgetEditor === "new")
+              await finance.createBudget.mutateAsync(input)
+            else
+              await finance.updateBudget.mutateAsync({
+                id: budgetEditor.id,
+                input,
+              })
+            setBudgetEditor(null)
+            toast.success(t("Budget tersimpan.", "Budget saved."))
+          }}
+        />
+      )}
+      <Dialog
+        open={!!deleting}
+        onOpenChange={(open) => {
+          if (
+            !open &&
+            !finance.deleteTransaction.isPending &&
+            !finance.deleteBudget.isPending
+          )
+            setDeleting(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("Hapus", "Delete")} {deleting?.title}?
+            </DialogTitle>
+            <DialogDescription>
+              {deleting?.recurring
+                ? t(
+                    "Seluruh seri budget bulanan ini akan dihapus dari tampilan. Transaksi tetap tersimpan.",
+                    "This entire monthly budget series will be removed. Transactions are kept."
+                  )
+                : t(
+                    "Catatan ini akan dihapus dari tampilan dan perhitungan.",
+                    "This record will be removed from the view and calculations."
+                  )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="text"
+              onClick={() => setDeleting(null)}
+              disabled={
+                finance.deleteTransaction.isPending ||
+                finance.deleteBudget.isPending
+              }
+            >
+              {t("Batal", "Cancel")}
+            </Button>
+            <Button
+              color="error"
+              disabled={
+                finance.deleteTransaction.isPending ||
+                finance.deleteBudget.isPending
+              }
+              onClick={async () => {
+                if (!deleting) return
+                try {
+                  if (deleting.kind === "transaction")
+                    await finance.deleteTransaction.mutateAsync(deleting.id)
+                  else await finance.deleteBudget.mutateAsync(deleting.id)
+                  setDeleting(null)
+                  changeFilter({})
+                } catch {
+                  /* Mutation displays the error; keep the dialog open. */
+                }
+              }}
+            >
+              {t("Hapus", "Delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
-function Metric({
+function FinanceMetric({
   title,
-  value,
+  amount,
+  caption,
   icon,
-  tone,
-  numeric = false,
 }: {
   title: string
-  value: number
-  icon: React.ReactNode
-  tone: "success" | "danger" | "neutral"
-  numeric?: boolean
+  amount: number
+  caption?: string
+  icon?: React.ReactNode
 }) {
   return (
-    <Card>
-      <CardContent className="flex items-center justify-between p-5">
-        <div>
-          <p className="text-sm text-muted-foreground">{title}</p>
-          <p data-numeric className="mt-2 text-2xl font-semibold">
-            {numeric ? value : money.format(value)}
-          </p>
-        </div>
-        <span
-          className={
-            tone === "success"
-              ? "rounded-full bg-success-tint p-3 text-success-text"
-              : tone === "danger"
-                ? "rounded-full bg-destructive/10 p-3 text-destructive"
-                : "rounded-full bg-secondary p-3 text-muted-foreground"
-          }
-        >
-          {icon}
-        </span>
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-2">
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        {icon}
+        {title}
+      </p>
+      <p className="text-2xl font-semibold tabular-nums">
+        {money.format(amount)}
+      </p>
+      {caption && <p className="text-xs text-muted-foreground">{caption}</p>}
+    </div>
   )
 }
 
-function TransactionTable({
-  transactions,
-  onEdit,
-  onDelete,
+function FinanceEmpty({
+  title,
+  description,
 }: {
-  transactions: FinancialTransaction[]
-  onEdit: (transaction: FinancialTransaction) => void
-  onDelete: (id: string) => void
+  title: string
+  description: string
 }) {
-  if (!transactions.length)
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <WalletCardsIcon />
-          </EmptyMedia>
-          <EmptyTitle>Belum ada transaksi</EmptyTitle>
-          <EmptyDescription>
-            Catat transaksi untuk melihat laporan periode ini.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Tanggal</TableHead>
-          <TableHead>Keterangan</TableHead>
-          <TableHead>Kategori</TableHead>
-          <TableHead>Jenis</TableHead>
-          <TableHead className="text-right">Nominal</TableHead>
-          <TableHead />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {transactions.map((transaction) => (
-          <TableRow key={transaction.id}>
-            <TableCell>
-              {new Intl.DateTimeFormat("id-ID", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              }).format(new Date(transaction.occurredAt))}
-            </TableCell>
-            <TableCell>
-              <div className="font-medium">
-                {transaction.merchant ||
-                  transaction.description ||
-                  transaction.category}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {transaction.paymentSource || "Tanpa sumber"}
-              </div>
-            </TableCell>
-            <TableCell>{transaction.category}</TableCell>
-            <TableCell>
-              <span
-                className={
-                  transaction.type === "income"
-                    ? "text-success-text"
-                    : "text-destructive-text"
-                }
-              >
-                {transaction.type === "income" ? "Pemasukan" : "Pengeluaran"}
-              </span>
-            </TableCell>
-            <TableCell className="text-right font-medium">
-              {transaction.type === "income" ? "+" : "−"}
-              {money.format(transaction.amountIdr)}
-            </TableCell>
-            <TableCell className="text-right">
-              <CompoundTooltipProvider>
-                <div className="flex justify-end gap-1">
-                  <CompoundTooltip>
-                    <CompoundTooltipTrigger asChild>
-                      <Button
-                        variant="text"
-                        iconOnly
-                        size="sm"
-                        aria-label="Edit transaksi"
-                        onClick={() => onEdit(transaction)}
-                      >
-                        <PencilIcon />
-                      </Button>
-                    </CompoundTooltipTrigger>
-                    <CompoundTooltipContent>
-                      Edit transaksi
-                    </CompoundTooltipContent>
-                  </CompoundTooltip>
-                  <CompoundTooltip>
-                    <CompoundTooltipTrigger asChild>
-                      <Button
-                        variant="text"
-                        iconOnly
-                        size="sm"
-                        aria-label="Hapus transaksi"
-                        onClick={() => onDelete(transaction.id)}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    </CompoundTooltipTrigger>
-                    <CompoundTooltipContent>
-                      Hapus transaksi
-                    </CompoundTooltipContent>
-                  </CompoundTooltip>
-                </div>
-              </CompoundTooltipProvider>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <WalletCardsIcon />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   )
 }
 
-function FinanceDateRangePicker({
-  value,
-  onChange,
-}: {
-  value?: DateRange
-  onChange: (range: DateRange | undefined) => void
-}) {
-  const label =
-    value?.from && value?.to
-      ? `${formatDateOnly(dateToDay(value.from))} – ${formatDateOnly(dateToDay(value.to))}`
-      : "Pilih rentang tanggal"
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            type="button"
-            variant="outlined"
-            className="min-h-10 min-w-[250px] justify-between font-normal"
-          />
-        }
-      >
-        <span className="truncate">{label}</span>
-        <CalendarIcon data-icon="inline-end" />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-0">
-        <Calendar
-          mode="range"
-          numberOfMonths={2}
-          selected={value}
-          onSelect={(range) => onChange(range as DateRange | undefined)}
-        />
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function TransactionDialog({
-  open,
-  transaction,
-  onOpenChange,
-  onSubmit,
-  pending,
-}: {
-  open: boolean
-  transaction: FinancialTransaction | null
-  onOpenChange: (open: boolean) => void
-  onSubmit: (input: CreateFinancialTransactionInput) => Promise<void>
-  pending: boolean
-}) {
+function FinanceError({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n()
-  const [type, setType] = useState<"expense" | "income">(
-    transaction?.type ?? "expense"
-  )
-  const [amount, setAmount] = useState(
-    transaction ? String(transaction.amountIdr) : ""
-  )
-  const [occurredOn, setOccurredOn] = useState(
-    transaction
-      ? dateToDay(new Date(transaction.occurredAt))
-      : dateToDay(new Date())
-  )
-  const [merchant, setMerchant] = useState(transaction?.merchant ?? "")
-  const [category, setCategory] = useState(transaction?.category ?? "makanan")
-  const [paymentSource, setPaymentSource] = useState(
-    transaction?.paymentSource ?? ""
-  )
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const amountIdr = Number(amount.replace(/\D/g, ""))
-    if (!amountIdr || !occurredOn)
-      return toast.error(
-        t("Lengkapi tanggal dan nominal transaksi.", "Enter a date and amount.")
-      )
-    await onSubmit({
-      type,
-      amountIdr,
-      occurredAt: new Date(`${occurredOn}T12:00:00`).toISOString(),
-      merchant: merchant || undefined,
-      category,
-      paymentSource: paymentSource || undefined,
-    })
-  }
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {transaction
-              ? t("Edit transaksi", "Edit transaction")
-              : t("Transaksi baru", "New transaction")}
-          </DialogTitle>
-          <DialogDescription>
-            {t(
-              "Perbarui detail agar laporan tetap akurat.",
-              "Update the details to keep your report accurate."
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit}>
-          <FieldGroup className="grid gap-4 md:grid-cols-2">
-            <Field>
-              <FieldLabel>{t("Jenis", "Type")}</FieldLabel>
-              <Select
-                value={type}
-                onValueChange={(value) =>
-                  value && setType(value as typeof type)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="expense">
-                    {t("Pengeluaran", "Expense")}
-                  </SelectItem>
-                  <SelectItem value="income">
-                    {t("Pemasukan", "Income")}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="finance-amount">
-                {t("Nominal (Rp)", "Amount (IDR)")}
-              </FieldLabel>
-              <Input
-                id="finance-amount"
-                inputMode="numeric"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                required
-              />
-            </Field>
-            <Field>
-              <FieldLabel>{t("Tanggal", "Date")}</FieldLabel>
-              <DatePicker value={occurredOn} onChange={setOccurredOn} />
-            </Field>
-            <Field>
-              <FieldLabel>{t("Kategori", "Category")}</FieldLabel>
-              <Select
-                value={category}
-                onValueChange={(value) => value && setCategory(value)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {item}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="finance-merchant">
-                {t("Merchant / keterangan", "Merchant / description")}
-              </FieldLabel>
-              <Input
-                id="finance-merchant"
-                value={merchant}
-                onChange={(event) => setMerchant(event.target.value)}
-                placeholder="Makan siang"
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="finance-source">
-                {t("Sumber pembayaran", "Payment source")}
-              </FieldLabel>
-              <Input
-                id="finance-source"
-                value={paymentSource}
-                onChange={(event) => setPaymentSource(event.target.value)}
-                placeholder="GoPay"
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter className="mt-5">
-            <Button
-              type="button"
-              variant="text"
-              onClick={() => onOpenChange(false)}
-            >
-              {t("Batal", "Cancel")}
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {t("Simpan", "Save")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <CompoundAlert variant="destructive">
+      <div className="flex flex-col gap-2">
+        <CompoundAlertTitle>
+          {t(
+            "Data keuangan belum berhasil dimuat",
+            "Could not load finance data"
+          )}
+        </CompoundAlertTitle>
+        <CompoundAlertDescription>
+          {t(
+            "Coba lagi untuk melihat angka terbaru.",
+            "Try again to see the latest figures."
+          )}
+        </CompoundAlertDescription>
+        <Button variant="outlined" className="w-fit" onClick={onRetry}>
+          {t("Coba lagi", "Try again")}
+        </Button>
+      </div>
+    </CompoundAlert>
   )
-}
-
-function BudgetDialog({
-  open,
-  budget,
-  onOpenChange,
-  onSubmit,
-  pending,
-}: {
-  open: boolean
-  budget: FinancialBudget | null
-  onOpenChange: (open: boolean) => void
-  onSubmit: (input: CreateFinancialBudgetInput) => Promise<void>
-  pending: boolean
-}) {
-  const { t } = useI18n()
-  const [amount, setAmount] = useState(budget ? String(budget.limitIdr) : "")
-  const [category, setCategory] = useState(budget?.category ?? "")
-  const [range, setRange] = useState<DateRange | undefined>(
-    budget
-      ? { from: dayToDate(budget.periodStart), to: dayToDate(budget.periodEnd) }
-      : currentMonthRange()
-  )
-  BudgetDialog
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const limitIdr = Number(amount.replace(/\D/g, ""))
-    if (!limitIdr || !range?.from || !range.to)
-      return toast.error(
-        t(
-          "Lengkapi nominal dan rentang budget.",
-          "Enter a limit and date range."
-        )
-      )
-    await onSubmit({
-      periodStart: dateToDay(range.from),
-      periodEnd: dateToDay(range.to),
-      limitIdr,
-      category: category || undefined,
-    })
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {budget
-              ? t("Edit budget", "Edit budget")
-              : t("Budget baru", "New budget")}
-          </DialogTitle>
-          <DialogDescription>
-            {t(
-              "Tentukan batas pengeluaran dan periode berlakunya.",
-              "Set a spending limit and its active period."
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit}>
-          <FieldGroup className="gap-4">
-            <Field>
-              <FieldLabel htmlFor="budget-amount">
-                {t("Batas (Rp)", "Limit (IDR)")}
-              </FieldLabel>
-              <Input
-                id="budget-amount"
-                inputMode="numeric"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                placeholder="2000000"
-                required
-              />
-            </Field>
-            <Field>
-              <FieldLabel>{t("Periode budget", "Budget period")}</FieldLabel>
-              <FinanceDateRangePicker value={range} onChange={setRange} />
-              <FieldDescription>
-                {t(
-                  "Pengeluaran pada rentang ini akan dibandingkan dengan batas budget.",
-                  "Spending in this range will be compared with the budget limit."
-                )}
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel>
-                {t("Kategori (opsional)", "Category (optional)")}
-              </FieldLabel>
-              <Select
-                value={category || "all"}
-                onValueChange={(value) =>
-                  value && setCategory(value === "all" ? "" : value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">
-                    {t("Semua pengeluaran", "All expenses")}
-                  </SelectItem>
-                  {categories.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {item}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </FieldGroup>
-          <DialogFooter className="mt-5">
-            <Button
-              type="button"
-              variant="text"
-              onClick={() => onOpenChange(false)}
-            >
-              {t("Batal", "Cancel")}
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {t("Simpan budget", "Save budget")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function getPeriod(value: Exclude<Preset, "custom">) {
-  const now = new Date()
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  if (value === "week") {
-    const mondayOffset = (start.getDay() + 6) % 7
-    start.setDate(start.getDate() - mondayOffset)
-  } else if (value === "month") start.setDate(1)
-  else start.setMonth(start.getMonth() - 2, 1)
-  const end =
-    value === "week"
-      ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7)
-      : value === "month"
-        ? new Date(start.getFullYear(), start.getMonth() + 1, 1)
-        : new Date(start.getFullYear(), start.getMonth() + 3, 1)
-  return { from: start.toISOString(), to: end.toISOString() }
-}
-
-function currentMonthRange(): DateRange {
-  const now = new Date()
-  return {
-    from: new Date(now.getFullYear(), now.getMonth(), 1),
-    to: new Date(now.getFullYear(), now.getMonth() + 1, 0),
-  }
-}
-
-function formatDateOnly(value: string) {
-  const date = dayToDate(value)
-  return date
-    ? new Intl.DateTimeFormat("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }).format(date)
-    : value
-}
-
-function addDaysIso(date: string, amount: number) {
-  const result = new Date(`${date}T00:00:00.000Z`)
-  result.setUTCDate(result.getUTCDate() + amount)
-  return result.toISOString().slice(0, 10)
-}
-
-function formatRange(from: string, to: string) {
-  const end = new Date(to)
-  end.setDate(end.getDate() - 1)
-  return `${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(from))} – ${new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(end)}`
-}
-
-function exportCsv(rows: FinancialTransaction[]) {
-  const header = [
-    "tanggal",
-    "jenis",
-    "nominal_idr",
-    "merchant_keterangan",
-    "kategori",
-    "sumber_pembayaran",
-    "status",
-  ]
-  const escape = (value: unknown) =>
-    `"${String(value ?? "").replaceAll('"', '""')}"`
-  const lines = rows.map((row) =>
-    [
-      row.occurredAt,
-      row.type,
-      row.amountIdr,
-      row.merchant || row.description || "",
-      row.category,
-      row.paymentSource || "",
-      row.status,
-    ]
-      .map(escape)
-      .join(",")
-  )
-  const blob = new Blob([[header.map(escape).join(","), ...lines].join("\n")], {
-    type: "text/csv;charset=utf-8",
-  })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement("a")
-  anchor.href = url
-  anchor.download = `satsy-keuangan-${new Date().toISOString().slice(0, 10)}.csv`
-  anchor.click()
-  URL.revokeObjectURL(url)
 }

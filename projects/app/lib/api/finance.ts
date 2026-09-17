@@ -4,6 +4,7 @@ import type {
   FinancialBudget,
   FinancialTransaction,
   FinancialType,
+  FinancialStatus,
 } from "./types"
 
 export interface CreateFinancialTransactionInput {
@@ -14,6 +15,7 @@ export interface CreateFinancialTransactionInput {
   description?: string
   category?: string
   paymentSource?: string
+  status?: FinancialStatus
 }
 
 export interface CreateFinancialBudgetInput {
@@ -21,16 +23,47 @@ export interface CreateFinancialBudgetInput {
   periodEnd: string
   limitIdr: number
   category?: string
+  repeatMonthly?: boolean
+}
+
+export interface FinanceFilters {
+  search?: string
+  type?: FinancialType
+  status?: FinancialStatus
+  category?: string
+  offset?: number
+}
+
+export interface FinancePage {
+  items: FinancialTransaction[]
+  total: number
+  offset: number
+  limit: number
+  nextOffset: number | null
 }
 
 export type UpdateFinancialBudgetInput = Partial<CreateFinancialBudgetInput>
 
 export const financeApi = {
-  transactions: (from?: string, to?: string) => api.get<FinancialTransaction[]>("/finance/transactions", { params: { from, to } }),
+  categories: () => api.get<string[]>("/finance/categories"),
+  transactions: (from?: string, to?: string, filters: FinanceFilters = {}) =>
+    api.get<FinancePage>("/finance/transactions", {
+      params: { from, to, ...filters },
+    }),
+  exportTransactions: (
+    from: string,
+    to: string,
+    filters: FinanceFilters = {}
+  ) =>
+    api.get<FinancialTransaction[]>("/finance/transactions/export", {
+      params: { from, to, ...filters, offset: undefined },
+    }),
   createTransaction: (input: CreateFinancialTransactionInput) =>
     api.post<FinancialTransaction>("/finance/transactions", input),
-  updateTransaction: (id: string, input: CreateFinancialTransactionInput) =>
-    api.patch<FinancialTransaction>(`/finance/transactions/${id}`, input),
+  updateTransaction: (
+    id: string,
+    input: Partial<CreateFinancialTransactionInput>
+  ) => api.patch<FinancialTransaction>(`/finance/transactions/${id}`, input),
   deleteTransaction: (id: string) =>
     api.delete<void>(`/finance/transactions/${id}`),
   budgets: () => api.get<FinancialBudget[]>("/finance/budgets"),
