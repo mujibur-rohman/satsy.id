@@ -22,6 +22,13 @@ export class RemoveContacts1760500000000 implements MigrationInterface {
 
     await runner.query(`DELETE FROM items WHERE kind = 'contact'`);
 
+    // PostgreSQL stores the enum operators used by expression/partial indexes.
+    // They still point at the renamed type and prevent the column cast below,
+    // so remove every index that references `kind` and rebuild it afterwards.
+    await runner.query(`DROP INDEX IF EXISTS idx_items_user_kind`);
+    await runner.query(`DROP INDEX IF EXISTS idx_items_stale`);
+    await runner.query(`DROP INDEX IF EXISTS idx_items_undelivered`);
+
     await runner.query(`ALTER TYPE item_kind RENAME TO item_kind_with_contact`);
     await runner.query(
       `CREATE TYPE item_kind AS ENUM ('reminder', 'task', 'event')`,
@@ -30,6 +37,25 @@ export class RemoveContacts1760500000000 implements MigrationInterface {
       `ALTER TABLE items ALTER COLUMN kind TYPE item_kind USING kind::text::item_kind`,
     );
     await runner.query(`DROP TYPE item_kind_with_contact`);
+
+    await runner.query(`
+      CREATE INDEX idx_items_user_kind ON items (user_id, kind, status)
+      WHERE deleted_at IS NULL
+    `);
+    await runner.query(`
+      CREATE INDEX idx_items_stale ON items (user_id, updated_at)
+      WHERE kind = 'task'
+        AND status NOT IN ('done', 'snoozed', 'cancelled', 'archived')
+        AND deleted_at IS NULL
+    `);
+    await runner.query(`
+      CREATE INDEX idx_items_undelivered ON items (user_id, due_at)
+      WHERE kind = 'reminder'
+        AND status = 'active'
+        AND deleted_at IS NULL
+        AND notified_at IS NULL
+        AND due_at IS NOT NULL
+    `);
   }
 
   async down(runner: QueryRunner): Promise<void> {
