@@ -104,7 +104,7 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
   const finance = useFinance(bounds.from, bounds.to, filters)
   const summary = finance.summary.data
   const page = finance.transactions.data
-  const budgets = summary?.budgets ?? []
+  const budgets = finance.budgets.data ?? []
   const categories = finance.categories.data ?? []
   const busy =
     finance.createTransaction.isPending || finance.updateTransaction.isPending
@@ -247,14 +247,17 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
       {finance.summary.isError && (
         <FinanceError onRetry={() => void finance.summary.refetch()} />
       )}
-      {finance.summary.isPending ? (
+      {finance.budgets.isError && (
+        <FinanceError onRetry={() => void finance.budgets.refetch()} />
+      )}
+      {finance.summary.isPending || finance.budgets.isPending ? (
         <Skeleton className="h-40 w-full" />
       ) : (
         summary && (
           <div className="grid gap-6 border-y border-border py-6 sm:grid-cols-2 xl:grid-cols-4">
             <div className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">
-                {t("Sisa budget total", "Total budget remaining")}
+                {t("Sisa budget total aktif", "Active total budget remaining")}
               </p>
               <p
                 className={cn(
@@ -284,7 +287,7 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                   }
                 >
                   {totals.length
-                    ? t("Lihat budget per periode", "View budgets by period")
+                    ? t("Lihat budget per siklus", "View budgets by cycle")
                     : t("Tetapkan budget", "Set a budget")}
                 </Button>
               )}
@@ -708,8 +711,8 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
               {t(
-                "Progress mengikuti periode setiap budget, bukan filter laporan.",
-                "Progress follows each budget's own period, not the report filter."
+                "Budget aktif minggu dan bulan ini. Pemakaian otomatis reset saat siklus baru, terpisah dari filter laporan.",
+                "Active budgets for this week and month. Usage resets each cycle, independently of the report filter."
               )}
             </p>
             <Button variant="outlined" onClick={() => setBudgetEditor("new")}>
@@ -717,10 +720,10 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
               {t("Buat budget", "Create budget")}
             </Button>
           </div>
-          {finance.summary.isPending ? (
+          {finance.budgets.isPending ? (
             <Skeleton className="h-52 w-full" />
-          ) : finance.summary.isError ? (
-            <FinanceError onRetry={() => void finance.summary.refetch()} />
+          ) : finance.budgets.isError ? (
+            <FinanceError onRetry={() => void finance.budgets.refetch()} />
           ) : !budgets.length ? (
             <FinanceEmpty
               title={t(
@@ -751,9 +754,17 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                             {budget.periodStart} – {budget.periodEnd} ·{" "}
                             {budget.periodTimezone}
                           </CardDescription>
-                          {budget.repeatMonthly && (
+                          {budget.cadence && (
                             <Badge variant="light" className="w-fit">
-                              {t("Berulang bulanan", "Repeats monthly")}
+                              {budget.cadence === "weekly"
+                                ? t(
+                                    "Mingguan · reset setiap Senin",
+                                    "Weekly · resets Mondays"
+                                  )
+                                : t(
+                                    "Bulanan · reset setiap tanggal 1",
+                                    "Monthly · resets on the 1st"
+                                  )}
                             </Badge>
                           )}
                         </div>
@@ -779,7 +790,7 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                                 title:
                                   budget.category ||
                                   t("Total pengeluaran", "Total spending"),
-                                recurring: budget.repeatMonthly,
+                                recurring: !!budget.cadence,
                               })
                             }
                           >
@@ -883,8 +894,8 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
             <DialogDescription>
               {deleting?.recurring
                 ? t(
-                    "Seluruh seri budget bulanan ini akan dihapus dari tampilan. Transaksi tetap tersimpan.",
-                    "This entire monthly budget series will be removed. Transactions are kept."
+                    "Seluruh seri budget ini akan dihapus dari tampilan. Transaksi tetap tersimpan.",
+                    "This entire budget series will be removed. Transactions are kept."
                   )
                 : t(
                     "Catatan ini akan dihapus dari tampilan dan perhitungan.",

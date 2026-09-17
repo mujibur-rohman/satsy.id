@@ -12,7 +12,7 @@ const MAX_PAYLOAD = 2000;
 /**
  * One line per executed tool call, shaped like intent_route's `entity:operation`
  * so the router's prediction and what the model actually did can be joined on
- * `messageId`. Arguments and results carry user data (titles, notes, contacts),
+ * `messageId`. Arguments and results carry user data (titles, notes),
  * so they are only included when AGENT_TOOL_LOG_PAYLOAD is on.
  */
 export function toolLogLine(input: {

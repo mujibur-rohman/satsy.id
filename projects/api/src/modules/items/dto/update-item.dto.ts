@@ -15,9 +15,6 @@ export class UpdateItemDto extends PartialType(
     'kind',
     'title',
     'body',
-    'contactEmail',
-    'contactPhone',
-    'contactCompany',
     'dueAt',
     'endsAt',
     'allDay',
@@ -27,8 +24,6 @@ export class UpdateItemDto extends PartialType(
     'priority',
     'sortOrder',
     'tags',
-    'targetContactId',
-    'targetLabel',
   ] as const),
 ) {
   @IsOptional()

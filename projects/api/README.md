@@ -57,7 +57,7 @@ start polling Telegram, and neither must the scheduler.
 | `http://localhost:3100/api/v1/auth/me` | The signed-in account |
 | `http://localhost:3100/api/v1/onboarding` | Onboarding state and its four steps |
 | `http://localhost:3100/api/v1/channels` | Linked channels, and codes to link more |
-| `http://localhost:3100/api/v1/items` | Reminders, tasks, notes, events, contacts |
+| `http://localhost:3100/api/v1/items` | Reminders, tasks, notes, events |
 | `http://localhost:3100/api/v1/attachments` | Files a user sent, and short-lived download links |
 | `http://localhost:3100/api/v1/memories/search` | Hybrid search over everything satsy remembers |
 | `http://localhost:3100/api/v1/energy` | This month's energy: allowance, spent, refill date |
@@ -122,7 +122,7 @@ src/
     ├── attachments/        # what users send that is not text, and where it is stored
     ├── health/             # example module: controller, DTO, module
     ├── ingest/             # media -> text, before the agent runs
-    └── items/              # reminders, tasks, notes, events, contacts
+    └── items/              # reminders, tasks, notes, events
 ```
 
 ## Conventions
@@ -306,7 +306,7 @@ to spend a code.
 
 ## Items
 
-One table and one service for reminders, tasks, notes, events and contacts —
+One table and one service for reminders, tasks, notes and events —
 they share most columns and change shape often, so "turn this note into a task"
 is a `PATCH`, not a data move.
 

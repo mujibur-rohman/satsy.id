@@ -18,7 +18,6 @@ export const ROUTES = {
   notes: "/catatan",
   events: "/acara",
   finance: "/keuangan",
-  contacts: "/kontak",
   /** Manajer berkas: akar, berisi empat folder bawaan dan semua berkas. */
   files: "/file",
   /** Sampah berkas. Segmen statis, jadi ia tidak bertabrakan dengan id folder. */

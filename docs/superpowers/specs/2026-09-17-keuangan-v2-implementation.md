@@ -14,8 +14,12 @@ Implementasi mengikuti [proposal riset](2026-09-17-keuangan-v2-research-proposal
   Nilai selisih pemasukan–pengeluaran tidak disebut saldo rekening.
 - Budget mengikuti periodenya sendiri, termasuk ketika laporan hanya satu
   minggu. Batas akhir tanggal budget bersifat inklusif.
-- Opsi budget berulang untuk satu bulan kalender penuh. Occurrence dihitung
-  dari template tanpa menulis data dalam request GET.
+- Budget baru hanya memiliki pilihan mingguan (Senin–Minggu) atau bulanan,
+  tanpa input rentang tanggal. Periode berjalan ditentukan server dalam timezone
+  akun. Pemakaian otomatis mulai dari nol pada siklus berikutnya; transaksi lama
+  tetap tersimpan. Occurrence dihitung tanpa menulis data dalam request GET.
+- Daftar budget dan sisa budget menampilkan siklus aktif, terpisah dari filter
+  laporan. Refresh berkala dan saat kembali ke tab mengambil siklus terbaru.
 - Kategori berasal dari katalog API yang sama dengan normalisasi backend.
 - Grafik memasukkan kategori di luar lima terbesar ke “Kategori lainnya”,
   mengisi bucket kosong dengan nol, serta mengikuti tema dan reduced motion.
@@ -27,9 +31,10 @@ Implementasi mengikuti [proposal riset](2026-09-17-keuangan-v2-research-proposal
 
 ## Keputusan produk versi ini
 
-- Edit/hapus budget berulang berlaku untuk seluruh seri, termasuk periode
-  sebelumnya. Form dan dialog penghapusan menyatakan hal ini. Belum ada override
-  nominal per occurrence atau fitur “ubah mulai bulan depan”.
+- Edit batas/hapus budget berlaku untuk seluruh seri. Mengganti mingguan ke
+  bulanan atau sebaliknya memulai seri dari siklus berjalan. Form menjelaskan
+  perilaku ini. Budget rentang tanggal lama tetap dapat dibaca; saat diedit lewat
+  form baru, pengguna memilih siklus mingguan/bulanan.
 - Beberapa budget total tidak dijumlahkan: ringkasan mengarahkan pengguna ke
   daftar periode. Budget kategori tidak ditambahkan ke budget total.
 - Draft tanpa nominal meminta klarifikasi lewat chat; tidak dibuat transaksi
@@ -48,13 +53,22 @@ Implementasi mengikuti [proposal riset](2026-09-17-keuangan-v2-research-proposal
 
 `GET /finance/transactions/export` mengembalikan seluruh hasil filter tanpa
 pembatasan halaman. `GET /finance/categories` menyediakan katalog kategori.
-Create/update transaksi menerima `status`; create/update budget menerima
-`repeatMonthly`. `sourceMessageId` hanya dipasok lewat context internal agent.
+Create/update transaksi menerima `status`. Create budget menerima `cadence`
+(`weekly | monthly`), `limitIdr`, dan kategori opsional; tanggal ditentukan
+server. Update menerima subset field yang sama. `sourceMessageId` hanya dipasok
+lewat context internal agent.
 
 Migrasi `1760400000000-FinanceMonthlyBudgets` menambahkan kolom boolean
 `repeat_monthly` dengan default false. Data lama tetap budget sekali pakai.
 Migrasi sudah diterapkan pada database pengembangan lokal. Deployment lain
 perlu menjalankan migrasi sebelum menjalankan kode baru.
+
+Penyesuaian 18 September: `1760600000000-FinanceBudgetCadence` menambahkan
+`cadence` dan mengisi budget bulanan berulang lama sebagai `monthly`. Budget
+sekali pakai lama tetap utuh. Migrasi cadence sudah diterapkan secara terpisah
+di lokal. Migrasi fitur lain `RemoveContacts1760500000000` yang muncul bersamaan
+gagal pada percobaan gabungan; transaksi gabungan di-rollback sebelum migrasi
+finance dijalankan terpisah. Perubahan kontak bukan bagian pekerjaan keuangan.
 
 ## Verifikasi yang tersedia
 
@@ -75,3 +89,10 @@ Typecheck menyeluruh API (`tsc --noEmit`, termasuk semua file test) memiliki
 error di test kalender dan tipe `supertest/types` yang sudah ada di luar scope.
 Build API memakai konfigurasi build dan berhasil. Pengujian chat di sini memakai
 tool/router serta provider mock, belum percakapan langsung WhatsApp/Telegram.
+
+Verifikasi akhir setelah perubahan siklus budget: build app/API, typecheck app,
+lint terkait, 27 unit test finance, 5 tes integrasi database, dan 4 tes helper
+frontend lolos. Smoke browser berhasil untuk alur transaksi, kedua pilihan
+budget tanpa input tanggal, review, ekspor, desktop/mobile, dan tanpa runtime
+error. Fixture sintetis dibersihkan. Reset mingguan dan bulanan diverifikasi
+dengan memajukan waktu pengujian; riwayat 131 transaksi tetap tersedia.

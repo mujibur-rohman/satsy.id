@@ -20,7 +20,7 @@ Tiga tingkat, tanpa trial. Satu-satunya batas yang dihitung adalah **energy**; s
 | Kanal | Telegram | Telegram + WhatsApp | Telegram + WhatsApp |
 | Sinkron Google Calendar | ✓ | ✓ | ✓ |
 | Diundang ke grup WhatsApp/Telegram | — | — | segera |
-| Pengingat, tugas, acara, catatan, kontak | tanpa batas | tanpa batas | tanpa batas |
+| Pengingat, tugas, acara, catatan | tanpa batas | tanpa batas | tanpa batas |
 
 | Paket khusus | Harga | Isi |
 |--------------|-------|-----|
@@ -117,7 +117,7 @@ Periode berlangganan berakhir tanpa penagihan otomatis.
 | H+10 | Peringatan terakhir bahwa file paling lama akan dihapus dalam satu hari |
 | H+11 | File paling lama dihapus sampai sisanya ≤ 50 MB; histori dan metadata tetap ada |
 
-**Data terstruktur tidak dihapus karena tidak membayar.** Item, catatan, kontak,
+**Data terstruktur tidak dihapus karena tidak membayar.** Item, catatan,
 pesan, transkrip, dan histori tetap tersedia dan tetap bisa dipakai, karena
 tidak ada paket yang membatasi jumlahnya. Yang turun hanya energy (jadi 20 per
 bulan) dan ruang simpan (jadi 50 MB). File di atas 50 MB mengikuti countdown di

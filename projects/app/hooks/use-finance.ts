@@ -34,6 +34,8 @@ export function useFinance(
   const budgets = useQuery({
     queryKey: queryKeys.finance.budgets(),
     queryFn: financeApi.budgets,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: "always",
   })
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.finance.all })

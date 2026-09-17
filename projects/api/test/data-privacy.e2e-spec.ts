@@ -127,7 +127,7 @@ describe('Data privacy (e2e)', () => {
     await source.getRepository(Item).save(
       source.getRepository(Item).create({
         userId: user.id,
-        kind: 'contact',
+        kind: 'task',
         title: 'Rina, "Vendor"',
       }),
     );

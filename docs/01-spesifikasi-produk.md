@@ -122,7 +122,6 @@ Ringkasannya di sini; perhitungan lengkap ada di [05-unit-economics.md](05-unit-
 | Acara | 3/bulan kalender | 10/bulan kalender | tanpa batas |
 | Sinkron Google Calendar | — | ✓ | ✓ |
 | Catatan & memori | 5, permanen | 50, permanen | tanpa batas |
-| Kontak | 3 | tanpa batas | tanpa batas |
 | File | — | 15 GB | 35 GB |
 | Voice note | — | ✓ | ✓ |
 | satsy di grup | — | — | segera |

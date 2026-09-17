@@ -6,7 +6,7 @@ Kalau ada konflik antara kebiasaanmu dan dokumen ini, dokumen ini yang menang.
 ## Tentang produk
 
 Satsy adalah asisten pribadi berbasis chat (WhatsApp & Telegram) yang mengurus
-pengingat, tugas, jadwal, catatan, kontak, dan dokumen — plus integrasi ke tools
+pengingat, tugas, jadwal, catatan, dan dokumen — plus integrasi ke tools
 lain seperti kalender dan aplikasi catatan.
 
 Maskotnya seekor tupai bernama Satsy. Tupai dipilih karena gesit sekaligus

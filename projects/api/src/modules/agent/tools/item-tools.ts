@@ -62,11 +62,6 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     status: item.status,
     title: item.title,
     body: item.body,
-    contact_email: item.contactEmail,
-    contact_phone: item.contactPhone,
-    contact_company: item.contactCompany,
-    target_contact_id: item.targetContactId,
-    target_label: item.targetLabel,
     due_at: item.dueAt ? toOffsetIso(item.dueAt, timezone) : null,
     ends_at: item.endsAt ? toOffsetIso(item.endsAt, timezone) : null,
     all_day: item.allDay,
@@ -189,7 +184,7 @@ export class SearchItemsTool implements AgentTool {
     description:
       'Search the user’s items. Use this before completing, snoozing, changing, ' +
       'or deleting an item identified in words so the exact item is known. ' +
-      'Also use it to list reminders, tasks, events, or contacts. Prefer only ' +
+      'Also use it to list reminders, tasks, or events. Prefer only ' +
       'title or body/detail words; extra action and schedule words are tolerated. Results include ' +
       'the stored body, including meeting links and other details; use it when the ' +
       'user asks for those details. Use due_after and due_before whenever the user ' +
@@ -510,11 +505,6 @@ export class UpdateItemTool implements AgentTool {
         'id',
         'title',
         'body',
-        'contact_email',
-        'contact_phone',
-        'contact_company',
-        'target_contact_id',
-        'target_label',
         'due_at',
         'ends_at',
         'all_day',
@@ -529,28 +519,6 @@ export class UpdateItemTool implements AgentTool {
         id: ID_PARAM,
         title: { type: ['string', 'null'] },
         body: { type: ['string', 'null'] },
-        contact_email: {
-          type: ['string', 'null'],
-          description: 'New contact email; null when unchanged',
-        },
-        contact_phone: {
-          type: ['string', 'null'],
-          description: 'New contact phone; null when unchanged',
-        },
-        contact_company: {
-          type: ['string', 'null'],
-          description: 'New contact company; null when unchanged',
-        },
-        target_contact_id: {
-          type: ['string', 'null'],
-          description:
-            'Related contact id; "none" to clear it, null when unchanged',
-        },
-        target_label: {
-          type: ['string', 'null'],
-          description:
-            'Related contact name; "none" to clear it, null when unchanged',
-        },
         due_at: {
           type: ['string', 'null'],
           description: 'ISO 8601 with the user timezone offset',
@@ -606,21 +574,6 @@ export class UpdateItemTool implements AgentTool {
       const item = await this.items.update(context.user.id, id, {
         ...(typeof args.title === 'string' && { title: args.title }),
         ...(typeof args.body === 'string' && { body: args.body }),
-        ...(typeof args.contact_email === 'string' && {
-          contactEmail: clearableString(args.contact_email),
-        }),
-        ...(typeof args.contact_phone === 'string' && {
-          contactPhone: clearableString(args.contact_phone),
-        }),
-        ...(typeof args.contact_company === 'string' && {
-          contactCompany: clearableString(args.contact_company),
-        }),
-        ...(typeof args.target_contact_id === 'string' && {
-          targetContactId: clearableString(args.target_contact_id),
-        }),
-        ...(typeof args.target_label === 'string' && {
-          targetLabel: clearableString(args.target_label),
-        }),
         ...(typeof args.due_at === 'string' && { dueAt: args.due_at }),
         ...(typeof args.ends_at === 'string' && { endsAt: args.ends_at }),
         ...(typeof args.all_day === 'boolean' && { allDay: args.all_day }),
@@ -653,11 +606,6 @@ export class UpdateItemTool implements AgentTool {
       return failure(error, this.logger, 'update_item');
     }
   }
-}
-
-function clearableString(value: string): string | null {
-  const cleaned = value.trim();
-  return cleaned && cleaned !== 'none' ? cleaned : null;
 }
 
 /** Soft delete: `deleted_at` is the only undo a chat user has (03 §prinsip 3). */

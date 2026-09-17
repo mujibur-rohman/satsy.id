@@ -14,11 +14,9 @@ import {
   RefreshCwIcon,
   SendIcon,
   Settings2Icon,
-  UsersIcon,
 } from "lucide-react"
 import { useSession } from "@/hooks/use-session"
 import { useChannels } from "@/hooks/use-channels"
-import { useItems } from "@/hooks/use-items"
 import { useI18n } from "@/components/locale-provider"
 import { loadDashboard } from "@/lib/query/dashboard"
 import { queryKeys } from "@/lib/query/keys"
@@ -30,10 +28,6 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ProgressBar } from "@/components/ui/progress-bar"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  CompoundAvatar,
-  CompoundAvatarFallback,
-} from "@/components/ui/compound-avatar"
 import {
   CompoundTabs,
   CompoundTabsList,
@@ -117,7 +111,6 @@ export function TodayView() {
     refetchInterval: 60000,
   })
   const channels = useChannels({ poll: 60000 })
-  const contacts = useItems({ kind: ["contact"], status: ["active"], limit: 3 })
   const items = result.data?.items ?? []
   const open = items.filter((item) =>
     ["active", "in_progress", "snoozed"].includes(item.status)
@@ -637,66 +630,6 @@ export function TodayView() {
                   )}
                 </p>
               </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <Heading
-              icon={<UsersIcon className={iconClass} />}
-              title={t("Kontak tersimpan", "Saved contacts")}
-              action={
-                <SeeAll href={ROUTES.contacts}>{t("Semua", "All")}</SeeAll>
-              }
-            />
-            <CardContent>
-              {contacts.isPending ? (
-                <AgendaLoading />
-              ) : contacts.isError ? (
-                <AgendaError retry={() => void contacts.refetch()} />
-              ) : contacts.data.items.length ? (
-                <div className="flex flex-col gap-4">
-                  {contacts.data.items.map((contact) => (
-                    <Link
-                      key={contact.id}
-                      href={ROUTES.contacts}
-                      className="flex min-w-0 items-center gap-3 rounded-lg p-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <CompoundAvatar>
-                        <CompoundAvatarFallback>
-                          {contact.title
-                            .split(/\s+/)
-                            .slice(0, 2)
-                            .map((part) => part[0])
-                            .join("")
-                            .toUpperCase()}
-                        </CompoundAvatarFallback>
-                      </CompoundAvatar>
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="truncate text-sm font-medium">
-                          {contact.title}
-                        </span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {contact.contactCompany ??
-                            contact.contactEmail ??
-                            contact.contactPhone ??
-                            t("Kontak pribadi", "Personal contact")}
-                        </span>
-                      </div>
-                      <ArrowRightIcon className="size-4 text-muted-foreground" />
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <Empty className="p-3">
-                  <EmptyHeader>
-                    <EmptyDescription>
-                      {t(
-                        "Simpan kontak agar mudah ditemukan lagi.",
-                        "Save contacts to find them easily later."
-                      )}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )}
             </CardContent>
           </Card>
         </aside>

@@ -58,7 +58,7 @@ Rancangan sebelumnya memakai kode enam digit yang dikirim lewat chat. Itu digant
 | **Pencarian** | Pencarian hybrid yang sama dengan [F06](F06-memori-dan-pencarian.md), dengan tampilan hasil yang lebih kaya |
 | **File** | Semua lampiran, bisa diurutkan berdasarkan ukuran dan tanggal, dengan pratinjau |
 | **Pengaturan** | Persona, zona waktu, kanal tertaut |
-| **Langganan** | Paket, riwayat pembayaran, pemakaian terhadap setiap batas paket: kuota harian pengingat dan tugas, kuota bulanan acara dan giliran AI, jumlah catatan dan kontak, penyimpanan terpakai ([F11](F11-langganan-dan-pembayaran.md#2-paket)) |
+| **Langganan** | Paket, riwayat pembayaran, pemakaian terhadap setiap batas paket: kuota harian pengingat dan tugas, kuota bulanan acara dan giliran AI, jumlah catatan, penyimpanan terpakai ([F11](F11-langganan-dan-pembayaran.md#2-paket)) |
 | **Keuangan** | Ringkasan, histori transaksi, filter kategori, budget, dan tagihan berulang ([F15](../superpowers/specs/2026-09-17-keuangan-personal-design.md)) |
 | **Data & Privasi** | Ekspor, hapus akun, daftar subprosesor, riwayat persetujuan |
 

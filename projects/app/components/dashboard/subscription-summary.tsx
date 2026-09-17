@@ -172,8 +172,8 @@ export function SubscriptionSummary() {
           <CardTitle className="text-h3">Energy</CardTitle>
           <CardDescription>
             {t(
-              "Pengingat, tugas, acara, catatan, dan kontak tidak dibatasi jumlahnya. Yang dihitung cuma energy, dan terisi lagi sebulan sekali di tanggal siklus paketmu. Satsy memberi tahu di chat saat energy hampir habis.",
-              "Reminders, tasks, events, notes, and contacts have no count limit. Only energy is metered, and it refills once a month on your plan's cycle day. Satsy tells you in chat when it runs low."
+              "Pengingat, tugas, acara, dan catatan tidak dibatasi jumlahnya. Yang dihitung cuma energy, dan terisi lagi sebulan sekali di tanggal siklus paketmu. Satsy memberi tahu di chat saat energy hampir habis.",
+              "Reminders, tasks, events, and notes have no count limit. Only energy is metered, and it refills once a month on your plan's cycle day. Satsy tells you in chat when it runs low."
             )}
           </CardDescription>
         </CardHeader>

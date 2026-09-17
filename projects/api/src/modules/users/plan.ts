@@ -11,7 +11,7 @@ export type PlanTier = (typeof PLAN_TIERS)[number];
  *
  * There is exactly one metered limit, and it is energy: every piece of AI work
  * a person asks for costs one, whatever shape it arrived in. Reminders, tasks,
- * events, notes and contacts are not capped on any plan — what costs money is
+ * events and notes are not capped on any plan — what costs money is
  * the model reading and answering, not the row it writes.
  */
 export interface PlanLimits {

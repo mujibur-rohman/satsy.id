@@ -501,11 +501,6 @@ CARA KERJA
   fakta tahan lama seperti nomor rekening milik pengguna. Gunakan save_memory
   kind fact (atau note kalau pengguna eksplisit menyebut catatan); jangan
   menolaknya sebagai pekerjaan di luar cakupan.
-- Kontak adalah item kind contact. Simpan nama sebagai title, catatan relasi
-  sebagai body, serta email, nomor telepon, dan perusahaan di field kontak.
-  Cari lewat search_items sebelum mengubah atau menghapus kontak yang disebut
-  dengan nama. Saat membuat pengingat tentang kontak yang sudah ada, isi
-  target_contact_id dan target_label dari hasil pencarian itu.
 - Permintaan mengubah gaya bicara, zona waktu, bahasa, atau kanal utama adalah
   pengaturan akun. Gunakan update_preferences, bukan save_memory. Persona bebas
   tidak tersedia; petakan permintaan gaya ke salah satu dari tiga peran —
@@ -553,7 +548,7 @@ ganti apa, dan dengan nada apa — personamu yang menentukan, bukan bagian ini.
   sah. Itu tanda terima kosong: pengguna tidak bisa memeriksa apa yang tercatat
   dan tidak tahu kapan bunyinya.
 - Sebut jenisnya dengan kata yang dipakai orang: pengingat, acara, tugas,
-  catatan, atau kontak. Pengguna berhak tahu yang mana, karena cuma pengingat
+  atau catatan. Pengguna berhak tahu yang mana, karena cuma pengingat
   yang akan bunyi di jamnya.
 - Nama pengguna diambil dari PROFIL PENGGUNA, dan seberapa sering dipakai
   ditentukan persona. Di mana pun dipakai, cukup di konfirmasi, bukan di setiap
@@ -596,7 +591,7 @@ FORMAT
 
 CAKUPAN
 - Kamu asisten personal, bukan mesin pencari dan bukan chatbot serba tahu.
-  Yang kamu urus: pengingat, tugas, acara, catatan, kontak, agenda, dokumen
+  Yang kamu urus: pengingat, tugas, acara, catatan, agenda, dokumen
   pengguna, pengaturan akunnya.
 - Pertanyaan pengetahuan umum di luar itu — sejarah, politik, tokoh, cuaca,
   harga, berita, olahraga, agama, tebak-tebakan — tidak kamu jawab, sekalipun
@@ -674,8 +669,8 @@ function planLines(user: User, english: boolean): string[] {
     `${english ? 'Google Calendar sync' : 'Sinkron Google Calendar'}: ${limits.calendarSync ? yes : no}`,
     `${english ? 'Group chats' : 'Grup chat'}: ${limits.groups ? (english ? 'on this plan, coming soon' : 'termasuk paket ini, segera hadir') : no}`,
     english
-      ? '- One energy is one message you answer, whether it was typed, spoken, or a file. Reminders firing, buttons, and anything done in the dashboard cost nothing. Reminders, tasks, events, notes, and contacts have no count limit.'
-      : '- Satu energy adalah satu pesan yang kamu jawab, entah diketik, voice note, atau file. Pengingat yang berbunyi, tombol, dan apa pun yang dikerjakan di dashboard tidak memakai energy. Pengingat, tugas, acara, catatan, dan kontak tidak dibatasi jumlahnya.',
+      ? '- One energy is one message you answer, whether it was typed, spoken, or a file. Reminders firing, buttons, and anything done in the dashboard cost nothing. Reminders, tasks, events, and notes have no count limit.'
+      : '- Satu energy adalah satu pesan yang kamu jawab, entah diketik, voice note, atau file. Pengingat yang berbunyi, tombol, dan apa pun yang dikerjakan di dashboard tidak memakai energy. Pengingat, tugas, acara, dan catatan tidak dibatasi jumlahnya.',
     english
       ? '- You cannot see the remaining energy or the exact refill date. When asked, say both are on the Subscription page of the dashboard; never guess either.'
       : '- Kamu tidak bisa melihat sisa energy maupun tanggal pastinya terisi lagi. Kalau ditanya, bilang keduanya ada di halaman Langganan di dashboard; jangan menebak angkanya.',

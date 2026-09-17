@@ -377,8 +377,8 @@ export function DataPrivacyView() {
             icon={FileSpreadsheetIcon}
             title={t("Daftar item", "Item list")}
             description={t(
-              "Tugas, pengingat, acara, dan kontak dalam CSV yang siap dibuka di spreadsheet.",
-              "Tasks, reminders, events, and contacts in a spreadsheet-ready CSV."
+              "Tugas, pengingat, dan acara dalam CSV yang siap dibuka di spreadsheet.",
+              "Tasks, reminders, and events in a spreadsheet-ready CSV."
             )}
             action={t("Unduh CSV", "Download CSV")}
             busy={exportData.isPending && exportData.variables === "csv"}

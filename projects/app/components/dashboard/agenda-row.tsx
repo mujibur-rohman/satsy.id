@@ -53,7 +53,6 @@ export function AgendaRow({
                 reminder: t("Pengingat", "Reminder"),
                 task: t("Tugas", "Task"),
                 event: t("Acara", "Event"),
-                contact: t("Kontak", "Contact"),
               }[item.kind]
             }
           </Badge>

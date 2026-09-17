@@ -424,7 +424,7 @@ Batasan metadata di [§1](#1-tujuan-dan-batasan) saat ini hanya dijaga code revi
 |-------|------------------------------------|
 | `messages` | `content`, `media_refs` |
 | `memories` | `content`, `summary`, `embedding` |
-| `items` | `title`, `body`, `target_label` |
+| `items` | `title`, `body` |
 | `attachments` | `filename`, `extracted_text`, `channel_media_id` |
 | `calendar_connections` | `encrypted_refresh_token`, `sync_token` |
 | `agent_turns` | `reply` |

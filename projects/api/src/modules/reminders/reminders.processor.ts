@@ -260,8 +260,6 @@ export class RemindersProcessor extends WorkerHost {
       dueAt: item.dueAt,
       priority: item.priority,
       tags: item.tags,
-      targetContactId: item.targetContactId,
-      targetLabel: item.targetLabel,
       sourceMessageId: item.sourceMessageId,
       notifiedAt: now,
       createdBy: 'system',

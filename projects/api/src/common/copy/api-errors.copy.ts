@@ -24,7 +24,6 @@ export const API_ERRORS = {
   eventEndRequired: 'Acara perlu waktu selesai.',
   eventEndBeforeStart: 'Waktu selesai harus setelah waktu mulai.',
   invalidTaskBoard: 'Susunan papan tugasnya tidak valid.',
-  contactDetailsOnly: 'Email, telepon, dan perusahaan hanya untuk kontak.',
   invalidLeadMinutes:
     'Remindernya harus antara 1 menit dan 7 hari sebelum waktunya.',
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',
@@ -99,7 +98,6 @@ export const API_ERRORS_EN: ApiErrors = {
   eventEndRequired: 'An event needs an end time.',
   eventEndBeforeStart: 'The end time must be after the start time.',
   invalidTaskBoard: 'The task-board arrangement is invalid.',
-  contactDetailsOnly: 'Email, phone, and company fields are only for contacts.',
   invalidLeadMinutes: 'An advance warning must be between 1 minute and 7 days.',
   recurrenceExhausted: 'That recurrence has no future occurrences.',
   noteTitleRequired: 'A note needs a title.',

@@ -44,20 +44,6 @@ export function LandingChatPreview({ locale }: { locale: SupportedLocale }) {
           )}
         </span>
       </div>
-
-      <Bubble from="user" time="09.42" locale={locale}>
-        {t(
-          "catat juga: nomor pak Andi 0812-3456-7890",
-          "also save: Mr. Andi's number is 0812-3456-7890"
-        )}
-      </Bubble>
-
-      <Bubble from="satsy" time="09.42" locale={locale}>
-        {t(
-          "Tersimpan sebagai kontak. Tanya “nomor pak Andi” kapan pun kamu butuh.",
-          "Saved as a contact. Ask for “Mr. Andi's number” whenever you need it."
-        )}
-      </Bubble>
     </figure>
   )
 }

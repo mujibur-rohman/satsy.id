@@ -86,7 +86,6 @@ describe('required capture tool', () => {
     'write down my BCA account number 9883293923',
     'simpan sebagai catatan: ide campaign',
     'buat tugas revisi proposal',
-    'tambahkan kontak Budi 08123456789',
     'buat acara besok jam 14.00 meeting',
   ])('requires a real tool result before claiming success: %s', (text) => {
     expect(requiresCaptureTool(text)).toBe(true);
@@ -125,7 +124,6 @@ describe('strict product scope', () => {
     'daftar tugasku apa aja?',
     'pengingatku hari ini apa?',
     'tampilkan catatanku',
-    'cari kontakku yang namanya Budi',
     'minta fileku yang kontrak',
     'show my assignments',
   ])('allows product work: %s', (text) => {
@@ -134,7 +132,7 @@ describe('strict product scope', () => {
 
   it('answers a greeting without opening a chatbot conversation', () => {
     expect(strictScopeReply('hai', 'id-ID')).toBe(
-      'Yo, gua standby—pengingat, tugas, acara, catatan, kontak, atau file, lempar sini.',
+      'Yo, gua standby—pengingat, tugas, acara, catatan, atau file, lempar sini.',
     );
   });
 
@@ -159,7 +157,6 @@ describe('product data lookup', () => {
     'cari memoriku tentang Wi-Fi',
     'minta fileku yang kontrak',
     'kirim dokumennya',
-    'cari kontakku Budi',
   ])('requires a read tool for owned product data: %s', (text) => {
     expect(requiresDataLookupTool(text)).toBe(true);
     expect(requiresProductTool(text)).toBe(true);
@@ -203,7 +200,7 @@ describe('contextual product follow-up', () => {
 
   it('does not reopen chat after a scope refusal', () => {
     const refusal =
-      'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.';
+      'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, agenda, dan file kamu.';
 
     expect(continuesProductContext('bukannya begitu?', refusal)).toBe(false);
   });

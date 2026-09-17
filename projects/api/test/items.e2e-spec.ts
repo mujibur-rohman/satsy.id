@@ -150,25 +150,6 @@ describe('Items (e2e)', () => {
       });
     });
 
-    it('creates a contact with structured details', async () => {
-      const response = await create({
-        kind: 'contact',
-        title: 'Rina Pratama',
-        contactEmail: 'rina@example.com',
-        contactPhone: '+62 812 3456 7890',
-        contactCompany: 'Alunika',
-        body: 'PIC untuk proyek situs.',
-      }).expect(201);
-
-      expect(response.body).toMatchObject({
-        kind: 'contact',
-        title: 'Rina Pratama',
-        contactEmail: 'rina@example.com',
-        contactPhone: '+62 812 3456 7890',
-        contactCompany: 'Alunika',
-      });
-    });
-
     /** F03 §7: a reminder for a moment already gone can never fire. */
     it('refuses a reminder whose time has passed', async () => {
       await create({
@@ -326,7 +307,6 @@ describe('Items (e2e)', () => {
           dueAt: soon(),
         }).expect(201);
         await create({ kind: 'task', title: `t${index}` }).expect(201);
-        await create({ kind: 'contact', title: `k${index}` }).expect(201);
         await create({
           kind: 'event',
           title: `e${index}`,
@@ -725,10 +705,12 @@ describe('Items (e2e)', () => {
         .expect(200);
       expect(after.body.dueAt).toBe(dueAt);
     });
-    it('turns a contact into a task without moving the row', async () => {
+    it('turns an event into a task without moving the row', async () => {
       const { body } = await create({
-        kind: 'contact',
+        kind: 'event',
         title: 'hubungi Rina',
+        dueAt: soon(2 * HOUR),
+        endsAt: soon(3 * HOUR),
       });
 
       const updated = await api()

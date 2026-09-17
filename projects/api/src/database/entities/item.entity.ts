@@ -13,7 +13,7 @@ import {
 import { Message } from './message.entity.js';
 import { User } from './user.entity.js';
 
-export const ITEM_KINDS = ['reminder', 'task', 'event', 'contact'] as const;
+export const ITEM_KINDS = ['reminder', 'task', 'event'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 export const ITEM_STATUSES = [
@@ -30,7 +30,7 @@ export const ITEM_CREATORS = ['ai', 'user', 'system'] as const;
 export type ItemCreator = (typeof ITEM_CREATORS)[number];
 
 /**
- * Actionable records live here: reminders, tasks, events and contacts.
+ * Actionable records live here: reminders, tasks and events.
  * Free-form notes live in `memories`, where the agent can retrieve them as
  * context as well as the dashboard can edit them.
  */
@@ -84,16 +84,6 @@ export class Item {
   @Column({ type: 'text', nullable: true })
   body: string | null;
 
-  /** Structured contact details; populated only when `kind` is `contact`. */
-  @Column({ type: 'text', nullable: true })
-  contactEmail: string | null;
-
-  @Column({ type: 'text', nullable: true })
-  contactPhone: string | null;
-
-  @Column({ type: 'text', nullable: true })
-  contactCompany: string | null;
-
   /** UTC, always. The user's timezone only applies when displaying and scheduling. */
   @Column({ type: 'timestamptz', nullable: true })
   dueAt: Date | null;
@@ -117,21 +107,6 @@ export class Item {
 
   @Column({ type: 'text', array: true, default: () => "'{}'" })
   tags: string[];
-
-  /** Reminders that involve another person (F03 §4.5). */
-  @Column({ type: 'uuid', nullable: true })
-  targetContactId: string | null;
-
-  @ManyToOne(() => Item, { onDelete: 'SET NULL', nullable: true })
-  @JoinColumn({
-    name: 'target_contact_id',
-    foreignKeyConstraintName: 'fk_items_target_contact',
-  })
-  targetContact?: Item | null;
-
-  /** Whatever the user called them, kept verbatim when no contact item exists yet. */
-  @Column({ type: 'text', nullable: true })
-  targetLabel: string | null;
 
   /**
    * When the due reminder went out. Null means it is still owed — which is

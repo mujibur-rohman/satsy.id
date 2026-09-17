@@ -8,8 +8,8 @@ import type { LegalDocument } from "@/lib/legal/types"
 export const PRIVACY_POLICY: LegalDocument = {
   title: ["Kebijakan privasi", "Privacy policy"],
   intro: [
-    "Satsy menyimpan hal-hal yang penting buat kamu: jadwal, catatan, kontak, sampai dokumen. Kebijakan ini menjelaskan data apa yang kami kumpulkan, untuk apa, siapa saja yang ikut memprosesnya, dan bagaimana kamu mengendalikannya. Kebijakan ini disusun dengan mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.",
-    "Satsy holds things that matter to you: schedules, notes, contacts, and documents. This policy explains what data we collect, why, who else processes it, and how you stay in control. It is written with reference to Indonesian Law No. 27 of 2022 on Personal Data Protection.",
+    "Satsy menyimpan hal-hal yang penting buat kamu: jadwal, catatan, sampai dokumen. Kebijakan ini menjelaskan data apa yang kami kumpulkan, untuk apa, siapa saja yang ikut memprosesnya, dan bagaimana kamu mengendalikannya. Kebijakan ini disusun dengan mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.",
+    "Satsy holds things that matter to you: schedules, notes, and documents. This policy explains what data we collect, why, who else processes it, and how you stay in control. It is written with reference to Indonesian Law No. 27 of 2022 on Personal Data Protection.",
   ],
   effectiveDate: "2026-09-14",
   highlights: [
@@ -64,8 +64,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "Conversation content: messages you send to Satsy and Satsy's replies.",
             ],
             [
-              "Item yang kamu buat: pengingat, tugas, acara, catatan, dan kontak — termasuk nama dan nomor orang lain yang kamu simpan.",
-              "Items you create: reminders, tasks, events, notes, and contacts — including names and numbers of other people you save.",
+              "Item yang kamu buat: pengingat, tugas, acara, dan catatan.",
+              "Items you create: reminders, tasks, events, and notes.",
             ],
             [
               "Lampiran: foto, dokumen, PDF, dan voice note yang kamu kirim, beserta teks yang dibaca darinya.",
@@ -116,8 +116,8 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: "ul",
           items: [
             [
-              "Memahami pesanmu lalu membuat pengingat, tugas, acara, catatan, atau kontak.",
-              "Understanding your messages and creating reminders, tasks, events, notes, or contacts.",
+              "Memahami pesanmu lalu membuat pengingat, tugas, acara, atau catatan.",
+              "Understanding your messages and creating reminders, tasks, events, or notes.",
             ],
             [
               "Mengirim pengingat dan balasan di chat yang kamu pakai.",
@@ -350,8 +350,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "Access and copy: download all your data as JSON or CSV from the Data & privacy page in the dashboard.",
             ],
             [
-              "Perbaikan: ubah item, catatan, kontak, dan preferensi lewat chat atau dashboard.",
-              "Correction: edit items, notes, contacts, and preferences through chat or the dashboard.",
+              "Perbaikan: ubah item, catatan, dan preferensi lewat chat atau dashboard.",
+              "Correction: edit items, notes, and preferences through chat or the dashboard.",
             ],
             [
               "Penghapusan: hapus item satu per satu, atau hapus akun beserta seluruh datanya dari menu Data & privasi.",

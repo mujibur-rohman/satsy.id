@@ -9,7 +9,6 @@ import {
   BellIcon,
   CalendarDaysIcon,
   NotebookPenIcon,
-  ContactRoundIcon,
   PaperclipIcon,
   SettingsIcon,
   ShieldCheckIcon,
@@ -73,11 +72,6 @@ const WORK: NavItem[] = [
     label: ["Manajemen File", "Files"],
     icon: PaperclipIcon,
     href: ROUTES.files,
-  },
-  {
-    label: ["Kontak", "Contacts"],
-    icon: ContactRoundIcon,
-    href: ROUTES.contacts,
   },
 ]
 

@@ -7,8 +7,8 @@ export function LandingFaq({ locale }: { locale: SupportedLocale }) {
     [
       t("Satsy itu apa?", "What is Satsy?"),
       t(
-        "Satsy adalah asisten pribadi lewat WhatsApp dan Telegram. Kamu bisa menitipkan pengingat, tugas, jadwal, catatan, kontak, dan dokumen lewat percakapan sehari-hari.",
-        "Satsy is a personal assistant on WhatsApp and Telegram. Save reminders, tasks, events, notes, contacts, and documents through everyday conversation."
+        "Satsy adalah asisten pribadi lewat WhatsApp dan Telegram. Kamu bisa menitipkan pengingat, tugas, jadwal, catatan, dan dokumen lewat percakapan sehari-hari.",
+        "Satsy is a personal assistant on WhatsApp and Telegram. Save reminders, tasks, events, notes, and documents through everyday conversation."
       ),
     ],
     [

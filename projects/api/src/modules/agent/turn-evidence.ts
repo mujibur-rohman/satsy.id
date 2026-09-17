@@ -85,7 +85,7 @@ export function replyIssues(intent: Intent, evidence: ToolEvidence[], text: stri
     if (e.name === 'create_item') {
       const kindWords: Record<string, string[]> = {
         reminder: ['pengingat', 'reminder'], task: ['tugas', 'task'],
-        event: ['acara', 'event'], contact: ['kontak', 'contact'],
+        event: ['acara', 'event'],
       };
       const expected = kindWords[String(e.result.kind)] ?? [];
       if (expected.length && !expected.some((word) => said.includes(normalise(word)))) {
@@ -98,7 +98,7 @@ export function replyIssues(intent: Intent, evidence: ToolEvidence[], text: stri
     return found;
   });
   const listing = !intent.actions.some((a) => isMutation(a.operation)) &&
-    intent.actions.every((a) => ['reminder', 'task', 'event', 'contact', 'agenda'].includes(a.entity) && a.operation === 'read');
+    intent.actions.every((a) => ['reminder', 'task', 'event', 'agenda'].includes(a.entity) && a.operation === 'read');
   const foundItems = [...new Map(evidence.filter((e) => e.result.ok === true && ['search_items', 'get_agenda'].includes(e.name))
     .flatMap((e) => rows(e.result)).map((row) => [row.id, row])).values()];
   if (listing) {
@@ -140,8 +140,8 @@ export function groundedReply(
     if (!failed && proposed.trim() && changes.every((e) => mentions(proposed, titleOf(e)))) return proposed;
 
     const kinds: Record<string, string> = english
-      ? { reminder: 'reminder', task: 'task', event: 'event', contact: 'contact', note: 'note', fact: 'note' }
-      : { reminder: 'pengingat', task: 'tugas', event: 'acara', contact: 'kontak', note: 'catatan', fact: 'catatan' };
+      ? { reminder: 'reminder', task: 'task', event: 'event', note: 'note', fact: 'note' }
+      : { reminder: 'pengingat', task: 'tugas', event: 'acara', note: 'catatan', fact: 'catatan' };
     const casual = !english && persona === 'ramah';
     const verbs: Record<string, string> = english
       ? { create_item: 'saved', save_memory: 'saved', update_item: 'updated', update_memory: 'updated', delete_item: 'deleted', delete_memory: 'deleted', complete_item: 'marked as done', snooze_item: 'snoozed', update_preferences: 'updated' }
@@ -175,7 +175,7 @@ export function groundedReply(
   const needsRead = intent.actions.some((a) => ['read', 'download'].includes(a.operation));
   if (needsRead && !successful.length) return english ? 'I have not been able to check your data yet. Please try again.' : persona === 'ramah' ? 'Datanya belum berhasil gua cek nih. Coba lempar lagi.' : 'Datamu belum berhasil aku periksa. Coba lagi ya.';
   const lists = successful.filter((e) => ['search_items', 'get_agenda'].includes(e.name));
-  if (lists.length && !mutationRequested && intent.actions.every((a) => ['reminder', 'task', 'event', 'contact', 'agenda', 'file'].includes(a.entity) && a.operation === 'read')) {
+  if (lists.length && !mutationRequested && intent.actions.every((a) => ['reminder', 'task', 'event', 'agenda', 'file'].includes(a.entity) && a.operation === 'read')) {
     const found = [...new Map(lists.flatMap((e) => rows(e.result)).map((row) => [row.id, row])).values()];
     const reportedTotal = Math.max(found.length, ...lists.map((e) => Number(e.result.total ?? e.result.scheduled_total ?? 0)));
     const selected = found.slice(0, intent.allResults ? found.length : intent.requestedLimit ?? 7);
@@ -184,7 +184,7 @@ export function groundedReply(
       const states: Record<string, string> = english
         ? { terjadwal_belum_dikirim: 'scheduled', sudah_dikirim_belum_diselesaikan: 'sent, unfinished', ditunda: 'snoozed', selesai: 'done', belum_dimulai: 'not started', dikerjakan: 'in progress' }
         : { terjadwal_belum_dikirim: 'terjadwal', sudah_dikirim_belum_diselesaikan: 'sudah dikirim, belum selesai', ditunda: 'ditunda', selesai: 'selesai', belum_dimulai: 'belum dimulai', dikerjakan: 'dikerjakan' };
-      return '• ' + [row.title, when, states[String(row.display_state)], row.contact_email, row.contact_phone,
+      return '• ' + [row.title, when, states[String(row.display_state)],
         typeof row.lead_minutes === 'number' ? `${row.lead_minutes} ${english ? 'minutes before' : 'menit sebelumnya'}` : null,
         typeof row.body === 'string' && row.body.trim() ? row.body.trim() : null].filter(Boolean).join(' — ');
     });

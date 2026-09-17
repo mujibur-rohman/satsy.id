@@ -65,7 +65,7 @@ describe('semantic routing contract', () => {
     expect(permitsCall(intent('task', 'create'), 'create_item', { kind: 'reminder' }, [])).toBe(false);
   });
   it('requires a fresh result of the right kind before changing an ID', () => {
-    const read = [evidence('search_items', { ok: true, items: [{ id: '1', kind: 'task' }, { id: '2', kind: 'contact' }] })];
+    const read = [evidence('search_items', { ok: true, items: [{ id: '1', kind: 'task' }, { id: '2', kind: 'event' }] })];
     expect(permitsCall(intent('task', 'delete'), 'delete_item', { id: '1' }, [])).toBe(false);
     expect(permitsCall(intent('task', 'delete'), 'delete_item', { id: '1' }, read)).toBe(true);
     expect(permitsCall(intent('task', 'delete'), 'delete_item', { id: '2' }, read)).toBe(false);

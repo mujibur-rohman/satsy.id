@@ -35,7 +35,6 @@ Smart Capture membalik arahnya. Pengguna mengirim apa yang ada di kepalanya, den
 | Screenshot chat | Vision → Agent | Catatan atau tugas + lampiran |
 | PDF | Document block → Agent | Lampiran + memori berpotongan |
 | Link | Ambil metadata → Agent | Catatan + memori |
-| Kartu nama (foto) | Vision → Agent | Kontak |
 
 ### Ketersediaan per paket
 
@@ -54,8 +53,6 @@ Penolakan harus menyebut **apa yang barusan dikirim**, bukan menampilkan aturan 
 
 > **Belum dibangun:** meredam penolakan jadi sekali per jenis input per hari. Sekarang setiap foto yang dikirim pengguna gratis dijawab dengan penolakan yang sama, dan orang yang mengirim lima foto berturut-turut diberi tahu lima kali. Itu terbaca seperti dimarahi. Perbaikannya butuh catatan "sudah pernah diberi tahu" yang belum ada di kode; sampai itu dibangun, ini adalah kekasaran yang diketahui, bukan perilaku yang dirancang.
 
-Kuota kontak juga mengikat di paket gratis: 3 kontak, dibandingkan tanpa batas di Pro dan Max. Kontak keempat ditolak dengan tawaran mengganti salah satu yang ada. Ini tidak memblokir pengingat — pengingat yang menyebut nama tetap dibuat dengan `target_label`, hanya tanpa tombol kirim ([F03 §4.5](F03-pengingat.md#45-pengingat-yang-melibatkan-orang-lain)).
-
 ## 5. Aturan klasifikasi
 
 Model memutuskan `kind` dengan panduan ini di system prompt:
@@ -66,7 +63,6 @@ Model memutuskan `kind` dengan panduan ini di system prompt:
 | `task` | Ada tindakan yang harus dikerjakan, waktunya tidak spesifik atau berdurasi | "harus revisi proposal klien A" |
 | `event` | Ada waktu mulai dan melibatkan kehadiran | "meeting sama Budi Kamis jam 2 di kantor" |
 | `note` | Informasi untuk diingat, tidak ada tindakan | "password wifi kantor: xxx" |
-| `contact` | Identitas orang dengan detail kontak | kartu nama, "nomor Pak Andi 0812..." |
 
 **Aturan tie-break yang eksplisit,** karena inilah tempat klasifikasi paling sering salah:
 

@@ -11,6 +11,8 @@ import { EnergyPlans1760100000000 } from './1760100000000-EnergyPlans.js';
 import { AdminLastSeen1760200000000 } from './1760200000000-AdminLastSeen.js';
 import { FinancialLedger1760300000000 } from './1760300000000-FinancialLedger.js';
 import { FinanceMonthlyBudgets1760400000000 } from './1760400000000-FinanceMonthlyBudgets.js';
+import { FinanceBudgetCadence1760600000000 } from './1760600000000-FinanceBudgetCadence.js';
+import { RemoveContacts1760500000000 } from './1760500000000-RemoveContacts.js';
 import { FileFolders1759700000000 } from './1759700000000-FileFolders.js';
 import { RemoveDocumentVault1758800000000 } from './1758800000000-RemoveDocumentVault.js';
 import { PlanTiers1758900000000 } from './1758900000000-PlanTiers.js';
@@ -72,4 +74,6 @@ export const migrations = [
   AdminLastSeen1760200000000,
   FinancialLedger1760300000000,
   FinanceMonthlyBudgets1760400000000,
+  RemoveContacts1760500000000,
+  FinanceBudgetCadence1760600000000,
 ];

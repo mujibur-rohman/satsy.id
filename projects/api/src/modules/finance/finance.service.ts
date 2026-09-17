@@ -14,7 +14,9 @@ import {
   addDay,
   budgetPeriods,
   fillTimeline,
-  monthRange,
+  budgetCycle,
+  localDay,
+  dayStart,
   validateRange,
 } from './finance-period.js';
 import {
@@ -195,23 +197,52 @@ export class FinanceService {
   }
 
   async budgetsList(userId: string) {
-    return (
-      await this.budgets.find(userId, {
-        where: { active: true },
-        order: { periodStart: 'DESC' },
-      })
-    ).map(toBudgetView);
+    const budgets = await this.budgets.find(userId, {
+      where: { active: true },
+      order: { periodStart: 'DESC' },
+    });
+    const now = new Date();
+    const views = await Promise.all(
+      budgets.map(async (budget) => {
+        const today = localDay(now, budget.periodTimezone);
+        const period = budgetPeriods(
+          budget,
+          dayStart(today, budget.periodTimezone),
+          dayStart(addDay(today), budget.periodTimezone),
+        )[0];
+        if (!period) return null;
+        return {
+          ...toBudgetView(budget),
+          periodStart: period.start,
+          periodEnd: period.end,
+          templateStart: budget.periodStart,
+          templateEnd: budget.periodEnd,
+          spentIdr: await this.transactions.budgetSpent(
+            userId,
+            period.start,
+            addDay(period.end),
+            budget.periodTimezone,
+            budget.category,
+          ),
+        };
+      }),
+    );
+    return views.filter((budget) => budget !== null);
   }
 
   createBudget(user: User, dto: CreateBudgetDto) {
     validateDto(CreateBudgetDto, dto);
-    validateBudgetPeriod(dto);
+    const period = budgetCycle(
+      localDay(new Date(), user.timezone),
+      dto.cadence,
+    );
     return this.budgets
       .create(user.id, {
-        periodStart: dto.periodStart,
-        periodEnd: dto.periodEnd,
+        periodStart: period.start,
+        periodEnd: period.end,
         limitIdr: dto.limitIdr,
-        repeatMonthly: dto.repeatMonthly ?? false,
+        repeatMonthly: dto.cadence === 'monthly',
+        cadence: dto.cadence,
         periodTimezone: user.timezone,
         category: dto.category ? normalizeCategory(dto.category) : null,
         active: true,
@@ -226,20 +257,19 @@ export class FinanceService {
   ) {
     validateDto(UpdateBudgetDto, dto);
     const budget = await this.budgets.findOneOrFail(userId, { id });
-    const periodStart = dto.periodStart ?? budget.periodStart;
-    const periodEnd = dto.periodEnd ?? budget.periodEnd;
-    validateBudgetPeriod({
-      periodStart,
-      periodEnd,
-      repeatMonthly: dto.repeatMonthly ?? budget.repeatMonthly,
-    });
+    const previousCadence =
+      budget.cadence ?? (budget.repeatMonthly ? 'monthly' : null);
+    const cadence = dto.cadence ?? previousCadence;
+    const period =
+      cadence && cadence !== previousCadence
+        ? budgetCycle(localDay(new Date(), budget.periodTimezone), cadence)
+        : { start: budget.periodStart, end: budget.periodEnd };
     Object.assign(budget, {
       ...(dto.limitIdr !== undefined ? { limitIdr: dto.limitIdr } : {}),
-      ...(dto.repeatMonthly !== undefined
-        ? { repeatMonthly: dto.repeatMonthly }
-        : {}),
-      periodStart,
-      periodEnd,
+      cadence,
+      repeatMonthly: cadence === 'monthly',
+      periodStart: period.start,
+      periodEnd: period.end,
       ...(dto.category !== undefined
         ? { category: dto.category ? normalizeCategory(dto.category) : null }
         : {}),
@@ -282,6 +312,7 @@ function toBudgetView(
     limitIdr: budget.limitIdr,
     active: budget.active,
     repeatMonthly: budget.repeatMonthly,
+    cadence: budget.cadence ?? (budget.repeatMonthly ? 'monthly' : null),
   };
 }
 
@@ -318,20 +349,4 @@ function validateDto<T extends object>(type: ClassConstructor<T>, dto: object) {
         .flatMap((error) => Object.values(error.constraints ?? {}))
         .join('; '),
     );
-}
-
-function validateBudgetPeriod(dto: {
-  periodStart: string;
-  periodEnd: string;
-  repeatMonthly?: boolean;
-}) {
-  if (dto.periodEnd < dto.periodStart)
-    throw new BadRequestException('Periode budget tidak valid');
-  if (dto.repeatMonthly) {
-    const month = monthRange(dto.periodStart);
-    if (dto.periodStart !== month.start || dto.periodEnd !== month.end)
-      throw new BadRequestException(
-        'Budget bulanan berulang harus mencakup satu bulan kalender penuh.',
-      );
-  }
 }

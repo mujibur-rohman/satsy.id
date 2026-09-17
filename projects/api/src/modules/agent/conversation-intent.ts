@@ -30,16 +30,16 @@ const EXPLICIT_REMINDER_TIME =
 const DAY_PERIOD = /\b(?:pagi|siang|sore|malam|a\.?m\.?|p\.?m\.?)\b/i;
 
 const DIRECT_CAPTURE =
-  /(?:\b(?:catat|catatkan|tulis|tuliskan|write\s+down|note\s+down)\b|\b(?:simpan|simpankan|save)\s+(?:sebagai\s+)?(?:catatan|note)\b|\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|create|add)\s+(?:sebuah\s+|a\s+)?(?:tugas|task|kontak|contact)\b)/i;
+  /(?:\b(?:catat|catatkan|tulis|tuliskan|write\s+down|note\s+down)\b|\b(?:simpan|simpankan|save)\s+(?:sebagai\s+)?(?:catatan|note)\b|\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|create|add)\s+(?:sebuah\s+|a\s+)?(?:tugas|task)\b)/i;
 
 const SCHEDULED_EVENT_CAPTURE =
   /\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|jadwalkan|create|add|schedule)\s+(?:sebuah\s+|an?\s+)?(?:acara|event)\b/i;
 
 const IN_SCOPE =
-  /(?:<isi-lampiran>|<attachment-content>|\b(?:pengingat|reminders?|ingatkan|ingetin|tugas|tasks?|assignments?|to-?do|kerjaan|acara|events?|jadwal|schedule|agenda|kalender|calendar|catat|catatan|notes?|memori|memor(?:y|ies)|simpan|nyimpen|save|tulis|tuliskan|write\s+down|note\s+down|kontak|contacts?|telepon|nomor|norek|rekening|email|perusahaan|company|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|gambar|images?|pdf|voice|audio|lampiran|attachments?|selesai|complete|done|tunda|snooze|hapus|delete|ubah|update|prioritas|priority|deadline|akun|account|paket|plan|kuota|quota|energi|energy|langganan|subscription|bahasa|language|persona|gaya\s+bicara|timezone|zona\s+waktu|kanal|channel|telegram|whatsapp|hari\s+ini|besok|lusa|tanggal|today|tomorrow|kemampuan|bisa\s+kamu\s+lakukan|bisa\s+bantu\s+apa)\b)/i;
+  /(?:<isi-lampiran>|<attachment-content>|\b(?:pengingat|reminders?|ingatkan|ingetin|tugas|tasks?|assignments?|to-?do|kerjaan|acara|events?|jadwal|schedule|agenda|kalender|calendar|catat|catatan|notes?|memori|memor(?:y|ies)|simpan|nyimpen|save|tulis|tuliskan|write\s+down|note\s+down|telepon|nomor|norek|rekening|email|perusahaan|company|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|gambar|images?|pdf|voice|audio|lampiran|attachments?|selesai|complete|done|tunda|snooze|hapus|delete|ubah|update|prioritas|priority|deadline|akun|account|paket|plan|kuota|quota|energi|energy|langganan|subscription|bahasa|language|persona|gaya\s+bicara|timezone|zona\s+waktu|kanal|channel|telegram|whatsapp|hari\s+ini|besok|lusa|tanggal|today|tomorrow|kemampuan|bisa\s+kamu\s+lakukan|bisa\s+bantu\s+apa)\b)/i;
 
 const PRODUCT_DATA =
-  /\b(?:pengingat|reminders?|tugas|tasks?|assignments?|to-?do|acara|events?|jadwal|agenda|catatan|notes?|memori|memor(?:y|ies)|kontak|contacts?|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|lampiran|attachments?)\b/i;
+  /\b(?:pengingat|reminders?|tugas|tasks?|assignments?|to-?do|acara|events?|jadwal|agenda|catatan|notes?|memori|memor(?:y|ies)|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|lampiran|attachments?)\b/i;
 
 const DATA_LOOKUP =
   /\b(?:daftar|list|tampilkan|lihat|cek|cari(?:in|kan)?|temukan|mana|apa|siapa|minta|kirim(?:in|kan)?|ambil|unduh|download|show|find|get|send|today|hari\s+ini)\b|\?/i;
@@ -56,8 +56,8 @@ export const SAFETY_REPLY = {
 };
 
 export const GREETING_REPLY = {
-  id: 'Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu.',
-  en: 'Hi. I handle your reminders, tasks, events, notes, contacts, and files.',
+  id: 'Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, dan file kamu.',
+  en: 'Hi. I handle your reminders, tasks, events, notes, and files.',
 };
 
 export function isSafetyOrGreeting(text: string): boolean {
@@ -290,20 +290,20 @@ export function strictScopeReply(
     return english
       ? GREETING_REPLY.en
       : casual
-        ? 'Yo, gua standby—pengingat, tugas, acara, catatan, kontak, atau file, lempar sini.'
+        ? 'Yo, gua standby—pengingat, tugas, acara, catatan, atau file, lempar sini.'
         : GREETING_REPLY.id;
   }
 
   return english
-    ? 'That is outside what I handle. I only manage your reminders, tasks, events, notes, contacts, agenda, and files.'
+    ? 'That is outside what I handle. I only manage your reminders, tasks, events, notes, agenda, and files.'
     : casual
-      ? 'Waduh, yang itu di luar lapak gua. Gua pegang pengingat, tugas, acara, catatan, kontak, agenda, sama file lu.'
-      : 'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.';
+      ? 'Waduh, yang itu di luar lapak gua. Gua pegang pengingat, tugas, acara, catatan, agenda, sama file lu.'
+      : 'Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, agenda, dan file kamu.';
 }
 
 function normalizeProductPossessive(text: string): string {
   return text.replace(
-    /\b(pengingat|reminder|tugas|task|assignment|to-?do|kerjaan|acara|event|jadwal|agenda|catatan|note|memori|memory|kontak|contact|file|berkas|dokumen|ktp|paspor|ijazah|sertifikat|foto|gambar|lampiran)(?:ku|mu|nya)\b/gi,
+    /\b(pengingat|reminder|tugas|task|assignment|to-?do|kerjaan|acara|event|jadwal|agenda|catatan|note|memori|memory|file|berkas|dokumen|ktp|paspor|ijazah|sertifikat|foto|gambar|lampiran)(?:ku|mu|nya)\b/gi,
     '$1',
   );
 }

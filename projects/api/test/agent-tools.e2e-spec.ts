@@ -219,40 +219,6 @@ describe('Agent tools (e2e)', () => {
   });
 
   describe('create_item', () => {
-    it('creates a contact with details the dashboard can edit', async () => {
-      const result = await run('create_item', {
-        kind: 'contact',
-        title: 'Rina Pratama',
-        body: 'PIC proyek situs',
-        contact_email: 'rina@example.com',
-        contact_phone: '+62 812 3456 7890',
-        contact_company: 'Alunika',
-        tags: ['klien'],
-      });
-
-      expect(result).toMatchObject({
-        ok: true,
-        kind: 'contact',
-        contact_email: 'rina@example.com',
-        contact_phone: '+62 812 3456 7890',
-        contact_company: 'Alunika',
-      });
-
-      const reminder = await run('create_item', {
-        kind: 'reminder',
-        title: 'Follow up Rina',
-        due_at: soon(),
-        target_contact_id: result.id,
-        target_label: 'Rina Pratama',
-        tags: [],
-      });
-      expect(reminder).toMatchObject({
-        ok: true,
-        target_contact_id: result.id,
-        target_label: 'Rina Pratama',
-      });
-    });
-
     it('files a reminder and reports it back in the user own timezone', async () => {
       const result = await run('create_item', {
         kind: 'reminder',
@@ -274,20 +240,13 @@ describe('Agent tools (e2e)', () => {
       expect(result.due_at).toMatch(/\+07:00$/);
     });
 
-    it('does not cap how many reminders or contacts a free account creates', async () => {
+    it('does not cap how many reminders a free account creates', async () => {
       for (let index = 0; index < 8; index += 1) {
         expect(
           await run('create_item', {
             kind: 'reminder',
             title: `r${index}`,
             due_at: soon(),
-            tags: [],
-          }),
-        ).toMatchObject({ ok: true });
-        expect(
-          await run('create_item', {
-            kind: 'contact',
-            title: `k${index}`,
             tags: [],
           }),
         ).toMatchObject({ ok: true });
@@ -415,7 +374,11 @@ describe('Agent tools (e2e)', () => {
         kind: 'task',
         title: 'kirim proposal klien B',
       });
-      await items.create(user, { kind: 'contact', title: 'ide kampanye' });
+      await items.create(user, {
+        kind: 'reminder',
+        title: 'ide kampanye',
+        dueAt: soon(DAY),
+      });
     });
 
     /**
@@ -504,13 +467,13 @@ describe('Agent tools (e2e)', () => {
       expect((tasks.items as { stale_days: number }[])[0].stale_days).toBe(0);
 
       // A non-task has no staleness to report, so the field is simply absent.
-      const contacts = await run('search_items', {
+      const reminders = await run('search_items', {
         query: 'ide',
         kind: null,
         status: null,
       });
       expect(
-        (contacts.items as { stale_days?: number }[])[0].stale_days,
+        (reminders.items as { stale_days?: number }[])[0].stale_days,
       ).toBeUndefined();
     });
 
@@ -676,10 +639,12 @@ describe('Agent tools (e2e)', () => {
       });
     });
 
-    it('turns a contact into a task', async () => {
+    it('turns an event into a task', async () => {
       const item = await items.create(user, {
-        kind: 'contact',
+        kind: 'event',
         title: 'hubungi Rina',
+        dueAt: soon(2 * HOUR),
+        endsAt: soon(3 * HOUR),
       });
 
       const result = await run('update_item', {
@@ -692,38 +657,6 @@ describe('Agent tools (e2e)', () => {
       });
 
       expect(result).toMatchObject({ ok: true, kind: 'task', priority: 2 });
-    });
-
-    it('updates and clears structured contact details', async () => {
-      const item = await items.create(user, {
-        kind: 'contact',
-        title: 'Rina Pratama',
-        contactEmail: 'lama@example.com',
-        contactPhone: '+62 811 0000',
-      });
-
-      const result = await run('update_item', {
-        id: item.id,
-        title: null,
-        body: null,
-        contact_email: 'rina@example.com',
-        contact_phone: 'none',
-        contact_company: 'Alunika',
-        due_at: null,
-        recurrence: null,
-        recurrence_until: null,
-        lead_minutes: null,
-        priority: null,
-        kind: null,
-        status: null,
-      });
-
-      expect(result).toMatchObject({
-        ok: true,
-        contact_email: 'rina@example.com',
-        contact_phone: null,
-        contact_company: 'Alunika',
-      });
     });
 
     it('soft deletes, leaving the row for an undo', async () => {

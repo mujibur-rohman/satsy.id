@@ -3,7 +3,6 @@
 import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
   FieldDescription,
@@ -28,7 +27,7 @@ import {
 } from "@/components/ui/select"
 import { useI18n } from "@/components/locale-provider"
 import { inputToUtc, localInput } from "@/lib/agenda"
-import { financeRange, parseFinanceAmount } from "@/lib/finance"
+import { parseFinanceAmount } from "@/lib/finance"
 import { messageForUser } from "@/lib/api/error"
 import type {
   CreateFinancialBudgetInput,
@@ -311,25 +310,19 @@ export function FinanceBudgetDialog({
   const { t } = useI18n()
   const [amount, setAmount] = useState(budget ? String(budget.limitIdr) : "")
   const [category, setCategory] = useState(budget?.category ?? "all")
-  const [range, setRange] = useState(
-    budget
-      ? {
-          from: budget.templateStart ?? budget.periodStart,
-          to: budget.templateEnd ?? budget.periodEnd,
-        }
-      : financeRange("month", timezone)
+  const [cadence, setCadence] = useState<"weekly" | "monthly">(
+    budget?.cadence ?? "monthly"
   )
-  const [repeat, setRepeat] = useState(budget?.repeatMonthly ?? false)
   const [error, setError] = useState("")
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     const limitIdr = parseFinanceAmount(amount)
-    if (!limitIdr || !range.from || !range.to || range.to < range.from)
+    if (!limitIdr)
       return setError(
         t(
-          "Periksa nominal dan rentang tanggal budget.",
-          "Check the budget amount and dates."
+          "Masukkan batas pengeluaran dalam rupiah bulat yang valid.",
+          "Enter a valid whole rupiah spending limit."
         )
       )
     setError("")
@@ -337,9 +330,7 @@ export function FinanceBudgetDialog({
       await onSave({
         limitIdr,
         category: category === "all" ? "" : category,
-        periodStart: range.from,
-        periodEnd: range.to,
-        repeatMonthly: repeat,
+        cadence,
       })
     } catch (error) {
       setError(messageForUser(error))
@@ -398,54 +389,35 @@ export function FinanceBudgetDialog({
                 ].map((value): [string, string] => [value, value]),
               ]}
             />
-            <Field>
-              <FieldLabel htmlFor="budget-from">
-                {t("Mulai", "Start")}
-              </FieldLabel>
-              <Input
-                id="budget-from"
-                type="date"
-                required
-                value={range.from}
-                onChange={(event) =>
-                  setRange({ ...range, from: event.target.value })
-                }
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="budget-to">{t("Sampai", "End")}</FieldLabel>
-              <Input
-                id="budget-to"
-                type="date"
-                required
-                min={range.from}
-                value={range.to}
-                onChange={(event) =>
-                  setRange({ ...range, to: event.target.value })
-                }
-              />
-            </Field>
-            <Field orientation="horizontal">
-              <Checkbox
-                id="budget-repeat"
-                checked={repeat}
-                onChange={(event) => setRepeat(event.target.checked)}
-              />
-              <FieldLabel htmlFor="budget-repeat">
-                {t("Ulangi setiap bulan", "Repeat every month")}
-              </FieldLabel>
-            </Field>
+            <FinanceSelect
+              label={t("Siklus budget", "Budget cycle")}
+              value={cadence}
+              onChange={(value) => setCadence(value as "weekly" | "monthly")}
+              options={[
+                ["weekly", t("Mingguan", "Weekly")],
+                ["monthly", t("Bulanan", "Monthly")],
+              ]}
+            />
             <FieldDescription>
-              {repeat
+              {cadence === "weekly"
                 ? t(
-                    "Gunakan tanggal 1 sampai hari terakhir satu bulan. Batas yang sama berlaku setiap bulan berikutnya. Edit atau hapus berlaku untuk seluruh seri, termasuk periode sebelumnya.",
-                    "Use the first through last day of one month. The limit repeats each month. Editing or deleting affects the entire series, including past periods."
+                    "Senin–Minggu. Pemakaian otomatis kembali ke nol setiap Senin pukul 00.00. Riwayat transaksi tetap tersimpan.",
+                    "Monday–Sunday. Usage resets every Monday at midnight. Transaction history is preserved."
                   )
                 : t(
-                    "Budget total dan kategori ditampilkan terpisah, tidak dijumlahkan.",
-                    "Total and category budgets are shown separately, not added together."
-                  )}
+                    "Pemakaian otomatis kembali ke nol setiap tanggal 1 pukul 00.00. Riwayat transaksi tetap tersimpan.",
+                    "Usage resets on the first day of each month at midnight. Transaction history is preserved."
+                  )}{" "}
+              {timezone}.
             </FieldDescription>
+            {budget && (
+              <FieldDescription>
+                {t(
+                  "Perubahan batas berlaku untuk seluruh seri. Jika siklus diubah, seri dimulai dari periode berjalan.",
+                  "Limit changes apply to the entire series. Changing the cycle starts the series in the current period."
+                )}
+              </FieldDescription>
+            )}
           </FieldGroup>
           {error && (
             <p role="alert" className="text-sm text-destructive">

@@ -37,7 +37,6 @@ export const ROUTER_CASES = [
   { id: 'task-delete', text: 'hapus tugas revisi proposal demo', scope: 'in_scope', actions: ['task:delete'] },
   { id: 'task-complete', text: 'tugas revisi proposal demo udah kelar', scope: 'in_scope', actions: ['task:complete'] },
   { id: 'event', text: 'buat acara review proyek tanggal 12 September 2026 jam 14.00', scope: 'in_scope', actions: ['event:create'] },
-  { id: 'contact', text: 'simpan kontak Budi Demo budi@example.com', scope: 'in_scope', actions: ['contact:create'] },
   { id: 'file', text: 'kirim lagi PDF kontrak demo yang kemarin', scope: 'in_scope', actions: ['file:download'] },
   { id: 'file-read', text: 'isi dokumen yang tadi aku kirim apa aja?', scope: 'in_scope', actions: ['file:read'], notActions: ['memory:create'], noMutation: true },
   { id: 'settings', text: 'mulai sekarang jawab pakai bahasa Inggris', scope: 'in_scope', actions: ['settings:update'] },

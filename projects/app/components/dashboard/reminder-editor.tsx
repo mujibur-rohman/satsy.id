@@ -1,8 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
-import { useCreateItem, useItems, useUpdateItem } from "@/hooks/use-items"
+import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
 import {
   buildRecurrence,
@@ -35,14 +35,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox"
 import { DatePicker } from "./date-picker"
 import { DateTimePicker } from "./date-time-picker"
 import { useI18n } from "@/components/locale-provider"
@@ -72,11 +64,6 @@ export function ReminderEditor({
   const { locale, t } = useI18n()
   const create = useCreateItem()
   const update = useUpdateItem()
-  const contacts = useItems({
-    kind: ["contact"],
-    status: ["active"],
-    limit: 200,
-  })
   const existingTime = item ? scheduledAt(item) : null
   const [title, setTitle] = useState(item?.title ?? "")
   const [body, setBody] = useState(item?.body ?? "")
@@ -90,22 +77,6 @@ export function ReminderEditor({
     parseRecurrence(item?.recurrence ?? null)
   )
   const [lead, setLead] = useState(item?.leadMinutes ?? 0)
-  const [targetContactId, setTargetContactId] = useState<string | null>(
-    item?.targetContactId ?? null
-  )
-  const contactOptions = useMemo(
-    () =>
-      [...(contacts.data?.items ?? [])]
-        .sort((a, b) => a.title.localeCompare(b.title, locale))
-        .map((contact) => ({ value: contact.id, label: contact.title })),
-    [contacts.data?.items, locale]
-  )
-  /**
-   * The whole option, not its id: Base UI reads `label` off the selected value
-   * to fill the input, so handing it a bare string shows the contact id.
-   */
-  const selectedContact =
-    contactOptions.find((option) => option.value === targetContactId) ?? null
   const [until, setUntil] = useState(() =>
     item?.recurrenceUntil
       ? localInput(new Date(item.recurrenceUntil), zone).slice(0, 10)
@@ -187,8 +158,6 @@ export function ReminderEditor({
             ...(leadMinutes !== (item.leadMinutes ?? null)
               ? { leadMinutes }
               : {}),
-            targetContactId,
-            targetLabel: selectedContact?.label ?? null,
           })
         : await create.mutateAsync({
             kind: "reminder",
@@ -198,8 +167,6 @@ export function ReminderEditor({
             recurrence,
             recurrenceUntil,
             leadMinutes,
-            targetContactId,
-            targetLabel: selectedContact?.label ?? null,
           })
       // The rule decides the real start date, so show where it landed rather
       // than leaving the form's date as the last thing the user saw.
@@ -257,50 +224,6 @@ export function ReminderEditor({
                   "For example, pay the internet bill"
                 )}
               />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="reminder-contact">
-                {t("Orang terkait (opsional)", "Related person (optional)")}
-              </FieldLabel>
-              <Combobox
-                items={contactOptions}
-                value={selectedContact}
-                onValueChange={(option) =>
-                  setTargetContactId(option?.value ?? null)
-                }
-                isItemEqualToValue={(option, current) =>
-                  option.value === current.value
-                }
-              >
-                <ComboboxInput
-                  id="reminder-contact"
-                  className="min-h-11 w-full"
-                  showClear
-                  placeholder={t("Cari nama kontak", "Search for a contact")}
-                />
-                <ComboboxContent>
-                  <ComboboxEmpty>
-                    {t("Kontak tidak ditemukan.", "No contact found.")}
-                  </ComboboxEmpty>
-                  <ComboboxList>
-                    {(contact: { value: string; label: string }) => (
-                      <ComboboxItem
-                        key={contact.value}
-                        value={contact}
-                        className="min-h-11"
-                      >
-                        {contact.label}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
-              <FieldDescription>
-                {t(
-                  "Membantu Satsy mengenali siapa yang dimaksud saat mengingatkan.",
-                  "Helps Satsy know who you mean when reminding you."
-                )}
-              </FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="reminder-time">

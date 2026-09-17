@@ -66,8 +66,8 @@ export const MAX_PLAN: PlanCopy = {
 export function energyExplainer(locale: SupportedLocale): string {
   return translate(
     locale,
-    "1 energy = 1 pesan yang dibalas Satsy, entah chat, voice note, atau file. Pengingat yang berbunyi dan semua yang kamu atur di dashboard tidak memakai energy. Pengingat, tugas, catatan, dan kontak tidak dibatasi jumlahnya.",
-    "1 energy = 1 message Satsy answers, whether it is a chat, a voice note, or a file. Reminders going off and anything you do in the dashboard cost no energy. Reminders, tasks, notes, and contacts have no count limit."
+    "1 energy = 1 pesan yang dibalas Satsy, entah chat, voice note, atau file. Pengingat yang berbunyi dan semua yang kamu atur di dashboard tidak memakai energy. Pengingat, tugas, dan catatan tidak dibatasi jumlahnya.",
+    "1 energy = 1 message Satsy answers, whether it is a chat, a voice note, or a file. Reminders going off and anything you do in the dashboard cost no energy. Reminders, tasks, and notes have no count limit."
   )
 }
 

@@ -93,6 +93,15 @@ export function validateRange(from?: string, to?: string) {
   }
 }
 
+export function budgetCycle(day: string, cadence: 'weekly' | 'monthly') {
+  if (cadence === 'monthly') return monthRange(day);
+  const start = addDay(
+    day,
+    -((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7),
+  );
+  return { start, end: addDay(start, 6) };
+}
+
 /** Calendar-month occurrences are derived, not inserted during a GET. */
 export function budgetPeriods(
   budget: {
@@ -100,22 +109,25 @@ export function budgetPeriods(
     periodEnd: string;
     periodTimezone: string;
     repeatMonthly?: boolean;
+    cadence?: 'weekly' | 'monthly' | null;
   },
   from: string,
   to: string,
 ) {
   const first = localDay(from, budget.periodTimezone);
   const last = localDay(new Date(Date.parse(to) - 1), budget.periodTimezone);
-  if (!budget.repeatMonthly)
+  const cadence = budget.cadence ?? (budget.repeatMonthly ? 'monthly' : null);
+  if (!cadence)
     return budget.periodStart <= last && budget.periodEnd >= first
       ? [{ start: budget.periodStart, end: budget.periodEnd }]
       : [];
   const periods: { start: string; end: string }[] = [];
-  let cursor = monthRange(
+  let cursor = budgetCycle(
     first > budget.periodStart ? first : budget.periodStart,
+    cadence,
   ).start;
   while (cursor <= last) {
-    const period = monthRange(cursor);
+    const period = budgetCycle(cursor, cadence);
     periods.push(period);
     cursor = addDay(period.end);
   }

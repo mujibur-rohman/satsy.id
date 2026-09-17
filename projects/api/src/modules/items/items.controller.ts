@@ -48,7 +48,7 @@ import {
 import { ItemsService } from './items.service.js';
 
 /**
- * Reminders, tasks, events and contacts share one table and therefore
+ * Reminders, tasks and events share one table and therefore
  * one controller (03-model-data.md §items).
  */
 @ApiTags('items')

@@ -238,13 +238,11 @@ function labelFor(kind: Item["kind"], locale = "id-ID"): string {
       reminder: "Reminder",
       task: "Task",
       event: "Event",
-      contact: "Contact",
     }[kind]
   return {
     reminder: "Pengingat",
     task: "Tugas",
     event: "Acara",
-    contact: "Kontak",
   }[kind]
 }
 

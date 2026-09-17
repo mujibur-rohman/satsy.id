@@ -26,7 +26,7 @@ export class CreateItemTool implements AgentTool {
     type: 'function',
     name: 'create_item',
     description:
-      'Create a reminder, task, event, or contact. For a note, use save_memory ' +
+      'Create a reminder, task, or event. For a note, use save_memory ' +
       'with kind note. Call this immediately when the user mentions something ' +
       'to remember or do; do not wait for confirmation.',
     strict: true,
@@ -37,11 +37,6 @@ export class CreateItemTool implements AgentTool {
         'kind',
         'title',
         'body',
-        'contact_email',
-        'contact_phone',
-        'contact_company',
-        'target_contact_id',
-        'target_label',
         'due_at',
         'ends_at',
         'all_day',
@@ -58,27 +53,6 @@ export class CreateItemTool implements AgentTool {
           description: 'Concise and faithful to the user’s wording',
         },
         body: { type: ['string', 'null'] },
-        contact_email: {
-          type: ['string', 'null'],
-          description: 'Email when kind is contact; otherwise null',
-        },
-        contact_phone: {
-          type: ['string', 'null'],
-          description: 'Phone number when kind is contact; otherwise null',
-        },
-        contact_company: {
-          type: ['string', 'null'],
-          description: 'Contact company or organization; otherwise null',
-        },
-        target_contact_id: {
-          type: ['string', 'null'],
-          description:
-            'Id from search_items when a reminder concerns a contact; otherwise null',
-        },
-        target_label: {
-          type: ['string', 'null'],
-          description: 'Related contact name, or null when absent',
-        },
         due_at: {
           type: ['string', 'null'],
           description:
@@ -158,11 +132,6 @@ export class CreateItemTool implements AgentTool {
         kind: kind as (typeof ITEM_KINDS)[number],
         title,
         body: optionalString(args.body),
-        contactEmail: optionalString(args.contact_email),
-        contactPhone: optionalString(args.contact_phone),
-        contactCompany: optionalString(args.contact_company),
-        targetContactId: optionalString(args.target_contact_id),
-        targetLabel: optionalString(args.target_label),
         dueAt,
         endsAt,
         allDay: kind === 'event' && args.all_day === true,
@@ -181,11 +150,6 @@ export class CreateItemTool implements AgentTool {
         kind: item.kind,
         title: item.title,
         body: item.body,
-        contact_email: item.contactEmail,
-        contact_phone: item.contactPhone,
-        contact_company: item.contactCompany,
-        target_contact_id: item.targetContactId,
-        target_label: item.targetLabel,
         // What was stored, not what was asked for. The two differ whenever a
         // rule moves the first occurrence, and the confirmation has to say so.
         due_at: item.dueAt

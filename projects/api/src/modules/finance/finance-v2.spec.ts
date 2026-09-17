@@ -60,44 +60,36 @@ const input = {
 function setup() {
   const transactions = {
     findAndCount: vi.fn().mockResolvedValue([[transaction], 131]),
-    find: vi
-      .fn()
-      .mockResolvedValue(
-        Array.from({ length: 131 }, (_, i) => ({
-          ...transaction,
-          id: `tx-${i}`,
-        })),
-      ),
+    find: vi.fn().mockResolvedValue(
+      Array.from({ length: 131 }, (_, i) => ({
+        ...transaction,
+        id: `tx-${i}`,
+      })),
+    ),
     findOneOrFail: vi.fn().mockResolvedValue({ ...transaction }),
     saveOwned: vi.fn().mockImplementation(async (_owner, row) => row),
-    create: vi
-      .fn()
-      .mockImplementation(async (userId, row) => ({
-        id: transaction.id,
-        userId,
-        ...row,
-      })),
-    summary: vi
-      .fn()
-      .mockResolvedValue({
-        income: 0,
-        expense: 35000,
-        categories: [],
-        needsReview: 0,
-        transactionCount: 1,
-      }),
+    create: vi.fn().mockImplementation(async (userId, row) => ({
+      id: transaction.id,
+      userId,
+      ...row,
+    })),
+    summary: vi.fn().mockResolvedValue({
+      income: 0,
+      expense: 35000,
+      categories: [],
+      needsReview: 0,
+      transactionCount: 1,
+    }),
     timeline: vi.fn().mockResolvedValue([]),
     budgetSpent: vi.fn().mockResolvedValue(125000),
   };
   const budgets = {
     find: vi.fn().mockResolvedValue([budget]),
-    create: vi
-      .fn()
-      .mockImplementation(async (userId, row) => ({
-        id: budget.id,
-        userId,
-        ...row,
-      })),
+    create: vi.fn().mockImplementation(async (userId, row) => ({
+      id: budget.id,
+      userId,
+      ...row,
+    })),
     findOneOrFail: vi.fn().mockResolvedValue({ ...budget }),
     saveOwned: vi.fn().mockImplementation(async (_owner, row) => row),
   };
@@ -249,16 +241,62 @@ describe('finance accuracy', () => {
     ).rejects.toThrow();
     expect(transactions.saveOwned).not.toHaveBeenCalled();
   });
-  it('rejects a partial-month recurring budget', () => {
+  it('rejects custom date ranges and unsupported budget cycles', () => {
     const { service } = setup();
     expect(() =>
       service.createBudget(owner, {
         periodStart: '2026-09-02',
         periodEnd: '2026-09-30',
         limitIdr: 1000,
-        repeatMonthly: true,
-      }),
-    ).toThrow('bulan kalender');
+        cadence: 'daily',
+      } as never),
+    ).toThrow();
+  });
+  it('derives the weekly period in account timezone and resets at Monday midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const { service, transactions, budgets } = setup();
+      vi.setSystemTime(new Date('2026-09-20T16:59:59Z'));
+      const created = await service.createBudget(owner, {
+        limitIdr: 200000,
+        cadence: 'weekly',
+      });
+      expect(created).toMatchObject({
+        periodStart: '2026-09-14',
+        periodEnd: '2026-09-20',
+        cadence: 'weekly',
+      });
+      budgets.find.mockResolvedValue([
+        { ...budget, ...created, userId: owner.id },
+      ]);
+      await service.budgetsList(owner.id);
+      expect(transactions.budgetSpent).toHaveBeenLastCalledWith(
+        owner.id,
+        '2026-09-14',
+        '2026-09-21',
+        owner.timezone,
+        null,
+      );
+      vi.setSystemTime(new Date('2026-09-20T17:00:00Z'));
+      transactions.budgetSpent.mockResolvedValue(0);
+      const next = await service.budgetsList(owner.id);
+      expect(next[0]).toMatchObject({
+        periodStart: '2026-09-21',
+        periodEnd: '2026-09-27',
+        spentIdr: 0,
+        limitIdr: 200000,
+      });
+      expect(transactions.budgetSpent).toHaveBeenLastCalledWith(
+        owner.id,
+        '2026-09-21',
+        '2026-09-28',
+        owner.timezone,
+        null,
+      );
+      expect(transactions.saveOwned).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

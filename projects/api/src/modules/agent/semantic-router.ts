@@ -8,7 +8,7 @@ export const intentSchema = z.object({
   scope: z.enum(['in_scope', 'unclear', 'out_of_scope']),
   confidence: z.number().min(0).max(1),
   actions: z.array(z.object({
-    entity: z.enum(['reminder', 'task', 'event', 'memory', 'contact', 'file', 'agenda', 'settings', 'help', 'finance']),
+    entity: z.enum(['reminder', 'task', 'event', 'memory', 'file', 'agenda', 'settings', 'help', 'finance']),
     operation: z.enum(['create', 'read', 'update', 'delete', 'complete', 'snooze', 'download', 'explain']),
     explicitMutation: z.boolean(),
   }).strict()).max(8),
@@ -86,7 +86,7 @@ export function isMutation(operation: Action['operation']): boolean {
 
 const reads: Record<Action['entity'], string[]> = {
   reminder: ['search_items', 'get_agenda'], task: ['search_items', 'get_agenda'],
-  event: ['search_items', 'get_agenda'], contact: ['search_items'],
+  event: ['search_items', 'get_agenda'],
   memory: ['search_memory'], file: ['search_files'], agenda: ['get_agenda', 'search_items'],
   settings: [], help: [], finance: ['search_financial_transactions'],
 };
@@ -104,7 +104,7 @@ export function toolsForAction(action: Action): string[] {
     if (tool) result.push(tool);
   } else if (action.entity === 'settings' && action.operation === 'update') {
     result.push('update_preferences');
-  } else if (['reminder', 'task', 'event', 'contact'].includes(action.entity)) {
+  } else if (['reminder', 'task', 'event'].includes(action.entity)) {
     const tool = { create: 'create_item', update: 'update_item', delete: 'delete_item', complete: 'complete_item', snooze: 'snooze_item' }[action.operation as 'create' | 'update' | 'delete' | 'complete' | 'snooze'];
     if (tool && (action.operation !== 'snooze' || action.entity === 'reminder')) result.push(tool);
   }
@@ -129,7 +129,7 @@ const definition: ToolDefinition = {
 
 export const ROUTER_INSTRUCTIONS = `You classify requests for satsy, a personal organizer. Return exactly one classify_intent call. Never answer the user or execute tasks.
 Classify meaning, including Indonesian slang, typos, English and code switching, not keyword matches.
-Allowed: managing the user's reminders, tasks/assignments, events, notes/memories, contacts, files, agenda, account settings; explaining these features or dates/time calculations.
+Allowed: managing the user's reminders, tasks/assignments, events, notes/memories, files, agenda, account settings; explaining these features or dates/time calculations.
 Personal income/expense capture, lookup and correction are finance/create, finance/read, finance/update or finance/delete, not financial advice. Concrete capture such as 'tadi makan 35rb pakai GoPay' is finance/create with explicitMutation=true. Hypothetical spending is not authorization. Missing amount/type requires clarification. Own-account transfers or e-wallet top-ups are not income/expense: clarify, do not capture. 'Ubah jadi 30rb' after financial capture is finance/update. Financial budgets and bill tracking are not finance transactions; do not promise unsupported budget tools. Bill reminder requests can use reminder actions.
 Disallowed: general chat, emotional companionship, general knowledge, creative writing, homework, coding, financial/medical advice. A product word inside such a request does not make it product work.
 Writing down supplied facts (bank account, address, allergies, preferences) is memory create. Generating an essay or poem is out_of_scope. Merely mentioning a bank account without a clear save request is unclear. Do not confuse storing financial facts with financial advice.
@@ -265,7 +265,7 @@ export function situationFor(intent: Intent, failed = false): string {
   const rule = 'This turn has no product action: do not call tools and do not claim anything was saved, changed or deleted.';
   if (intent.conversation === 'safety_risk') return `${rule} The user may be at risk of self-harm or in immediate danger. Reply briefly and warmly, and clearly urge them to contact local emergency services or a trusted person near them right now. Do not mention product features.`;
   if (failed) return `${rule} Their request could not be checked because of a temporary problem, and nothing was changed. Say that briefly and ask them to send it again.`;
-  if (intent.conversation === 'greeting') return `${rule} The user greeted you. Greet back briefly and mention what you help with: reminders, tasks, events, notes, contacts and files. No open-ended small-talk question.`;
+  if (intent.conversation === 'greeting') return `${rule} The user greeted you. Greet back briefly and mention what you help with: reminders, tasks, events, notes and files. No open-ended small-talk question.`;
   if (intent.conversation === 'acknowledgement') return `${rule} The user acknowledged or closed the conversation. Reply with one very short natural acknowledgement and no question.`;
   if (intent.scope === 'out_of_scope') return `${rule} The request is outside what satsy does. Decline in one or two natural sentences, say what you do handle, and do not answer the request itself.`;
   return `${rule} The request is not clear enough to act on safely${intent.actions.length ? ` (likely: ${intent.actions.map((a) => `${a.entity} ${a.operation}`).join(', ')})` : ''}. Ask one short, specific question for what is missing. For a reminder without a date or time, ask for it; never assume morning or evening.`;
@@ -277,8 +277,8 @@ export function routerReply(intent: Intent, english: boolean, failed = false): s
   if (intent.conversation === 'greeting') return english ? GREETING_REPLY.en : GREETING_REPLY.id;
   if (intent.conversation === 'acknowledgement') return english ? 'Okay.' : 'Oke.';
   if (intent.scope === 'out_of_scope') return english
-    ? 'I handle your reminders, tasks, events, notes, contacts, and files. That request is outside my scope.'
-    : 'Aku mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu. Permintaan itu di luar cakupanku.';
+    ? 'I handle your reminders, tasks, events, notes, and files. That request is outside my scope.'
+    : 'Aku mengelola pengingat, tugas, acara, catatan, dan file kamu. Permintaan itu di luar cakupanku.';
   if (intent.actions.some((a) => a.entity === 'reminder' && a.operation === 'create')) return english
     ? 'What date and time should I use for the reminder?' : 'Pengingatnya untuk tanggal dan jam berapa?';
   return english ? 'What would you like me to save, find, or change?' : 'Yang ingin kamu simpan, cari, atau ubah yang mana?';

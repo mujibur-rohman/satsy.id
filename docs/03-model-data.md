@@ -68,12 +68,12 @@ CREATE TABLE user_preferences (
 
 ### items
 
-Tabel inti. Menyimpan pengingat, tugas, acara, dan kontak.
+Tabel inti. Menyimpan pengingat, tugas, dan acara.
 
 **Catatan tidak ada di sini.** Ia pindah ke `memories` dengan `kind = 'note'`, karena catatan tidak punya status, tenggat, atau jadwal — yang membedakan `items` dari `memories` persis itu: hal yang harus dikerjakan versus hal yang harus diingat ([F06 §2](features/F06-memori-dan-pencarian.md#2-dua-jenis-ingatan)). Menyimpannya di `items` berarti setiap kueri item harus mengecualikan satu jenis yang tidak pernah punya status.
 
 ```sql
-CREATE TYPE item_kind   AS ENUM ('reminder', 'task', 'event', 'contact');
+CREATE TYPE item_kind   AS ENUM ('reminder', 'task', 'event');
 CREATE TYPE item_status AS ENUM ('active', 'done', 'snoozed', 'cancelled', 'archived');
 
 CREATE TABLE items (
@@ -95,10 +95,6 @@ CREATE TABLE items (
   tags              TEXT[] NOT NULL DEFAULT '{}',
 
   group_id          UUID REFERENCES groups(id),   -- NULL = item pribadi (F13)
-
-  -- pengingat yang melibatkan orang lain (F03 §4.5)
-  target_contact_id UUID REFERENCES items(id),  -- item kind='contact', NULL kalau belum tersimpan
-  target_label      TEXT,                       -- "Budi" apa adanya dari kalimat pengguna
 
   lead_minutes      SMALLINT,                -- ancang-ancang sebelum due_at (F03 §4.4)
   snoozed_until     TIMESTAMPTZ,
@@ -320,7 +316,7 @@ Batas periode dihitung di **zona waktu pengguna** (`users.timezone`), bukan UTC.
 
 `captures` tidak lagi menegakkan apa pun. Ia bertahan sebagai angka analitik; yang membatasi pembuatan sekarang adalah kuota per jenis di atas.
 
-**Yang tidak ditaruh di sini: kuota berbentuk stok** — jumlah catatan, kontak, dan pemakaian penyimpanan. Ketiganya dihitung langsung dari tabel asalnya, karena counter untuk stok akan meleset setiap kali ada penghapusan. Pengguna yang menghapus catatan lalu tetap ditolak akan melaporkannya sebagai bug, dengan benar.
+**Yang tidak ditaruh di sini: kuota berbentuk stok** — jumlah catatan dan pemakaian penyimpanan. Keduanya dihitung langsung dari tabel asalnya, karena counter untuk stok akan meleset setiap kali ada penghapusan. Pengguna yang menghapus catatan lalu tetap ditolak akan melaporkannya sebagai bug, dengan benar.
 
 Tidak ada indeks baru yang diperlukan untuk itu: `idx_items_user_kind` dan `idx_memories_user` sama-sama sudah berbentuk `(user_id, kind) WHERE deleted_at IS NULL`, yang persis kueri hitungnya.
 

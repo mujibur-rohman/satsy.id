@@ -50,7 +50,7 @@ const localizedRoutes = {
   "app/(app)/dashboard/page.tsx": ["Hari Ini", "Today"],
   "app/(app)/data-privasi/page.tsx": ["Data & Privasi", "Data & Privacy"],
   "app/(app)/file/page.tsx": ["File", "Files"],
-  "app/(app)/kontak/page.tsx": ["Kontak", "Contacts"],
+  "app/(app)/keuangan/page.tsx": ["Keuangan", "Finance"],
   "app/(app)/langganan/page.tsx": ["Langganan", "Subscription"],
   "app/(app)/pencarian/page.tsx": ["Pencarian", "Search"],
   "app/(app)/pengaturan/page.tsx": ["Pengaturan", "Settings"],

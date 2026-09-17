@@ -55,8 +55,8 @@ export const TERMS: LegalDocument = {
               "“Channel”: a chat app you link to talk with Satsy.",
             ],
             [
-              "“Konten”: pesan, item, catatan, kontak, file, dan data lain yang kamu kirim atau simpan di Satsy.",
-              "“Content”: messages, items, notes, contacts, files, and other data you send to or store in Satsy.",
+              "“Konten”: pesan, item, catatan, file, dan data lain yang kamu kirim atau simpan di Satsy.",
+              "“Content”: messages, items, notes, files, and other data you send to or store in Satsy.",
             ],
           ],
         },
@@ -69,8 +69,8 @@ export const TERMS: LegalDocument = {
         {
           kind: "p",
           text: [
-            "Satsy adalah asisten pribadi berbasis chat yang membantu mengelola pengingat, tugas, acara, catatan, kontak, dan file, serta tersambung ke layanan lain seperti Google Calendar. Fitur bisa bertambah, berubah, atau dihentikan seiring pengembangan layanan. Untuk perubahan yang mengurangi fitur paket berbayar yang sedang berjalan, kami memberi tahu kamu terlebih dahulu.",
-            "Satsy is a chat-based personal assistant that helps manage reminders, tasks, events, notes, contacts, and files, and connects to other services such as Google Calendar. Features may be added, changed, or discontinued as the service evolves. For changes that reduce features of an active paid plan, we will notify you in advance.",
+            "Satsy adalah asisten pribadi berbasis chat yang membantu mengelola pengingat, tugas, acara, catatan, dan file, serta tersambung ke layanan lain seperti Google Calendar. Fitur bisa bertambah, berubah, atau dihentikan seiring pengembangan layanan. Untuk perubahan yang mengurangi fitur paket berbayar yang sedang berjalan, kami memberi tahu kamu terlebih dahulu.",
+            "Satsy is a chat-based personal assistant that helps manage reminders, tasks, events, notes, and files, and connects to other services such as Google Calendar. Features may be added, changed, or discontinued as the service evolves. For changes that reduce features of an active paid plan, we will notify you in advance.",
           ],
         },
       ],
@@ -134,8 +134,8 @@ export const TERMS: LegalDocument = {
               "Your content remains yours. You grant Satsy a limited permission to store, process, and display it solely to provide the service to you.",
             ],
             [
-              "Kamu bertanggung jawab atas konten yang dikirim, termasuk memastikan kamu berhak menyimpan data orang lain, seperti nama dan nomor kontak. Satsy tidak pernah menghubungi orang ketiga atas namamu.",
-              "You are responsible for the content you send, including making sure you have the right to store other people's data, such as names and phone numbers. Satsy never contacts third parties on your behalf.",
+              "Kamu bertanggung jawab atas konten yang dikirim, termasuk memastikan kamu berhak menyimpannya. Satsy tidak pernah menghubungi orang ketiga atas namamu.",
+              "You are responsible for the content you send, including making sure you have the right to store it. Satsy never contacts third parties on your behalf.",
             ],
             [
               "Tautan berbagi file bisa dibuka siapa pun yang memilikinya sampai kamu mencabutnya. Bagikan hanya kepada orang yang kamu percaya.",
@@ -244,8 +244,8 @@ export const TERMS: LegalDocument = {
               "After a plan ends there is a 3-day grace period with full service. If it hasn't been renewed, the account moves to Free on the fourth day.",
             ],
             [
-              "Saat turun ke Gratis, item, catatan, kontak, dan percakapan tetap tersimpan dan bisa dipakai. Kalau total file melebihi 50 MB, file paling lama dihapus permanen 7 hari kemudian sampai sisanya muat. Menghapus file sampai di bawah 50 MB atau memperpanjang sebelum tenggat itu membatalkan penghapusan.",
-              "When moving to Free, items, notes, contacts, and conversations remain stored and usable. If your files exceed 50 MB in total, the oldest are permanently deleted 7 days later until the rest fits. Deleting files below 50 MB or renewing before that deadline cancels the deletion.",
+              "Saat turun ke Gratis, item, catatan, dan percakapan tetap tersimpan dan bisa dipakai. Kalau total file melebihi 50 MB, file paling lama dihapus permanen 7 hari kemudian sampai sisanya muat. Menghapus file sampai di bawah 50 MB atau memperpanjang sebelum tenggat itu membatalkan penghapusan.",
+              "When moving to Free, items, notes, and conversations remain stored and usable. If your files exceed 50 MB in total, the oldest are permanently deleted 7 days later until the rest fits. Deleting files below 50 MB or renewing before that deadline cancels the deletion.",
             ],
             [
               "Turun dari Max ke Pro berlaku di akhir periode berjalan.",

@@ -19,11 +19,9 @@ export interface CreateFinancialTransactionInput {
 }
 
 export interface CreateFinancialBudgetInput {
-  periodStart: string
-  periodEnd: string
+  cadence: "weekly" | "monthly"
   limitIdr: number
   category?: string
-  repeatMonthly?: boolean
 }
 
 export interface FinanceFilters {

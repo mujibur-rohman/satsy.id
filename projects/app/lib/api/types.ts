@@ -3,7 +3,7 @@
  * ikut berubah — tidak ada pembangkitan otomatis untuk sekarang.
  */
 
-export const ITEM_KINDS = ["reminder", "task", "event", "contact"] as const
+export const ITEM_KINDS = ["reminder", "task", "event"] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
 
 export const ITEM_STATUSES = [
@@ -28,9 +28,6 @@ export interface Item {
   sortOrder: number
   title: string
   body: string | null
-  contactEmail: string | null
-  contactPhone: string | null
-  contactCompany: string | null
   dueAt: string | null
   endsAt: string | null
   allDay: boolean
@@ -40,8 +37,6 @@ export interface Item {
   leadMinutes: number | null
   priority: number | null
   tags: string[]
-  targetContactId: string | null
-  targetLabel: string | null
   snoozedUntil: string | null
   completedAt: string | null
   sourceMessageId: string | null
@@ -132,6 +127,7 @@ export interface FinancialBudget {
   active: boolean
   spentIdr?: number
   repeatMonthly: boolean
+  cadence: "weekly" | "monthly" | null
   templateStart?: string
   templateEnd?: string
 }
@@ -152,9 +148,6 @@ export interface CreateItemInput {
   kind: ItemKind
   title: string
   body?: string | null
-  contactEmail?: string | null
-  contactPhone?: string | null
-  contactCompany?: string | null
   dueAt?: string | null
   endsAt?: string | null
   allDay?: boolean
@@ -164,8 +157,6 @@ export interface CreateItemInput {
   priority?: number | null
   sortOrder?: number
   tags?: string[]
-  targetContactId?: string | null
-  targetLabel?: string | null
 }
 
 export type UpdateItemInput = Partial<CreateItemInput> & {

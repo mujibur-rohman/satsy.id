@@ -76,12 +76,6 @@ export class ItemsService {
       sortOrder: dto.sortOrder ?? 0,
       title: dto.title,
       body: dto.body ?? null,
-      contactEmail:
-        dto.kind === 'contact' ? dto.contactEmail?.trim() || null : null,
-      contactPhone:
-        dto.kind === 'contact' ? dto.contactPhone?.trim() || null : null,
-      contactCompany:
-        dto.kind === 'contact' ? dto.contactCompany?.trim() || null : null,
       dueAt,
       endsAt,
       allDay: dto.allDay ?? false,
@@ -90,8 +84,6 @@ export class ItemsService {
       leadMinutes: this.parseLeadMinutes(dto.leadMinutes) ?? null,
       priority: dto.priority ?? null,
       tags: dto.tags ?? [],
-      targetContactId: dto.targetContactId ?? null,
-      targetLabel: dto.targetLabel ?? null,
       sourceMessageId: dto.sourceMessageId ?? null,
       confidence: dto.confidence ?? null,
     });
@@ -199,21 +191,10 @@ export class ItemsService {
       dto.kind !== undefined ||
       dto.recurrence !== undefined ||
       dto.recurrenceUntil !== undefined;
-    const touchesContactDetails =
-      dto.contactEmail !== undefined ||
-      dto.contactPhone !== undefined ||
-      dto.contactCompany !== undefined;
     const current =
-      touchesSchedule || touchesContactDetails || dto.status !== undefined
+      touchesSchedule || dto.status !== undefined
         ? await this.findOne(userId, id)
         : null;
-    if (touchesContactDetails && (dto.kind ?? current?.kind) !== 'contact') {
-      throw new BadRequestException(API_ERRORS.contactDetailsOnly);
-    }
-    const leavesContact =
-      current?.kind === 'contact' &&
-      dto.kind !== undefined &&
-      dto.kind !== 'contact';
     const recurrence =
       dto.recurrence !== undefined
         ? this.validateRecurrence(dto.recurrence)
@@ -258,20 +239,6 @@ export class ItemsService {
         ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.body !== undefined && { body: dto.body }),
-        ...(dto.contactEmail !== undefined && {
-          contactEmail: dto.contactEmail?.trim() || null,
-        }),
-        ...(dto.contactPhone !== undefined && {
-          contactPhone: dto.contactPhone?.trim() || null,
-        }),
-        ...(dto.contactCompany !== undefined && {
-          contactCompany: dto.contactCompany?.trim() || null,
-        }),
-        ...(leavesContact && {
-          contactEmail: null,
-          contactPhone: null,
-          contactCompany: null,
-        }),
         ...(dueAt !== undefined && { dueAt }),
         ...(dto.endsAt !== undefined && {
           endsAt: this.parseDate(dto.endsAt),
@@ -286,10 +253,6 @@ export class ItemsService {
         }),
         ...(dto.priority !== undefined && { priority: dto.priority }),
         ...(dto.tags !== undefined && { tags: dto.tags }),
-        ...(dto.targetContactId !== undefined && {
-          targetContactId: dto.targetContactId,
-        }),
-        ...(dto.targetLabel !== undefined && { targetLabel: dto.targetLabel }),
         ...(reschedule && {
           status: 'active' as const,
           snoozedUntil: null,
@@ -350,14 +313,9 @@ export class ItemsService {
       kind: item.kind,
       title: item.title,
       body: item.body,
-      contactEmail: item.contactEmail,
-      contactPhone: item.contactPhone,
-      contactCompany: item.contactCompany,
       dueAt: item.dueAt,
       priority: item.priority,
       tags: item.tags,
-      targetContactId: item.targetContactId,
-      targetLabel: item.targetLabel,
       sourceMessageId: item.sourceMessageId,
       status: 'done',
       completedAt: now,

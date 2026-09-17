@@ -16,7 +16,7 @@ Memoris menjadikan keamanan sebagai materi pemasaran di halaman depan. Untuk ber
 |----------|--------|--------------|
 | Identitas kanal | Nomor telepon (WA), user ID Telegram, nama tampilan | Sedang |
 | Isi percakapan | Semua pesan masuk dan keluar | Tinggi |
-| Item | Pengingat, tugas, catatan, acara, kontak | Tinggi |
+| Item | Pengingat, tugas, catatan, acara | Tinggi |
 | Lampiran | Foto, PDF, dokumen, voice note | Tinggi — bisa memuat data pribadi spesifik |
 | Memori turunan | Fakta dan preferensi yang disimpulkan AI | Tinggi |
 | Data pembayaran | Riwayat transaksi | Sedang — detail kartu tidak pernah menyentuh sistem satsy |
@@ -32,8 +32,6 @@ Di bawah UU No. 27 Tahun 2022, pemrosesan data pribadi memerlukan dasar yang sah
 |------------|-------|
 | Menyimpan dan menampilkan item yang dibuat pengguna | Pelaksanaan perjanjian |
 | Mengirim pengingat yang diminta pengguna | Pelaksanaan perjanjian |
-| Menyimpan nama orang ketiga yang disebut pengguna (`target_label`) | Kepentingan sah — hanya nama apa adanya, disimpan atas perintah pengguna, tidak pernah dipakai menghubungi orang itu |
-| Menyimpan kontak orang ketiga beserta nomornya | Pelaksanaan perjanjian atas perintah pengguna. **satsy tidak pernah menghubungi orang ketiga**; nomor hanya dipakai membentuk tautan yang dikirim pengguna sendiri ([F03](features/F03-pengingat.md#45-pengingat-yang-melibatkan-orang-lain)) |
 | Memproses pesan anggota grup yang bukan pengguna | **Tindakan aktif orang itu sendiri.** satsy hanya memproses pesan yang memanggilnya (`@satsy`); obrolan lain tidak dibaca, tidak dikirim ke model, tidak disimpan. Pemberitahuan dikirim saat satsy bergabung ([F13](features/F13-grup-dan-paket-bareng.md#41-aturan-yang-menentukan-segalanya-satsy-hanya-mendengar-saat-dipanggil)) |
 | Menyimpan nama tampilan anggota grup non-pengguna | Kepentingan sah — hanya untuk menampilkan pembuat item. Tidak dibuatkan akun. |
 | Mengirim isi pesan ke penyedia LLM untuk diproses | Pelaksanaan perjanjian + pemberitahuan jelas tentang subprosesor |

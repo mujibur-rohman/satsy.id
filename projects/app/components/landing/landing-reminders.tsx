@@ -2,7 +2,6 @@ import {
   BellRingIcon,
   CalendarDaysIcon,
   NotebookPenIcon,
-  UsersIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -35,14 +34,6 @@ export function LandingReminders({ locale }: { locale: SupportedLocale }) {
       body: t(
         "Dicari lagi pakai bahasa kamu sendiri.",
         "Found again in your own words."
-      ),
-    },
-    {
-      icon: UsersIcon,
-      title: t("Kontak", "Contacts"),
-      body: t(
-        "Nomor dan email, siap saat ditanya.",
-        "Numbers and emails, ready when you ask."
       ),
     },
   ]

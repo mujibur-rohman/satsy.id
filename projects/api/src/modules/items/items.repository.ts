@@ -20,7 +20,7 @@ export interface ItemNavigationCounts {
 }
 
 /**
- * Reminders, tasks, events and contacts all live in `items`
+ * Reminders, tasks and events all live in `items`
  * (03-model-data.md §items), so this one repository serves F03, F04, F05 and
  * the agent tools alike.
  *

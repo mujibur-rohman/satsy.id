@@ -53,10 +53,11 @@ try {
   await page.getByRole('tab', { name: 'Budget', exact: true }).click();
   await page.getByRole('button', { name: 'Buat budget', exact: true }).click();
   await page.getByLabel('Batas pengeluaran (Rp)', { exact: true }).fill('1.000.000');
-  await page.getByText('Ulangi setiap bulan', { exact: true }).click();
-  assert.equal(await page.getByLabel('Ulangi setiap bulan', { exact: true }).isChecked(), true);
+  assert.equal(await page.getByRole('dialog').locator('input[type="date"]').count(), 0);
+  await page.getByRole('dialog').getByLabel('Siklus budget', { exact: true }).click();
+  await page.getByRole('option', { name: 'Bulanan', exact: true }).click();
   await page.getByRole('button', { name: 'Simpan budget', exact: true }).click();
-  await page.getByText('Berulang bulanan', { exact: true }).waitFor();
+  await page.getByText('Bulanan · reset setiap tanggal 1', { exact: true }).waitFor();
   await page.getByRole('tab', { name: 'Ringkasan', exact: true }).click();
   await page.getByText(/Rp\s*970\.000/).waitFor();
   await page.screenshot({ path: join(output, 'desktop.png'), fullPage: true });
@@ -69,6 +70,15 @@ try {
   await page.reload();
   await page.getByRole('tab', { name: 'Ringkasan', exact: true }).waitFor();
   await page.screenshot({ path: join(output, 'mobile-dark.png'), fullPage: true });
+  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await page.getByRole('button', { name: 'Buat budget', exact: true }).click();
+  await page.getByLabel('Batas pengeluaran (Rp)', { exact: true }).fill('500.000');
+  await page.getByRole('dialog').getByLabel('Siklus budget', { exact: true }).click();
+  await page.getByRole('option', { name: 'Mingguan', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan budget', exact: true }).click();
+  await page.getByText('Mingguan · reset setiap Senin', { exact: true }).waitFor();
+  await page.getByText(/Rp\s*470\.000/).waitFor();
+  await page.screenshot({ path: join(output, 'weekly-budget.png'), fullPage: true });
   await page.getByRole('tab', { name: 'Transaksi' }).click();
   await page.getByRole('button', { name: 'Edit transaksi', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -84,7 +94,7 @@ try {
   await dialog.getByRole('button', { name: 'Hapus', exact: true }).click();
   await page.getByText('Tidak ada transaksi', { exact: true }).waitFor();
   assert.deepEqual(errors, [], 'Browser runtime errors');
-  console.log(JSON.stringify({ passed: true, checks: ['create', 'edit', 'export', 'monthly budget', 'review', 'confirm', 'delete', 'mobile overflow', 'runtime errors'], output }));
+  console.log(JSON.stringify({ passed: true, checks: ['create', 'edit', 'export', 'monthly budget', 'weekly budget without date inputs', 'review', 'confirm', 'delete', 'mobile overflow', 'runtime errors'], output }));
 } catch (error) {
   if (page) {
     await page.screenshot({ path: join(output, 'failure.png'), fullPage: true });

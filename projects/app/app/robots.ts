@@ -16,7 +16,6 @@ export default function robots(): MetadataRoute.Robots {
     ROUTES.tasks,
     ROUTES.notes,
     ROUTES.events,
-    ROUTES.contacts,
     ROUTES.files,
     ROUTES.search,
     ROUTES.settings,

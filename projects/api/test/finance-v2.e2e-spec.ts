@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { QueryRunner } from 'typeorm';
 import source from '../src/database/data-source.js';
 import {
@@ -20,6 +20,8 @@ describe('finance database integration (rollback-only fixtures)', () => {
   let user: User;
   let other: User;
   beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-17T05:00:00Z'));
     const url = process.env.DATABASE_URL;
     if (
       !url ||
@@ -76,16 +78,15 @@ describe('finance database integration (rollback-only fixtures)', () => {
       occurredAt: '2026-09-17T05:00:00Z',
     });
     await service.createBudget(user, {
-      periodStart: '2026-09-01',
-      periodEnd: '2026-09-30',
       limitIdr: 200000,
-      repeatMonthly: true,
+      cadence: 'monthly',
     });
   });
   afterAll(async () => {
     if (runner?.isTransactionActive) await runner.rollbackTransaction();
     if (runner) await runner.release();
     if (source.isInitialized) await source.destroy();
+    vi.useRealTimers();
   });
   it('exports >100 rows and paginates all matching records without duplicates', async () => {
     const query = {
@@ -176,5 +177,31 @@ describe('finance database integration (rollback-only fixtures)', () => {
       bucket: '2026-10-01',
       income: 222,
     });
+  });
+  it('resets active weekly and monthly budgets without deleting past expenses', async () => {
+    await service.createBudget(user, { cadence: 'weekly', limitIdr: 150000 });
+    let active = await service.budgetsList(user.id);
+    expect(active.find((row) => row.cadence === 'weekly')?.spentIdr).toBe(
+      131000,
+    );
+    vi.setSystemTime(new Date('2026-09-20T17:00:00Z'));
+    active = await service.budgetsList(user.id);
+    expect(active.find((row) => row.cadence === 'weekly')).toMatchObject({
+      spentIdr: 0,
+      limitIdr: 150000,
+      periodStart: '2026-09-21',
+    });
+    expect(active.find((row) => row.cadence === 'monthly')?.spentIdr).toBe(
+      133000,
+    );
+    vi.setSystemTime(new Date('2026-09-30T17:00:00Z'));
+    active = await service.budgetsList(user.id);
+    expect(active.find((row) => row.cadence === 'monthly')).toMatchObject({
+      spentIdr: 0,
+      periodStart: '2026-10-01',
+    });
+    expect((await service.export(user.id, { search: 'Lunch' })).length).toBe(
+      131,
+    );
   });
 });

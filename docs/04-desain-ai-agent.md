@@ -222,7 +222,7 @@ Tool didefinisikan dengan `type: "function"` dan `strict: true` sebagai field to
 
 | Tool | Kegunaan | Catatan |
 |------|----------|---------|
-| `create_item` | Buat reminder / task / note / event / contact | Satu tool untuk lima jenis; `kind` sebagai parameter |
+| `create_item` | Buat reminder / task / note / event | Satu tool untuk empat jenis; `kind` sebagai parameter |
 | `update_item` | Ubah judul, waktu, status, prioritas | |
 | `complete_item` | Tandai selesai | Dipisah dari update karena paling sering dipakai |
 | `snooze_item` | Tunda | Menerima durasi relatif |
@@ -240,7 +240,7 @@ Contoh definisi:
   type: "function",
   name: "create_item",
   description:
-    "Buat item baru: pengingat, tugas, catatan, acara, atau kontak. " +
+    "Buat item baru: pengingat, tugas, catatan, atau acara. " +
     "Panggil ini segera ketika pengguna menyebutkan sesuatu yang perlu " +
     "diingat atau dikerjakan — jangan menunggu konfirmasi.",
   strict: true,
@@ -249,7 +249,7 @@ Contoh definisi:
     additionalProperties: false,
     required: ["kind", "title"],
     properties: {
-      kind:  { type: "string", enum: ["reminder", "task", "note", "event", "contact"] },
+      kind:  { type: "string", enum: ["reminder", "task", "note", "event"] },
       title: { type: "string", description: "Ringkas, seperti yang diucapkan pengguna" },
       body:  { type: ["string", "null"] },
       due_at: {

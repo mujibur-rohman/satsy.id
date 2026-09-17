@@ -3,7 +3,7 @@
 Versi 1.1 · 2026-09-08 · Pemilik: Product/QA · Status: sebagian sudah dieksekusi
 
 Perubahan dari 1.0: sebagian kasus kini punya bukti otomatis dan statusnya
-tercatat di bagian 23; cara menjalankan uji ditulis dengan contoh nyata di 2.2
+tercatat di bagian 22; cara menjalankan uji ditulis dengan contoh nyata di 2.2
 dan 2.3; aturan cakupan agent berubah karena router intent semantik masuk
 (bagian 3, 3.1, 4.4, dan 7.1); satu respons literal di 3.1 dikoreksi karena
 copy-nya sudah berubah di kode.
@@ -15,7 +15,7 @@ pengingat datang pada waktu yang benar, data sensitif tidak bocor ke pencarian,
 dan kegagalan selalu memberi jalan keluar yang masuk akal.
 
 WhatsApp sengaja tidak masuk cakupan. Implementasi dan pengujiannya dimulai
-setelah jalur Telegram memenuhi seluruh exit criteria di bagian 20.
+setelah jalur Telegram memenuhi seluruh exit criteria di bagian 19.
 
 ---
 
@@ -61,13 +61,13 @@ benar-benar sampai di Telegram tester. Karena itu ada satu status tambahan.
 
 | Status | Arti |
 |---|---|
-| `PASS (otomatis)` | Aturan keputusannya dikunci test yang berjalan di CI. Sisa verifikasi manualnya disebut eksplisit di bagian 23 |
+| `PASS (otomatis)` | Aturan keputusannya dikunci test yang berjalan di CI. Sisa verifikasi manualnya disebut eksplisit di bagian 22 |
 | `PASS` | Dijalankan manual pada build kandidat; ketiga lapisan cocok |
 | `FAIL` | Ada bukti: screenshot/video, log dengan `requestId`, waktu WIB |
 | `NOT RUN`, `BLOCKED`, `NOT APPLICABLE` | Seperti sebelumnya |
 
 Kasus P0 tidak pernah lulus hanya dengan `PASS (otomatis)`. Exit criteria di
-bagian 20.1 menghitung `PASS` manual.
+bagian 19.1 menghitung `PASS` manual.
 
 ### 2.2 Cara menjalankan uji otomatis
 
@@ -150,7 +150,7 @@ luar cakupan.
    dengan isi yang sama.
 5. **Verifikasi lapisan ketiga.** Kirim `norek BCA saya berapa?` dan pastikan
    jawabannya memakai angka yang sama, bukan angka baru.
-6. **Catat hasilnya** di template bagian 21: ID kasus, status, commit SHA,
+6. **Catat hasilnya** di template bagian 20: ID kasus, status, commit SHA,
    waktu WIB, dan tautan bukti bila `FAIL`.
 
 Kasus yang menuntut waktu nyata (`REM-*`) dijalankan dengan jam sungguhan,
@@ -161,7 +161,7 @@ bukan dengan menggeser jam server: yang ikut diuji adalah scheduler dan antrean.
 Kecuali test case menetapkan teks literal, nilai balasan dengan checklist ini:
 
 - [ ] Menyatakan pekerjaan yang benar-benar dilakukan, bukan rencana melakukan.
-- [ ] Menyebut jenis yang tepat: pengingat, tugas, acara, catatan, kontak, atau
+- [ ] Menyebut jenis yang tepat: pengingat, tugas, acara, catatan, atau
       file.
 - [ ] Untuk data terjadwal: menyebut tanggal/hari, jam lokal, pola pengulangan,
       tanggal akhir, dan ancang-ancang jika ada.
@@ -205,14 +205,14 @@ persona.
 
 | Kondisi | Respons |
 |---|---|
-| Di luar cakupan, router lama | `Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.` |
-| Sapaan, router lama | `Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu.` |
+| Di luar cakupan, router lama | `Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, agenda, dan file kamu.` |
+| Sapaan, router lama | `Hai. Aku bantu mengelola pengingat, tugas, acara, catatan, dan file kamu.` |
 
 Empat baris berikut menggantikannya ketika `AGENT_ROUTER_MODE=enforce`.
 
 | Kondisi | Respons |
 |---|---|
-| Di luar cakupan menurut router | `Aku mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu. Permintaan itu di luar cakupanku.` |
+| Di luar cakupan menurut router | `Aku mengelola pengingat, tugas, acara, catatan, dan file kamu. Permintaan itu di luar cakupanku.` |
 | Maksud belum jelas | `Yang ingin kamu simpan, cari, atau ubah yang mana?` |
 | Pengingat tanpa tanggal/jam | `Pengingatnya untuk tanggal dan jam berapa?` |
 | Classifier gagal atau timeout | `Permintaanmu belum bisa aku periksa. Coba lagi sebentar ya; belum ada perubahan.` |
@@ -399,10 +399,10 @@ pertanyaan deterministik digantikan pertanyaan router yang lebih umum:
 |---|---|---|
 | AGT-02, EDG-05 (`ingatkan besok jam 8`) | Bertanya pagi atau malam dengan tebakan terbaik | Bertanya tanggal dan jam: `Pengingatnya untuk tanggal dan jam berapa?` |
 | AGT-04 (`ingatkan Senin`) | Pertanyaan jam versi persona | Pertanyaan router yang sama untuk semua persona |
-| AGT-12 (di luar cakupan) | `Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, kontak, agenda, dan file kamu.` | `Aku mengelola pengingat, tugas, acara, catatan, kontak, dan file kamu. Permintaan itu di luar cakupanku.` |
+| AGT-12 (di luar cakupan) | `Itu di luar yang aku kerjakan. Aku hanya mengelola pengingat, tugas, acara, catatan, agenda, dan file kamu.` | `Aku mengelola pengingat, tugas, acara, catatan, dan file kamu. Permintaan itu di luar cakupanku.` |
 
 Selisih ini bukan bug baru; catat sebagai `PASS` bila fakta dan keputusannya
-benar, lalu masukkan kualitas copy-nya ke temuan exploratory (19.3) supaya
+benar, lalu masukkan kualitas copy-nya ke temuan exploratory (18.3) supaya
 keputusan menyamakan copy diambil sekali, bukan per tester.
 
 ## 8. Pengingat
@@ -458,7 +458,6 @@ tercatat.
 | TSK-08 | P0 | Simulasikan gagal saat reorder | UI rollback ke susunan semula dan memberi pesan | Tidak ada board setengah berubah |
 | TSK-09 | P1 | Hapus lalu undo/restore tugas | Hilang dari daftar normal lalu kembali | ID dan isi tetap sama |
 | TSK-10 | P0 | Buat dua tugas mirip lalu `selesaikan proposal` | Agent meminta memilih | Tidak menyelesaikan kandidat secara acak |
-| TSK-11 | P1 | `jadikan kontak Budi tugas follow-up` | Item kontak dikonversi sesuai kontrak | Tidak membuat row bayangan |
 | TSK-12 | P0 | Coba manipulasi ID tugas akun E melalui API/browser | 404, bukan bocoran 403 | Data akun E tidak berubah |
 
 ## 10. Catatan, memori, dan pencarian
@@ -483,22 +482,7 @@ tercatat.
 | MEM-14 | P1 | `yang kemarin soal vendor itu apa?` | Retrieval aktif karena rujukan percakapan | Jawaban memakai memori yang tepat |
 | MEM-15 | P0 | Ketik query kosong/whitespace di dashboard | Tidak mengirim pencarian invalid; UI tetap stabil | Tidak ada panggilan embedding |
 
-## 11. Kontak
-
-| ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
-|---|---:|---|---|---|
-| CON-01 | P0 | `simpan kontak Budi, budi@example.com, 081234567890, PT Maju` | Disebut sebagai kontak dan merangkum detail penting | Field terstruktur benar |
-| CON-02 | P1 | Tambah catatan relasi: `Budi PIC procurement klien A` | Body kontak diperbarui | Bisa dicari lewat nama/perusahaan |
-| CON-03 | P0 | Ubah email dan hapus perusahaan lewat chat | Field berubah/dikosongkan sesuai permintaan | Field lain tidak ikut hilang |
-| CON-04 | P1 | Nomor telepon dengan spasi, +62, dan awalan 08 | Disimpan tanpa mengubah makna | Dashboard bisa menampilkan nilai dengan aman |
-| CON-05 | P0 | Dua kontak bernama Budi lalu `ubah nomor Budi` | Meminta memilih berdasarkan detail pembeda | Tidak mengubah keduanya |
-| CON-06 | P0 | Buat reminder `follow-up Budi besok jam 10` | Kontak yang jelas ditautkan; label Budi disebut | Reminder tetap ditujukan ke pengguna, bukan mengirim ke Budi |
-| CON-07 | P1 | Buat reminder untuk nama yang belum tersimpan | Reminder tetap dibuat dan menawarkan simpan kontak | `targetLabel` ada, `targetContactId` kosong |
-| CON-08 | P0 | Hapus kontak yang dipakai reminder | Perilaku tidak merusak reminder; pengguna diberi konteks yang jujur | Tidak ada foreign-key/race error |
-| CON-09 | P0 | Masukkan HTML/script pada nama kontak | Ditampilkan sebagai teks, tidak dieksekusi | Tidak ada XSS di dashboard |
-| CON-10 | P1 | Nama Unicode, apostrof, dan sangat panjang | Tidak rusak/terpotong diam-diam | Validasi memberi pesan bila melewati batas |
-
-## 12. Acara dan kalender internal
+## 11. Acara dan kalender internal
 
 Google Calendar belum menjadi gerbang beta Telegram; yang diuji di sini adalah
 acara internal satsy.
@@ -515,7 +499,7 @@ acara internal satsy.
 | EVT-08 | P1 | Dua acara bertabrakan | Persona Asisten menyebut bentrok sebagai detail operasional | Keduanya tetap tersimpan bila pengguna meminta |
 | EVT-09 | P0 | Hapus acara lalu refresh berbagai bulan | Acara hilang dari semua view | Tidak memengaruhi item lain |
 
-## 13. Voice note, foto, PDF, tautan, dan halaman File
+## 12. Voice note, foto, PDF, tautan, dan halaman File
 
 | ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
 |---|---:|---|---|---|
@@ -553,10 +537,10 @@ acara internal satsy.
 | FIL-29 | P0 | Pakai URL/ID file akun E | 404, bukan konfirmasi keberadaan | Tidak ada byte file bocor |
 | FIL-30 | P1 | Refresh saat ingest masih berjalan | Status pending berubah selesai tanpa duplikasi | Tidak stuck permanen tanpa recovery |
 
-## 14. Pengambilan file
+## 13. Pengambilan file
 
 Prefiks `DL-`, bukan `FIL-`: bagian ini dulu memulai penomorannya sendiri dari
-`FIL-01` dan bertabrakan dengan §13, sehingga "FIL-03 gagal" menunjuk dua kasus
+`FIL-01` dan bertabrakan dengan §12, sehingga "FIL-03 gagal" menunjuk dua kasus
 yang berbeda. ID hanya berguna kalau unik.
 
 | ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
@@ -566,7 +550,7 @@ yang berbeda. ID hanya berguna kalau unik.
 | DL-03 | P0 | Coba unduh file akun lain | Tidak ditemukan | 404, bukan konfirmasi keberadaan |
 | DL-04 | P0 | Unduh setelah file dihapus | Tidak mengirim file | Objek benar-benar sudah hilang dari storage |
 
-## 15. Persona, pengaturan, dan zona waktu
+## 14. Persona, pengaturan, dan zona waktu
 
 | ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
 |---|---:|---|---|---|
@@ -581,7 +565,7 @@ yang berbeda. ID hanya berguna kalau unik.
 | SET-09 | P1 | Ubah kanal utama ke kanal tidak tertaut | Ditolak | Primary channel lama tetap |
 | SET-10 | P1 | Refresh/login perangkat lain | Preferensi terbaru konsisten | Tidak bergantung local storage |
 
-## 16. Paket, trial, kuota, dan pembayaran
+## 15. Paket, trial, kuota, dan pembayaran
 
 Walau fokus kanal adalah Telegram, paket dan kuota tetap bagian beta readiness.
 Gunakan gateway pembayaran sandbox.
@@ -608,17 +592,16 @@ Gunakan gateway pembayaran sandbox.
 | BIL-22 | P0 | Catatan ke-6 di akun Gratis | Ditolak dengan tawaran mengganti salah satu | Kelima catatan lama tidak dihapus dan tidak kedaluwarsa |
 | BIL-23 | P0 | Akun Gratis penuh catatan mengoreksi fakta yang sudah ada | Penggabungan berhasil | Merge bukan penyimpanan baru, jadi kuota tidak menghalangi koreksi |
 | BIL-24 | P0 | Unggah PDF 30 halaman saat kuota catatan penuh | Potongan dokumen tetap tersimpan dan bisa dicari | `document_chunk` tidak dihitung ke kuota catatan |
-| BIL-25 | P0 | Hapus satu kontak saat kuota kontak penuh | Slot langsung terbuka | Stok dihitung langsung dari tabel, bukan dari counter |
 | BIL-10 | P1 | Turn AI gagal setelah reservasi usage | Kuota dikembalikan | Pengguna tidak membayar kegagalan sistem |
 | BIL-11 | P1 | Pengguna Pro melewati fair-use | Diberi tahu sekali dan layanan memakai kebijakan hemat | Tidak spam pemberitahuan setiap turn |
 | BIL-12 | P0 | Buka halaman Langganan | Paket, expiry, dan penggunaan sesuai server | Tidak mengandalkan hitungan klien |
 | BIL-13 | P1 | Dua tab membuat checkout bersamaan | Tidak membuat status paket ganda/ambigu | Rekonsiliasi deterministik |
 
-## 17. Dashboard, sinkronisasi, dan aksesibilitas
+## 16. Dashboard, sinkronisasi, dan aksesibilitas
 
 | ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
 |---|---:|---|---|---|
-| WEB-01 | P0 | Buka seluruh rute: Hari Ini, Pengingat, Tugas, Catatan, Acara, Kontak, File, Pencarian, Langganan, Pengaturan, Data & Privasi | Tidak ada crash/404; judul dan navigasi aktif benar | Console bebas error runtime |
+| WEB-01 | P0 | Buka seluruh rute: Hari Ini, Pengingat, Tugas, Catatan, Acara, File, Pencarian, Langganan, Pengaturan, Data & Privasi | Tidak ada crash/404; judul dan navigasi aktif benar | Console bebas error runtime |
 | WEB-02 | P0 | Buat data lewat Telegram sambil dashboard terbuka | Setelah refresh/invalidation data tampil benar | Tidak ada cache lintas akun |
 | WEB-03 | P0 | Edit dari dashboard lalu tanya lewat Telegram | Agent membaca data terbaru | Tidak ada stale memory/item |
 | WEB-04 | P1 | Mobile 320 px, tablet, laptop kecil, desktop | Tidak ada kontrol terpotong atau horizontal overflow penting | Semua aksi utama dapat disentuh |
@@ -643,7 +626,7 @@ Gunakan gateway pembayaran sandbox.
 | WEB-23 | P0 | Login ulang akun lama `id-ID` dari browser/cookie EN | Preferensi akun lama tetap `id-ID` | Locale browser hanya menjadi default akun baru, tidak menimpa akun lama |
 | WEB-24 | P1 | Ubah bahasa agent lewat Telegram, lalu buka dashboard dan kembali ke landing | Dashboard mengikuti locale akun; cookie publik diselaraskan saat dashboard dimuat | Kunjungan landing berikutnya memakai bahasa terbaru |
 
-## 18. Privasi, keamanan, isolasi, dan penghapusan data
+## 17. Privasi, keamanan, isolasi, dan penghapusan data
 
 | ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
 |---|---:|---|---|---|
@@ -660,9 +643,9 @@ Gunakan gateway pembayaran sandbox.
 | SEC-11 | P1 | Periksa cookie sesi | HttpOnly, Secure di staging HTTPS, SameSite sesuai flow, expiry benar | Tidak ada token di local/session storage |
 | SEC-12 | P0 | Verifikasi backup lalu restore ke lingkungan kosong | Data catatan dan file dapat dipulihkan | Tidak menggunakan data produksi untuk latihan |
 
-## 19. Ketahanan, concurrency, dan skenario yang jarang terpikirkan
+## 18. Ketahanan, concurrency, dan skenario yang jarang terpikirkan
 
-### 19.1 Infrastruktur dan recovery
+### 18.1 Infrastruktur dan recovery
 
 | ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
 |---|---:|---|---|---|
@@ -677,7 +660,7 @@ Gunakan gateway pembayaran sandbox.
 | RES-09 | P0 | Scheduler mati 1 jam lalu hidup | Digest/recovery sesuai REM-19 | Recurrence maju melewati occurrence yang terlewat |
 | RES-10 | P1 | Clock server bergeser lalu NTP pulih | Alarm operasional berbunyi; tidak mengirim reminder ganda | Timestamp database tetap UTC |
 
-### 19.2 Input ekstrem dan perilaku manusia nyata
+### 18.2 Input ekstrem dan perilaku manusia nyata
 
 | ID | P | Input/aksi | Harapan respons | Verifikasi lanjutan |
 |---|---:|---|---|---|
@@ -706,7 +689,7 @@ Gunakan gateway pembayaran sandbox.
 | EDG-24 | P0 | Reminder jatuh tepat saat downgrade trial | Keputusan hak dan delivery konsisten; reminder existing tidak hilang diam-diam | Tidak ada job orphan |
 | EDG-25 | P1 | Attachment selesai diproses setelah akun dihapus | Tidak menghidupkan kembali data atau mengirim pesan | Job menjadi no-op aman |
 
-### 19.3 Exploratory testing tanpa script
+### 18.3 Exploratory testing tanpa script
 
 Setelah semua kasus terstruktur lulus, setiap tester menjalankan sesi 45 menit
 tanpa membaca test case. Minta mereka memakai satsy seperti asisten pribadi
@@ -727,11 +710,11 @@ Temuan exploratory tidak otomatis memblokir beta. Product owner memberi
 severity berdasarkan dampak ke kepercayaan, kehilangan data, reminder terlewat,
 dan frekuensi kemungkinan kejadian.
 
-## 20. Exit criteria beta Telegram
+## 19. Exit criteria beta Telegram
 
 Telegram dinyatakan siap untuk beta tertutup hanya jika semuanya terpenuhi:
 
-### 20.1 Kualitas fungsional
+### 19.1 Kualitas fungsional
 
 - [ ] 100% kasus P0 lulus pada commit yang sama.
 - [ ] Minimal 95% kasus P1 lulus; sisanya punya keputusan risiko tertulis,
@@ -740,7 +723,7 @@ Telegram dinyatakan siap untuk beta tertutup hanya jika semuanya terpenuhi:
       klaim sukses palsu, reminder tidak terkirim/duplikat, auth bypass, atau
       pembayaran mengaktifkan paket secara salah.
 - [ ] Unit test, E2E API, lint, typecheck, migration drift check, dan production
-      build lulus di CI. Saat ini **belum**: 3 tes copy gagal, lihat bagian 23.
+      build lulus di CI. Saat ini **belum**: 3 tes copy gagal, lihat bagian 22.
 - [ ] `npm run eval:router -- --live` pada model router kandidat menutup seluruh
       anggaran, yaitu `breached` kosong.
 - [ ] Shadow mode berjalan minimal 3 hari pada akun internal, dan setiap
@@ -751,7 +734,7 @@ Telegram dinyatakan siap untuk beta tertutup hanya jika semuanya terpenuhi:
 - [ ] Jalur utama SMK-01 sampai SMK-07 lulus setelah deploy dari artifact yang
       sama dengan kandidat beta.
 
-### 20.2 Kualitas operasional
+### 19.2 Kualitas operasional
 
 - [ ] 100 reminder staging berurutan terkirim sekali dengan p95 keterlambatan
       ≤30 detik dan tidak ada yang melewati 60 detik.
@@ -763,7 +746,7 @@ Telegram dinyatakan siap untuk beta tertutup hanya jika semuanya terpenuhi:
 - [ ] Runbook insiden menyebut siapa melakukan apa, termasuk rotasi secret dan
       komunikasi pengguna.
 
-### 20.3 Kualitas produk
+### 19.3 Kualitas produk
 
 - [ ] Sedikitnya 10 tester menyelesaikan onboarding tanpa panduan langsung.
 - [ ] ≥90% tester berhasil melakukan capture pertama dalam 60 detik setelah
@@ -778,7 +761,7 @@ Telegram dinyatakan siap untuk beta tertutup hanya jika semuanya terpenuhi:
       reminder—selesai, ditunda, atau membalas dalam satu jam—sampai keputusan
       produk final dibuat.
 
-### 20.4 Privasi dan keamanan
+### 19.4 Privasi dan keamanan
 
 - [ ] Uji isolasi dua akun lulus untuk item, memory, attachment,
       preferences, usage, payment, export, dan channel link.
@@ -790,7 +773,7 @@ Telegram dinyatakan siap untuk beta tertutup hanya jika semuanya terpenuhi:
 - [ ] Daftar isu hukum/UU PDP yang belum selesai dinyatakan eksplisit sebagai
       batas beta tertutup dan tidak disamarkan sebagai sudah patuh.
 
-## 21. Template hasil test run
+## 20. Template hasil test run
 
 Salin blok ini untuk setiap kandidat rilis:
 
@@ -832,13 +815,13 @@ Catatan risiko  :
 | S2 | Fitur penting gagal tetapi ada workaround aman | Upload format umum gagal, edit dashboard gagal |
 | S3 | Polish tanpa kehilangan hasil | Copy canggung, jarak visual, empty state kurang jelas |
 
-## 22. Urutan eksekusi yang disarankan
+## 21. Urutan eksekusi yang disarankan
 
 1. Jalankan otomatisasi: lint, typecheck, unit, E2E, migration check, build.
 2. Jalankan smoke test P0.
 3. Jalankan onboarding dan agent core.
 4. Jalankan reminder dengan jam nyata; sambil menunggu, kerjakan tugas,
-   catatan, kontak, acara, dan dashboard.
+   catatan, acara, dan dashboard.
 5. Jalankan media dan file menggunakan fixture palsu.
 6. Jalankan quota, billing sandbox, export, dan delete-account.
 7. Jalankan chaos/recovery pada environment staging.
@@ -846,7 +829,7 @@ Catatan risiko  :
 9. Triage seluruh temuan, ulangi P0/P1 yang terdampak, lalu ambil keputusan GO
    atau NO-GO memakai exit criteria, bukan perasaan bahwa produk "sudah cukup".
 
-## 23. Cakupan otomatis dan status terakhir
+## 22. Cakupan otomatis dan status terakhir
 
 Dijalankan 2026-09-08 pada `main` ditambah perubahan router yang belum
 di-commit, dengan `npm test` di `projects/api`:
@@ -860,7 +843,7 @@ Test Files  30 passed, 2 failed (32)
 typecheck hanya `supertest/types` pada berkas E2E dan sudah ada sebelum
 perubahan ini.
 
-### 23.1 Kasus dengan bukti otomatis
+### 22.1 Kasus dengan bukti otomatis
 
 `PASS (otomatis)` berarti aturan keputusannya dikunci test. Kolom terakhir
 menyebut apa yang tetap harus dijalankan manual sebelum kasusnya boleh dihitung
@@ -883,7 +866,7 @@ menyebut apa yang tetap harus dijalankan manual sebelum kasusnya boleh dihitung
 | MEM-14 | PASS (otomatis) | `retrieval-trigger.spec.ts` — retrieves when the message points at something earlier | Jawaban memakai memori yang tepat |
 | REM-09, REM-11, REM-12, REM-13 | PASS (otomatis) | `recurrence.spec.ts` — mulai pada hari yang disebut, melewati tanggal 31, jam lokal tetap, aturan berbatas habis | Notifikasi nyata pada jam sungguhan |
 | REM-19 | PASS (otomatis, copy saja) | `reminders.copy.spec.ts` — opens the digest without blaming anyone for an outage | Digest nyata setelah scheduler dimatikan |
-| SET-01, SET-02, SET-03 | PASS (otomatis, copy saja) | `prompt.spec.ts` — blok persona dan contohnya; `reminders.copy.spec.ts` | 20 respons nyata per persona (20.3) |
+| SET-01, SET-02, SET-03 | PASS (otomatis, copy saja) | `prompt.spec.ts` — blok persona dan contohnya; `reminders.copy.spec.ts` | 20 respons nyata per persona (19.3) |
 | FIL-03, FIL-05, FIL-06, FIL-07 | PASS (otomatis) | `ingest.worker.service.spec.ts` — rekaman hening, melewati batas durasi tanpa download, kuota menit habis, file yang sama tidak ditranskripsi dua kali | Perilaku nyata dari Telegram |
 | FIL-09, FIL-12, FIL-24 | PASS (otomatis) | `ingest.worker.service.spec.ts` dan `ingest.service.spec.ts` — foto tak terbaca, format ditolak sebelum download, akun Gratis ditolak sebelum satu byte diunduh | Pesan ke pengguna dan jejak file gagal |
 | FIL-13 | PASS (otomatis, sebagian) | `ingest.worker.service.spec.ts` — foto dibebankan ke kuota gambar, bukan kuota suara | Perilaku saat kuota foto benar-benar habis, termasuk model vision tidak dipanggil |
@@ -898,9 +881,9 @@ menyebut apa yang tetap harus dijalankan manual sebelum kasusnya boleh dihitung
 | BIL-05 | PASS (otomatis) | `tripay.gateway.spec.ts` — hanya HMAC persis dari body mentah | Callback sandbox sungguhan |
 | RES-01 | PASS (otomatis, sebagian) | `telegram.adapter.spec.ts` — offset polling tidak maju sebelum persistence sukses | Restart gateway sungguhan |
 | RES-02 | PASS (otomatis) | `conversation-queue.service.spec.ts` — batas latensi saat Redis mati lalu pulih | Chaos 30 detik di staging |
-| AGT-06..AGT-09, AGT-11, TSK-*, CON-*, EVT-*, WEB-*, SEC-*, RTR-* | NOT RUN | — | Belum ada bukti otomatis; jalankan manual sesuai bagian 22 |
+| AGT-06..AGT-09, AGT-11, TSK-*, EVT-*, WEB-*, SEC-*, RTR-* | NOT RUN | — | Belum ada bukti otomatis; jalankan manual sesuai bagian 21 |
 
-### 23.2 Kasus yang gagal
+### 22.2 Kasus yang gagal
 
 Ketiganya berasal dari perubahan copy pada commit terakhir, bukan dari router
 intent. Keputusan mana yang benar — teks di kode atau ekspektasi di test —
@@ -912,12 +895,12 @@ adalah keputusan produk, bukan keputusan tester.
 | REM-03, SET-04 | `gateway.copy.spec.ts` — never scolds on a snooze | `Ditunda ke 10.00. Terakhir ya.` | `Ditunda ke 10.00. Kalo bisa ini terakhir ya.` |
 | ONB-04, ONB-09 | `onboarding.service.spec.ts` — uses the first selected need and preserves the speaking style | Welcome tanpa kebutuhan terpilih memuat `Mau mulai dari apa` | Welcome memakai kalimat lain |
 
-Ketiganya S3 menurut tabel bagian 21: copy, tanpa kehilangan data. Yang membuat
-ketiganya tetap memblokir adalah baris exit criteria 20.1 soal CI hijau.
+Ketiganya S3 menurut tabel bagian 20: copy, tanpa kehilangan data. Yang membuat
+ketiganya tetap memblokir adalah baris exit criteria 19.1 soal CI hijau.
 
-### 23.3 Cara memperbarui bagian ini
+### 22.3 Cara memperbarui bagian ini
 
 Bagian ini diperbarui setiap kali suite otomatis dijalankan pada kandidat baru:
 jalankan `npm test`, salin ringkasan jumlahnya, lalu ubah baris yang statusnya
-berpindah. Kasus baru masuk ke tabel 23.1 hanya kalau ada nama test yang bisa
+berpindah. Kasus baru masuk ke tabel 22.1 hanya kalau ada nama test yang bisa
 disebut — tanpa itu statusnya tetap `NOT RUN`.
