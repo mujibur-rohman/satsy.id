@@ -19,7 +19,11 @@ export abstract class ObjectStorage {
    * event loop that answers everything else, and the object stays private
    * either way — which is the whole reason the bucket is not public.
    */
-  abstract signedUrl(key: string, ttlSeconds: number): Promise<string>;
+  abstract signedUrl(
+    key: string,
+    ttlSeconds: number,
+    downloadName?: string,
+  ): Promise<string>;
 
   abstract remove(key: string): Promise<void>;
 }

@@ -1,11 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   CheckIcon,
   DownloadIcon,
+  FileAudioIcon,
+  FileTextIcon,
+  ImageIcon,
   PencilIcon,
   PlusIcon,
   Trash2Icon,
@@ -52,10 +55,16 @@ import {
 } from "@/components/ui/compound-alert"
 import { useI18n } from "@/components/locale-provider"
 import { useFinance } from "@/hooks/use-finance"
+import { useDownloadAttachment } from "@/hooks/use-attachments"
 import { useSession } from "@/hooks/use-session"
 import { financeApi, type FinanceFilters } from "@/lib/api/finance"
+import { attachmentsApi } from "@/lib/api/attachments"
 import { messageForUser } from "@/lib/api/error"
-import type { FinancialBudget, FinancialTransaction } from "@/lib/api/types"
+import type {
+  FinancialAttachment,
+  FinancialBudget,
+  FinancialTransaction,
+} from "@/lib/api/types"
 import {
   financeBounds,
   financeCsv,
@@ -625,6 +634,11 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                           )}
                         </Badge>
                       )}
+                      {transaction.attachment && (
+                        <FinanceAttachment
+                          attachment={transaction.attachment}
+                        />
+                      )}
                     </div>
                     <p className="font-semibold tabular-nums">
                       {transaction.type === "income" ? "+" : "−"}
@@ -939,6 +953,117 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+function FinanceAttachment({
+  attachment,
+}: {
+  attachment: FinancialAttachment
+}) {
+  const { t } = useI18n()
+  const download = useDownloadAttachment()
+  const [source, setSource] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (attachment.kind === "pdf") return
+    let cancelled = false
+
+    void attachmentsApi
+      .downloadUrl(attachment.id)
+      .then(({ url }) => {
+        if (!cancelled) setSource(url)
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [attachment.id, attachment.kind])
+
+  if (attachment.kind === "image") {
+    return (
+      <button
+        type="button"
+        className="mt-2 flex w-fit items-center gap-2 rounded-lg border border-border bg-muted/40 p-1.5 text-left text-xs hover:bg-muted"
+        onClick={() =>
+          source && window.open(source, "_blank", "noopener,noreferrer")
+        }
+        disabled={!source}
+        title={attachment.filename}
+      >
+        {source ? (
+          // Signed private object URL; Next Image cannot optimize it.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={source}
+            alt={t(
+              `Struk ${attachment.filename}`,
+              `Receipt ${attachment.filename}`
+            )}
+            className="size-14 rounded-md object-cover"
+            onError={() => {
+              setSource(null)
+              setFailed(true)
+            }}
+          />
+        ) : (
+          <span className="flex size-14 items-center justify-center rounded-md bg-secondary">
+            <ImageIcon className="size-5" />
+          </span>
+        )}
+        <span className="max-w-40 truncate">
+          {failed
+            ? t("Foto tidak tersedia", "Photo unavailable")
+            : attachment.filename}
+        </span>
+      </button>
+    )
+  }
+
+  if (attachment.kind === "audio") {
+    return (
+      <div className="mt-2 flex max-w-md items-center gap-2">
+        <FileAudioIcon className="size-4 shrink-0 text-muted-foreground" />
+        {source ? (
+          <audio
+            controls
+            preload="metadata"
+            src={source}
+            className="h-9 max-w-full min-w-0"
+            aria-label={t(
+              `Putar ${attachment.filename}`,
+              `Play ${attachment.filename}`
+            )}
+          />
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            {failed
+              ? t("Voice note tidak tersedia", "Voice note unavailable")
+              : t("Memuat voice note…", "Loading voice note…")}
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <Button
+      size="sm"
+      variant="outlined"
+      className="mt-2"
+      disabled={download.isPending}
+      onClick={() => download.mutate(attachment.id)}
+      title={attachment.filename}
+    >
+      <FileTextIcon data-icon="inline-start" />
+      {download.isPending
+        ? t("Menyiapkan PDF…", "Preparing PDF…")
+        : t("Unduh PDF", "Download PDF")}
+    </Button>
   )
 }
 

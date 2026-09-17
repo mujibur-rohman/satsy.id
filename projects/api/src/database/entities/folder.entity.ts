@@ -19,7 +19,13 @@ import { User } from './user.entity.js';
  * and "somewhere" cannot be a decision made per message. A folder that is
  * always there is also the one place the agent can be told about.
  */
-export const SYSTEM_FOLDERS = ['audio', 'image', 'document', 'link'] as const;
+export const SYSTEM_FOLDERS = [
+  'audio',
+  'image',
+  'document',
+  'link',
+  'finance',
+] as const;
 export type SystemFolder = (typeof SYSTEM_FOLDERS)[number];
 
 /** The Indonesian names the four are seeded with; the dashboard localizes them. */
@@ -28,6 +34,7 @@ export const SYSTEM_FOLDER_NAMES: Record<SystemFolder, string> = {
   image: 'Foto',
   document: 'Dokumen',
   link: 'Tautan',
+  finance: 'Finance',
 };
 
 /** Deep enough for any real filing, shallow enough that a move cannot loop far. */
@@ -78,7 +85,7 @@ export class Folder {
   name: string;
 
   /**
-   * Set on the four folders satsy files into by itself. They cannot be
+   * Set on the system folders satsy files into by itself. They cannot be
    * renamed, moved, or deleted — every incoming file needs a destination that
    * is guaranteed to still be there.
    */

@@ -26,6 +26,8 @@ import {
   CreateFinancialTransactionTool,
   UpdateFinancialTransactionTool,
 } from '../agent/tools/finance-tools.js';
+import type { AttachmentsRepository } from '../attachments/attachments.repository.js';
+import type { FoldersService } from '../attachments/folders.service.js';
 
 const owner = { id: 'owner', timezone: 'Asia/Jakarta' } as User;
 const budget = {
@@ -93,12 +95,23 @@ function setup() {
     findOneOrFail: vi.fn().mockResolvedValue({ ...budget }),
     saveOwned: vi.fn().mockImplementation(async (_owner, row) => row),
   };
+  const attachments = {
+    forMessage: vi.fn().mockResolvedValue([]),
+    update: vi.fn().mockResolvedValue(undefined),
+  };
+  const folders = {
+    systemFolderId: vi.fn().mockResolvedValue('finance-folder'),
+  };
   return {
     transactions,
     budgets,
+    attachments,
+    folders,
     service: new FinanceService(
       transactions as unknown as FinanceRepository,
       budgets as unknown as FinanceBudgetRepository,
+      attachments as unknown as AttachmentsRepository,
+      folders as unknown as FoldersService,
     ),
   };
 }
@@ -195,7 +208,11 @@ describe('finance accuracy', () => {
     expect(options.take).toBe(30);
     expect(transactions.find.mock.calls[0]).toEqual([
       owner.id,
-      { where: options.where, order: options.order },
+      {
+        where: options.where,
+        order: options.order,
+        relations: { sourceAttachment: true },
+      },
     ]);
   });
   it('persists review status and does not invent confidence', async () => {
@@ -220,9 +237,11 @@ describe('finance accuracy', () => {
       merchant: null,
     });
     expect(transactions.create).not.toHaveBeenCalled();
-    expect(transactions.findOneOrFail).toHaveBeenCalledWith(owner.id, {
-      id: transaction.id,
-    });
+    expect(transactions.findOneOrFail).toHaveBeenCalledWith(
+      owner.id,
+      { id: transaction.id },
+      { relations: { sourceAttachment: true } },
+    );
   });
   it.each([
     { amountIdr: -1 },
@@ -374,6 +393,37 @@ describe('finance chat authorization', () => {
     expect(transactions.create.mock.calls[0][1].sourceMessageId).toBe(
       'trusted-message',
     );
+  });
+  it('links supported message media and files it in Finance', async () => {
+    const { service, transactions, attachments, folders } = setup();
+    attachments.forMessage.mockResolvedValue([
+      {
+        id: 'receipt',
+        userId: owner.id,
+        filename: 'struk.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: '1200',
+        storageKey: 'attachments/owner/receipt.jpg',
+        folderId: 'image-folder',
+      },
+    ]);
+
+    const created = await service.create(owner, input, 'message-with-receipt');
+
+    expect(folders.systemFolderId).toHaveBeenCalledWith(owner.id, 'finance');
+    expect(attachments.update).toHaveBeenCalledWith(
+      owner.id,
+      { id: 'receipt' },
+      { folderId: 'finance-folder' },
+    );
+    expect(transactions.create.mock.calls[0][1].sourceAttachmentId).toBe(
+      'receipt',
+    );
+    expect(created.attachment).toMatchObject({
+      id: 'receipt',
+      kind: 'image',
+      sizeBytes: 1200,
+    });
   });
   it('does not overwrite fields left null in a chat correction', async () => {
     const { service } = setup();

@@ -27,7 +27,7 @@ export function useTrashedAttachments() {
 export function useDownloadAttachment() {
   return useMutation({
     mutationFn: async (id: string) => {
-      const { url } = await attachmentsApi.downloadUrl(id)
+      const { url } = await attachmentsApi.downloadUrl(id, true)
 
       window.open(url, "_blank", "noopener,noreferrer")
     },
@@ -126,8 +126,9 @@ export function useUnshareAttachment() {
 }
 
 export function useUploadAttachment() {
-  return useFileMutation(({ file, folderId }: { file: File; folderId: string | null }) =>
-    attachmentsApi.upload(file, folderId)
+  return useFileMutation(
+    ({ file, folderId }: { file: File; folderId: string | null }) =>
+      attachmentsApi.upload(file, folderId)
   )
 }
 

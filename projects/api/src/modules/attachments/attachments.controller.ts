@@ -181,8 +181,9 @@ export class AttachmentsController {
   download(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query('download') download?: string,
   ): Promise<AttachmentUrlDto> {
-    return this.attachments.downloadUrl(user.id, id);
+    return this.attachments.downloadUrl(user.id, id, download === 'true');
   }
 
   @Patch(':id')

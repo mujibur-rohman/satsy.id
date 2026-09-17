@@ -4,6 +4,7 @@ import {
   ImageIcon,
   LinkIcon,
   MicIcon,
+  WalletCardsIcon,
 } from "lucide-react"
 
 import type { Attachment, AttachmentKind, Folder } from "@/lib/api/types"
@@ -18,9 +19,9 @@ export const KIND_ICONS: Record<AttachmentKind, typeof MicIcon> = {
 }
 
 /**
- * Empat folder bawaan dipakai ikon jenisnya, bukan ikon folder.
+ * Folder bawaan dipakai ikon tujuannya, bukan ikon folder umum.
  *
- * Yang membedakan keempatnya dari folder buatan sendiri bukan labelnya, tapi
+ * Yang membedakannya dari folder buatan sendiri bukan labelnya, tapi
  * bahwa Satsy yang mengisinya — dan ikon jenis adalah cara tercepat mata
  * membaca itu tanpa harus ada tulisan tambahan.
  *
@@ -28,7 +29,11 @@ export const KIND_ICONS: Record<AttachmentKind, typeof MicIcon> = {
  * bukan pemanggilan fungsi yang mengembalikan komponen — React menganggap
  * yang kedua sebagai komponen baru di tiap render.
  */
-export const FOLDER_ICONS = { ...KIND_ICONS, plain: FolderIcon }
+export const FOLDER_ICONS = {
+  ...KIND_ICONS,
+  finance: WalletCardsIcon,
+  plain: FolderIcon,
+}
 
 export function folderIconKey(
   folder: Pick<Folder, "systemKind">
@@ -48,6 +53,7 @@ export function folderName(
     image: "Photos",
     document: "Documents",
     link: "Links",
+    finance: "Finance",
   }[folder.systemKind]
 }
 
@@ -77,7 +83,7 @@ export function childrenOf(folders: Folder[], parentId: string | null) {
  * namanya. Urutan yang berpindah setiap kali bahasa berganti membuat orang
  * kehilangan hafalan letak, yang justru satu-satunya keuntungan folder tetap.
  */
-const SYSTEM_ORDER = ["audio", "image", "document", "link"]
+const SYSTEM_ORDER = ["finance", "audio", "image", "document", "link"]
 
 function bySystemThenName(a: Folder, b: Folder): number {
   if (a.systemKind && b.systemKind) {

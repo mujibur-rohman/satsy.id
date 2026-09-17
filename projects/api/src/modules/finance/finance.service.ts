@@ -23,6 +23,9 @@ import {
   FinanceBudgetRepository,
   FinanceRepository,
 } from './finance.repository.js';
+import { AttachmentsRepository } from '../attachments/attachments.repository.js';
+import { FoldersService } from '../attachments/folders.service.js';
+import type { Attachment } from '../../database/entities/index.js';
 
 export const FINANCE_CATEGORIES = [
   'gaji',
@@ -45,6 +48,8 @@ export class FinanceService {
   constructor(
     private readonly transactions: FinanceRepository,
     private readonly budgets: FinanceBudgetRepository,
+    private readonly attachments: AttachmentsRepository,
+    private readonly folders: FoldersService,
   ) {}
 
   async list(userId: string, query: QueryFinanceDto) {
@@ -53,6 +58,7 @@ export class FinanceService {
     const offset = query.offset ?? 0;
     const [rows, total] = await this.transactions.findAndCount(userId, {
       ...options,
+      relations: { sourceAttachment: true },
       take: limit,
       skip: offset,
     });
@@ -66,9 +72,12 @@ export class FinanceService {
   }
 
   async export(userId: string, query: QueryFinanceDto) {
-    return (await this.transactions.find(userId, this.listOptions(query))).map(
-      toTransactionView,
-    );
+    return (
+      await this.transactions.find(userId, {
+        ...this.listOptions(query),
+        relations: { sourceAttachment: true },
+      })
+    ).map(toTransactionView);
   }
 
   private listOptions(query: QueryFinanceDto) {
@@ -104,28 +113,49 @@ export class FinanceService {
   ) {
     validateDto(CreateTransactionDto, dto);
     const category = normalizeCategory(dto.category);
+    const sourceAttachment = sourceMessageId
+      ? await this.financeAttachment(user.id, sourceMessageId)
+      : null;
+
+    if (sourceAttachment) {
+      const folderId = await this.folders.systemFolderId(user.id, 'finance');
+      await this.attachments.update(
+        user.id,
+        { id: sourceAttachment.id },
+        { folderId },
+      );
+      sourceAttachment.folderId = folderId;
+    }
+
     return toTransactionView(
-      await this.transactions.create(user.id, {
-        type: dto.type,
-        amountIdr: dto.amountIdr,
-        occurredAt: new Date(dto.occurredAt),
-        occurredTimezone: user.timezone,
-        merchant: dto.merchant?.trim() || null,
-        description: dto.description?.trim() || null,
-        category,
-        paymentSource: dto.paymentSource?.trim() || null,
-        status: dto.status ?? 'confirmed',
-        confidence: null,
-        provenanceSnapshot: {},
-        sourceMessageId: sourceMessageId ?? null,
-        sourceAttachmentId: null,
-      }),
+      Object.assign(
+        await this.transactions.create(user.id, {
+          type: dto.type,
+          amountIdr: dto.amountIdr,
+          occurredAt: new Date(dto.occurredAt),
+          occurredTimezone: user.timezone,
+          merchant: dto.merchant?.trim() || null,
+          description: dto.description?.trim() || null,
+          category,
+          paymentSource: dto.paymentSource?.trim() || null,
+          status: dto.status ?? 'confirmed',
+          confidence: null,
+          provenanceSnapshot: {},
+          sourceMessageId: sourceMessageId ?? null,
+          sourceAttachmentId: sourceAttachment?.id ?? null,
+        }),
+        { sourceAttachment },
+      ),
     );
   }
 
   async update(userId: string, id: string, dto: Partial<CreateTransactionDto>) {
     validateDto(UpdateTransactionDto, dto);
-    const transaction = await this.transactions.findOneOrFail(userId, { id });
+    const transaction = await this.transactions.findOneOrFail(
+      userId,
+      { id },
+      { relations: { sourceAttachment: true } },
+    );
     for (const key of ['type', 'amountIdr', 'status'] as const) {
       if (dto[key] !== undefined)
         Object.assign(transaction, { [key]: dto[key] });
@@ -280,11 +310,31 @@ export class FinanceService {
   async deleteBudget(userId: string, id: string) {
     return this.budgets.softDelete(userId, { id });
   }
+
+  /** The file that caused a finance capture, if the message carried one. */
+  private async financeAttachment(userId: string, messageId: string) {
+    const files = await this.attachments.forMessage(userId, messageId);
+
+    return (
+      files.find(
+        (file) =>
+          !!file.storageKey &&
+          (file.mimeType.startsWith('audio/') ||
+            file.mimeType.startsWith('image/') ||
+            file.mimeType === 'application/pdf'),
+      ) ?? null
+    );
+  }
 }
 
 function toTransactionView(
   transaction: import('../../database/entities/index.js').FinancialTransaction,
 ) {
+  const attachment =
+    transaction.sourceAttachment?.userId === transaction.userId
+      ? transaction.sourceAttachment
+      : null;
+
   return {
     id: transaction.id,
     type: transaction.type,
@@ -296,7 +346,22 @@ function toTransactionView(
     category: transaction.category,
     paymentSource: transaction.paymentSource,
     status: transaction.status,
+    attachment: attachment ? toFinanceAttachmentView(attachment) : null,
     createdAt: transaction.createdAt,
+  };
+}
+
+function toFinanceAttachmentView(attachment: Attachment) {
+  return {
+    id: attachment.id,
+    kind: attachment.mimeType.startsWith('audio/')
+      ? ('audio' as const)
+      : attachment.mimeType.startsWith('image/')
+        ? ('image' as const)
+        : ('pdf' as const),
+    filename: attachment.filename,
+    mimeType: attachment.mimeType,
+    sizeBytes: Number(attachment.sizeBytes ?? 0),
   };
 }
 

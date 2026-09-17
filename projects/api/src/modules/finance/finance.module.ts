@@ -11,9 +11,11 @@ import {
   FinanceRepository,
 } from './finance.repository.js';
 import { FinanceService } from './finance.service.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
 
 @Module({
   imports: [
+    AttachmentsModule,
     TypeOrmModule.forFeature([
       FinancialTransaction,
       FinancialBudget,

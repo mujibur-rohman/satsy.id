@@ -97,10 +97,14 @@ export class AttachmentsService {
     };
   }
 
-  async downloadUrl(userId: string, id: string): Promise<AttachmentUrlDto> {
+  async downloadUrl(
+    userId: string,
+    id: string,
+    forceDownload = false,
+  ): Promise<AttachmentUrlDto> {
     const attachment = await this.storedFile(userId, id);
 
-    return this.signedFor(attachment);
+    return this.signedFor(attachment, forceDownload);
   }
 
   /** Rename a file, move it to another folder, or both. */
@@ -352,12 +356,23 @@ export class AttachmentsService {
     return attachment;
   }
 
-  private async signedFor(attachment: Attachment): Promise<AttachmentUrlDto> {
+  private async signedFor(
+    attachment: Attachment,
+    forceDownload = false,
+  ): Promise<AttachmentUrlDto> {
+    const url = forceDownload
+      ? await this.storage.signedUrl(
+          attachment.storageKey!,
+          DOWNLOAD_TTL_SECONDS,
+          attachment.filename,
+        )
+      : await this.storage.signedUrl(
+          attachment.storageKey!,
+          DOWNLOAD_TTL_SECONDS,
+        );
+
     return {
-      url: await this.storage.signedUrl(
-        attachment.storageKey!,
-        DOWNLOAD_TTL_SECONDS,
-      ),
+      url,
       expiresAt: new Date(
         Date.now() + DOWNLOAD_TTL_SECONDS * 1000,
       ).toISOString(),

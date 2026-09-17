@@ -18,8 +18,10 @@ export const attachmentsApi = {
    * Tautan unduh bertanda tangan, umurnya pendek. Diminta saat diklik, tidak
    * disimpan — begitu ia ada di state, ia ikut ke mana pun state itu pergi.
    */
-  downloadUrl: (id: Attachment["id"]) =>
-    api.get<AttachmentUrl>(`/attachments/${id}/url`),
+  downloadUrl: (id: Attachment["id"], download = false) =>
+    api.get<AttachmentUrl>(`/attachments/${id}/url`, {
+      params: download ? { download: true } : undefined,
+    }),
 
   update: (
     id: Attachment["id"],

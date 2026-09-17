@@ -33,7 +33,7 @@ export class FoldersRepository extends ScopedRepository<Folder> {
   }
 
   /**
-   * The four folders satsy files into, created on demand.
+   * The system folders satsy files into, created on demand.
    *
    * Idempotent because it races with itself: a first message and a first visit
    * to the dashboard can arrive together, and the partial unique index is what

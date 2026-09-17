@@ -86,10 +86,20 @@ export class S3ObjectStorage extends ObjectStorage {
     return Buffer.from(await response.Body!.transformToByteArray());
   }
 
-  signedUrl(key: string, ttlSeconds: number): Promise<string> {
+  signedUrl(
+    key: string,
+    ttlSeconds: number,
+    downloadName?: string,
+  ): Promise<string> {
     return getSignedUrl(
       this.require(),
-      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ...(downloadName && {
+          ResponseContentDisposition: `attachment; filename*=UTF-8''${rfc5987(downloadName)}`,
+        }),
+      }),
       { expiresIn: ttlSeconds },
     );
   }
@@ -109,4 +119,11 @@ export class S3ObjectStorage extends ObjectStorage {
 
     return this.client;
   }
+}
+
+function rfc5987(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
 }

@@ -104,6 +104,13 @@ export interface ItemNavigationCounts {
 
 export type FinancialType = "income" | "expense"
 export type FinancialStatus = "confirmed" | "needs_review"
+export interface FinancialAttachment {
+  id: string
+  kind: "audio" | "image" | "pdf"
+  filename: string
+  mimeType: string
+  sizeBytes: number
+}
 export interface FinancialTransaction {
   id: string
   type: FinancialType
@@ -115,6 +122,7 @@ export interface FinancialTransaction {
   category: string
   paymentSource: string | null
   status: FinancialStatus
+  attachment: FinancialAttachment | null
   createdAt: string
 }
 export interface FinancialBudget {
@@ -311,7 +319,13 @@ export type AttachmentSort = (typeof ATTACHMENT_SORTS)[number]
 export type ExtractionStatus = "pending" | "done" | "failed" | "skipped"
 
 /** Empat folder yang selalu ada — tempat Satsy menaruh kiriman baru. */
-export const SYSTEM_FOLDERS = ["audio", "image", "document", "link"] as const
+export const SYSTEM_FOLDERS = [
+  "audio",
+  "image",
+  "document",
+  "link",
+  "finance",
+] as const
 export type SystemFolder = (typeof SYSTEM_FOLDERS)[number]
 
 export interface Folder {
