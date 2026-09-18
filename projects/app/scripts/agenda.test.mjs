@@ -34,6 +34,7 @@ test("repetition survives a round trip through RRULE", () => {
   const cases = [
     [{ freq: "none" }, null],
     [{ freq: "daily" }, "FREQ=DAILY"],
+    [{ freq: "yearly" }, "FREQ=YEARLY"],
     [{ freq: "weekly", days: ["MO", "TH"] }, "FREQ=WEEKLY;BYDAY=MO,TH"],
     [{ freq: "weekly", days: [] }, "FREQ=WEEKLY"],
     [{ freq: "monthly", day: 25 }, "FREQ=MONTHLY;BYMONTHDAY=25"],
@@ -45,7 +46,7 @@ test("repetition survives a round trip through RRULE", () => {
   }
 })
 test("a rule the form cannot express is carried through untouched", () => {
-  for (const rule of ["FREQ=WEEKLY;INTERVAL=2", "FREQ=MONTHLY;BYDAY=2TU", "FREQ=YEARLY", "FREQ=DAILY;COUNT=3"]) {
+  for (const rule of ["FREQ=WEEKLY;INTERVAL=2", "FREQ=MONTHLY;BYDAY=2TU", "FREQ=YEARLY;BYMONTH=9;BYMONTHDAY=19", "FREQ=YEARLY;BYMONTHDAY=19", "FREQ=YEARLY;BYDAY=MO", "FREQ=YEARLY;INTERVAL=2", "FREQ=DAILY;COUNT=3"]) {
     const repeat = parseRecurrence(rule)
     assert.equal(repeat.freq, "custom")
     assert.equal(buildRecurrence(repeat), rule)
@@ -56,7 +57,8 @@ test("repetition reads the way it would be said", () => {
   assert.equal(describeRecurrence("FREQ=DAILY"), "Setiap hari")
   assert.equal(describeRecurrence("FREQ=WEEKLY;BYDAY=MO,TH"), "Setiap Senin, Kamis")
   assert.equal(describeRecurrence("FREQ=MONTHLY;BYMONTHDAY=25"), "Setiap tanggal 25")
-  assert.equal(describeRecurrence("FREQ=YEARLY"), "Berulang")
+  assert.equal(describeRecurrence("FREQ=YEARLY"), "Setiap tahun")
+  assert.equal(describeRecurrence("FREQ=YEARLY", "en-US"), "Every year")
 })
 test("weekly and monthly defaults follow the date in the form", () => {
   // 2026-09-07 is a Monday.

@@ -54,6 +54,16 @@ export function stateFromEvidence(intent: Intent, evidence: ToolEvidence[], text
 const normalise = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const changesOf = (evidence: ToolEvidence[]) =>
   evidence.filter((e) => e.result.ok === true && !readTools.has(e.name) && e.name !== 'download_file');
+
+/** Reject explicit success claims when this turn has no successful write. */
+export function unverifiedSuccess(text: string, evidence: ToolEvidence[]): boolean {
+  if (changesOf(evidence).length) return false;
+  return text.split(/[.!?\n]+/).some((sentence) => {
+    if (/\b(?:belum|tidak|nggak|gak|gagal|not|never|couldn't|haven't|hasn't|wasn't|was not)\b/i.test(sentence)) return false;
+    return /\b(?:sudah|udah|telah|berhasil)\s+(?:(?:aku|saya|gue|kamu|anda|lo)\s+)?(?:di|ter|ku)?(?:simpan|catat|buat|bikin|pasang|jadwalkan|ubah|hapus|selesai|tunda)\w*\b/i.test(sentence)
+      || /\b(?:i(?:'ve| have)?\s+(?:successfully\s+)?(?:saved|created|scheduled|updated|deleted|removed|completed)|(?:has been|have been|was|is)\s+(?:saved|created|scheduled|updated|deleted|removed|completed))\b/i.test(sentence);
+  });
+}
 const titleOf = (e: ToolEvidence, evidence: ToolEvidence[]): string | undefined => {
   const title = e.result.title ?? evidence.filter((s) => s.result.ok === true).flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id)?.title;
   return typeof title === 'string' && title.trim() ? title.trim() : undefined;
@@ -65,10 +75,12 @@ const titleOf = (e: ToolEvidence, evidence: ToolEvidence[]): string | undefined 
  * than corrected afterwards.
  */
 export function outcomeLedger(evidence: ToolEvidence[]): string {
+  const failures = evidence.filter((e) => e.result.ok !== true)
+    .map((e) => ({ action: e.name, reason: e.result.reason ?? e.result.code }));
   return JSON.stringify({
     changed: changesOf(evidence).map((e) => ({ action: e.name, title: titleOf(e, evidence), kind: e.result.kind,
       due_at: e.result.due_at, recurrence: e.result.recurrence, lead_minutes: e.result.lead_minutes })),
-    not_done: evidence.filter((e) => e.result.ok !== true).map((e) => ({ action: e.name, reason: e.result.reason ?? e.result.code })),
+    ...(failures.length ? { not_done: failures } : {}),
     found: evidence.filter((e) => e.result.ok === true && readTools.has(e.name)).map((e) => ({ action: e.name, count: rows(e.result).length,
       total: e.result.total ?? e.result.scheduled_total })),
   });
@@ -101,7 +113,8 @@ export function replyIssues(intent: Intent, evidence: ToolEvidence[], text: stri
     }
     return found;
   });
-  const listing = !intent.actions.some((a) => isMutation(a.operation)) &&
+  if (unverifiedSuccess(text, evidence)) issues.push('It claims a completed change, but no successful write was recorded in this turn. Do not claim success; ask for the missing details or explain that nothing was saved.');
+  const listing = intent.readMode === 'list' && !intent.actions.some((a) => isMutation(a.operation)) &&
     intent.actions.every((a) => ['reminder', 'task', 'event', 'agenda'].includes(a.entity) && a.operation === 'read');
   const foundItems = [...new Map(evidence.filter((e) => e.result.ok === true && ['search_items', 'get_agenda'].includes(e.name))
     .flatMap((e) => rows(e.result)).map((row) => [row.id, row])).values()];
@@ -193,7 +206,16 @@ export function groundedReply(
   const needsRead = intent.actions.some((a) => ['read', 'download'].includes(a.operation));
   if (needsRead && !successful.length) return english ? 'I have not been able to check your data yet. Please try again.' : persona === 'ringkas' ? 'Data Anda belum berhasil saya periksa. Silakan coba lagi.' : persona === 'tegas' ? 'Datanya belum berhasil gue cek. Coba lempar lagi.' : 'Datanya belum berhasil aku periksa. Coba lagi, ya.';
   const lists = successful.filter((e) => ['search_items', 'get_agenda'].includes(e.name));
-  if (lists.length && !mutationRequested && intent.actions.every((a) => ['reminder', 'task', 'event', 'agenda', 'file'].includes(a.entity) && a.operation === 'read')) {
+  if (intent.readMode === 'detail' && lists.length && !mutationRequested) {
+    return english
+      ? 'I could not verify that detail. Which item do you mean?'
+      : persona === 'ringkas'
+        ? 'Detail itu belum bisa saya pastikan. Item mana yang Anda maksud?'
+        : persona === 'tegas'
+          ? 'Detailnya belum bisa gue pastiin. Yang lo maksud item yang mana?'
+          : 'Detailnya belum bisa aku pastikan. Yang kamu maksud item yang mana?';
+  }
+  if (lists.length && intent.readMode === 'list' && !mutationRequested && intent.actions.every((a) => ['reminder', 'task', 'event', 'agenda', 'file'].includes(a.entity) && a.operation === 'read')) {
     const found = [...new Map(lists.flatMap((e) => rows(e.result)).map((row) => [row.id, row])).values()];
     const reportedTotal = Math.max(found.length, ...lists.map((e) => Number(e.result.total ?? e.result.scheduled_total ?? 0)));
     const selected = found.slice(0, intent.allResults ? found.length : intent.requestedLimit ?? 7);
@@ -222,5 +244,8 @@ export function groundedReply(
     return [heading, ...lines,
       ...(more ? [english ? 'There are more results. Ask to continue.' : persona === 'ringkas' ? 'Masih ada hasil lain. Minta lanjutannya bila diperlukan.' : persona === 'tegas' ? 'Masih ada lanjutannya—bilang aja kalau mau gue keluarin semua.' : 'Masih ada lanjutannya—bilang aja kalau kamu mau lihat semua.'] : [])].join('\n');
   }
+  if (unverifiedSuccess(proposed, evidence)) return english
+    ? 'No changes were saved.'
+    : 'Belum ada perubahan yang tersimpan.';
   return proposed;
 }

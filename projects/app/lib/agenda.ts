@@ -67,6 +67,7 @@ export type Weekday = (typeof WEEKDAYS)[number]
 export type Repeat =
   | { freq: "none" }
   | { freq: "daily" }
+  | { freq: "yearly" }
   /** Empty `days` repeats on whatever weekday the due date falls on. */
   | { freq: "weekly"; days: Weekday[] }
   /** A `day` of null repeats on whatever date the due date falls on. */
@@ -94,6 +95,8 @@ export function buildRecurrence(repeat: Repeat): string | null {
       return null
     case "daily":
       return "FREQ=DAILY"
+    case "yearly":
+      return "FREQ=YEARLY"
     case "weekly":
       return repeat.days.length
         ? `FREQ=WEEKLY;BYDAY=${repeat.days.join(",")}`
@@ -127,6 +130,10 @@ export function parseRecurrence(rule: string | null): Repeat {
       return parts.has("BYDAY") || parts.has("BYMONTHDAY")
         ? custom
         : { freq: "daily" }
+    case "YEARLY":
+      return parts.has("BYDAY") || parts.has("BYMONTHDAY")
+        ? custom
+        : { freq: "yearly" }
     case "WEEKLY": {
       const days = parts.get("BYDAY")?.split(",").filter(Boolean) ?? []
       const known = (day: string): day is Weekday =>
@@ -159,6 +166,8 @@ export function describeRecurrence(
       return null
     case "daily":
       return en ? "Every day" : "Setiap hari"
+    case "yearly":
+      return en ? "Every year" : "Setiap tahun"
     case "weekly":
       return repeat.days.length
         ? `${en ? "Every" : "Setiap"} ${repeat.days.map((day) => (en ? ({ MO: "Monday", TU: "Tuesday", WE: "Wednesday", TH: "Thursday", FR: "Friday", SA: "Saturday", SU: "Sunday" } as Record<Weekday, string>)[day] : WEEKDAY_LABELS[day])).join(", ")}`

@@ -26,6 +26,28 @@ function item(overrides: Partial<Item> = {}): Item {
 }
 
 describe('CreateItemTool event conflicts', () => {
+  it.each(['Jam 10 pagi', '10 AM', 'pukul 10.00', 'jam 10 pagi ya'])('does not persist a time-only follow-up as an activity: %s', async (title) => {
+    const items = { create: vi.fn(), conflictsFor: vi.fn() } as unknown as ItemsService;
+    const result = JSON.parse(await new CreateItemTool(items).run({
+      kind: 'event', title, due_at: '2026-09-19T10:00:00+07:00',
+    }, { user, now: new Date('2026-09-18T16:29:00Z') }));
+    expect(result).toMatchObject({ ok: false, code: 'activity_required' });
+    expect(items.create).not.toHaveBeenCalled();
+  });
+  it('saves the original meeting and its link when the schedule is complete', async () => {
+    const body = 'https://meet.jit.si/nvpmeet';
+    const items = { create: vi.fn().mockResolvedValue(item({
+      kind: 'reminder', title: 'Meeting online', body,
+      dueAt: new Date('2026-09-21T03:00:00Z'), endsAt: null,
+    })), conflictsFor: vi.fn().mockResolvedValue([]) } as unknown as ItemsService;
+    const result = JSON.parse(await new CreateItemTool(items).run({
+      kind: 'reminder', title: 'Meeting online', body, due_at: '2026-09-21T10:00:00+07:00',
+    }, { user, now: new Date('2026-09-18T16:29:00Z') }));
+    expect(items.create).toHaveBeenCalledWith(user, expect.objectContaining({
+      kind: 'reminder', title: 'Meeting online', body, dueAt: '2026-09-21T10:00:00+07:00',
+    }));
+    expect(result).toMatchObject({ ok: true, title: 'Meeting online', body, due_at: '2026-09-21T10:00:00+07:00' });
+  });
   it('defaults an event to one hour and returns overlapping events', async () => {
     const created = item();
     const existing = item({

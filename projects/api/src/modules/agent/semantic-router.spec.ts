@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { acceptedIntent, allowedTools, classify, cohort, contextualReadIntent, divergenceOf, failedRouterReadFallback, scheduledCaptureIntent, type Intent } from './semantic-router.js';
-import { groundedReply, permitsCall, replyIssues, type ToolEvidence } from './turn-evidence.js';
+import { groundedReply, outcomeLedger, permitsCall, replyIssues, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import type { AgentConfig } from '../../config/configuration.js';
 import type { ResponsesClient } from './responses-client.js';
 import type { ConfigService } from '@nestjs/config';
@@ -12,7 +12,7 @@ const config = { routerMode: 'enforce', routerPercent: 100, routerModel: 'test-r
 const usage = { inputTokens: 10, outputTokens: 5, cachedTokens: 0, reasoningTokens: 0 };
 const intent = (entity: Intent['actions'][number]['entity'] = 'memory', operation: Intent['actions'][number]['operation'] = 'create'): Intent => ({
   scope: 'in_scope', confidence: 0.96, needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false, hasOutOfScopePart: false,
-  allResults: false, requestedLimit: null, actions: [{ entity, operation, explicitMutation: !['read', 'download', 'explain'].includes(operation) }],
+  allResults: false, readMode: operation === 'read' ? 'list' : 'none', requestedLimit: null, actions: [{ entity, operation, explicitMutation: !['read', 'download', 'explain'].includes(operation) }],
 });
 const classification = (value: unknown) => ({ text: null, refusal: null, usage,
   toolCalls: [{ type: 'function_call', call_id: 'route', name: 'classify_intent', arguments: JSON.stringify(value) }] });
@@ -130,6 +130,40 @@ describe('semantic routing contract', () => {
 });
 
 describe('grounded response', () => {
+  it('rejects a save claim without a write, including after read-only tools', () => {
+    const claim = 'Jam 10 pagi telah tersimpan sebagai acara.';
+    expect(unverifiedSuccess(claim, [])).toBe(true);
+    expect(unverifiedSuccess('I have saved the meeting.', [])).toBe(true);
+    expect(unverifiedSuccess('Pengingat belum tersimpan. Mau hari apa?', [])).toBe(false);
+    const reads = [evidence('search_memory', { ok: true, memories: [] })];
+    expect(replyIssues(intent('memory', 'read'), reads, claim)).toHaveLength(1);
+    expect(groundedReply(intent('memory', 'read'), reads, claim, false)).toBe('Belum ada perubahan yang tersimpan.');
+    expect(unverifiedSuccess(claim, [evidence('create_item', { ok: true })])).toBe(false);
+  });
+  it('allows a detail answer without unrelated titles but still checks list completeness', () => {
+    const data = [evidence('search_items', { ok: true, items: [
+      { id: '1', title: 'Minum vitamin' },
+      { id: '2', title: 'Meeting famget', body: 'Meeting offline di Sudirman dengan anak kantor' },
+    ] })];
+    const detail = { ...intent('reminder', 'read'), readMode: 'detail' as const };
+    expect(replyIssues(detail, data, 'Sama anak kantor.', 'meeting sama siapa?')).toEqual([]);
+    expect(replyIssues({ ...detail, readMode: 'list' }, data, 'Meeting famget', 'apa aja jadwal besok?'))
+      .toEqual(['It leaves out found items: “Minum vitamin”.']);
+    expect(groundedReply(detail, data, '', false)).not.toContain('Minum vitamin');
+  });
+  it('omits empty failure sections while retaining real partial failures', () => {
+    const saved = evidence('create_item', { ok: true, title: 'Bayar pajak', kind: 'reminder' });
+    const success = JSON.parse(outcomeLedger([saved]));
+    expect(success).not.toHaveProperty('not_done');
+    expect(success.changed).toEqual([{ action: 'create_item', title: 'Bayar pajak', kind: 'reminder' }]);
+
+    const partial = JSON.parse(outcomeLedger([
+      saved,
+      evidence('create_item', { ok: false, reason: 'Missing schedule' }),
+    ]));
+    expect(partial.changed).toEqual(success.changed);
+    expect(partial.not_done).toEqual([{ action: 'create_item', reason: 'Missing schedule' }]);
+  });
   it('keeps the actionable storage-full response for PDF generation', () => {
     const pdfIntent = intent('document', 'transform');
     const result = [evidence('create_document_job', { ok: false, code: 'storage_full' })];
@@ -188,6 +222,27 @@ describe('grounded response', () => {
 
 describe('semantic agent integration', () => {
   const user = { id: 'user', locale: 'id-ID', timezone: 'Asia/Jakarta', plan: 'free' } as User;
+  it('preserves a direct participant answer after a broad schedule search', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification({ ...intent('reminder', 'read'), readMode: 'detail' }))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items', arguments: '{}' }], usage })
+      .mockResolvedValueOnce({ text: 'Sama anak kantor, di Sudirman.', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 2, items: [
+      { id: '1', title: 'Minum vitamin', kind: 'reminder' },
+      { id: '2', title: 'Meeting famget', kind: 'reminder', body: 'Meeting offline di Sudirman dengan anak kantor' },
+    ] }));
+    const agent = new AgentService(client as unknown as ResponsesClient,
+      [{ definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search }],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const reply = await agent.respond({ user, preference: null, text: 'meeting sama siapa?', history: [
+      { role: 'user', content: 'besok ada meeting?' },
+      { role: 'assistant', content: 'Ada Meeting famget besok jam 13.00.' },
+    ] });
+    expect(reply.text).toBe('Sama anak kantor, di Sudirman.');
+    expect(client.create).toHaveBeenCalledTimes(3);
+    expect(search).toHaveBeenCalledOnce();
+  });
   function build(i: Intent, modelCalls: unknown[], mode: AgentConfig['routerMode'] = 'enforce') {
     const client = { isConfigured: true, create: vi.fn().mockResolvedValueOnce(classification(i)) };
     for (const response of modelCalls) client.create.mockResolvedValueOnce(response);
@@ -198,6 +253,29 @@ describe('semantic agent integration', () => {
       { getOrThrow: () => ({ ...config, routerMode: mode }) } as unknown as ConfigService);
     return { agent, client, save };
   }
+  it('rejects false success on the tool-free clarification path', async () => {
+    const { agent, save } = build({ ...intent('reminder', 'create'), needsClarification: true }, [
+      { text: 'Jam 10 pagi telah tersimpan sebagai acara.', toolCalls: [], usage },
+    ]);
+    const reply = await agent.respond({ user, preference: null, text: 'jam 10 pagi ya', history: [
+      { role: 'user', content: 'ingetin minggu depan ada meeting online, ini linknya https://meet.jit.si/nvpmeet' },
+      { role: 'assistant', content: 'Hari apa dan jam berapa? Link meetingnya tetap aku pakai.' },
+    ] });
+    expect(reply.toolCalls).toBe(0);
+    expect(save).not.toHaveBeenCalled();
+    expect(reply.text).not.toContain('tersimpan');
+    expect(reply.text).toContain('tanggal');
+  });
+  it('does not accept success when the model skips a required mutation tool', async () => {
+    const { agent, save } = build(intent('reminder', 'create'), [
+      { text: 'Meeting online sudah dibuat sebagai pengingat.', toolCalls: [], usage },
+      { text: 'Meeting online sudah dibuat sebagai pengingat.', toolCalls: [], usage },
+    ]);
+    const reply = await agent.respond({ user, preference: null, text: 'ingetin Senin depan jam 10 meeting online' });
+    expect(save).not.toHaveBeenCalled();
+    expect(reply.text).toContain('Belum ada');
+    expect(reply.text).not.toContain('sudah dibuat');
+  });
   it('routes unseen wording, counts classifier usage, and persists evidence state', async () => {
     const { agent, client, save } = build(intent(), [
       { text: null, toolCalls: [{ name: 'save_memory', call_id: 'save', type: 'function_call', arguments: '{"content":"REF-123"}' }], usage },

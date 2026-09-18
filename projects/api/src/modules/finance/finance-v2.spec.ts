@@ -334,6 +334,7 @@ const financeIntent = (
     needsMemory: false,
     hasOutOfScopePart: false,
     allResults: false,
+    readMode: operation === 'read' ? 'list' : 'none',
     requestedLimit: null,
   });
 

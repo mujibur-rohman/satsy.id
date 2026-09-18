@@ -34,7 +34,7 @@ import {
   type ToolDefinition,
 } from './responses-client.js';
 import { classify, cohort, allowedTools, divergenceOf, failedRouterReadFallback, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
-import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
+import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, stateFromEvidence, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 
 /**
@@ -236,7 +236,7 @@ export class AgentService {
       developerInstructions(locale),
       userProfile(request.user, request.preference),
       ...(intent ? [{ role: 'developer' as const, content:
-        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Work only on these actions. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
+        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Work only on these actions. Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
       ...(request.history ?? []),
       turnMessage({
         now,
@@ -255,8 +255,10 @@ export class AgentService {
     // No product work: the persona model still writes the words, from a
     // description of the situation. The fixed text is only for when it cannot.
     if (intent && intent.scope !== 'in_scope') {
-      const text = await this.writeReply(input, route, request, situationFor(intent, routerFailed), total)
-        ?? routerReply(intent, locale === 'en-US', routerFailed);
+      const draft = await this.writeReply(input, route, request, situationFor(intent, routerFailed), total);
+      const text = draft && !unverifiedSuccess(draft, [])
+        ? draft
+        : routerReply(intent, locale === 'en-US', routerFailed);
       return { text, model: route.model, usage: total, toolCalls: 0,
         conversationState: stateFromEvidence(intent, [], text, now) };
     }
@@ -264,7 +266,11 @@ export class AgentService {
     // against the evidence; a reply that fails the check is rewritten once
     // from the verified outcome, and only then replaced by a plain receipt.
     const finish = async (proposed: string): Promise<Pick<AgentReply, 'text' | 'conversationState'>> => {
-      if (!intent) return { text: proposed };
+      if (!intent) return { text: unverifiedSuccess(proposed, evidence)
+        ? locale === 'en-US'
+          ? 'Nothing has been saved yet. Please confirm the item and its date and time.'
+          : 'Belum ada yang tersimpan. Pastikan dulu item, tanggal, dan jam yang dimaksud, ya.'
+        : proposed };
       const stepFailed = evidence.some((e) => e.result.ok !== true);
       const issues = replyIssues(intent, evidence, proposed, request.text);
       let text: string | undefined = proposed;
@@ -403,7 +409,7 @@ export class AgentService {
 
       input.push(...response.toolCalls, ...outputs);
       if (intent) {
-        input.push({ role: 'developer', content: `Verified outcome so far: ${outcomeLedger(evidence)}. When you reply, present only what is under "changed" as done, name each changed item by its title, and say plainly if anything under "not_done" did not happen. Write naturally in your persona and the user's language; no receipts or bullet templates for a single item.` });
+        input.push({ role: 'developer', content: `Verified outcome so far: ${outcomeLedger(evidence)}. This is internal evidence, not a reply template. When you reply, present only what is under "changed" as done and name each changed item by its title. Only if "not_done" contains entries, explain the unsuccessful actions in plain language. If it is absent or empty, say nothing about failures or unfinished work; do not add "none" or "tidak ada" for an empty section. Never print ledger keys ("changed", "not_done", "found"), tool names, or raw error codes as status labels. Write naturally in your persona and the user's language; no receipts or bullet templates for a single item.` });
       }
     }
 

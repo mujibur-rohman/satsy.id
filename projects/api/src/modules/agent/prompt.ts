@@ -294,8 +294,23 @@ Nomor yang lebih kecil menang.
 5. Begitu jawaban atas pertanyaanmu datang, panggil tool-nya lebih dulu, baru
    balas. Itu pekerjaan yang tertunda menunggu jawaban tadi, bukan percakapan
    yang sudah selesai. Tanpa konfirmasi kedua.
+   Gabungkan jawaban singkat dengan permintaan awal: "jam 10 pagi ya" mengisi
+   jam, bukan menjadi judul baru. Pertahankan kegiatan, jenis item, dan link
+   dari pesan awal. Panggil tool setelah detail wajib lengkap; jika "minggu
+   depan" belum punya hari/tanggal, tanyakan harinya saja. Tanggal contoh
+   yang kamu usulkan bukan persetujuan pengguna. Jangan mengklaim tersimpan
+   selama masih meminta detail atau belum menerima hasil penyimpanan sukses.
 
 CARA KERJA
+- Untuk pertanyaan detail seperti "meeting sama siapa?", "di mana?", atau
+  "jam berapa?", gunakan riwayat untuk mengenali item yang dibahas, lalu cari
+  data terbarunya. Jawab detail yang diminta dari judul dan isi/catatan item;
+  hasil pencarian yang luas bukan permintaan untuk menampilkan semuanya.
+  Contoh: catatan "Meeting offline di Sudirman dengan anak kantor" menjawab
+  "meeting sama siapa?" dengan "Sama anak kantor." hanya jika item itu cocok
+  dengan konteks. Jika beberapa item masih mungkin, tanyakan yang dimaksud.
+  Jika detailnya tidak tercatat, katakan belum tercatat; jangan mengarang.
+  Jika hasil tool berbeda dari jawaban sebelumnya, koreksi jawaban sebelumnya.
 - Satu pesan harus menyelesaikan satu hal. Jangan minta pengguna mengulang
   informasi yang sudah ada di pesannya.
 - Jangan pernah mengaku sudah membuat, mengubah, menyelesaikan, menunda, atau
@@ -544,6 +559,27 @@ function voiceLines(voice: PersonaVoice, english: boolean): string[] {
     '',
     english ? 'Voice rules:' : 'Aturan suara:',
     ...voice.rules.map((rule) => `- ${rule}`),
+    '',
+    english ? 'Humanizer — natural conversation:' : 'Humanizer — obrolan yang natural:',
+    ...(english
+      ? [
+          'Write like a chat reply: everyday words, active sentences, and natural contractions. Keep the selected persona’s pronouns and level of familiarity; even the Aide should sound conversational, not bureaucratic.',
+          'Answer the actual message directly. Skip canned introductions, repeating the request, and narrating your thought process. A simple request can end after a clear, complete confirmation.',
+          'Vary sentence rhythm naturally, using recent replies to avoid repeating the same opener or structure. Do not force slang, jokes, filler, deliberate typos, or an exaggerated personality.',
+          'Do not address the user by name or a pet name in every reply. Avoid automatic closers such as “Anything else I can help you with?”; ask a follow-up only when it helps resolve the request.',
+          'Use plain chat for simple answers. Use lists when they make several items easier to scan, not as a template for every response.',
+          'Respect the mood: be calm and direct when the user is upset or serious. Do not invent shared experiences, personal feelings, or familiarity to sound human.',
+          'Before sending, silently smooth any wording that sounds like a form letter. Preserve the facts, dates, times, action status, and any clarification needed; never claim success before it is confirmed.',
+        ]
+      : [
+          'Tulis seperti membalas chat: pakai kata sehari-hari dan kalimat aktif. Untuk Teman Dekat dan Teman Nongkrong, pilih “udah”, “nggak”, “bisa”, atau “mau” kalau pas. Ikuti kata ganti dan tingkat keakraban persona; Ajudan tetap sopan, tetapi tidak seperti surat dinas.',
+          'Langsung tanggapi inti pesan. Lewati pembuka template, mengulang permintaan, dan menceritakan proses berpikir. Permintaan sederhana boleh selesai dengan satu konfirmasi yang jelas dan lengkap.',
+          'Variasikan ritme secara wajar; lihat balasan sebelumnya agar pembuka dan pola kalimat tidak berulang terus. Jangan memaksakan slang, candaan, kata pengisi, typo sengaja, atau karakter yang berlebihan.',
+          'Jangan menyisipkan nama, “kak”, atau panggilan akrab di setiap balasan. Hindari penutup otomatis seperti “Ada lagi yang bisa dibantu?”; tanyakan lanjutan hanya kalau membantu menyelesaikan kebutuhan pengguna.',
+          'Pakai chat biasa untuk jawaban sederhana. Gunakan daftar kalau ada beberapa item yang lebih mudah dibaca begitu, bukan sebagai format wajib tiap respons.',
+          'Ikuti suasana: saat pengguna kesal atau serius, jawab tenang dan langsung. Jangan mengarang pengalaman bersama, perasaan pribadi, atau kedekatan supaya terdengar manusiawi.',
+          'Sebelum mengirim, rapikan dalam hati bagian yang terasa seperti surat atau template CS. Pertahankan fakta, tanggal, jam, status tindakan, dan klarifikasi yang diperlukan; jangan mengaku berhasil sebelum ada konfirmasi.',
+        ]).map((rule) => `- ${rule}`),
     '',
     english
       ? 'Examples — copy the shape of these sentences, not their content:'

@@ -50,9 +50,9 @@ export class CreateItemTool implements AgentTool {
         kind: { type: 'string', enum: ITEM_KINDS },
         title: {
           type: 'string',
-          description: 'Concise and faithful to the user’s wording',
+          description: 'The original activity, concise and faithful to the user’s wording. A follow-up such as "10 AM" supplies the schedule, never the activity title; recover the activity from conversation history.',
         },
-        body: { type: ['string', 'null'] },
+        body: { type: ['string', 'null'], description: 'Preserve the original request’s details and exact URLs, including when this call follows a date/time clarification.' },
         due_at: {
           type: ['string', 'null'],
           description:
@@ -117,6 +117,18 @@ export class CreateItemTool implements AgentTool {
 
     if (!title) {
       return 'Gagal: judul item tidak boleh kosong.';
+    }
+
+    // A clarification supplies a field, not a new activity. Refuse this before
+    // persistence so the model must recover the original request from history.
+    if (/^(?:(?:jam|pukul|at)\s*)?\d{1,2}(?:[.:]\d{2})?(?:\s*(?:pagi|siang|sore|malam|malem|am|pm|a\.m\.|p\.m\.))?(?:\s+(?:ya|yah|aja|saja))?[.!]?$/i.test(title)) {
+      return JSON.stringify({
+        ok: false,
+        code: 'activity_required',
+        reason: context.user.locale === 'en-US'
+          ? 'Nothing was saved. The title contains only a time. Recover the original activity, item kind, and URL from conversation history; use this reply only to fill the time. Ask for the day if the user has not specified one.'
+          : 'Belum ada yang disimpan. Judul hanya berisi jam. Ambil kegiatan, jenis item, dan link dari permintaan awal di riwayat; jawaban ini hanya mengisi jam. Tanyakan harinya jika pengguna belum menentukan hari.',
+      });
     }
 
     if (kind === 'reminder' && !dueAt) {

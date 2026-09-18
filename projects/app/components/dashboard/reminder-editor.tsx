@@ -40,7 +40,7 @@ import { DateTimePicker } from "./date-time-picker"
 import { useI18n } from "@/components/locale-provider"
 
 /**
- * The four shapes worth a button. A rule the agent wrote that none of them can
+ * The common schedules worth a button. A rule the agent wrote that none of them can
  * express — "tiap dua minggu", "Selasa kedua tiap bulan" — keeps its own
  * option so that opening the reminder to fix a typo cannot quietly downgrade
  * its schedule.
@@ -50,6 +50,7 @@ const frequencies = [
   { value: "daily", label: ["Tiap hari", "Daily"] },
   { value: "weekly", label: ["Tiap minggu", "Weekly"] },
   { value: "monthly", label: ["Tiap bulan", "Monthly"] },
+  { value: "yearly", label: ["Tiap tahun", "Yearly"] },
 ] as const
 
 export function ReminderEditor({
@@ -96,6 +97,7 @@ export function ReminderEditor({
       setRepeat({ freq: "weekly", days: [defaults.weekday] })
     else if (value === "monthly") setRepeat({ freq: "monthly", day: null })
     else if (value === "daily") setRepeat({ freq: "daily" })
+    else if (value === "yearly") setRepeat({ freq: "yearly" })
     else setRepeat({ freq: "none" })
   }
 
@@ -363,6 +365,14 @@ export function ReminderEditor({
                       {t(
                         `Diulang setiap tanggal ${defaults.monthday}. Bulan yang tidak punya tanggal itu dilewati.`,
                         `Repeats on day ${defaults.monthday}. Months without that date are skipped.`
+                      )}
+                    </FieldDescription>
+                  )}
+                  {repeat.freq === "yearly" && (
+                    <FieldDescription>
+                      {t(
+                        "Diulang setiap tahun pada tanggal dan bulan yang sama dengan tanggal mulai.",
+                        "Repeats every year on the same day and month as the start date."
                       )}
                     </FieldDescription>
                   )}
