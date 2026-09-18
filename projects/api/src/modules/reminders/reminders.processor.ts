@@ -203,6 +203,20 @@ export class RemindersProcessor extends WorkerHost {
         // A failed send rolls back without a delivery marker, so BullMQ can retry.
         const gate = await this.inactivity.gate(user, now);
 
+        // Recorded before the send, and even when nothing is sent. Leaving
+        // `notified_at` empty would keep rescheduling this occurrence and pile
+        // every paused one into the missed digest, which then arrives as a
+        // single wall of text the moment the user comes back — the opposite of
+        // the point. Going first also gives the buttons the row the user means
+        // by "Selesai": by the time the message is built the recurring row has
+        // already moved to next year's occurrence.
+        const occurrenceId = await this.recordDelivery(
+          items,
+          item,
+          user.timezone,
+          now,
+        );
+
         if (gate === 'pause-now') {
           await this.delivery.deliver(user, {
             text: copy.paused(this.inactivity.days, persona),
@@ -220,17 +234,13 @@ export class RemindersProcessor extends WorkerHost {
               persona,
               toShortClock(fireAt, user.timezone, user.locale),
             ),
-            buttons: copy.buttons(item.id),
+            buttons: copy.buttons(occurrenceId),
             proactiveKind: 'due',
+            // Keyed on the recurring row, which a retry still finds: the
+            // occurrence row is rolled back and recreated with a new id.
             idempotencyKey: `due:${item.id}:${fireAt.toISOString()}`,
           });
         }
-
-        // Recorded even when nothing was sent. Leaving `notified_at` empty
-        // would keep rescheduling this occurrence and pile every paused one
-        // into the missed digest, which then arrives as a single wall of text
-        // the moment the user comes back — the opposite of the point.
-        await this.recordDelivery(items, item, user.timezone, now);
       },
     );
   }
@@ -243,13 +253,16 @@ export class RemindersProcessor extends WorkerHost {
    * has something to tick off, and the recurring row moves on. Without this a
    * recurring reminder that nobody presses "Selesai" on would fire once and
    * then go quiet for ever.
+   *
+   * Returns the id of the row that now stands for the occurrence that fired —
+   * the one the message's buttons act on.
    */
   private async recordDelivery(
     items: ItemsRepository,
     item: Item,
     timeZone: string,
     now: Date,
-  ): Promise<void> {
+  ): Promise<string> {
     const from = item.dueAt ?? now;
     const next = item.recurrence
       ? nextOccurrence(
@@ -262,10 +275,10 @@ export class RemindersProcessor extends WorkerHost {
 
     if (!next || (item.recurrenceUntil && next > item.recurrenceUntil)) {
       await items.update(item.userId, { id: item.id }, { notifiedAt: now });
-      return;
+      return item.id;
     }
 
-    await items.create(item.userId, {
+    const occurrence = await items.create(item.userId, {
       kind: item.kind,
       title: item.title,
       body: item.body,
@@ -282,6 +295,8 @@ export class RemindersProcessor extends WorkerHost {
       { id: item.id },
       { dueAt: next, notifiedAt: null, snoozedUntil: null, status: 'active' },
     );
+
+    return occurrence.id;
   }
 
   /** One message for everything missed while the worker was down (F03 §5). */

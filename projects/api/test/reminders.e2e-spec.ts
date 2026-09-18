@@ -751,6 +751,14 @@ describe('Reminder scheduling (e2e)', () => {
       // The occurrence that fired is left behind for the user to tick off.
       const [all] = await items.list(user.id, { kind: ['reminder'] });
       expect(all).toHaveLength(2);
+
+      // "Selesai" has to close that occurrence, not the series: the series has
+      // already moved to next month, and completing it would roll it on again
+      // while the delivered occurrence stayed open for ever.
+      const occurrence = all.find((row) => row.id !== item.id)!;
+      expect(telegram.sent[0].message.buttons?.[0]?.value).toBe(
+        `done:${occurrence.id}`,
+      );
     });
 
     it('rolls back history and due time together when saving the recurrence fails', async () => {
@@ -784,12 +792,12 @@ describe('Reminder scheduling (e2e)', () => {
       } finally {
         update.mockRestore();
       }
+      // And nothing went out: the series moves on before the message is sent,
+      // so a failed write cannot leave a delivered reminder behind it.
+      expect(telegram.attempts).toHaveLength(0);
       await runDueJob(item.id);
       expect((await items.list(user.id, {}))[1]).toBe(2);
       expect(telegram.sent).toHaveLength(1);
-      expect(telegram.attempts[1].idempotencyKey).toBe(
-        telegram.attempts[0].idempotencyKey,
-      );
     });
 
     it('reschedules a job that is actually locked by a BullMQ worker', async () => {
