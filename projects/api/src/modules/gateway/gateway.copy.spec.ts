@@ -6,8 +6,8 @@ const PERSONAS = ['ringkas', 'ramah', 'tegas'] as const;
 describe('GATEWAY_COPY persona actions', () => {
   it('uses distinct confirmations for every persona', () => {
     expect(GATEWAY_COPY.actionDone('ringkas')).toBe('Selesai.');
-    expect(GATEWAY_COPY.actionDone('ramah')).toBe('Sip, dah selesai nih, aku coret ya.');
-    expect(GATEWAY_COPY.actionDone('tegas')).toBe('Sudah selesai.');
+    expect(GATEWAY_COPY.actionDone('ramah')).toBe('Udah selesai, aku coret ya.');
+    expect(GATEWAY_COPY.actionDone('tegas')).toBe('Beres, gue coret.');
   });
 
   it('keeps the snooze time visible in every persona', () => {
@@ -17,9 +17,7 @@ describe('GATEWAY_COPY persona actions', () => {
   });
 
   /**
-   * These are read three times a day. "Jangan lewatkan lagi" on every single
-   * snooze stopped being firm and became nagging (F09-usulan §4.7); Mandor
-   * gets to say it once, in the mildest form there is.
+   * Snooze copy stays useful and never turns either friend into a scold.
    */
   it('never scolds on a snooze', () => {
     for (const persona of PERSONAS) {
@@ -29,7 +27,7 @@ describe('GATEWAY_COPY persona actions', () => {
     }
 
     expect(GATEWAY_COPY.actionSnoozed('10.00', 'tegas')).toBe(
-      'Ditunda ke 10.00. Kalo bisa ini terakhir ya.',
+      'Oke, gue colek lagi 10.00.',
     );
   });
 
@@ -45,11 +43,11 @@ describe('GATEWAY_COPY persona actions', () => {
       true,
     );
 
-    // Asisten reports in: "saya", never "aku", and no emoji.
-    const asisten = GATEWAY_COPY.welcome('ringkas');
-    expect(asisten).toContain('Saya satsy');
-    expect(asisten).not.toContain('😊');
-    expect(asisten).not.toMatch(/\baku\b/);
+    // Ajudan reports in: "saya", never "aku", and no emoji.
+    const ajudan = GATEWAY_COPY.welcome('ringkas');
+    expect(ajudan).toContain('Saya satsy');
+    expect(ajudan).not.toContain('😊');
+    expect(ajudan).not.toMatch(/\baku\b/);
 
     expect(GATEWAY_COPY.welcome()).toBe(GATEWAY_COPY.welcome('ramah'));
   });
@@ -60,9 +58,9 @@ describe('GATEWAY_COPY persona actions', () => {
     expect(copy.welcome('ringkas')).toContain('Connected. I’m satsy');
     expect(copy.agentUnavailable).toContain('temporarily unavailable');
     expect(copy.textOnly).toContain('only read text');
-    expect(copy.actionDone('ramah')).toBe('Done. Crossed off.');
+    expect(copy.actionDone('ramah')).toBe('All done. I crossed it off.');
     expect(copy.actionSnoozed('10:00 AM', 'ringkas')).toContain('10:00 AM');
-    expect(copy.actionGone('tegas')).toContain('no longer exists');
+    expect(copy.actionGone('tegas')).toContain('already gone');
   });
 
   it('falls back to Indonesian for unknown and missing locales', () => {

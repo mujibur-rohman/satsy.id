@@ -134,9 +134,11 @@ export function groundedReply(
   if (storageFailure) {
     return english
       ? 'There is not enough storage for the result. Delete files you no longer need first, then try again.'
-      : persona === 'ramah'
-        ? 'Penyimpanan lu nggak cukup buat hasilnya. Bersihin file yang udah nggak kepakai dulu, lalu coba lagi.'
-        : 'Penyimpananmu tidak cukup untuk hasilnya. Hapus file yang tidak diperlukan dulu, lalu coba lagi.';
+      : persona === 'ringkas'
+        ? 'Penyimpanan Anda tidak cukup untuk hasilnya. Hapus file yang tidak diperlukan, lalu akan saya coba kembali.'
+        : persona === 'tegas'
+          ? 'Penyimpanan lo nggak cukup buat hasilnya. Bersihin file yang udah nggak kepakai, terus gas lagi.'
+          : 'Penyimpanan kamu nggak cukup buat hasilnya. Hapus file yang sudah nggak dipakai, lalu coba lagi.';
   }
   const successful = evidence.filter((e) => e.result.ok === true);
   const changes = successful.filter((e) => !readTools.has(e.name) && e.name !== 'download_file');
@@ -155,12 +157,15 @@ export function groundedReply(
     const kinds: Record<string, string> = english
       ? { reminder: 'reminder', task: 'task', event: 'event', note: 'note', fact: 'note', document: 'document' }
       : { reminder: 'pengingat', task: 'tugas', event: 'acara', note: 'catatan', fact: 'catatan', document: 'dokumen' };
-    const casual = !english && persona === 'ramah';
+    const aide = !english && persona === 'ringkas';
+    const hangout = !english && persona === 'tegas';
     const verbs: Record<string, string> = english
       ? { create_item: 'saved', save_memory: 'saved', update_item: 'updated', update_memory: 'updated', delete_item: 'deleted', delete_memory: 'deleted', complete_item: 'marked as done', snooze_item: 'snoozed', update_preferences: 'updated', create_document_job: 'generated' }
-      : casual
-        ? { create_item: 'udah gua simpan', save_memory: 'udah gua simpan', update_item: 'udah gua ubah', update_memory: 'udah gua ubah', delete_item: 'udah gua hapus', delete_memory: 'udah gua hapus', complete_item: 'udah gua tandai selesai', snooze_item: 'udah gua tunda', update_preferences: 'udah gua perbarui', create_document_job: 'udah gua bikin' }
-        : { create_item: 'sudah aku simpan', save_memory: 'sudah aku simpan', update_item: 'sudah aku ubah', update_memory: 'sudah aku ubah', delete_item: 'sudah aku hapus', delete_memory: 'sudah aku hapus', complete_item: 'sudah aku tandai selesai', snooze_item: 'sudah aku tunda', update_preferences: 'sudah aku perbarui', create_document_job: 'sudah aku buat' };
+      : aide
+        ? { create_item: 'sudah saya simpan', save_memory: 'sudah saya simpan', update_item: 'sudah saya ubah', update_memory: 'sudah saya ubah', delete_item: 'sudah saya hapus', delete_memory: 'sudah saya hapus', complete_item: 'sudah saya tandai selesai', snooze_item: 'sudah saya tunda', update_preferences: 'sudah saya perbarui', create_document_job: 'sudah saya buat' }
+        : hangout
+        ? { create_item: 'udah gue simpan', save_memory: 'udah gue simpan', update_item: 'udah gue ubah', update_memory: 'udah gue ubah', delete_item: 'udah gue hapus', delete_memory: 'udah gue hapus', complete_item: 'udah gue tandai selesai', snooze_item: 'udah gue tunda', update_preferences: 'udah gue perbarui', create_document_job: 'udah gue bikin' }
+          : { create_item: 'sudah aku simpan', save_memory: 'sudah aku simpan', update_item: 'sudah aku ubah', update_memory: 'sudah aku ubah', delete_item: 'sudah aku hapus', delete_memory: 'sudah aku hapus', complete_item: 'sudah aku tandai selesai', snooze_item: 'sudah aku tunda', update_preferences: 'sudah aku perbarui', create_document_job: 'sudah aku buat' };
     const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
       ? new Date(value).toLocaleString(english ? 'en-US' : 'id-ID', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
       : undefined;
@@ -170,7 +175,7 @@ export function groundedReply(
       const kind = kinds[String(e.result.kind)] ?? (e.name.endsWith('_memory') ? kinds.note : english ? 'item' : 'data');
       const subject = e.name === 'update_preferences'
         ? (english ? 'Your settings' : 'Pengaturanmu')
-        : `${english ? 'The' : casual ? 'Sip,' : 'Oke,'} ${kind}${typeof title === 'string' && title ? ` “${title}”` : ''}`;
+        : `${english ? 'The' : aide ? 'Baik,' : hangout ? 'Sip,' : 'Oke,'} ${kind}${typeof title === 'string' && title ? ` “${title}”` : ''}`;
       const when = date(e.result.due_at);
       const extras = [
         when && (english ? `for ${when}` : `untuk ${when}`),
@@ -180,13 +185,13 @@ export function groundedReply(
       ].filter(Boolean);
       return `${subject} ${english ? `has been ${verbs[e.name] ?? 'done'}` : verbs[e.name] ?? 'sudah beres'}${extras.length ? ' ' + extras.join(', ') : ''}.`;
     });
-    if (failed) lines.push(english ? 'Some other steps failed, so those changes were not made.' : casual ? 'Tapi ada yang nyangkut, jadi bagian itu belum gua ubah.' : 'Tapi ada langkah lain yang gagal, jadi perubahan itu belum terjadi.');
+    if (failed) lines.push(english ? 'Some other steps failed, so those changes were not made.' : aide ? 'Ada langkah lain yang gagal, jadi bagian itu belum saya ubah.' : hangout ? 'Tapi ada yang nyangkut, jadi bagian itu belum gue ubah.' : 'Tapi ada langkah lain yang gagal, jadi bagian itu belum aku ubah.');
     return lines.join('\n');
   }
-  if (failed) return english ? 'I could not complete that request. No changes were confirmed.' : persona === 'ramah' ? 'Waduh, yang tadi belum berhasil gua beresin. Belum ada yang berubah.' : 'Permintaan itu belum berhasil. Belum ada perubahan yang terkonfirmasi.';
-  if (mutationRequested) return english ? 'No changes have been saved. Please specify the details or the item you mean.' : persona === 'ramah' ? 'Belum ada yang gua ubah. Kasih detail atau item yang lu maksud dulu.' : 'Belum ada perubahan yang disimpan. Tolong pastikan detail atau item yang dimaksud.';
+  if (failed) return english ? 'I could not complete that request. No changes were confirmed.' : persona === 'ringkas' ? 'Permintaan itu belum berhasil. Belum ada perubahan yang saya konfirmasi.' : persona === 'tegas' ? 'Waduh, yang tadi belum berhasil gue beresin. Belum ada yang berubah.' : 'Yang tadi belum berhasil aku bereskan. Belum ada yang berubah.';
+  if (mutationRequested) return english ? 'No changes have been saved. Please specify the details or the item you mean.' : persona === 'ringkas' ? 'Belum ada perubahan yang saya simpan. Mohon pastikan detail atau item yang dimaksud.' : persona === 'tegas' ? 'Belum ada yang gue ubah. Kasih detail atau item yang lo maksud dulu.' : 'Belum ada yang aku ubah. Kasih detail atau item yang kamu maksud dulu.';
   const needsRead = intent.actions.some((a) => ['read', 'download'].includes(a.operation));
-  if (needsRead && !successful.length) return english ? 'I have not been able to check your data yet. Please try again.' : persona === 'ramah' ? 'Datanya belum berhasil gua cek nih. Coba lempar lagi.' : 'Datamu belum berhasil aku periksa. Coba lagi ya.';
+  if (needsRead && !successful.length) return english ? 'I have not been able to check your data yet. Please try again.' : persona === 'ringkas' ? 'Data Anda belum berhasil saya periksa. Silakan coba lagi.' : persona === 'tegas' ? 'Datanya belum berhasil gue cek. Coba lempar lagi.' : 'Datanya belum berhasil aku periksa. Coba lagi, ya.';
   const lists = successful.filter((e) => ['search_items', 'get_agenda'].includes(e.name));
   if (lists.length && !mutationRequested && intent.actions.every((a) => ['reminder', 'task', 'event', 'agenda', 'file'].includes(a.entity) && a.operation === 'read')) {
     const found = [...new Map(lists.flatMap((e) => rows(e.result)).map((row) => [row.id, row])).values()];
@@ -205,13 +210,17 @@ export function groundedReply(
     const more = reportedTotal > selected.length || last.scheduled_next_offset != null || last.task_next_offset != null || last.next_offset != null;
     const heading = english
       ? `Showing ${selected.length} of ${reportedTotal} matching items.`
-      : persona === 'ramah'
+      : persona === 'tegas'
         ? selected.length === 1 && reportedTotal === 1
-          ? 'Nah, ketemu nih 😏'
-          : `Nah, ketemu ${selected.length}${reportedTotal > selected.length ? ` dari ${reportedTotal}` : ''} yang cocok nih 😏`
-        : `Menampilkan ${selected.length} dari ${reportedTotal} data yang cocok.`;
+          ? 'Nah, ketemu.'
+          : `Nah, ketemu ${selected.length}${reportedTotal > selected.length ? ` dari ${reportedTotal}` : ''} yang cocok.`
+        : persona === 'ramah'
+          ? selected.length === 1 && reportedTotal === 1
+            ? 'Ketemu satu yang cocok.'
+            : `Ketemu ${selected.length}${reportedTotal > selected.length ? ` dari ${reportedTotal}` : ''} yang cocok.`
+          : `Menampilkan ${selected.length} dari ${reportedTotal} data yang cocok.`;
     return [heading, ...lines,
-      ...(more ? [english ? 'There are more results. Ask to continue.' : persona === 'ramah' ? 'Masih ada lanjutannya—bilang aja kalau mau gua keluarin semua.' : 'Masih ada hasil lain. Kamu bisa minta lanjutannya.'] : [])].join('\n');
+      ...(more ? [english ? 'There are more results. Ask to continue.' : persona === 'ringkas' ? 'Masih ada hasil lain. Minta lanjutannya bila diperlukan.' : persona === 'tegas' ? 'Masih ada lanjutannya—bilang aja kalau mau gue keluarin semua.' : 'Masih ada lanjutannya—bilang aja kalau kamu mau lihat semua.'] : [])].join('\n');
   }
   return proposed;
 }

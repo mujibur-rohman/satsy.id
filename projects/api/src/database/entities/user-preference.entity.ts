@@ -21,9 +21,9 @@ export type Persona = (typeof PERSONAS)[number];
  * allowed to exist.
  */
 export const PERSONA_ROLES: Record<Persona, string> = {
-  ringkas: 'Asisten',
-  ramah: 'Sobat',
-  tegas: 'Mandor',
+  ringkas: 'Ajudan',
+  ramah: 'Teman Dekat',
+  tegas: 'Teman Nongkrong',
 };
 
 export const ONBOARDING_NEEDS = [
@@ -51,7 +51,7 @@ export type UserRole = (typeof USER_ROLES)[number];
  * from F01 §6.
  *
  *
- * The persona default is `ramah` (Sobat), matching 03-model-data.md. F09 §4
+ * The persona default is `ramah` (Teman Dekat), matching 03-model-data.md.
  * used to say `ringkas`; that was the doc being wrong, not the schema — the
  * first message goes to somebody who has never met satsy, and a stranger
  * reporting in reads as cold.

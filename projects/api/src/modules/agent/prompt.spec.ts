@@ -2,14 +2,12 @@ import {
   DEVELOPER_INSTRUCTIONS,
   PERSONA_VOICES,
   developerInstructions,
-  ensurePersonaEmoji,
+  enforcePersonaPronouns,
   turnMessage,
   userProfile,
 } from './prompt.js';
-import {
-  ENGLISH_DEVELOPER_INSTRUCTIONS,
-  ENGLISH_PERSONA_VOICES,
-} from './prompt.en.js';
+import { ENGLISH_DEVELOPER_INSTRUCTIONS } from './prompt.en.js';
+import { ENGLISH_PERSONA_VOICES } from './prompt-personas.en.js';
 import { toHumanLocal, toOffsetIso } from './local-time.js';
 import type { User, UserPreference } from '../../database/entities/index.js';
 
@@ -20,26 +18,6 @@ const user = {
 } as User;
 
 const now = new Date('2026-09-05T02:00:00Z');
-
-describe('ensurePersonaEmoji', () => {
-  it('adds an emoji to every Sobat reply, including deterministic replies', () => {
-    expect(ensurePersonaEmoji('Oke.', 'ramah')).toBe('Oke. 😎');
-    expect(ensurePersonaEmoji('Jam berapa?', 'ramah')).toBe('Jam berapa? 👀');
-    expect(ensurePersonaEmoji('Maaf, gagal.', 'ramah')).toBe(
-      'Maaf, gagal. 🙏',
-    );
-    expect(ensurePersonaEmoji('Sudah aman 😊', 'ramah')).toBe(
-      'Sudah aman 😊',
-    );
-  });
-
-  it('does not alter the other personas', () => {
-    expect(ensurePersonaEmoji('Sudah.', 'ringkas')).toBe('Sudah.');
-    expect(ensurePersonaEmoji('Kerjakan sekarang.', 'tegas')).toBe(
-      'Kerjakan sekarang.',
-    );
-  });
-});
 
 describe('prompt assembly', () => {
   /**
@@ -144,9 +122,9 @@ describe('prompt assembly', () => {
     });
 
     it.each([
-      ['ringkas', 'Asisten', 'kamu staf yang bekerja untuk pengguna'],
-      ['ramah', 'Sobat', 'lu teman tongkrongan yang asik'],
-      ['tegas', 'Mandor', 'kamu pengawas yang memegang catatan progres'],
+      ['ringkas', 'Ajudan', 'kamu Ajudan pribadi'],
+      ['ramah', 'Teman Dekat', 'kamu Teman Dekat'],
+      ['tegas', 'Teman Nongkrong', 'kamu Teman Nongkrong'],
     ] as const)('turns persona %s into the role %s', (persona, role, rule) => {
       const content = userProfile(user, {
         persona,
@@ -163,20 +141,20 @@ describe('prompt assembly', () => {
      * converge again this is what notices.
      */
     it('gives each role its own pronouns, so no two blocks read alike', () => {
-      const asisten = userProfile(user, {
+      const ajudan = userProfile(user, {
         persona: 'ringkas',
       } as UserPreference).content;
 
-      expect(asisten).toContain('“saya”');
-      expect(asisten).toContain('“Anda”');
-      expect(asisten).toContain('Jangan pernah pakai “Pak” atau “Bu”');
+      expect(ajudan).toContain('“saya”');
+      expect(ajudan).toContain('“Anda”');
+      expect(ajudan).toContain('Jangan menebak Pak, Bu, atau gelar');
 
       expect(
         userProfile(user, { persona: 'ramah' } as UserPreference).content,
-      ).toContain('“gua” untuk dirimu dan “lu” untuk pengguna');
+      ).toContain('“aku” untuk dirimu dan “kamu” untuk pengguna');
       expect(
         userProfile(user, { persona: 'tegas' } as UserPreference).content,
-      ).toContain('Kata ganti: “aku” dan “kamu”.');
+      ).toContain('“gue” untuk dirimu dan “lo” untuk pengguna');
     });
 
     it('leaves pronouns to the persona instead of fixing them globally', () => {
@@ -186,24 +164,17 @@ describe('prompt assembly', () => {
     });
 
     /**
-     * The house voice bans generic assistant filler for everyone, and then
-     * stops. "Siap." belongs to Asisten and nobody else, so the positive form
-     * of an opener is stated once, in the persona block that owns it.
+     * The house voice bans generic assistant filler, while the Aide may still
+     * use courteous openers when they sound natural rather than automatic.
      */
-    it('bans generic filler openers without naming a replacement', () => {
+    it('bans generic filler while allowing the Aide natural variation', () => {
       expect(DEVELOPER_INSTRUCTIONS).toContain(
-        'Jangan mulai dengan "Tentu!" atau "Baik!"',
+        'basa-basi asisten generik',
       );
       expect(DEVELOPER_INSTRUCTIONS).toContain(
-        'hanya yang disebut personamu sendiri',
+        'kontrak personamu mengizinkannya',
       );
-      expect(PERSONA_VOICES.ringkas.rules.join(' ')).toContain('“Siap.”');
-
-      for (const persona of ['ramah', 'tegas'] as const) {
-        expect(PERSONA_VOICES[persona].rules.join(' ')).not.toContain(
-          '“Siap.”',
-        );
-      }
+      expect(PERSONA_VOICES.ringkas.rules.join(' ')).toContain('“Tentu”');
     });
 
     it('uses the same default as the database and preferences API', () => {
@@ -211,9 +182,9 @@ describe('prompt assembly', () => {
     });
 
     it.each([
-      ['ringkas', 'Assistant', 'user’s staff assistant'],
-      ['ramah', 'Companion', 'close companion'],
-      ['tegas', 'Coach', 'accountability coach'],
+      ['ringkas', 'Aide', 'personal Aide'],
+      ['ramah', 'Close Friend', 'Close Friend'],
+      ['tegas', 'Hangout Friend', 'Hangout Friend'],
     ] as const)(
       'renders persona %s as the English role %s',
       (persona, role, rule) => {
@@ -356,13 +327,13 @@ describe('prompt assembly', () => {
    */
   describe('the persona examples', () => {
     const personas = ['ringkas', 'ramah', 'tegas'] as const;
-    /** The message from the bug report, third in every persona's list. */
-    const VAGUE_TIME = 2;
+    /** The same ambiguous-time situation is second in every persona's list. */
+    const VAGUE_TIME = 1;
 
-    it('answers the same twelve situations in every persona and both locales', () => {
+    it('answers the same six high-value situations in every persona and locale', () => {
       for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
         for (const persona of personas) {
-          expect(voices[persona].examples).toHaveLength(12);
+          expect(voices[persona].examples).toHaveLength(6);
           expect(voices[persona].never.length).toBeGreaterThanOrEqual(3);
         }
       }
@@ -370,7 +341,7 @@ describe('prompt assembly', () => {
 
     it('never lets two personas answer a situation the same way', () => {
       for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
-        for (let situation = 0; situation < 12; situation += 1) {
+        for (let situation = 0; situation < 6; situation += 1) {
           const replies = personas.map(
             (persona) => voices[persona].examples[situation]!.satsy,
           );
@@ -383,32 +354,28 @@ describe('prompt assembly', () => {
     /**
      * The exact message that produced five different replies in a row. Each
      * persona now has a worked answer to it, and each one is in character:
-     * Asisten offers two times and no small talk, Sobat may spend one emoji,
-     * Mandor closes on an order.
+     * Each relationship asks the same concrete choice in its own register.
      */
     it('shows every persona how to answer "ingatkan nanti malem"', () => {
-      const [asisten, sobat, mandor] = personas.map(
+      const [ajudan, temanDekat, temanNongkrong] = personas.map(
         (persona) => PERSONA_VOICES[persona].examples[VAGUE_TIME]!.satsy,
       );
 
-      for (const reply of [asisten, sobat, mandor]) {
+      for (const reply of [ajudan, temanDekat, temanNongkrong]) {
         expect(reply).toMatch(/8|9|20|21/);
       }
 
-      expect(asisten).not.toMatch(/\p{Extended_Pictographic}/u);
-      expect(mandor).not.toMatch(/\p{Extended_Pictographic}/u);
-      expect([...sobat!.matchAll(/\p{Extended_Pictographic}/gu)]).toHaveLength(
-        1,
-      );
-      expect(mandor).toMatch(/aku pasang\.$/);
+      expect(ajudan).toContain('saya');
+      expect(temanDekat).toContain('aku');
+      expect(temanNongkrong).toContain('gue');
     });
 
-    it('puts the same signature aspects side by side in every persona', () => {
+    it('puts the same language aspects side by side in every persona', () => {
       for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
-        const aspects = personas.map((persona) => voices[persona].signature.map(({ aspect }) => aspect).join('|'));
+        const aspects = personas.map((persona) => voices[persona].language.map(({ aspect }) => aspect).join('|'));
         expect(new Set(aspects).size).toBe(1);
-        const openers = personas.map((persona) => voices[persona].signature[0]!.value);
-        expect(new Set(openers).size).toBe(3);
+        const lenses = personas.map((persona) => voices[persona].lens);
+        expect(new Set(lenses).size).toBe(3);
       }
     });
 
@@ -418,15 +385,14 @@ describe('prompt assembly', () => {
       }
     });
 
-    it('makes the Coach close every example on an instruction, never a question', () => {
+    it('makes humor optional rather than a required emoji gimmick', () => {
       for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
-        for (const { satsy } of voices.tegas.examples) {
-          expect(satsy.trimEnd()).toMatch(/\.$/);
-        }
+        expect(voices.tegas.rules.join(' ')).toMatch(/opsional|optional/i);
+        expect(voices.ramah.rules.join(' ')).toMatch(/opsional|optional/i);
       }
     });
 
-    it('keeps the Assistant free of emoji and exclamation marks in every example', () => {
+    it('keeps the Aide free of emoji and exclamation marks in every example', () => {
       for (const voices of [PERSONA_VOICES, ENGLISH_PERSONA_VOICES]) {
         for (const { satsy } of voices.ringkas.examples) {
           expect(satsy).not.toMatch(/!|\p{Extended_Pictographic}/u);
@@ -444,14 +410,48 @@ describe('prompt assembly', () => {
         PERSONA_VOICES.ramah.examples[VAGUE_TIME]!.satsy,
       );
       expect(content).toContain('Jangan pernah menulis seperti ini:');
-      expect(content).toContain('Ciri khas — yang membedakan suara ini');
-      expect(content).toContain(PERSONA_VOICES.ramah.signature[0]!.value);
+      expect(content).toContain('Kontrak bahasa:');
+      expect(content).toContain('Perilaku menurut konteks:');
+      expect(content).toContain(PERSONA_VOICES.ramah.language[0]!.value);
       expect(content).toContain(PERSONA_VOICES.ramah.never[0]!.text);
 
       // And no other persona's sentences travel with it.
       expect(content).not.toContain(
         PERSONA_VOICES.tegas.examples[VAGUE_TIME]!.satsy,
       );
+    });
+  });
+
+  describe('the final pronoun guard', () => {
+    it('fixes the exact Teman Nongkrong register leak', () => {
+      expect(
+        enforcePersonaPronouns(
+          'Kasih tau jam mulai yang kamu mau, gue lanjutkan.',
+          'tegas',
+        ),
+      ).toBe('Kasih tau jam mulai yang lo mau, gue lanjutkan.');
+    });
+
+    it.each([
+      ['ringkas', 'Aku bantu kamu; gue kabari lo.', 'Saya bantu Anda; saya kabari Anda.'],
+      ['ramah', 'Saya bantu Anda; gue kabari lo.', 'Aku bantu Kamu; aku kabari kamu.'],
+      ['tegas', 'Aku bantu kamu; saya kabari Anda.', 'Gue bantu lo; gue kabari Lo.'],
+    ] as const)('keeps %s on one register', (persona, input, expected) => {
+      expect(enforcePersonaPronouns(input, persona)).toBe(expected);
+    });
+
+    it('does not rewrite quoted titles or user text', () => {
+      expect(
+        enforcePersonaPronouns(
+          'Catatan “Aku dan Kamu” udah gue simpan buat kamu.',
+          'tegas',
+        ),
+      ).toBe('Catatan “Aku dan Kamu” udah gue simpan buat lo.');
+    });
+
+    it('leaves English replies untouched', () => {
+      const reply = 'You said “kamu”, so I will ask you.';
+      expect(enforcePersonaPronouns(reply, 'tegas', 'en-US')).toBe(reply);
     });
   });
 });

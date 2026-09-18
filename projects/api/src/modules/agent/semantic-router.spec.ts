@@ -59,6 +59,16 @@ describe('semantic routing contract', () => {
     expect(acceptedIntent({ ...intent(), scope: 'out_of_scope' }).scope).toBe('unclear');
     expect(acceptedIntent({ ...intent(), scope: 'out_of_scope', actions: [] }).scope).toBe('out_of_scope');
   });
+  it('preserves permitted casual conversation without authorizing tools', () => {
+    const casual = acceptedIntent({
+      ...intent(),
+      scope: 'out_of_scope',
+      actions: [],
+      conversation: 'casual',
+    });
+    expect(casual).toMatchObject({ scope: 'out_of_scope', conversation: 'casual' });
+    expect([...allowedTools(casual)]).toEqual([]);
+  });
   it('permits lookup prerequisites but not unrelated mutations', () => {
     expect([...allowedTools(intent('task', 'delete'))]).toEqual(['search_items', 'get_agenda', 'delete_item']);
     expect(allowedTools(intent('task', 'read')).has('delete_item')).toBe(false);
@@ -123,25 +133,25 @@ describe('grounded response', () => {
   it('keeps the actionable storage-full response for PDF generation', () => {
     const pdfIntent = intent('document', 'transform');
     const result = [evidence('create_document_job', { ok: false, code: 'storage_full' })];
-    expect(groundedReply(pdfIntent, result, 'Gagal', false)).toContain('Bersihin file');
+    expect(groundedReply(pdfIntent, result, 'Gagal', false)).toContain('Hapus file');
     expect(groundedReply(pdfIntent, result, 'Failed', true)).toContain('Delete files');
   });
   it('does not repeat generated success after failure or no mutation', () => {
     expect(groundedReply(intent(), [evidence('save_memory', { ok: false })], 'Sudah disimpan!', false)).not.toContain('Sudah disimpan');
-    expect(groundedReply(intent(), [evidence('search_memory', { ok: true, memories: [] })], 'Sudah disimpan!', false)).toContain('Belum ada yang gua ubah');
+    expect(groundedReply(intent(), [evidence('search_memory', { ok: true, memories: [] })], 'Sudah disimpan!', false)).toContain('Belum ada yang aku ubah');
   });
   it('uses actual stored values and reports partial failures', () => {
     const text = groundedReply(intent(), [evidence('save_memory', { ok: true, title: 'Vendor B', kind: 'note' }), evidence('save_memory', { ok: false })], 'Semua berhasil: Vendor A', false);
     expect(text).toContain('Vendor B');
     expect(text).not.toContain('Vendor A');
-    expect(text).toContain('nyangkut');
+    expect(text).toContain('langkah lain yang gagal');
   });
   it('keeps the persona reply when every change succeeded and is named', () => {
     const saved = [evidence('create_item', { ok: true, title: 'Main minisoccer', kind: 'reminder', due_at: '2026-09-16T21:00:00+07:00' })];
     const proposed = 'Siap! Pengingat main minisoccer udah aku pasang buat besok jam 9 malam ⚽';
     expect(groundedReply(intent('reminder', 'create'), saved, proposed, false)).toBe(proposed);
     const receipt = groundedReply(intent('reminder', 'create'), saved, 'Siap, sudah!', false);
-    expect(receipt).toContain('“Main minisoccer” udah gua simpan untuk');
+    expect(receipt).toContain('“Main minisoccer” sudah aku simpan untuk');
     expect(receipt).not.toContain('·');
   });
   it('rejects a reminder creation reply that talks as if no unfinished item exists', () => {
@@ -157,7 +167,7 @@ describe('grounded response', () => {
     const i = { ...intent('reminder', 'read'), allResults: true };
     const data = [evidence('search_items', { ok: true, total: 8, next_offset: null, items: Array.from({ length: 8 }, (_, n) => ({ id: String(n), title: `Reminder ${n}` })) })];
     const text = groundedReply(i, data, 'Ada 7 saja, lainnya belum tersimpan', false);
-    expect(text).toContain('ketemu 8 yang cocok');
+    expect(text).toContain('Ketemu 8 yang cocok');
     expect(text).toContain('Reminder 7');
     expect(text).not.toContain('belum tersimpan');
     expect(groundedReply({ ...i, allResults: false }, data, '', false)).toContain('7 dari 8');
@@ -259,13 +269,13 @@ describe('semantic agent integration', () => {
     const reply = await agent.respond({ user, preference: null, text: 'oke', history: [{ role: 'assistant', content: 'Mau aku simpan?' }] });
     expect(save).toHaveBeenCalledTimes(1);
     expect(client.create).toHaveBeenCalledTimes(3);
-    expect(reply.text).toBe('Siap, Nomor referensi udah aku simpan ya! 😎');
+    expect(reply.text).toBe('Siap, Nomor referensi udah aku simpan ya!');
   });
   it.each(['Oke', 'Sip, makasih'])('treats %s after a completed reply as closure before routing', async (text) => {
     const { agent, client, save } = build(intent('reminder', 'create'), []);
     const reply = await agent.respond({ user, preference: null, text,
       history: [{ role: 'assistant', content: 'Pengingat Akte Kelahiran sudah dibuat untuk besok jam 12.' }] });
-    expect(reply).toMatchObject({ text: 'Oke. 😎', model: 'deterministic', toolCalls: 0 });
+    expect(reply).toMatchObject({ text: 'Oke.', model: 'deterministic', toolCalls: 0 });
     expect(client.create).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
   });
@@ -283,12 +293,12 @@ describe('semantic agent integration', () => {
     const { agent } = build({ ...intent(), scope: 'out_of_scope', actions: [], conversation: 'greeting' },
       [{ text: 'Hey Mujay! Mau aku bantu catat atau ingetin sesuatu?', toolCalls: [], usage }]);
     const reply = await agent.respond({ user, preference: null, text: 'hai' });
-    expect(reply.text).toBe('Hey Mujay! Mau aku bantu catat atau ingetin sesuatu? 👀');
+    expect(reply.text).toBe('Hey Mujay! Mau aku bantu catat atau ingetin sesuatu?');
   });
   it('observes semantic decisions without executing them in shadow mode', async () => {
     const { agent, save } = build(intent(), [], 'shadow');
     const reply = await agent.respond({ user, preference: null, text: 'titip ini: REF-123' });
-    expect(reply.text).toContain('di luar lapak gua');
+    expect(reply.text).toContain('di luar yang aku kerjakan');
     expect(reply.usage.inputTokens).toBe(10);
     expect(save).not.toHaveBeenCalled();
   });

@@ -178,7 +178,12 @@ Dan metrik produksi yang memberi alarm kalau `cached_tokens` nol pada permintaan
 
 Kerangka `input[0]`, bagian yang stabil dan tidak boleh berisi apa pun yang berubah. Dikirim dengan `role: "developer"`, yang menurut dokumentasi OpenAI punya presedensi tertinggi di atas `system` dan `user`.
 
-Teks lengkapnya ada di [prompt.ts](../projects/api/src/modules/agent/prompt.ts) dan [prompt.en.ts](../projects/api/src/modules/agent/prompt.en.ts); menyalinnya ke sini cuma menghasilkan dua versi yang pelan-pelan berbeda. Yang perlu dicatat di dokumen ini adalah **pembagiannya**, karena itu yang gampang dirusak tanpa sadar.
+Teks lengkapnya ada di [prompt.ts](../projects/api/src/modules/agent/prompt.ts),
+[prompt.en.ts](../projects/api/src/modules/agent/prompt.en.ts), dan
+[prompt-personas.en.ts](../projects/api/src/modules/agent/prompt-personas.en.ts);
+menyalinnya ke sini cuma menghasilkan dua versi yang pelan-pelan berbeda. Yang
+perlu dicatat di dokumen ini adalah **pembagiannya**, karena itu yang gampang
+dirusak tanpa sadar.
 
 ### 4.1 Blok ini mengatur pekerjaan, bukan suara
 
@@ -190,7 +195,7 @@ Sekarang pembagiannya tegas:
 
 | | `input[0]` — instruksi developer | `input[1]` — blok persona |
 |---|---|---|
-| Mengatur | pekerjaan, akurasi, keputusan tool, cakupan | kata ganti, pembuka, penutup, panjang, emoji |
+| Mengatur | pekerjaan, akurasi, keputusan tool, cakupan | hubungan, lensa perhatian, bahasa, adaptasi konteks, humor |
 | Berisi contoh | tidak | ya, enam situasi per persona |
 | Kalau bertabrakan | menang untuk pekerjaan | menang untuk suara |
 
@@ -214,7 +219,9 @@ Butir 3 punya pasangan di sisi kode: `agent.service.ts` mendeteksi pesan yang di
 
 Bagian `ISI BALASAN` menyebut apa yang wajib **ada**, bukan berapa panjangnya — panjang milik persona. Konfirmasi wajib menjawab empat hal (apa, jadi apa, kapan, polanya kalau berulang) plus satu detail operasional, dan "Oke." atau "Sudah tersimpan." yang berdiri sendiri dinyatakan bukan balasan yang sah.
 
-Ini yang menjawab keluhan "balasannya singkat-singkat" tanpa memaksa Asisten jadi panjang. Asisten tetap dua kalimat; yang naik adalah kepadatannya.
+Ini yang menjawab keluhan "balasannya singkat-singkat" tanpa memaksa persona
+menjadi karikatur. Panjang mengikuti konteks; yang wajib tetap kepadatan dan
+kelengkapan faktanya.
 
 ## 5. Tool
 

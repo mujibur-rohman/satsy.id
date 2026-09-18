@@ -20,8 +20,8 @@ export class UpdatePreferencesTool implements AgentTool {
     name: 'update_preferences',
     description:
       'Change account preferences when requested in natural language. Available ' +
-      'personas are ringkas (Assistant: concise staff report), ramah (Companion: ' +
-      'warm and conversational), and tegas (Coach: firm, factual accountability). ' +
+      'personas are ringkas (Aide: elegant and dependable), ramah (Close Friend: ' +
+      'warm and context-aware), and tegas (Hangout Friend: casual and playful). ' +
       'Map Indonesian or English requests to the nearest role. Locale can be ' +
       'id-ID (Bahasa Indonesia) or en-US (English); a locale change takes effect ' +
       'immediately, so confirm it in the newly selected language. A timezone must ' +

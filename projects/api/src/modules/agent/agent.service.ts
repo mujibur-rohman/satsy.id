@@ -23,7 +23,7 @@ import {
 } from './conversation-intent.js';
 import {
   developerInstructions,
-  ensurePersonaEmoji,
+  enforcePersonaPronouns,
   turnMessage,
   userProfile,
 } from './prompt.js';
@@ -108,8 +108,15 @@ export class AgentService {
 
   async respond(request: AgentRequest): Promise<AgentReply> {
     const reply = await this.respondRaw(request);
-    const persona = request.preference?.persona ?? 'ramah';
-    return { ...reply, text: ensurePersonaEmoji(reply.text, persona) };
+
+    return {
+      ...reply,
+      text: enforcePersonaPronouns(
+        reply.text,
+        request.preference?.persona ?? 'ramah',
+        request.user.locale,
+      ),
+    };
   }
 
   private async respondRaw(request: AgentRequest): Promise<AgentReply> {

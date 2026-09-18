@@ -59,7 +59,7 @@ describe('ambiguous reminder clock guard', () => {
 
   it('renders the clarification in the account language', () => {
     expect(reminderDayPeriodQuestion('8', 'id-ID')).toBe(
-      'Jam 8 pagi atau malam nih?',
+      'Jam 8 pagi atau malam?',
     );
     expect(reminderDayPeriodQuestion('8', 'en-US')).toBe(
       'Do you mean 8 AM or PM?',
@@ -94,7 +94,7 @@ describe('required capture tool', () => {
   it('lets an event without a time ask before using a tool', () => {
     expect(requiresCaptureTool('buat acara besok meeting')).toBe(false);
     expect(needsEventStart('buat acara besok meeting')).toBe(true);
-    expect(eventStartQuestion('id-ID')).toBe('Acaranya mulai kapan nih?');
+    expect(eventStartQuestion('id-ID')).toBe('Acaranya mulai kapan?');
   });
 
   it('clarifies a 12-hour event clock before creating it', () => {
@@ -107,10 +107,16 @@ describe('strict product scope', () => {
     'mau curhat dong',
     'saya baru aja putus cinta',
     'ada saran ga biar aku senang',
+    'brainstorm ide receh dong',
+  ])('allows lightweight conversation: %s', (text) => {
+    expect(strictScopeReply(text, 'id-ID')).toBeUndefined();
+  });
+
+  it.each([
     'siapa presiden Indonesia?',
     'tolong jelaskan cara membuat aplikasi',
-  ])('blocks general-chat input: %s', (text) => {
-    expect(strictScopeReply(text, 'id-ID')).toContain('di luar lapak gua');
+  ])('still blocks factual or substantial out-of-scope work: %s', (text) => {
+    expect(strictScopeReply(text, 'id-ID')).toContain('di luar yang aku kerjakan');
   });
 
   it.each([
@@ -130,9 +136,9 @@ describe('strict product scope', () => {
     expect(strictScopeReply(text, 'id-ID')).toBeUndefined();
   });
 
-  it('answers a greeting without opening a chatbot conversation', () => {
+  it('answers a greeting in the default close-friend voice', () => {
     expect(strictScopeReply('hai', 'id-ID')).toBe(
-      'Yo, gua standby—pengingat, tugas, acara, catatan, atau file, lempar sini.',
+      'Hai, aku di sini. Mau nitip pengingat, tugas, acara, catatan, file, atau cerita sebentar?',
     );
   });
 
@@ -234,7 +240,7 @@ describe('reminder time guard', () => {
 
   it('keeps the deterministic question localized and persona-aware', () => {
     expect(reminderTimeQuestion('id-ID', 'ramah')).toBe(
-      'Jam berapa lu mau gua ingetin?',
+      'Jam berapa kamu mau aku ingetin?',
     );
     expect(reminderTimeQuestion('en-US', 'ringkas')).toBe(
       'What time should I set the reminder for?',

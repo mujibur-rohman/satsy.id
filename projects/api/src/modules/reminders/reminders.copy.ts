@@ -22,14 +22,14 @@ function buildReminderCopy(english: boolean) {
     if (!english) {
       if (persona === 'ringkas') return `${count} pengingat kelewat:`;
       if (persona === 'tegas')
-        return `${count} kelewat. Mulai dari yang paling atas:`;
+        return `${count} kelewat nih. Kita angkut satu-satu:`;
       return count === 1
-        ? 'Ada satu yang kelewat. Santai, kita beresin:'
-        : `Ada ${count} yang kelewat. Santai, kita beresin satu-satu:`;
+        ? 'Ada satu pengingat yang kelewat. Aku bantu cek:'
+        : `Ada ${count} pengingat yang kelewat. Aku bantu urutkan:`;
     }
     if (persona === 'ringkas')
       return `${count} ${count === 1 ? 'reminder was' : 'reminders were'} missed:`;
-    if (persona === 'tegas') return `${count} missed. Start from the top:`;
+    if (persona === 'tegas') return `${count} slipped by. Let’s pick them up:`;
     return count === 1
       ? 'One reminder was missed. It’s okay, let’s handle it:'
       : `${count} reminders were missed. It’s okay, let’s handle them one by one:`;
@@ -43,15 +43,15 @@ function buildReminderCopy(english: boolean) {
             ? `${at} — ${title}.`
             : `${title}.`
           : persona === 'tegas'
-            ? `⏰ ${title}. Sekarang.`
-            : `⏰ ${title} nih, sekarang waktunya.`;
+            ? `⏰ ${title}—waktunya, cuy.`
+            : `⏰ ${title}, sekarang waktunya.`;
       return persona === 'ringkas'
         ? at
           ? `${at} — ${title}.`
           : `${title}.`
         : persona === 'tegas'
-          ? `⏰ ${title}. Now.`
-          : `⏰ ${title} — it’s time.`;
+          ? `⏰ ${title}—it’s go time.`
+          : `⏰ ${title}—it’s time.`;
     },
     soon: (
       title: string,
@@ -63,13 +63,13 @@ function buildReminderCopy(english: boolean) {
         return persona === 'ringkas'
           ? `${remaining} lagi: ${title}.`
           : persona === 'tegas'
-            ? `⏰ ${remaining} lagi: ${title}. Gerak.`
-            : `⏰ ${remaining} lagi ${title} — siap-siap ya.`;
+            ? `⏰ ${remaining} lagi ${title}—ancang-ancang, cuy.`
+            : `⏰ ${remaining} lagi ${title}—siap-siap, ya.`;
       return persona === 'ringkas'
         ? `${title} in ${remaining}.`
         : persona === 'tegas'
-          ? `⏰ ${title} in ${remaining}. Get moving.`
-          : `⏰ ${title} in ${remaining} — time to get ready.`;
+          ? `⏰ ${title} in ${remaining}—time to get moving.`
+          : `⏰ ${title} in ${remaining}—time to get ready.`;
     },
     leadButtons: (itemId: string) => [
       { label: english ? 'Done' : 'Selesai', value: `done:${itemId}` },
@@ -95,14 +95,14 @@ function buildReminderCopy(english: boolean) {
         if (persona === 'ringkas')
           return `Pengingat dijeda: tidak ada aktivitas ${days} hari terakhir. Balas pesan ini untuk mengaktifkan kembali.`;
         if (persona === 'tegas')
-          return `Pengingat aku jeda. ${days} hari nggak ada kabar. Balas apa aja kalau mau dilanjut.`;
-        return `Aku jeda pengingat kamu dulu ya — udah ${days} hari nggak ada kabar 🙂\n\nBalas apa aja kalau mau aku nyalain lagi.`;
+          return `Pengingat gue jeda dulu—udah ${days} hari sepi. Balas apa aja kalau mau gas lagi.`;
+        return `Aku jeda pengingat kamu dulu—udah ${days} hari nggak ada kabar.\n\nBalas apa aja kalau mau aku nyalain lagi.`;
       }
       if (persona === 'ringkas')
         return `Reminders paused: no activity for ${days} days. Reply to this message to turn them back on.`;
       if (persona === 'tegas')
-        return `Reminders paused. ${days} days of silence. Reply and I'll pick them back up.`;
-      return `I've paused your reminders for now — it's been ${days} days 🙂\n\nReply with anything and I'll switch them back on.`;
+        return `I paused the reminders—it's been quiet for ${days} days. Reply with anything when you want to roll again.`;
+      return `I've paused your reminders for now—it's been ${days} days.\n\nReply with anything and I'll switch them back on.`;
     },
     missedDigest: (titles: string[], persona: Persona = 'ramah'): string =>
       [

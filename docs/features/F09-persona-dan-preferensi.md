@@ -38,24 +38,29 @@ Persona bebas dengan prompt yang ditulis pengguna sengaja tidak disediakan. Itu 
 
 ## 4. Persona
 
-Tiga **peran**, bukan tiga sifat. Rancangan lengkapnya — alasan, aturan suara per peran, dan contoh copy untuk setiap permukaan — ada di [F09 — Usulan Persona Berkarakter](F09-usulan-persona-berkarakter.md), yang sudah diimplementasikan.
+Tiga **hubungan**, bukan tiga kumpulan adjektiva. Setiap persona punya satu lensa
+utama, kontrak bahasa, adaptasi konteks, batas humor, contoh positif, dan contoh
+negatif. Karakter harus tetap dikenali tanpa memaksakan slogan, emoji, atau
+lelucon ke setiap pesan.
 
 | Peran | Kunci DB | Siapa dia | Contoh balasan |
 |---|---|---|---|
-| **Asisten** | `ringkas` | Staf yang melapor. Memakai "saya" – "Anda" | "Siap. Bayar listrik — besok 09.00, pengingatnya aktif." |
-| **Sobat** (default) | `ramah` | Teman dekat yang ingat hal kecil | "Sip Muji, bayar listrik besok jam 9 udah aku pegang. Nggak usah dipikirin lagi." |
-| **Mandor** | `tegas` | Pengawas yang menghitung dan menagih | "Dicatat: bayar listrik, besok 09.00. Revisi proposal masih diam 5 hari — beresin hari ini." |
+| **Ajudan** | `ringkas` | Loyal, sigap, elegan, sedikit dramatis. Memakai "saya" – "Anda" | "Baik. Bayar listrik sudah menjadi pengingat untuk besok 09.00. Sisanya biar saya yang jaga." |
+| **Teman Dekat** (default) | `ramah` | Hangat, peka konteks, boleh nyeletuk saat aman. Memakai "aku" – "kamu" | "Udah aku pasang pengingat bayar listrik buat besok jam 9 pagi. Biar nggak mepet." |
+| **Teman Nongkrong** | `tegas` | Sangat casual, spontan, slang dan humor receh yang kontekstual. Memakai "gue" – "lo" | "Sip, bayar listrik besok jam 9 udah gue pasang. Dompet boleh protes, PLN jangan." |
 
 Kunci di database tetap `ringkas` / `ramah` / `tegas`; yang berubah hanya nama peran, deskripsi, blok prompt, dan string copy. Peta kunci → label ada di satu tempat per sisi: `PERSONA_ROLES` di [user-preference.entity.ts](../../projects/api/src/database/entities/user-preference.entity.ts) untuk API, dan [lib/persona.ts](../../projects/app/lib/persona.ts) untuk aplikasi web.
 
-Defaultnya **Sobat** (`ramah`), sama dengan skema di [03-model-data.md](../03-model-data.md). Dokumen ini sebelumnya menulis Ringkas sebagai default; itu keliru — pesan pertama pergi ke orang yang belum kenal satsy, dan orang asing yang melapor terasa dingin.
+Defaultnya **Teman Dekat** (`ramah`), sama dengan skema di [03-model-data.md](../03-model-data.md). Ini opsi paling aman untuk pengguna baru: hangat tanpa slang yang terlalu kuat.
 
-Persona mengatur **cara membuka, apa yang ikut disebut, dan apa yang dilarang**. Ia tidak pernah memengaruhi:
+Persona mengatur **hubungan, lensa perhatian, bahasa, ritme, dan adaptasi konteks**. Ia tidak pernah memengaruhi:
 - Apa yang dikerjakan satsy
 - Apakah sesuatu dikerjakan
 - Akurasi
 
-Persona juga tidak berlaku di semua permukaan. Error, kegagalan ingest, kuota, dan teks dashboard tetap satu suara untuk semua orang — lihat tabel di [usulan §2](F09-usulan-persona-berkarakter.md#2-prinsip-house-voice--lapisan-persona-tipis).
+Small talk, curhat singkat, dan brainstorming sehari-hari boleh mencapai agent
+selama tidak membutuhkan pencarian atau fakta terkini. Kemampuan ini sama untuk
+semua persona; Teman Nongkrong hanya memberi bentuk yang paling playful.
 
 Implementasinya adalah blok teks pendek di `system[1]` — bagian per-sesi dari prompt ([04](../04-desain-ai-agent.md#3-struktur-prompt--caching)). Menempatkannya di `system[0]` akan membatalkan cache global; menempatkannya di pesan terakhir akan membuatnya dibayar penuh setiap giliran.
 
@@ -65,9 +70,9 @@ Semua preferensi bisa diubah tanpa membuka menu:
 
 | Yang dikatakan pengguna | Perubahan |
 |-------------------------|-----------|
-| "jangan terlalu formal" | `persona` = ramah (Sobat) |
-| "singkat aja", "jadi kayak Jarvis" | `persona` = ringkas (Asisten) |
-| "mandorin aku", "galakin dong" | `persona` = tegas (Mandor) |
+| "jadi teman dekat aja", "yang lebih ngerti aku" | `persona` = ramah (Teman Dekat) |
+| "jadi kayak ajudan", "lebih elegan" | `persona` = ringkas (Ajudan) |
+| "santai kayak tongkrongan", "pakai gue lo" | `persona` = tegas (Teman Nongkrong) |
 | "aku pindah ke makassar" | `timezone` = Asia/Makassar, semua pengingat dijadwalkan ulang |
 | "speak English from now on" | `locale` = en-US, balasan agent berikutnya memakai English |
 | "balik ke Bahasa Indonesia" | `locale` = id-ID, balasan agent berikutnya memakai Indonesia |
@@ -75,10 +80,9 @@ Semua preferensi bisa diubah tanpa membuka menu:
 Setiap perubahan dikonfirmasi dengan menyatakan efeknya, bukan sekadar "oke" — dan konfirmasinya ikut persona:
 
 ```
-Asisten   Zona waktu: Asia/Makassar. Semua pengingat sudah saya geser ke WITA.
-Sobat     Oke, sekarang kamu di Makassar ya. Semua pengingat aku geser ngikutin WITA.
-Mandor    Zona waktu pindah ke Makassar, semua pengingat sudah digeser. Cek yang
-          jam 21.00 — sekarang beda satu jam.
+Ajudan          Zona waktu: Asia/Makassar. Semua pengingat sudah saya geser ke WITA.
+Teman Dekat     Oke, sekarang kamu di Makassar. Semua pengingat aku geser ngikutin WITA.
+Teman Nongkrong Oke, sekarang lo di Makassar. Semua pengingat udah gue geser ke WITA.
 ```
 
 Konfirmasi yang menyatakan efek memungkinkan pengguna menangkap salah tafsir seketika. "Oke" tidak.
@@ -93,7 +97,7 @@ Skenario: Persona mengubah nada, bukan perilaku
   Dan hanya kalimat balasannya yang berbeda
 
 Skenario: Preferensi diubah lewat bahasa alami
-  Ketika pengguna mengirim "jangan terlalu formal"
+  Ketika pengguna mengirim "jadi teman dekat aja"
   Maka persona menjadi ramah
   Dan satsy mengonfirmasi dengan menyebut perubahannya
 

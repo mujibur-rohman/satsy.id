@@ -54,23 +54,26 @@ const PERSONAS: {
 }[] = [
   {
     value: "ringkas",
-    label: ["Asisten", "Assistant"],
+    label: ["Ajudan", "Aide"],
     description: [
-      "Singkat, langsung ke inti.",
-      "Brief and straight to the point.",
+      "Sopan, elegan, sedikit dramatis.",
+      "Composed, dependable, subtly dramatic.",
+    ],
+  },
+  {
+    value: "tegas",
+    label: ["Teman Nongkrong", "Hangout Friend"],
+    description: [
+      "Sangat casual, banyak slang, cocok buat ide receh.",
+      "Very casual, playful, and good for silly ideas.",
     ],
   },
   {
     value: "ramah",
-    label: ["Sobat", "Companion"],
-    description: ["Santai, seperti teman.", "Relaxed, like a friend."],
-  },
-  {
-    value: "tegas",
-    label: ["Mandor", "Coach"],
+    label: ["Teman Dekat", "Close Friend"],
     description: [
-      "Tegas, biar urusan beres.",
-      "Firm, to help you get things done.",
+      "Santai, peka konteks, kadang nyeletuk.",
+      "Warm, context-aware, and gently candid.",
     ],
   },
 ]

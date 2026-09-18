@@ -22,9 +22,9 @@ describe('persona-aware reminder copy', () => {
   /**
    * F09-usulan §4.5: the ⏰ is an icon on a message scanned while walking, not
    * a tone — which is why it survives the prompt's no-emoji rule everywhere
-   * except Asisten, who does not use emoji at all.
+   * except Ajudan, who does not use emoji at all.
    */
-  it('leaves Asisten without the clock emoji the other two carry', () => {
+  it('leaves Ajudan without the clock emoji the other two carry', () => {
     expect(REMINDER_COPY.due('bayar listrik', 'ringkas')).not.toContain('⏰');
     expect(REMINDER_COPY.soon('gym', 15, 'ringkas')).not.toContain('⏰');
 
@@ -34,8 +34,8 @@ describe('persona-aware reminder copy', () => {
     }
   });
 
-  /** Reporting the hour back is what makes Asisten a role and not a length. */
-  it('lets Asisten alone report the due hour', () => {
+  /** Reporting the hour back is part of Ajudan's composed operational voice. */
+  it('lets Ajudan alone report the due hour', () => {
     expect(REMINDER_COPY.due('bayar listrik', 'ringkas', '09.00')).toBe(
       '09.00 — bayar listrik.',
     );
@@ -63,7 +63,7 @@ describe('persona-aware reminder copy', () => {
     const copy = reminderCopy('en-US');
 
     expect(copy.due('pay electricity', 'ramah')).toBe(
-      '⏰ pay electricity — it’s time.',
+      '⏰ pay electricity—it’s time.',
     );
     expect(copy.soon('client meeting', 60, 'ringkas')).toBe(
       'client meeting in 1 hour.',

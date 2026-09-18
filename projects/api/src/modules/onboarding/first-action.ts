@@ -13,6 +13,7 @@ export function firstActionWelcome(
   if (!need) return welcome;
   const english = isEnglishLocale(locale);
   const formal = persona === 'ringkas';
+  const hangout = persona === 'tegas';
   const examples: Record<OnboardingNeed, string> = english
     ? {
         reminders:
@@ -27,16 +28,24 @@ export function firstActionWelcome(
     : {
         reminders: formal
           ? 'Coba pengingat pertama Anda: “Ingatkan besok jam 9 pagi untuk cek jadwal.”'
-          : 'Coba satu pengingat dulu: “Ingetin besok jam 9 pagi buat cek jadwal.”',
+          : hangout
+            ? 'Tes satu pengingat dulu: “Ingetin besok jam 9 pagi buat cek jadwal.” Gas.'
+            : 'Coba satu pengingat dulu: “Ingetin besok jam 9 pagi buat cek jadwal.”',
         tasks: formal
           ? 'Kirim satu tugas yang ingin Anda selesaikan. Misalnya: “Buat tugas selesaikan report besok.”'
-          : 'Kirim satu tugas yang mau kamu beresin. Misalnya: “Buat tugas selesaikan report besok.”',
+          : hangout
+            ? 'Lempar satu tugas yang mau lo beresin. Misalnya: “Buat tugas selesaikan report besok.”'
+            : 'Kirim satu tugas yang mau kamu beresin. Misalnya: “Buat tugas selesaikan report besok.”',
         notes: formal
           ? 'Kirim satu hal yang ingin Anda ingat. Misalnya: “Catat: ruang rapat ada di lantai dua.”'
-          : 'Ada hal kecil yang perlu diingat? Coba: “Catat: ruang rapat ada di lantai dua.”',
+          : hangout
+            ? 'Ada info kecil yang suka kabur? Lempar sini: “Catat: ruang rapat ada di lantai dua.”'
+            : 'Ada hal kecil yang perlu diingat? Coba: “Catat: ruang rapat ada di lantai dua.”',
         files: formal
           ? 'Kirim satu dokumen yang sering Anda cari. Nanti cukup bilang “kirim dokumen saya”, saya ambilkan file aslinya.'
-          : 'Kirim satu dokumen yang sering kamu cari. Nanti tinggal bilang “kirim dokumen saya”, aku ambilkan file aslinya.',
+          : hangout
+            ? 'Lempar satu dokumen yang sering lo cari. Nanti tinggal bilang “kirim dokumen gue”, gue ambilin file aslinya.'
+            : 'Kirim satu dokumen yang sering kamu cari. Nanti tinggal bilang “kirim dokumen saya”, aku ambilkan file aslinya.',
       };
   return `${welcome.split('\n')[0]}\n\n${examples[need] ?? ''}`;
 }

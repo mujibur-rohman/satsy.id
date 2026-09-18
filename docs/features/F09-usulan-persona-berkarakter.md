@@ -1,6 +1,10 @@
-# F09 — Usulan Persona Berkarakter
+# F09 — Arsip Usulan Persona Berkarakter v1
 
-Diimplementasikan · 2026-09-07
+Digantikan oleh kontrak persona berbasis hubungan · 2026-09-18
+
+> Dokumen ini dipertahankan sebagai riwayat keputusan untuk trio lama
+> Asisten/Sobat/Mandor. Spesifikasi aktif ada di
+> [F09 — Persona & Preferensi](F09-persona-dan-preferensi.md).
 
 Dokumen ini **melengkapi**, bukan menggantikan, [F09 — Persona & Preferensi](F09-persona-dan-preferensi.md). Isinya usulan mengganti tiga persona yang sekarang (`ringkas` / `ramah` / `tegas`) dengan tiga **peran** yang punya karakter, lengkap dengan contoh copy untuk semua permukaan yang bicara ke pengguna.
 
