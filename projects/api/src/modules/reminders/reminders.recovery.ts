@@ -34,7 +34,11 @@ export class RemindersRecovery implements OnApplicationBootstrap {
     ]);
 
     for (const item of scheduled) {
-      await this.scheduler.sync(item, now);
+      await this.scheduler.sync(
+        item,
+        item.user?.timezone ?? 'Asia/Jakarta',
+        now,
+      );
     }
     if (scheduled.length > 0) {
       this.logger.log(`Rebuilt ${scheduled.length} scheduled item job(s)`);

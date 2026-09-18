@@ -34,8 +34,11 @@ export class ReminderSchedulerService {
   constructor(@InjectQueue(REMINDERS_QUEUE) private readonly queue: Queue) {}
 
   /** Schedules, reschedules or cancels according to the item's current state. */
-  async sync(item: Item, now = new Date()): Promise<void> {
-    if (deferUntilCommit(`reminder:${item.id}`, () => this.sync(item))) return;
+  async sync(item: Item, timeZone: string, now = new Date()): Promise<void> {
+    if (
+      deferUntilCommit(`reminder:${item.id}`, () => this.sync(item, timeZone))
+    )
+      return;
     const shouldFireDue =
       item.kind === 'reminder' &&
       item.status !== 'done' &&
@@ -52,12 +55,16 @@ export class ReminderSchedulerService {
       await this.schedule(item.id, item.userId, fireAt, now);
     }
 
-    await this.scheduleHeadsUp(item, now);
+    await this.scheduleHeadsUp(item, timeZone, now);
   }
 
   /** Public so recovery and a recurring due job can restore the next lead. */
-  async scheduleHeadsUp(item: Item, now = new Date()): Promise<void> {
-    const fireAt = leadOccurrence(item, now);
+  async scheduleHeadsUp(
+    item: Item,
+    timeZone: string,
+    now = new Date(),
+  ): Promise<void> {
+    const fireAt = leadOccurrence(item, timeZone, now);
     if (!fireAt) {
       await this.cancelLead(item.id);
       return;
@@ -178,7 +185,7 @@ export class ReminderSchedulerService {
   }
 }
 
-function leadOccurrence(item: Item, now: Date): Date | null {
+function leadOccurrence(item: Item, timeZone: string, now: Date): Date | null {
   const active =
     (item.kind === 'reminder' || item.kind === 'event') &&
     item.status !== 'done' &&
@@ -192,7 +199,12 @@ function leadOccurrence(item: Item, now: Date): Date | null {
 
   const lead = item.leadMinutes ?? 0;
   const earliest = new Date(now.getTime() + lead * 60_000 + 1);
-  const occurrence = firstOccurrence(item.recurrence, fireAt, earliest);
+  const occurrence = firstOccurrence(
+    item.recurrence,
+    fireAt,
+    earliest,
+    timeZone,
+  );
   if (
     !occurrence ||
     (item.recurrenceUntil && occurrence > item.recurrenceUntil)

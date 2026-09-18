@@ -195,11 +195,19 @@ export class SearchItemsTool implements AgentTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['query', 'kind', 'status', 'due_after', 'due_before', 'offset'],
+      required: [
+        'query',
+        'kind',
+        'status',
+        'due_after',
+        'due_before',
+        'offset',
+      ],
       properties: {
         query: {
           type: ['string', 'null'],
-          description: 'Full or partial title, description, place, participant, or other body detail to search for',
+          description:
+            'Full or partial title, description, place, participant, or other body detail to search for',
         },
         kind: { type: ['string', 'null'], enum: [...ITEM_KINDS, null] },
         status: {
@@ -209,11 +217,13 @@ export class SearchItemsTool implements AgentTool {
         },
         due_after: {
           type: ['string', 'null'],
-          description: 'Inclusive start of the requested local date/range as ISO 8601 with timezone offset',
+          description:
+            'Inclusive start of the requested local date/range as ISO 8601 with timezone offset',
         },
         due_before: {
           type: ['string', 'null'],
-          description: 'Inclusive end of the requested local date/range as ISO 8601 with timezone offset',
+          description:
+            'Inclusive end of the requested local date/range as ISO 8601 with timezone offset',
         },
         offset: {
           type: ['integer', 'null'],
@@ -405,7 +415,7 @@ export class CompleteItemTool implements AgentTool {
     if (!id) return UNKNOWN_ID;
 
     try {
-      const item = await this.items.complete(context.user.id, id);
+      const item = await this.items.complete(context.user, id);
 
       return JSON.stringify({
         ok: true,
@@ -471,7 +481,7 @@ export class SnoozeItemTool implements AgentTool {
     }
 
     try {
-      const item = await this.items.snooze(context.user.id, id, {
+      const item = await this.items.snooze(context.user, id, {
         until: until.toISOString(),
       });
 
@@ -571,7 +581,7 @@ export class UpdateItemTool implements AgentTool {
     if (!id) return UNKNOWN_ID;
 
     try {
-      const item = await this.items.update(context.user.id, id, {
+      const item = await this.items.update(context.user, id, {
         ...(typeof args.title === 'string' && { title: args.title }),
         ...(typeof args.body === 'string' && { body: args.body }),
         ...(typeof args.due_at === 'string' && { dueAt: args.due_at }),

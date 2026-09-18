@@ -214,7 +214,7 @@ describe('Reminder scheduling (e2e)', () => {
         title: 'geser',
         dueAt: soon(HOUR).toISOString(),
       });
-      await items.update(user.id, item.id, {
+      await items.update(user, item.id, {
         dueAt: soon(3 * HOUR).toISOString(),
       });
 
@@ -266,7 +266,7 @@ describe('Reminder scheduling (e2e)', () => {
         });
         expect(await queue.getJob(leadJobId(item.id))).toBeDefined();
 
-        await items.snooze(user.id, item.id, {
+        await items.snooze(user, item.id, {
           until: soon(3 * HOUR).toISOString(),
         });
 
@@ -304,7 +304,7 @@ describe('Reminder scheduling (e2e)', () => {
         title: 'kelar',
         dueAt: soon(HOUR).toISOString(),
       });
-      await items.complete(user.id, item.id);
+      await items.complete(user, item.id);
 
       expect(await queue.getJob(reminderJobId(item.id))).toBeUndefined();
     });
@@ -317,7 +317,7 @@ describe('Reminder scheduling (e2e)', () => {
         dueAt: soon(HOUR).toISOString(),
       });
 
-      await items.snooze(user.id, item.id, {
+      await items.snooze(user, item.id, {
         until: soon(4 * HOUR).toISOString(),
       });
 
@@ -420,7 +420,7 @@ describe('Reminder scheduling (e2e)', () => {
         dueAt: soon(1000).toISOString(),
       });
       const stale = await queue.getJob(reminderJobId(item.id));
-      await items.update(user.id, item.id, {
+      await items.update(user, item.id, {
         dueAt: soon(5 * HOUR).toISOString(),
       });
 
@@ -528,7 +528,7 @@ describe('Reminder scheduling (e2e)', () => {
         dueAt: soon(HOUR).toISOString(),
         leadMinutes: 15,
       });
-      await items.complete(user.id, item.id);
+      await items.complete(user, item.id);
 
       const job = await queue.getJob(leadJobId(item.id));
       expect(job).toBeUndefined();
@@ -560,7 +560,7 @@ describe('Reminder scheduling (e2e)', () => {
       );
 
       for (const item of missed) {
-        await scheduler.sync(await items.findOne(user.id, item.id));
+        await scheduler.sync(await items.findOne(user.id, item.id), user.timezone);
         const job = await queue.getJob(reminderJobId(item.id));
         await processor.process(job!);
       }
@@ -697,7 +697,7 @@ describe('Reminder scheduling (e2e)', () => {
         `UPDATE items SET due_at = now() - interval '1 minute' WHERE id = $1`,
         [item.id],
       );
-      await scheduler.sync(await items.findOne(user.id, item.id));
+      await scheduler.sync(await items.findOne(user.id, item.id), user.timezone);
       await scheduler.requestMissedDigest(user.id, 0);
       const due = (await queue.getJob(reminderJobId(item.id)))!;
       const digest = (await queue.getJob(digestJobId(user.id)))!;

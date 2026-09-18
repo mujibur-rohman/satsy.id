@@ -87,7 +87,7 @@ export class AdminRemindersService {
   async redeliver(itemId: string): Promise<void> {
     const item = await this.source
       .getRepository(Item)
-      .findOneBy({ id: itemId });
+      .findOne({ where: { id: itemId }, relations: { user: true } });
 
     if (!item || item.kind !== 'reminder') {
       throw new NotFoundException(`Pengingat ${itemId} tidak ditemukan`);
@@ -95,7 +95,7 @@ export class AdminRemindersService {
 
     // `sync` re-reads the item's own schedule, so a reminder whose due date
     // moved since it was missed fires at the new time, not the old one.
-    await this.scheduler.sync(item);
+    await this.scheduler.sync(item, item.user?.timezone ?? 'Asia/Jakarta');
   }
 
   private async punctuality() {

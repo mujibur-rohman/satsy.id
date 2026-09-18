@@ -120,7 +120,7 @@ export class CalendarSyncRepository {
       const item = await this.items.findOne({
         where: { id: itemId, userId: user.id },
       });
-      if (item) await this.reminders.sync(item);
+      if (item) await this.reminders.sync(item, user.timezone);
       else await this.reminders.cancel(itemId);
     }
 

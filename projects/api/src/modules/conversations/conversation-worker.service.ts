@@ -117,7 +117,12 @@ export class ConversationWorker {
         turn.channel,
         turn.channelUserId,
       );
-      if (!user || user.primaryChannel !== turn.channel || !link?.isActive || link.userId !== turn.userId) {
+      if (
+        !user ||
+        user.primaryChannel !== turn.channel ||
+        !link?.isActive ||
+        link.userId !== turn.userId
+      ) {
         await this.turns.update(
           turn.userId,
           { id: turn.id },
@@ -220,11 +225,14 @@ export class ConversationWorker {
                         preference: await this.preferences.find(leader.userId),
                         text,
                         messageId: inbound.id,
-                        fileDelivery: leader.channel === 'telegram' || leader.channel === 'whatsapp',
+                        fileDelivery:
+                          leader.channel === 'telegram' ||
+                          leader.channel === 'whatsapp',
                         // The history of where the burst started, so its own
                         // messages are not in it twice.
                         history: await this.turns.history(leader),
-                        conversationState: await this.turns.conversationState(leader),
+                        conversationState:
+                          await this.turns.conversationState(leader),
                         // Relative dates stay anchored to acceptance, even on retry.
                         now: leader.createdAt,
                       });
@@ -293,7 +301,8 @@ export class ConversationWorker {
       if (
         !destination?.isActive ||
         destination.userId !== turn.userId ||
-        (await this.users.findById(turn.userId))?.primaryChannel !== turn.channel
+        (await this.users.findById(turn.userId))?.primaryChannel !==
+          turn.channel
       ) {
         await this.turns.update(
           turn.userId,
@@ -428,7 +437,11 @@ export class ConversationWorker {
     this.lastTyping.set(turn.id, now);
 
     try {
-      if ((await this.users.findById(turn.userId))?.primaryChannel !== turn.channel) return;
+      if (
+        (await this.users.findById(turn.userId))?.primaryChannel !==
+        turn.channel
+      )
+        return;
       await this.channels.get(turn.channel)?.typing(turn.channelUserId);
     } catch (error) {
       this.logger.debug(`Could not show typing: ${String(error)}`);
@@ -444,26 +457,27 @@ export class ConversationWorker {
       (await this.preferences.find(turn.userId))?.persona ?? 'ramah';
     const user = await this.users.findById(turn.userId);
     const copy = gatewayCopy(user?.locale);
+    if (!user) return copy.actionGone(persona);
     try {
       if (verb === 'done') {
-        await this.items.complete(turn.userId, itemId);
+        await this.items.complete(user, itemId);
         return copy.actionDone(persona);
       }
       const hours = verb === 'snooze1h' ? 1 : 24;
       const until = new Date(turn.createdAt.getTime() + hours * 3_600_000);
-      await this.items.snooze(turn.userId, itemId, {
+      await this.items.snooze(user, itemId, {
         until: until.toISOString(),
       });
 
       // The new time, not "satu jam lagi": the answer is read later than it is
       // sent, and by then a relative phrase no longer points anywhere.
-      const timezone = user?.timezone ?? 'Asia/Jakarta';
-      const clock = toShortClock(until, timezone, user?.locale);
+      const timezone = user.timezone;
+      const clock = toShortClock(until, timezone, user.locale);
 
       return copy.actionSnoozed(
         hours === 1
           ? clock
-          : `${user?.locale === 'en-US' ? 'tomorrow' : 'besok'} ${clock}`,
+          : `${user.locale === 'en-US' ? 'tomorrow' : 'besok'} ${clock}`,
         persona,
       );
     } catch (error) {

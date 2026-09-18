@@ -1,4 +1,5 @@
 import rrule from 'rrule';
+import { offsetMinutes } from '../agent/local-time.js';
 
 // `rrule` 2.x ships CommonJS without an exports map, so Node cannot see its
 // named exports from ESM. The default import is the documented way in.
@@ -9,13 +10,40 @@ const { rrulestr } = rrule;
  * that inventing one ends in rewriting the parser the first time somebody asks
  * for "every Monday and Thursday except public holidays".
  *
- * Occurrences are computed in UTC. Indonesia has no daylight saving and every
- * one of its three zones holds a fixed offset, so a UTC walk lands on the same
- * local clock time every occurrence. A user who moves to a zone that does
- * observe DST would drift by an hour across the changeover; fixing that means
- * carrying the timezone into the rule, and F03 already reschedules everything
- * when a user changes timezone.
+ * Occurrences are walked on the user's wall clock rather than on UTC. The BY*
+ * parts name calendar fields — "the 19th", "Monday" — and rrule reads those
+ * fields off the UTC clock, so a birthday at 00:29 Jakarta (17:29 UTC the day
+ * before) walked under `BYMONTHDAY=19` lands on the 20th locally. Converting
+ * to a floating wall-clock time before the walk and back afterwards keeps both
+ * the date and the clock time the user asked for, in any zone and across a
+ * daylight-saving change.
  */
+
+/** The same wall-clock reading, moved so that its UTC fields carry it. */
+function toFloating(date: Date, timeZone: string): Date {
+  return new Date(date.getTime() + offsetMinutes(date, timeZone) * 60_000);
+}
+
+/** The instant whose wall-clock reading in `timeZone` is this floating date. */
+function fromFloating(floating: Date, timeZone: string): Date {
+  // The first guess reads the offset at the wrong instant; the correction
+  // settles it, and the second pass covers a guess that crossed a change of
+  // offset on its way.
+  let instant = new Date(
+    floating.getTime() - offsetMinutes(floating, timeZone) * 60_000,
+  );
+
+  for (let i = 0; i < 2; i++) {
+    const drift = floating.getTime() - toFloating(instant, timeZone).getTime();
+
+    if (drift === 0) break;
+
+    instant = new Date(instant.getTime() + drift);
+  }
+
+  return instant;
+}
+
 export function isValidRecurrence(rule: string, dtstart = new Date()): boolean {
   try {
     rrulestr(rule, { dtstart });
@@ -35,12 +63,9 @@ export function nextOccurrence(
   rule: string,
   dtstart: Date,
   after: Date,
+  timeZone: string,
 ): Date | null {
-  try {
-    return rrulestr(rule, { dtstart }).after(after, false);
-  } catch {
-    return null;
-  }
+  return walk(rule, dtstart, after, timeZone, false);
 }
 
 /**
@@ -55,10 +80,25 @@ export function nextOccurrence(
 export function firstOccurrence(
   rule: string,
   dtstart: Date,
-  from: Date = dtstart,
+  from: Date,
+  timeZone: string,
+): Date | null {
+  return walk(rule, dtstart, from, timeZone, true);
+}
+
+function walk(
+  rule: string,
+  dtstart: Date,
+  from: Date,
+  timeZone: string,
+  inclusive: boolean,
 ): Date | null {
   try {
-    return rrulestr(rule, { dtstart }).after(from, true);
+    const occurrence = rrulestr(rule, {
+      dtstart: toFloating(dtstart, timeZone),
+    }).after(toFloating(from, timeZone), inclusive);
+
+    return occurrence ? fromFloating(occurrence, timeZone) : null;
   } catch {
     return null;
   }

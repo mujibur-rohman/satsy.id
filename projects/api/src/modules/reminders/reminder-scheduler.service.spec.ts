@@ -33,7 +33,11 @@ describe('ReminderSchedulerService event heads-up', () => {
   it('schedules only a lead job for an event', async () => {
     const { queue, scheduler } = setup();
 
-    await scheduler.sync(scheduledItem(), new Date('2026-09-10T07:00:00.000Z'));
+    await scheduler.sync(
+      scheduledItem(),
+      'Asia/Jakarta',
+      new Date('2026-09-10T07:00:00.000Z'),
+    );
 
     expect(queue.add).toHaveBeenCalledTimes(1);
     expect(queue.add).toHaveBeenCalledWith(
@@ -55,7 +59,10 @@ describe('ReminderSchedulerService event heads-up', () => {
   it('removes an event lead job when the event is cancelled', async () => {
     const { queue, scheduler } = setup();
 
-    await scheduler.sync(scheduledItem({ status: 'cancelled' }));
+    await scheduler.sync(
+      scheduledItem({ status: 'cancelled' }),
+      'Asia/Jakarta',
+    );
 
     expect(queue.add).not.toHaveBeenCalled();
     expect(queue.remove).toHaveBeenCalledWith('reminder-item-1');
@@ -70,6 +77,7 @@ describe('ReminderSchedulerService event heads-up', () => {
         dueAt: new Date('2026-09-03T08:00:00.000Z'),
         recurrence: 'FREQ=WEEKLY',
       }),
+      'Asia/Jakarta',
       new Date('2026-09-10T09:00:00.000Z'),
     );
 

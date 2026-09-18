@@ -67,6 +67,7 @@ export class ItemsService {
       recurrence,
       dto.kind === 'reminder',
       dto.recurrenceUntil ?? null,
+      user.timezone,
     );
     const endsAt = this.parseDate(dto.endsAt);
     this.validateEventSchedule(dto.kind, dueAt, endsAt);
@@ -88,7 +89,7 @@ export class ItemsService {
       confidence: dto.confidence ?? null,
     });
 
-    await this.reminders.sync(created);
+    await this.reminders.sync(created, user.timezone);
     await this.adoptAttachments(created);
     this.queueCalendarSync(created);
 
@@ -179,7 +180,8 @@ export class ItemsService {
       .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
 
-  async update(userId: string, id: string, dto: UpdateItemDto): Promise<Item> {
+  async update(user: User, id: string, dto: UpdateItemDto): Promise<Item> {
+    const userId = user.id;
     // Due date, rule and end date decide one thing between them, so a change
     // to any of the three is re-resolved against the other two as they will
     // stand after the update — otherwise switching "besok jam 9" to weekly
@@ -217,6 +219,7 @@ export class ItemsService {
         dto.recurrenceUntil !== undefined
           ? dto.recurrenceUntil
           : current.recurrenceUntil,
+        user.timezone,
       );
       reschedule =
         (dto.kind ?? current.kind) === 'reminder' &&
@@ -270,7 +273,7 @@ export class ItemsService {
       },
     );
 
-    const updated = await this.synced(userId, id);
+    const updated = await this.synced(user, id);
     if (current?.kind === 'event' && updated.kind !== 'event') {
       void this.calendarQueue.enqueueSync(userId);
     }
@@ -287,7 +290,8 @@ export class ItemsService {
    * table, and one finished item per completion reads correctly in every list
    * the user already has.
    */
-  async complete(userId: string, id: string, now = new Date()): Promise<Item> {
+  async complete(user: User, id: string, now = new Date()): Promise<Item> {
+    const userId = user.id;
     const item = await this.findOne(userId, id);
 
     if (item.status === 'done') {
@@ -301,11 +305,11 @@ export class ItemsService {
         { status: 'done', completedAt: now },
       );
 
-      return this.synced(userId, id);
+      return this.synced(user, id);
     }
 
     const from = item.dueAt ?? now;
-    const next = nextOccurrence(item.recurrence, from, from);
+    const next = nextOccurrence(item.recurrence, from, from, user.timezone);
     const exhausted =
       !next || (item.recurrenceUntil && next > item.recurrenceUntil);
 
@@ -336,7 +340,7 @@ export class ItemsService {
           },
     );
 
-    return this.synced(userId, id);
+    return this.synced(user, id);
   }
 
   async reorderTasks(
@@ -356,7 +360,7 @@ export class ItemsService {
 
   /** F03 §4.2: the same row comes back later. No new item is created. */
   async snooze(
-    userId: string,
+    user: User,
     id: string,
     dto: SnoozeItemDto,
     now = new Date(),
@@ -370,12 +374,12 @@ export class ItemsService {
     // F03 §4.2: the same row fires again later, so the job moves with it and
     // `notifiedAt` is cleared — the reminder is owed a message once more.
     await this.items.update(
-      userId,
+      user.id,
       { id },
       { status: 'snoozed', snoozedUntil: until, notifiedAt: null },
     );
 
-    return this.synced(userId, id);
+    return this.synced(user, id);
   }
 
   /** Soft delete. 03-model-data.md makes `deleted_at` the only undo a chat user has. */
@@ -387,9 +391,9 @@ export class ItemsService {
     this.queueCalendarSync(item);
   }
 
-  async restore(userId: string, id: string): Promise<void> {
-    await this.items.restore(userId, { id });
-    await this.synced(userId, id);
+  async restore(user: User, id: string): Promise<void> {
+    await this.items.restore(user.id, { id });
+    await this.synced(user, id);
   }
 
   /**
@@ -397,9 +401,9 @@ export class ItemsService {
    * the schedule from the stored item rather than from the change that caused
    * it means there is one rule instead of one per call site.
    */
-  private async synced(userId: string, id: string): Promise<Item> {
-    const item = await this.findOne(userId, id);
-    await this.reminders.sync(item);
+  private async synced(user: User, id: string): Promise<Item> {
+    const item = await this.findOne(user.id, id);
+    await this.reminders.sync(item, user.timezone);
     this.queueCalendarSync(item);
 
     return item;
@@ -420,7 +424,7 @@ export class ItemsService {
    * thirty-nine edits.
    */
   async bulk(
-    userId: string,
+    user: User,
     dto: BulkItemsDto,
     now = new Date(),
   ): Promise<{ affected: number }> {
@@ -428,7 +432,7 @@ export class ItemsService {
       throw new BadRequestException(API_ERRORS.bulkPriorityMissing);
     }
 
-    const owned = await this.items.find(userId, {
+    const owned = await this.items.find(user.id, {
       where: { id: In(dto.ids) },
       select: { id: true },
     });
@@ -436,11 +440,11 @@ export class ItemsService {
 
     for (const { id } of owned) {
       if (dto.action === 'complete') {
-        await this.complete(userId, id, now);
+        await this.complete(user, id, now);
       } else if (dto.action === 'delete') {
-        await this.remove(userId, id);
+        await this.remove(user.id, id);
       } else {
-        await this.items.update(userId, { id }, { priority: dto.priority });
+        await this.items.update(user.id, { id }, { priority: dto.priority });
       }
 
       affected += 1;
@@ -616,6 +620,7 @@ export class ItemsService {
     recurrence: string | null,
     mustBeFuture: boolean,
     recurrenceUntil: string | Date | null,
+    timeZone: string,
     now = new Date(),
   ): Date | null {
     const dueAt = this.parseDate(value);
@@ -633,7 +638,7 @@ export class ItemsService {
     }
 
     const from = mustBeFuture && dueAt <= now ? now : dueAt;
-    const first = firstOccurrence(recurrence, dueAt, from);
+    const first = firstOccurrence(recurrence, dueAt, from, timeZone);
     const until = this.parseDate(recurrenceUntil);
 
     if (!first || (until && first > until)) {

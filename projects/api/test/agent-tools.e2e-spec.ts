@@ -613,7 +613,7 @@ describe('Agent tools (e2e)', () => {
         kind: 'task',
         title: 'revisi proposal',
       });
-      await items.complete(user.id, item.id);
+      await items.complete(user, item.id);
 
       const result = await run('update_item', {
         id: item.id,

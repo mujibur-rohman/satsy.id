@@ -1,4 +1,8 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import {
@@ -101,7 +105,7 @@ export class UserPreferencesService {
               patch.timezone,
             );
             await items.save(reminder);
-            await this.reminders.sync(reminder);
+            await this.reminders.sync(reminder, patch.timezone);
           }
         }
 

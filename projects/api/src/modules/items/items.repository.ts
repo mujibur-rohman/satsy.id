@@ -172,10 +172,12 @@ export class ItemsRepository extends ScopedRepository<Item> {
   /**
    * Database-backed recovery for delayed jobs after Redis is flushed.
    * This query is intentionally cross-account: the scheduler needs the owner
-   * id in each row to rebuild that owner's stable queue job.
+   * id in each row to rebuild that owner's stable queue job, and the owner's
+   * timezone to walk a recurring event's rule.
    */
   futureScheduleCandidates(after: Date): Promise<Item[]> {
     return this.repository.find({
+      relations: { user: true },
       where: [
         {
           kind: 'reminder',

@@ -76,7 +76,8 @@ export class RemindersProcessor extends WorkerHost {
       });
       const nextAt = current && pendingFireAt(current);
       if (current && nextAt && nextAt.toISOString() !== data.dueAt) {
-        await this.scheduler.scheduleHeadsUp(current);
+        const timezone = await this.timezoneOf(data.userId);
+        await this.scheduler.scheduleHeadsUp(current, timezone);
         if (await job.isActive()) {
           await job.updateData({
             ...data,
@@ -87,7 +88,7 @@ export class RemindersProcessor extends WorkerHost {
           await job.moveToDelayed(nextAt.getTime(), token);
           throw new DelayedError();
         }
-        await this.scheduler.sync(current);
+        await this.scheduler.sync(current, timezone);
       }
       return;
     }
@@ -106,8 +107,12 @@ export class RemindersProcessor extends WorkerHost {
         throw new DelayedError();
       }
       const item = await this.headsUp(data);
-      const nextAt = item && nextEventLead(item, data.dueAt, new Date());
-      if (item && nextAt) {
+      const timezone = item ? await this.timezoneOf(data.userId) : null;
+      const nextAt =
+        item &&
+        timezone &&
+        nextEventLead(item, data.dueAt, timezone, new Date());
+      if (item && timezone && nextAt) {
         if (await job.isActive()) {
           await job.updateData({
             ...data,
@@ -121,7 +126,7 @@ export class RemindersProcessor extends WorkerHost {
           );
           throw new DelayedError();
         }
-        await this.scheduler.scheduleHeadsUp(item);
+        await this.scheduler.scheduleHeadsUp(item, timezone);
       }
 
       return;
@@ -130,6 +135,11 @@ export class RemindersProcessor extends WorkerHost {
     if (job.name === MISSED_DIGEST_JOB) {
       await this.digest((job.data as MissedDigestJob).userId);
     }
+  }
+
+  /** A recurrence rule is walked on its owner's wall clock, never on UTC. */
+  private async timezoneOf(userId: string): Promise<string> {
+    return (await this.users.findById(userId))?.timezone ?? 'Asia/Jakarta';
   }
 
   /**
@@ -150,7 +160,7 @@ export class RemindersProcessor extends WorkerHost {
     const copy = reminderCopy(user.locale);
 
     const item = await this.items.findOne(data.userId, { id: data.itemId });
-    const fireAt = item && pendingLeadAt(item, data.dueAt);
+    const fireAt = item && pendingLeadAt(item, data.dueAt, user.timezone);
 
     if (!item || !fireAt || fireAt.toISOString() !== data.dueAt) return null;
     if (item.leadMinutes !== data.leadMinutes) return null;
@@ -220,7 +230,7 @@ export class RemindersProcessor extends WorkerHost {
         // would keep rescheduling this occurrence and pile every paused one
         // into the missed digest, which then arrives as a single wall of text
         // the moment the user comes back — the opposite of the point.
-        await this.recordDelivery(items, item, now);
+        await this.recordDelivery(items, item, user.timezone, now);
       },
     );
   }
@@ -237,6 +247,7 @@ export class RemindersProcessor extends WorkerHost {
   private async recordDelivery(
     items: ItemsRepository,
     item: Item,
+    timeZone: string,
     now: Date,
   ): Promise<void> {
     const from = item.dueAt ?? now;
@@ -245,6 +256,7 @@ export class RemindersProcessor extends WorkerHost {
           item.recurrence,
           from,
           new Date(Math.max(from.getTime(), now.getTime())),
+          timeZone,
         )
       : null;
 
@@ -322,7 +334,7 @@ export class RemindersProcessor extends WorkerHost {
         });
 
         for (const item of overdue) {
-          await this.recordDelivery(items, item, now);
+          await this.recordDelivery(items, item, user.timezone, now);
         }
         return overdue.map((item) => item.id);
       },
@@ -330,7 +342,7 @@ export class RemindersProcessor extends WorkerHost {
 
     for (const id of delivered) {
       const current = await this.items.findOne(userId, { id });
-      if (current) await this.scheduler.sync(current, now);
+      if (current) await this.scheduler.sync(current, user.timezone, now);
     }
     if (delivered.length > 0) {
       this.logger.log(
@@ -351,7 +363,11 @@ function pendingFireAt(item: Item): Date | null {
   return item.status === 'snoozed' ? item.snoozedUntil : item.dueAt;
 }
 
-function pendingLeadAt(item: Item, scheduledAt: string): Date | null {
+function pendingLeadAt(
+  item: Item,
+  scheduledAt: string,
+  timeZone: string,
+): Date | null {
   if (item.kind === 'reminder') return pendingFireAt(item);
   if (
     item.kind !== 'event' ||
@@ -365,7 +381,12 @@ function pendingLeadAt(item: Item, scheduledAt: string): Date | null {
 
   const candidate = new Date(scheduledAt);
   if (Number.isNaN(candidate.getTime())) return null;
-  const occurrence = firstOccurrence(item.recurrence, item.dueAt, candidate);
+  const occurrence = firstOccurrence(
+    item.recurrence,
+    item.dueAt,
+    candidate,
+    timeZone,
+  );
   if (
     !occurrence ||
     occurrence.getTime() !== candidate.getTime() ||
@@ -376,7 +397,12 @@ function pendingLeadAt(item: Item, scheduledAt: string): Date | null {
   return occurrence;
 }
 
-function nextEventLead(item: Item, after: string, now: Date): Date | null {
+function nextEventLead(
+  item: Item,
+  after: string,
+  timeZone: string,
+  now: Date,
+): Date | null {
   if (item.kind !== 'event' || !item.recurrence || !item.dueAt) return null;
   const previous = new Date(after);
   if (Number.isNaN(previous.getTime())) return null;
@@ -386,7 +412,7 @@ function nextEventLead(item: Item, after: string, now: Date): Date | null {
       now.getTime() + (item.leadMinutes ?? 0) * 60_000,
     ),
   );
-  const next = nextOccurrence(item.recurrence, item.dueAt, earliest);
+  const next = nextOccurrence(item.recurrence, item.dueAt, earliest, timeZone);
   if (!next || (item.recurrenceUntil && next > item.recurrenceUntil))
     return null;
   return next;

@@ -158,7 +158,7 @@ export class ItemsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateItemDto,
   ): Promise<ItemMutationDto> {
-    const item = await this.items.update(user.id, id, body);
+    const item = await this.items.update(user, id, body);
     const conflicts = await this.items.conflictsFor(user.id, item);
     return toItemMutationDto(item, conflicts);
   }
@@ -173,7 +173,7 @@ export class ItemsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ItemDto> {
-    return toItemDto(await this.items.complete(user.id, id));
+    return toItemDto(await this.items.complete(user, id));
   }
 
   @Post(':id/snooze')
@@ -185,7 +185,7 @@ export class ItemsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: SnoozeItemDto,
   ): Promise<ItemDto> {
-    return toItemDto(await this.items.snooze(user.id, id, body));
+    return toItemDto(await this.items.snooze(user, id, body));
   }
 
   @Delete(':id')
@@ -209,7 +209,7 @@ export class ItemsController {
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
-    return this.items.restore(user.id, id);
+    return this.items.restore(user, id);
   }
 
   @Post('bulk')
@@ -222,6 +222,6 @@ export class ItemsController {
     @CurrentUser() user: User,
     @Body() body: BulkItemsDto,
   ): Promise<{ affected: number }> {
-    return this.items.bulk(user.id, body);
+    return this.items.bulk(user, body);
   }
 }
