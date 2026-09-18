@@ -9,9 +9,13 @@ import { channelsQuery } from "@/lib/query/options"
  * Telegram, di luar jangkauan web, jadi satu-satunya cara tahu ia sudah
  * selesai adalah bertanya berkala.
  */
-export function useChannels({ poll }: { poll?: number | false } = {}) {
+export function useChannels({
+  poll,
+  enabled = true,
+}: { poll?: number | false; enabled?: boolean } = {}) {
   return useQuery({
     ...channelsQuery(),
+    enabled,
     ...(poll === undefined ? {} : { refetchInterval: poll }),
   })
 }

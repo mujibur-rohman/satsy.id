@@ -10,8 +10,8 @@ import { queryKeys } from "@/lib/query/keys"
 import { preferencesQuery } from "@/lib/query/options"
 import { translate } from "@/lib/i18n"
 
-export function usePreferences() {
-  return useQuery(preferencesQuery())
+export function usePreferences({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ ...preferencesQuery(), enabled })
 }
 
 export function useUpdatePreferences() {

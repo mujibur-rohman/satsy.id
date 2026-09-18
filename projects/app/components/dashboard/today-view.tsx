@@ -79,7 +79,10 @@ function Heading({
 }
 function SeeAll({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className={buttonVariants({ variant: "text", size: "sm" })}>
+    <Link
+      href={href}
+      className={buttonVariants({ variant: "text", size: "sm" })}
+    >
       {children}
       <ArrowRightIcon data-icon="inline-end" />
     </Link>
@@ -252,19 +255,10 @@ export function TodayView() {
               )}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button onClick={() => setEditing("reminder")}>
-              <PlusIcon data-icon="inline-start" />
-              {t("Tambah pengingat", "Add reminder")}
-            </Button>
-            <Link
-              href={ROUTES.settings}
-              aria-label={t("Pengaturan", "Settings")}
-              className={buttonVariants({ variant: "text", iconOnly: true })}
-            >
-              <Settings2Icon />
-            </Link>
-          </div>
+          <Button onClick={() => setEditing("reminder")}>
+            <PlusIcon data-icon="inline-start" />
+            {t("Tambah pengingat", "Add reminder")}
+          </Button>
         </div>
         <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
           <span>

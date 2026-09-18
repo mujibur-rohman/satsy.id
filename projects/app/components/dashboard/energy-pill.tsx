@@ -15,7 +15,7 @@ import { cn } from "cn"
 
 /**
  * Sisa energy di sidebar, supaya "kok Satsy nggak bales?" terjawab sebelum
- * ditanyakan. Mengarah ke halaman langganan, tempat rinciannya.
+ * ditanyakan. Mengarah ke pengaturan Energy, tempat rinciannya.
  */
 export function EnergyPill() {
   const { locale, t } = useI18n()
@@ -33,8 +33,8 @@ export function EnergyPill() {
 
   return (
     <Link
-      href={ROUTES.subscription}
-      aria-current={pathname === ROUTES.subscription ? "page" : undefined}
+      href={ROUTES.settingsEnergy}
+      aria-current={pathname === ROUTES.settingsEnergy ? "page" : undefined}
       className="mx-2 mb-2 flex min-h-11 flex-col gap-2 rounded-xl border border-sidebar-border px-3 py-2.5 transition-colors duration-200 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <span className="flex items-center justify-between gap-2">

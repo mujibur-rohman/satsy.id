@@ -19,15 +19,9 @@ export const ENERGY_INDICATOR = {
 
 /**
  * Energy bulan ini (F11 §2). Angka sisa adalah satu-satunya elemen besar di
- * halaman langganan; sisanya sengaja tenang.
+ * halaman pengaturan Energy; sisanya sengaja tenang.
  */
-export function EnergyMeter({
-  energy,
-  storage,
-}: {
-  energy: EnergySummary
-  storage: StorageSummary
-}) {
+export function EnergyMeter({ energy }: { energy: EnergySummary }) {
   const { locale, t } = useI18n()
   const level = energyLevel(energy)
   const refill = formatRefill(energy.refillsOn, locale)
@@ -100,8 +94,6 @@ export function EnergyMeter({
           ]}
         />
       </div>
-
-      <StorageRow storage={storage} />
     </div>
   )
 }
@@ -157,7 +149,7 @@ function CostList({
   )
 }
 
-function StorageRow({ storage }: { storage: StorageSummary }) {
+export function StorageMeter({ storage }: { storage: StorageSummary }) {
   const { t } = useI18n()
   const percent =
     storage.limitBytes > 0
@@ -173,7 +165,7 @@ function StorageRow({ storage }: { storage: StorageSummary }) {
   )
 
   return (
-    <section className="flex flex-col gap-2.5 border-t border-border pt-6">
+    <section className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-label text-foreground">
           {t("Penyimpanan file", "File storage")}

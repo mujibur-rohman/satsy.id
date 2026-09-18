@@ -31,6 +31,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       [ROUTES.files]: t("File", "Files"),
       [ROUTES.pdfTools]: "PDF Tools",
       [ROUTES.settings]: t("Pengaturan", "Settings"),
+      [ROUTES.settingsPreferences]: t("Preferensi Satsy", "Satsy preferences"),
+      [ROUTES.settingsConnections]: t("Koneksi", "Connections"),
+      [ROUTES.settingsEnergy]: "Energy",
       [ROUTES.subscription]: t("Langganan", "Subscription"),
       [ROUTES.privacy]: t("Data & Privasi", "Data & Privacy"),
     }

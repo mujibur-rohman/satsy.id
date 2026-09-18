@@ -26,7 +26,12 @@ export const ROUTES = {
   /** Data sensitif: dienkripsi terpisah, dibuka satu per satu (F07). */
   /** Pencarian hybrid ke seluruh memori (F06). */
   search: "/pencarian",
-  settings: "/pengaturan",
+  /** Halaman pengaturan lama; tetap dipakai sebagai pintu masuk/redirect. */
+  settingsRoot: "/pengaturan",
+  settings: "/pengaturan/akun",
+  settingsPreferences: "/pengaturan/preferensi",
+  settingsConnections: "/pengaturan/koneksi",
+  settingsEnergy: "/pengaturan/energy",
   privacy: "/data-privasi",
   /** Paket dan pemakaian bulan ini terhadap batas wajar (F11). */
   subscription: "/langganan",

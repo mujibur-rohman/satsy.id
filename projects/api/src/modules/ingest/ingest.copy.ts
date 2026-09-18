@@ -12,7 +12,7 @@ export const INGEST_COPY = {
   tooLarge:
     'File suaranya kegedean buat aku proses. Boleh kirim yang lebih pendek, atau ketik aja isinya?',
   energy:
-    'Energy kamu udah habis, jadi voice note ini belum bisa aku dengerin. Cek halaman Langganan buat lihat kapan terisi lagi, atau upgrade paket biar bisa lanjut sekarang.',
+    'Energy kamu udah habis, jadi voice note ini belum bisa aku dengerin. Cek Pengaturan > Energy buat lihat kapan terisi lagi, atau upgrade paket biar bisa lanjut sekarang.',
   unavailable:
     'Aku lagi belum bisa dengerin voice note. Ketik aja dulu isinya ya.',
   imageUnreadable:
@@ -22,7 +22,7 @@ export const INGEST_COPY = {
   imageUnsupported:
     'Format gambarnya belum bisa aku baca. Coba kirim sebagai foto biasa (JPG atau PNG) ya.',
   fileEnergy:
-    'Energy kamu udah habis, jadi file ini belum bisa aku baca. Cek halaman Langganan buat lihat kapan terisi lagi, atau upgrade paket biar bisa lanjut sekarang.',
+    'Energy kamu udah habis, jadi file ini belum bisa aku baca. Cek Pengaturan > Energy buat lihat kapan terisi lagi, atau upgrade paket biar bisa lanjut sekarang.',
   imageUnavailable: 'Aku lagi belum bisa baca foto. Ketik aja dulu isinya ya.',
   storageFull:
     'Penyimpanan filemu udah penuh. Hapus beberapa file paling besar di dashboard dulu, baru kirim lagi ya.',
@@ -39,7 +39,7 @@ export const INGEST_COPY_EN: IngestCopy = {
   tooLarge:
     'That audio file is too large to process. Send a shorter version or type its contents.',
   energy:
-    "You're out of energy, so I can't listen to this voice note yet. Check the Subscription page to see when it refills, or upgrade your plan to keep going now.",
+    "You're out of energy, so I can't listen to this voice note yet. Check Settings > Energy to see when it refills, or upgrade your plan to keep going now.",
   unavailable:
     "I can't process voice notes right now. Please type its contents for now.",
   imageUnreadable:
@@ -49,7 +49,7 @@ export const INGEST_COPY_EN: IngestCopy = {
   imageUnsupported:
     "I can't read that image format yet. Send it as a regular JPG or PNG image.",
   fileEnergy:
-    "You're out of energy, so I can't read this file yet. Check the Subscription page to see when it refills, or upgrade your plan to keep going now.",
+    "You're out of energy, so I can't read this file yet. Check Settings > Energy to see when it refills, or upgrade your plan to keep going now.",
   imageUnavailable:
     "I can't read images right now. Please type its contents for now.",
   storageFull:

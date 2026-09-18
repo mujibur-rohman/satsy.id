@@ -3,7 +3,7 @@
 import * as React from "react"
 import { TriangleAlertIcon } from "lucide-react"
 
-import { EnergyMeter } from "@/components/dashboard/energy-meter"
+import { StorageMeter } from "@/components/dashboard/energy-meter"
 import {
   CompoundAlert,
   CompoundAlertDescription,
@@ -169,16 +169,18 @@ export function SubscriptionSummary() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-h3">Energy</CardTitle>
+          <CardTitle className="text-h3">
+            {t("Penyimpanan file", "File storage")}
+          </CardTitle>
           <CardDescription>
             {t(
-              "Pengingat, tugas, acara, dan catatan tidak dibatasi jumlahnya. Yang dihitung cuma energy, dan terisi lagi sebulan sekali di tanggal siklus paketmu. Satsy memberi tahu di chat saat energy hampir habis.",
-              "Reminders, tasks, events, and notes have no count limit. Only energy is metered, and it refills once a month on your plan's cycle day. Satsy tells you in chat when it runs low."
+              "Pemakaian file mengikuti kapasitas paketmu.",
+              "File usage follows your plan's storage allowance."
             )}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <EnergyMeter energy={billing.energy} storage={billing.storage} />
+          <StorageMeter storage={billing.storage} />
         </CardContent>
       </Card>
     </div>

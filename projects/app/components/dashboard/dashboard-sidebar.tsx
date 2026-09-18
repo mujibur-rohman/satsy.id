@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -12,8 +13,8 @@ import {
   PaperclipIcon,
   FileCogIcon,
   SettingsIcon,
-  ShieldCheckIcon,
   WalletCardsIcon,
+  ChevronRightIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -28,6 +29,9 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
 import { DashboardUser } from "@/components/dashboard/dashboard-user"
 import { EnergyPill } from "@/components/dashboard/energy-pill"
@@ -45,6 +49,10 @@ interface NavItem {
   /** Belum ada rutenya — halamannya menyusul (F10 §5). */
   href?: string
   badge?: NavBadge
+  children?: Array<{
+    label: [indonesian: string, english: string]
+    href: string
+  }>
 }
 
 const WORK: NavItem[] = [
@@ -68,13 +76,21 @@ const WORK: NavItem[] = [
   },
   { label: ["Catatan", "Notes"], icon: NotebookPenIcon, href: ROUTES.notes },
   { label: ["Acara", "Events"], icon: CalendarDaysIcon, href: ROUTES.events },
-  { label: ["Keuangan", "Finance"], icon: WalletCardsIcon, href: ROUTES.finance },
+  {
+    label: ["Keuangan", "Finance"],
+    icon: WalletCardsIcon,
+    href: ROUTES.finance,
+  },
   {
     label: ["Manajemen File", "Files"],
     icon: PaperclipIcon,
     href: ROUTES.files,
   },
-  { label: ["PDF Tools", "PDF Tools"], icon: FileCogIcon, href: ROUTES.pdfTools },
+  {
+    label: ["Alat PDF", "PDF Tools"],
+    icon: FileCogIcon,
+    href: ROUTES.pdfTools,
+  },
 ]
 
 const ACCOUNT: NavItem[] = [
@@ -82,17 +98,25 @@ const ACCOUNT: NavItem[] = [
     label: ["Pengaturan", "Settings"],
     icon: SettingsIcon,
     href: ROUTES.settings,
+    children: [
+      { label: ["Akun", "Account"], href: ROUTES.settings },
+      {
+        label: ["Preferensi Satsy", "Satsy preferences"],
+        href: ROUTES.settingsPreferences,
+      },
+      {
+        label: ["Koneksi", "Connections"],
+        href: ROUTES.settingsConnections,
+      },
+      { label: ["Energy", "Energy"], href: ROUTES.settingsEnergy },
+      { label: ["Data & privasi", "Data & privacy"], href: ROUTES.privacy },
+    ],
   },
   {
     label: ["Langganan", "Subscription"],
     icon: CreditCardIcon,
     href: ROUTES.subscription,
     badge: "plan",
-  },
-  {
-    label: ["Data & Privasi", "Data & Privacy"],
-    icon: ShieldCheckIcon,
-    href: ROUTES.privacy,
   },
 ]
 
@@ -154,56 +178,128 @@ function NavGroup({
   pathname: string
   badges: Partial<Record<NavBadge, string | number>>
 }) {
-  const { t } = useI18n()
-
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          {items.map(({ label: item, icon: Icon, href, badge }) => (
-            <SidebarMenuItem key={item[0]}>
-              {href ? (
-                <SidebarMenuButton
-                  isActive={pathname === href}
-                  render={<Link href={href} />}
-                >
-                  <Icon aria-hidden="true" />
-                  <span>{t(...item)}</span>
-                </SidebarMenuButton>
-              ) : (
-                <>
-                  <SidebarMenuButton disabled>
-                    <Icon aria-hidden="true" />
-                    <span>{t(...item)}</span>
-                  </SidebarMenuButton>
-                  <SidebarMenuBadge className="text-muted-foreground">
-                    {t("segera", "soon")}
-                  </SidebarMenuBadge>
-                </>
-              )}
-              {href && badge && badges[badge] !== undefined ? (
-                <SidebarMenuBadge
-                  className={
-                    badge === "plan"
-                      ? "bg-success-tint px-2 text-success-text"
-                      : "bg-background/80"
-                  }
-                  aria-label={
-                    badge === "plan"
-                      ? t(`Paket ${badges[badge]}`, `${badges[badge]} plan`)
-                      : t(`${badges[badge]} item`, `${badges[badge]} items`)
-                  }
-                >
-                  {typeof badges[badge] === "number" && badges[badge] > 99
-                    ? "99+"
-                    : badges[badge]}
-                </SidebarMenuBadge>
-              ) : null}
-            </SidebarMenuItem>
+          {items.map((item) => (
+            <NavMenuItem
+              key={item.label[0]}
+              item={item}
+              pathname={pathname}
+              badges={badges}
+            />
           ))}
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
+  )
+}
+
+function NavMenuItem({
+  item,
+  pathname,
+  badges,
+}: {
+  item: NavItem
+  pathname: string
+  badges: Partial<Record<NavBadge, string | number>>
+}) {
+  const { t } = useI18n()
+  const { label, icon: Icon, href, badge, children } = item
+  const childActive =
+    children?.some((child) => child.href === pathname) ?? false
+  const [manuallyExpanded, setManuallyExpanded] = useState(false)
+  const [collapsedAtPath, setCollapsedAtPath] = useState<string | null>(null)
+  const expanded =
+    manuallyExpanded || (childActive && collapsedAtPath !== pathname)
+
+  function toggleChildren() {
+    if (expanded) {
+      setManuallyExpanded(false)
+      setCollapsedAtPath(pathname)
+      return
+    }
+
+    setManuallyExpanded(true)
+    setCollapsedAtPath(null)
+  }
+
+  return (
+    <SidebarMenuItem>
+      {children ? (
+        <SidebarMenuButton
+          type="button"
+          isActive={childActive}
+          aria-expanded={expanded}
+          aria-controls="settings-submenu"
+          onClick={toggleChildren}
+        >
+          <Icon aria-hidden="true" />
+          <span>{t(...label)}</span>
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={
+              expanded
+                ? "ml-auto rotate-90 transition-transform duration-200 motion-reduce:transition-none"
+                : "ml-auto transition-transform duration-200 motion-reduce:transition-none"
+            }
+          />
+        </SidebarMenuButton>
+      ) : href ? (
+        <SidebarMenuButton
+          isActive={pathname === href}
+          render={<Link href={href} />}
+        >
+          <Icon aria-hidden="true" />
+          <span>{t(...label)}</span>
+        </SidebarMenuButton>
+      ) : (
+        <>
+          <SidebarMenuButton disabled>
+            <Icon aria-hidden="true" />
+            <span>{t(...label)}</span>
+          </SidebarMenuButton>
+          <SidebarMenuBadge className="text-muted-foreground">
+            {t("segera", "soon")}
+          </SidebarMenuBadge>
+        </>
+      )}
+
+      {href && badge && badges[badge] !== undefined ? (
+        <SidebarMenuBadge
+          className={
+            badge === "plan"
+              ? "bg-success-tint px-2 text-success-text"
+              : "bg-background/80"
+          }
+          aria-label={
+            badge === "plan"
+              ? t(`Paket ${badges[badge]}`, `${badges[badge]} plan`)
+              : t(`${badges[badge]} item`, `${badges[badge]} items`)
+          }
+        >
+          {typeof badges[badge] === "number" && badges[badge] > 99
+            ? "99+"
+            : badges[badge]}
+        </SidebarMenuBadge>
+      ) : null}
+
+      {children && expanded ? (
+        <SidebarMenuSub id="settings-submenu">
+          {children.map((child) => (
+            <SidebarMenuSubItem key={child.href}>
+              <SidebarMenuSubButton
+                isActive={pathname === child.href}
+                render={<Link href={child.href} />}
+              >
+                <span>{t(...child.label)}</span>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          ))}
+        </SidebarMenuSub>
+      ) : null}
+    </SidebarMenuItem>
   )
 }

@@ -679,8 +679,8 @@ function planLines(user: User, english: boolean): string[] {
       ? '- One energy is one message you answer, whether it was typed, spoken, or a file. Reminders firing, buttons, and anything done in the dashboard cost nothing. Reminders, tasks, events, and notes have no count limit.'
       : '- Satu energy adalah satu pesan yang kamu jawab, entah diketik, voice note, atau file. Pengingat yang berbunyi, tombol, dan apa pun yang dikerjakan di dashboard tidak memakai energy. Pengingat, tugas, acara, dan catatan tidak dibatasi jumlahnya.',
     english
-      ? '- You cannot see the remaining energy or the exact refill date. When asked, say both are on the Subscription page of the dashboard; never guess either.'
-      : '- Kamu tidak bisa melihat sisa energy maupun tanggal pastinya terisi lagi. Kalau ditanya, bilang keduanya ada di halaman Langganan di dashboard; jangan menebak angkanya.',
+      ? '- You cannot see the remaining energy or the exact refill date. When asked, say both are under Settings > Energy in the dashboard; never guess either.'
+      : '- Kamu tidak bisa melihat sisa energy maupun tanggal pastinya terisi lagi. Kalau ditanya, bilang keduanya ada di Pengaturan > Energy di dashboard; jangan menebak angkanya.',
     english
       ? '- Never quote a price. Offer an upgrade in words and let the app show the numbers.'
       : '- Jangan pernah menyebut harga. Tawarkan upgrade dengan kata-kata, biarkan aplikasi yang menampilkan angkanya.',

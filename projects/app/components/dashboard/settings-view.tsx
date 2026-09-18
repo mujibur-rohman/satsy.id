@@ -64,20 +64,27 @@ const LOCALE_OPTIONS: { value: UserPreferences["locale"]; label: string }[] = [
 ]
 
 type Option = { value: string; label: string }
+export type SettingsGroup = "account" | "preferences" | "connections"
 
-export function SettingsView() {
+export function SettingsView({ group }: { group: SettingsGroup }) {
   const { t } = useI18n()
-  const preferences = usePreferences()
-  const channels = useChannels()
+  const needsPreferences = group !== "account"
+  const needsChannels = group === "connections"
+  const preferences = usePreferences({ enabled: needsPreferences })
+  const channels = useChannels({ enabled: needsChannels })
   const session = useSession()
 
-  if (preferences.isPending || channels.isPending || session.isPending) {
-    return <SettingsSkeleton />
+  if (
+    session.isPending ||
+    (needsPreferences && preferences.isPending) ||
+    (needsChannels && channels.isPending)
+  ) {
+    return <SettingsSkeleton count={group === "connections" ? 2 : 1} />
   }
 
   if (
-    preferences.isError ||
-    channels.isError ||
+    (needsPreferences && preferences.isError) ||
+    (needsChannels && channels.isError) ||
     session.isError ||
     !session.user
   ) {
@@ -101,15 +108,21 @@ export function SettingsView() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <AccountSettings
-        key={`${session.user.id}:${session.user.displayName ?? ""}`}
-        initial={session.user}
-      />
-      <SettingsForm
-        key={JSON.stringify(preferences.data)}
-        initial={preferences.data}
-        linkedChannels={[...new Set(channels.data.map((link) => link.channel))]}
-      />
+      {group === "account" ? (
+        <AccountSettings
+          key={`${session.user.id}:${session.user.displayName ?? ""}`}
+          initial={session.user}
+        />
+      ) : (
+        <SettingsForm
+          key={`${group}:${JSON.stringify(preferences.data)}`}
+          group={group}
+          initial={preferences.data!}
+          linkedChannels={[
+            ...new Set((channels.data ?? []).map((link) => link.channel)),
+          ]}
+        />
+      )}
     </div>
   )
 }
@@ -193,9 +206,11 @@ function AccountSettings({ initial }: { initial: CurrentUser }) {
 }
 
 function SettingsForm({
+  group,
   initial,
   linkedChannels,
 }: {
+  group: Exclude<SettingsGroup, "account">
   initial: UserPreferences
   linkedChannels: Channel[]
 }) {
@@ -246,221 +261,233 @@ function SettingsForm({
           if (changed) setConfirmSave(true)
         }}
       >
-        <SettingsSection
-          icon={<UserRoundIcon />}
-          title={t("Gaya bicara Satsy", "How Satsy speaks")}
-          description={t(
-            "Pilih siapa yang menemani kamu di chat. Yang berubah cuma caranya bicara — apa yang dikerjakan tetap sama.",
-            "Choose who accompanies you in chat. Only the voice changes — what Satsy does stays the same."
-          )}
-        >
-          <div
-            role="radiogroup"
-            aria-label={t("Gaya bicara Satsy", "How Satsy speaks")}
-            className="grid gap-3 sm:grid-cols-3"
+        {group === "preferences" ? (
+          <SettingsSection
+            icon={<UserRoundIcon />}
+            title={t("Gaya bicara Satsy", "How Satsy speaks")}
+            description={t(
+              "Pilih siapa yang menemani kamu di chat. Yang berubah cuma caranya bicara — apa yang dikerjakan tetap sama.",
+              "Choose who accompanies you in chat. Only the voice changes — what Satsy does stays the same."
+            )}
           >
-            {personas.map((persona) => {
-              const selected = draft.persona === persona.value
-              return (
-                <button
-                  key={persona.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  className="min-h-24 rounded-xl border border-border bg-background p-4 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-accent"
-                  onClick={() => set("persona", persona.value)}
-                >
-                  <span className="flex items-center justify-between gap-2 text-label text-foreground">
-                    {persona.label}
-                    {selected ? (
-                      <CheckIcon className="size-4 text-primary-text" />
-                    ) : null}
-                  </span>
-                  <span className="mt-2 block text-caption text-muted-foreground">
-                    {persona.description}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </SettingsSection>
-
-        <SettingsSection
-          icon={<CalendarDaysIcon />}
-          title={t("Google Calendar", "Google Calendar")}
-          description={t(
-            "Hubungkan kalender utama agar agenda Satsy tetap lengkap.",
-            "Connect your primary calendar so Satsy has your complete schedule."
-          )}
-        >
-          <CalendarConnection />
-        </SettingsSection>
-
-        <SettingsSection
-          icon={<BellRingIcon />}
-          title={t("Waktu dan pengingat", "Time and reminders")}
-          description={t(
-            "Zona waktu dipakai untuk membaca jadwal dan mengirim pengingat pada jam yang tepat.",
-            "Your timezone is used to read schedules and send reminders at the right time."
-          )}
-        >
-          <SettingRow
-            label={t("Zona waktu", "Timezone")}
-            htmlFor="settings-timezone"
-          >
-            <Combobox
-              items={timezoneOptions}
-              value={selectedTimezone}
-              onValueChange={(option) =>
-                option && set("timezone", option.value)
-              }
-              isItemEqualToValue={(option, current) =>
-                option.value === current.value
-              }
+            <div
+              role="radiogroup"
+              aria-label={t("Gaya bicara Satsy", "How Satsy speaks")}
+              className="grid gap-3 sm:grid-cols-3"
             >
-              <ComboboxInput
-                id="settings-timezone"
-                className="h-12 w-full sm:w-96"
-                placeholder={t(
-                  "Cari kota atau zona waktu",
-                  "Search city or timezone"
-                )}
-              />
-              <ComboboxContent>
-                <ComboboxEmpty>
-                  {t("Zona waktu tidak ditemukan.", "No timezone found.")}
-                </ComboboxEmpty>
-                <ComboboxList>
-                  {(zone: Option) => (
-                    <ComboboxItem
-                      key={zone.value}
-                      value={zone}
-                      className="min-h-11"
-                    >
-                      {zone.label}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-          </SettingRow>
-          {timezoneChanged ? (
-            <p className="mt-3 rounded-lg bg-warning/15 px-3 py-2 text-caption text-warning-text">
-              {t(
-                "Jadwal pengingat aktif akan disesuaikan agar tetap berbunyi pada jam lokal yang sama.",
-                "Active reminders will be adjusted to keep firing at the same local time."
-              )}
-            </p>
-          ) : null}
-        </SettingsSection>
+              {personas.map((persona) => {
+                const selected = draft.persona === persona.value
+                return (
+                  <button
+                    key={persona.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className="min-h-24 rounded-xl border border-border bg-background p-4 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-accent"
+                    onClick={() => set("persona", persona.value)}
+                  >
+                    <span className="flex items-center justify-between gap-2 text-label text-foreground">
+                      {persona.label}
+                      {selected ? (
+                        <CheckIcon className="size-4 text-primary-text" />
+                      ) : null}
+                    </span>
+                    <span className="mt-2 block text-caption text-muted-foreground">
+                      {persona.description}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </SettingsSection>
+        ) : null}
 
-        <SettingsSection
-          icon={<MessageCircleIcon />}
-          title={t("Kanal aktif", "Active channel")}
-          description={t(
-            "Hanya satu kanal aktif. Chat dan pengingat dikirim ke kanal pilihanmu; kanal lain tidak digunakan.",
-            "Only one channel is active. Chats and reminders use your selected channel; other channels stay inactive."
-          )}
-        >
-          {linkedChannels.length > 0 ? (
+        {group === "connections" ? (
+          <SettingsSection
+            icon={<CalendarDaysIcon />}
+            title={t("Google Calendar", "Google Calendar")}
+            description={t(
+              "Hubungkan kalender utama agar agenda Satsy tetap lengkap.",
+              "Connect your primary calendar so Satsy has your complete schedule."
+            )}
+          >
+            <CalendarConnection />
+          </SettingsSection>
+        ) : null}
+
+        {group === "preferences" ? (
+          <SettingsSection
+            icon={<BellRingIcon />}
+            title={t("Waktu dan pengingat", "Time and reminders")}
+            description={t(
+              "Zona waktu dipakai untuk membaca jadwal dan mengirim pengingat pada jam yang tepat.",
+              "Your timezone is used to read schedules and send reminders at the right time."
+            )}
+          >
             <SettingRow
-              label={t("Kirim melalui", "Send through")}
-              htmlFor="settings-channel"
+              label={t("Zona waktu", "Timezone")}
+              htmlFor="settings-timezone"
             >
               <Combobox
-                items={channelOptions}
-                value={selectedChannel}
+                items={timezoneOptions}
+                value={selectedTimezone}
                 onValueChange={(option) =>
-                  option && set("primaryChannel", option.value)
+                  option && set("timezone", option.value)
                 }
                 isItemEqualToValue={(option, current) =>
                   option.value === current.value
                 }
               >
                 <ComboboxInput
-                  id="settings-channel"
-                  className="h-12 w-full sm:w-72"
-                  placeholder={t("Cari kanal", "Search channel")}
+                  id="settings-timezone"
+                  className="h-12 w-full sm:w-96"
+                  placeholder={t(
+                    "Cari kota atau zona waktu",
+                    "Search city or timezone"
+                  )}
                 />
                 <ComboboxContent>
                   <ComboboxEmpty>
-                    {t("Kanal tidak ditemukan.", "No channel found.")}
+                    {t("Zona waktu tidak ditemukan.", "No timezone found.")}
                   </ComboboxEmpty>
                   <ComboboxList>
-                    {(channel: Option) => (
+                    {(zone: Option) => (
                       <ComboboxItem
-                        key={channel.value}
-                        value={channel}
+                        key={zone.value}
+                        value={zone}
                         className="min-h-11"
                       >
-                        {channel.label}
+                        {zone.label}
                       </ComboboxItem>
                     )}
                   </ComboboxList>
                 </ComboboxContent>
               </Combobox>
             </SettingRow>
-          ) : (
-            <p className="text-sm text-muted-foreground">
+            {timezoneChanged ? (
+              <p className="mt-3 rounded-lg bg-warning/15 px-3 py-2 text-caption text-warning-text">
+                {t(
+                  "Jadwal pengingat aktif akan disesuaikan agar tetap berbunyi pada jam lokal yang sama.",
+                  "Active reminders will be adjusted to keep firing at the same local time."
+                )}
+              </p>
+            ) : null}
+          </SettingsSection>
+        ) : null}
+
+        {group === "connections" ? (
+          <SettingsSection
+            icon={<MessageCircleIcon />}
+            title={t("Kanal aktif", "Active channel")}
+            description={t(
+              "Hanya satu kanal aktif. Chat dan pengingat dikirim ke kanal pilihanmu; kanal lain tidak digunakan.",
+              "Only one channel is active. Chats and reminders use your selected channel; other channels stay inactive."
+            )}
+          >
+            {linkedChannels.length > 0 ? (
+              <SettingRow
+                label={t("Kirim melalui", "Send through")}
+                htmlFor="settings-channel"
+              >
+                <Combobox
+                  items={channelOptions}
+                  value={selectedChannel}
+                  onValueChange={(option) =>
+                    option && set("primaryChannel", option.value)
+                  }
+                  isItemEqualToValue={(option, current) =>
+                    option.value === current.value
+                  }
+                >
+                  <ComboboxInput
+                    id="settings-channel"
+                    className="h-12 w-full sm:w-72"
+                    placeholder={t("Cari kanal", "Search channel")}
+                  />
+                  <ComboboxContent>
+                    <ComboboxEmpty>
+                      {t("Kanal tidak ditemukan.", "No channel found.")}
+                    </ComboboxEmpty>
+                    <ComboboxList>
+                      {(channel: Option) => (
+                        <ComboboxItem
+                          key={channel.value}
+                          value={channel}
+                          className="min-h-11"
+                        >
+                          {channel.label}
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
+              </SettingRow>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  "Belum ada kanal yang tersambung. Sambungkan akun lewat chat untuk memilih kanal utama.",
+                  "No channels are connected yet. Link an account through chat to choose a primary channel."
+                )}
+              </p>
+            )}
+            <ChannelConnections primaryChannel={initial.primaryChannel} />
+          </SettingsSection>
+        ) : null}
+
+        {group === "preferences" ? (
+          <SettingsSection
+            icon={<LanguagesIcon />}
+            title={t("Bahasa", "Language")}
+            description={t(
+              "Bahasa yang dipakai pada aplikasi dan pesan sistem.",
+              "The language used by the app, agent, reminders, and system messages."
+            )}
+          >
+            <SettingRow
+              label={t("Bahasa aplikasi", "App language")}
+              htmlFor="settings-language"
+            >
+              <Combobox
+                items={LOCALE_OPTIONS}
+                value={selectedLocale}
+                onValueChange={(option) =>
+                  option && set("locale", option.value)
+                }
+                isItemEqualToValue={(option, current) =>
+                  option.value === current.value
+                }
+              >
+                <ComboboxInput
+                  id="settings-language"
+                  className="h-12 w-full sm:w-72"
+                  placeholder={t("Cari bahasa", "Search language")}
+                />
+                <ComboboxContent>
+                  <ComboboxEmpty>
+                    {t("Bahasa tidak ditemukan.", "No language found.")}
+                  </ComboboxEmpty>
+                  <ComboboxList>
+                    {(option: Option) => (
+                      <ComboboxItem
+                        key={option.value}
+                        value={option}
+                        className="min-h-11"
+                      >
+                        {option.label}
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
+            </SettingRow>
+            <p className="mt-2 text-caption text-muted-foreground">
               {t(
-                "Belum ada kanal yang tersambung. Sambungkan akun lewat chat untuk memilih kanal utama.",
-                "No channels are connected yet. Link an account through chat to choose a primary channel."
+                "Perubahan ini berlaku untuk aplikasi, agent, pengingat, dan pesan sistem.",
+                "This change applies to the app, agent, reminders, and system messages."
               )}
             </p>
-          )}
-          <ChannelConnections primaryChannel={initial.primaryChannel} />
-        </SettingsSection>
-
-        <SettingsSection
-          icon={<LanguagesIcon />}
-          title={t("Bahasa", "Language")}
-          description={t(
-            "Bahasa yang dipakai pada aplikasi dan pesan sistem.",
-            "The language used by the app, agent, reminders, and system messages."
-          )}
-        >
-          <SettingRow
-            label={t("Bahasa aplikasi", "App language")}
-            htmlFor="settings-language"
-          >
-            <Combobox
-              items={LOCALE_OPTIONS}
-              value={selectedLocale}
-              onValueChange={(option) => option && set("locale", option.value)}
-              isItemEqualToValue={(option, current) =>
-                option.value === current.value
-              }
-            >
-              <ComboboxInput
-                id="settings-language"
-                className="h-12 w-full sm:w-72"
-                placeholder={t("Cari bahasa", "Search language")}
-              />
-              <ComboboxContent>
-                <ComboboxEmpty>
-                  {t("Bahasa tidak ditemukan.", "No language found.")}
-                </ComboboxEmpty>
-                <ComboboxList>
-                  {(option: Option) => (
-                    <ComboboxItem
-                      key={option.value}
-                      value={option}
-                      className="min-h-11"
-                    >
-                      {option.label}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-          </SettingRow>
-          <p className="mt-2 text-caption text-muted-foreground">
-            {t(
-              "Perubahan ini berlaku untuk aplikasi, agent, pengingat, dan pesan sistem.",
-              "This change applies to the app, agent, reminders, and system messages."
-            )}
-          </p>
-        </SettingsSection>
+          </SettingsSection>
+        ) : null}
 
         <div className="sticky bottom-3 z-10 flex flex-col-reverse gap-2 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur sm:static sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
           <Button
@@ -573,7 +600,7 @@ function SettingRow({
   )
 }
 
-function SettingsSkeleton() {
+function SettingsSkeleton({ count }: { count: number }) {
   const { t } = useI18n()
 
   return (
@@ -581,7 +608,7 @@ function SettingsSkeleton() {
       className="flex max-w-3xl flex-col gap-8"
       aria-label={t("Memuat pengaturan", "Loading settings")}
     >
-      {[0, 1, 2, 3, 4].map((item) => (
+      {Array.from({ length: count }, (_, item) => (
         <div
           key={item}
           className="grid gap-5 border-b border-border pb-8 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-10"
