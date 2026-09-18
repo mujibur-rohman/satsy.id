@@ -150,8 +150,8 @@ export function fileTools(t: Translate): FileTool[] {
         },
       ],
       alt: t(
-        "Konsep PDF tools: dua PDF digabung lalu dikompres menjadi Proposal ringkas.pdf.",
-        "PDF tools concept in Indonesian: two PDFs are merged and compressed into Proposal ringkas.pdf."
+        "PDF tools: dua PDF digabung lalu dikompres menjadi Proposal ringkas.pdf.",
+        "PDF tools in Indonesian: two PDFs are merged and compressed into Proposal ringkas.pdf."
       ),
     },
     {

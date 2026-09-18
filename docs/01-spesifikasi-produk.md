@@ -85,7 +85,7 @@ Lima aturan yang dipakai untuk memutuskan saat ada perdebatan fitur.
 | [F09](features/F09-persona-dan-preferensi.md) | Persona & Preferensi |
 | [F10](features/F10-dashboard-web.md) | Dashboard Web |
 | [F13](features/F13-grup-dan-paket-bareng.md) | Grup & Paket Bareng |
-| [F14](features/F14-pdf-tools.md) | PDF Tools lewat Chat — usulan fase 2 untuk operasi dasar dan paket dokumen; OCR, ekstraksi tabel, Word, dan formulir bertahap di fase 3 |
+| [F14](features/F14-pdf-tools.md) | PDF Tools lewat Chat — PDF01–PDF12 untuk operasi halaman, gambar, kompresi, OCR, ekstraksi tabel, dan Word |
 
 ### Fase 3 — Perluasan (belum dispesifikasikan)
 

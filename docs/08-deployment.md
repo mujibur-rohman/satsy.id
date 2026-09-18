@@ -14,7 +14,7 @@ Tiga hal menentukan hampir semua keputusan di bawah.
 
 **Build tetap tidak terjadi di VPS.** Di mesin 1.9 GB alasannya memori: `next build` sendirian meminta sekitar 1.5 GB dan akan memicu OOM killer. Di 8 GB build itu muat, tetapi alasannya tidak hilang, hanya berganti. Build memakan CPU yang sama dengan agent dan scheduler selama beberapa menit, image yang dibangun di CI bisa ditarik ulang persis untuk rollback, dan VPS tidak perlu memegang toolchain maupun kredensial build. CI yang membangun image, VPS hanya menarik dan menjalankan.
 
-**Satu kode, sembilan proses.** `projects/api` punya lima entrypoint terpisah (`main`, `gateway`, `scheduler`, `agent-worker`, `ingest-worker`) yang sengaja dipisah di [02](02-arsitektur-teknis.md#6-deployment) — penerimaan kanal harus tunggal, scheduler harus tunggal, worker harus bisa digandakan. Ditambah `web`, `waha`, `postgres`, `redis`, itu sembilan kontainer. [F14 PDF Tools](features/F14-pdf-tools.md) akan menambah proses keenam, `document-worker`. Anggaran memorinya ada di bagian 4.
+**Satu kode, sembilan proses.** `projects/api` punya lima entrypoint terpisah (`main`, `gateway`, `scheduler`, `agent-worker`, `ingest-worker`) yang sengaja dipisah di [02](02-arsitektur-teknis.md#6-deployment). Ditambah `web`, `waha`, `postgres`, `redis`, itu sembilan kontainer. PDF tools berjalan di proses pemanggil: `api` untuk dashboard dan `agent-worker` untuk chat.
 
 ## 2. Domain dan DNS
 
@@ -67,20 +67,19 @@ Angka di bawah adalah perkiraan awal untuk menentukan batas, bukan hasil penguku
 | scheduler | ~150 MB | 224 MB | 384 MB |
 | agent-worker | ~200 MB | 256 MB | 512 MB |
 | ingest-worker | ~200 MB | 224 MB | 512 MB |
-| document-worker ([F14](features/F14-pdf-tools.md), belum ada) | ~300 MB diam, sampai ~1.5 GB saat OCR/render | — | 1.5 GB |
 | caddy | ~20 MB | 64 MB | 128 MB |
 | OS + dockerd | ~300 MB | — | — |
-| **Total** | **~2.7 GB normal, ~3.9 GB saat document-worker penuh** | | **7.1 GB + OS** |
+| **Total** | **~2.4 GB normal; api/agent-worker naik saat OCR/render** | | **5.6 GB + OS** |
 
 Di mesin 1.9 GB jumlah seluruh `mem_limit` (2.37 GB) melebihi RAM fisik, jadi plafon hanya menjawab "satu proses bocor, siapa yang dibunuh", bukan "apakah semuanya muat bersamaan". Dengan batas usulan, jumlah plafon ditambah OS (~7.4 GB) masih di bawah 8 GB. Artinya, kalau semua kontainer menyentuh plafonnya bersamaan pun, kernel tidak perlu memilih korban di luar kontainer yang bocor. Sisa RAM di atas perkiraan normal (~5 GB) tidak terbuang: Linux memakainya sebagai page cache, yang langsung mempercepat PostgreSQL.
 
 Penyesuaian yang ikut berubah:
 
-- **Heap Node** (`NODE_OPTIONS=--max-old-space-size`) disetel sekitar 70% dari `mem_limit` masing-masing: 256 untuk plafon 384 MB, 384 untuk plafon 512 MB. Nilai 160 yang sekarang dipasang ke semua proses Nest dan web berasal dari mesin lama. `document-worker` mendapat 768, karena sisa plafonnya dipakai proses anak (Ghostscript, pdftoppm, Tesseract) yang tidak dihitung heap V8.
+- **Heap Node** (`NODE_OPTIONS=--max-old-space-size`) disetel sekitar 70% dari `mem_limit` masing-masing: 256 untuk plafon 384 MB, 384 untuk plafon 512 MB. Nilai 160 yang sekarang dipasang ke semua proses Nest dan web berasal dari mesin lama. PDF01–08 memakai heap proses, sementara Poppler/Tesseract/OCRmyPDF berjalan sebagai proses anak.
 - **Tuning Postgres:** `shared_buffers=512MB`, `effective_cache_size=2GB`, `work_mem=8MB`, `maintenance_work_mem=256MB`.
-- **`max_connections` perlu dihitung ulang.** Kode belum menyetel ukuran pool TypeORM, sehingga tiap proses memakai default `pg` sebesar 10 koneksi. Lima proses Nest berarti sampai 50 koneksi, sedangkan compose memasang `max_connections=40`. Ini sudah kurang sebelum upgrade. Dengan `document-worker`, jadi enam proses dan 60 koneksi, ditambah koneksi migrasi dan WAHA bila sesinya disimpan di PostgreSQL. Usulan: `max_connections=100`, atau setel pool per proses secara eksplisit.
+- **`max_connections` perlu dihitung ulang.** Kode belum menyetel ukuran pool TypeORM, sehingga lima proses Nest dapat memakai sampai 50 koneksi, sedangkan compose memasang `max_connections=40`. Usulan: `max_connections=100`, atau setel pool per proses secara eksplisit.
 - **`vm.swappiness=10` tetap.** Dengan 8 GB, swap seharusnya jarang tersentuh. Alasannya tetap sama: proses aktif yang ter-swap berarti pengingat telat, dan pengingat telat 10 menit adalah cacat produk ([02](02-arsitektur-teknis.md#1-batasan-yang-membentuk-arsitektur)).
-- **`docker system prune` mingguan tetap.** Image `document-worker` dengan Ghostscript, poppler, dan Tesseract berukuran beberapa ratus MB, jadi image lama menumpuk lebih cepat.
+- **`docker system prune` mingguan tetap.** Image API membawa Poppler, Tesseract, dan OCRmyPDF sehingga image lama menumpuk lebih cepat.
 
 Setelah stack hidup di 8 GB, ukur konsumsi sebenarnya dengan `docker stats` selama beberapa hari, termasuk saat ada job OCR, lalu ganti kolom perkiraan dengan angka ukur.
 
@@ -106,7 +105,7 @@ node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
 
 | Berkas | Isi |
 |--------|-----|
-| `projects/api/Dockerfile` | Multi-stage `node:24-alpine`. Satu image untuk kelima entrypoint; yang membedakan hanya `command` di compose |
+| `projects/api/Dockerfile` | Multi-stage `node:24-alpine`, termasuk binary PDF/OCR. Satu image untuk kelima entrypoint; yang membedakan hanya `command` di compose |
 | `projects/app/Dockerfile` | Multi-stage, output standalone, `NEXT_PUBLIC_API_URL` sebagai `ARG` |
 | `deploy/docker-compose.prod.yml` | Sepuluh servis, `mem_limit`, healthcheck, `depends_on: condition: service_healthy` |
 | `deploy/Caddyfile` | Tiga site block, TLS otomatis, header keamanan, batas ukuran body |

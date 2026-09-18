@@ -88,6 +88,12 @@ export const queryKeys = {
       [...queryKeys.finance.all, "summary", from, to] as const,
   },
 
+  pdfTools: {
+    all: ["pdf-tools"] as const,
+    capabilities: () => [...queryKeys.pdfTools.all, "capabilities"] as const,
+    jobs: () => [...queryKeys.pdfTools.all, "jobs"] as const,
+  },
+
   onboarding: {
     all: ["onboarding"] as const,
     state: () => [...queryKeys.onboarding.all, "state"] as const,

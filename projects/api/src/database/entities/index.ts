@@ -17,6 +17,7 @@ import { CalendarEventLink } from './calendar-event-link.entity.js';
 import { FinancialTransaction } from './financial-transaction.entity.js';
 import { FinancialBudget } from './financial-budget.entity.js';
 import { FinancialBudgetNotification } from './financial-budget-notification.entity.js';
+import { DocumentJob } from './document-job.entity.js';
 
 /**
  * Listed by hand rather than by glob: a glob resolves differently between
@@ -43,6 +44,7 @@ export const entities = [
   FinancialTransaction,
   FinancialBudget,
   FinancialBudgetNotification,
+  DocumentJob,
 ];
 
 export * from './audit-log.entity.js';
@@ -69,3 +71,4 @@ export * from './payment.entity.js';
 export * from './financial-transaction.entity.js';
 export * from './financial-budget.entity.js';
 export * from './financial-budget-notification.entity.js';
+export * from './document-job.entity.js';

@@ -1,4 +1,5 @@
 import {
+  FileCogIcon,
   FileTextIcon,
   FolderIcon,
   ImageIcon,
@@ -32,13 +33,16 @@ export const KIND_ICONS: Record<AttachmentKind, typeof MicIcon> = {
 export const FOLDER_ICONS = {
   ...KIND_ICONS,
   finance: WalletCardsIcon,
+  tools: FileCogIcon,
   plain: FolderIcon,
 }
 
 export function folderIconKey(
   folder: Pick<Folder, "systemKind">
 ): keyof typeof FOLDER_ICONS {
-  return folder.systemKind ?? "plain"
+  const key = folder.systemKind ?? "plain"
+
+  return key in FOLDER_ICONS ? key : "plain"
 }
 
 /** Nama folder bawaan hidup di antarmuka, bukan di basis data. */
@@ -54,6 +58,7 @@ export function folderName(
     document: "Documents",
     link: "Links",
     finance: "Finance",
+    tools: "Tools",
   }[folder.systemKind]
 }
 
@@ -83,7 +88,14 @@ export function childrenOf(folders: Folder[], parentId: string | null) {
  * namanya. Urutan yang berpindah setiap kali bahasa berganti membuat orang
  * kehilangan hafalan letak, yang justru satu-satunya keuntungan folder tetap.
  */
-const SYSTEM_ORDER = ["finance", "audio", "image", "document", "link"]
+const SYSTEM_ORDER = [
+  "finance",
+  "tools",
+  "audio",
+  "image",
+  "document",
+  "link",
+]
 
 function bySystemThenName(a: Folder, b: Folder): number {
   if (a.systemKind && b.systemKind) {

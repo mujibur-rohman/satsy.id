@@ -57,7 +57,8 @@ export class FoldersRepository extends ScopedRepository<Folder> {
              WHERE f.user_id = $1
                AND f.system_kind = seed.kind
                AND f.deleted_at IS NULL
-          )`,
+          )
+         ON CONFLICT DO NOTHING`,
         [
           userId,
           ...SYSTEM_FOLDERS.flatMap((kind) => [

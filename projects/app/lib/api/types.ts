@@ -318,13 +318,14 @@ export type AttachmentSort = (typeof ATTACHMENT_SORTS)[number]
 
 export type ExtractionStatus = "pending" | "done" | "failed" | "skipped"
 
-/** Empat folder yang selalu ada — tempat Satsy menaruh kiriman baru. */
+/** Folder yang selalu ada — tempat Satsy menaruh kiriman dan hasil tools. */
 export const SYSTEM_FOLDERS = [
   "audio",
   "image",
   "document",
   "link",
   "finance",
+  "tools",
 ] as const
 export type SystemFolder = (typeof SYSTEM_FOLDERS)[number]
 
@@ -332,7 +333,7 @@ export interface Folder {
   id: string
   name: string
   parentId: string | null
-  /** Terisi pada empat folder bawaan; folder itu tidak bisa diubah. */
+  /** Terisi pada folder bawaan; folder itu tidak bisa diubah. */
   systemKind: SystemFolder | null
   /** Berkas yang langsung ada di folder ini, tidak termasuk subfolder. */
   fileCount: number
@@ -487,6 +488,43 @@ export interface EnergySummary {
 export interface StorageSummary {
   usedBytes: number
   limitBytes: number
+}
+
+/* ── PDF tools (PDF01–PDF12) ───────────────────────────────────────────── */
+
+export type PdfOperation =
+  | "PDF01" | "PDF02" | "PDF03" | "PDF04" | "PDF05" | "PDF06"
+  | "PDF07" | "PDF08" | "PDF09" | "PDF10" | "PDF11" | "PDF12"
+
+export interface PdfCapability {
+  id: PdfOperation
+  name: string
+  description: string
+  accepts: string
+  produces: string
+}
+
+export interface PdfJobFile {
+  id: string
+  filename: string
+  mimeType: string
+  sizeBytes: number
+  downloadable: boolean
+}
+
+export interface PdfJob {
+  id: string
+  operation: PdfOperation
+  status: "running" | "succeeded" | "partial" | "failed"
+  parameters: Record<string, unknown>
+  inputs: PdfJobFile[]
+  outputs: PdfJobFile[]
+  errorCode: string | null
+  note: string | null
+  inputBytes: number
+  outputBytes: number
+  createdAt: string
+  updatedAt: string
 }
 
 export type BillingPlan =

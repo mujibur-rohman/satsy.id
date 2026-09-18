@@ -1,10 +1,8 @@
 # F14 — PDF Tools lewat Chat
 
-Fase 2–3 · Versi 0.3 · 2026-09-15 · Status: spesifikasi usulan, belum diimplementasikan
+Fase 2–3 · Versi 1.0 · 2026-09-18 · Status: diimplementasikan untuk PDF01–PDF12
 
-> **Ketersediaan paket: eksklusif Max**, ditandai "segera" di halaman harga sampai diimplementasikan ([F11](F11-langganan-dan-pembayaran.md#2-paket)). Alasannya dua. Pertama, seluruh fitur di dokumen ini berangkat dari file yang tersimpan, dan paket Gratis tidak menyimpan file sama sekali. Kedua, OCR dan konversi adalah operasi berat yang biayanya tidak bergantung pada giliran AI, sehingga tidak tertangkap oleh batas wajar pakai mana pun — menaruhnya di tingkat tertinggi menjaga biaya itu di tempat yang harganya menanggungnya.
->
-> Menandainya "segera" adalah janji, dan janji di halaman harga harus ditepati atau dihapus. Kalau fitur ini tidak masuk fase 3, barisnya dicabut dari tabel paket — bukan dibiarkan menua di sana.
+> Hasil PDF tools disimpan sebagai lampiran privat di folder bawaan `Tools` dan dihitung terhadap kapasitas penyimpanan paket pengguna.
 
 ## 1. Tujuan
 
@@ -12,7 +10,7 @@ Pengguna mengirim dokumen ke Telegram atau WhatsApp dan meminta hasil dengan bah
 
 Nilai utama: **bereskan dokumen tanpa berpindah aplikasi**. Keunggulan satsy adalah hubungan antara pengolahan file, pencarian dokumen lama, catatan, dan pengingat.
 
-Dokumen ini mencakup seluruh PDF tools yang dibahas: operasi halaman, konversi, kompresi, OCR, ekstraksi tabel, pengisian formulir, pembuatan PDF dari catatan, paket dokumen, dan integrasi memori/pengingat. Downloader media merupakan fitur terpisah.
+Dokumen ini mencakup PDF01–PDF12: operasi halaman, konversi gambar, kompresi, OCR, ekstraksi tabel, dan konversi Word. Downloader media merupakan fitur terpisah.
 
 ## 2. User story
 
@@ -52,13 +50,7 @@ Tahap A–D adalah urutan internal F14, bukan pengganti nomor fase produk. A–B
 | PDF10 | Ekstrak teks/OCR | PDF digital/scan → TXT atau PDF dengan lapisan teks | B |
 | PDF11 | Tabel ke Excel/CSV | PDF + halaman/tabel → XLSX/CSV | C |
 | PDF12 | PDF ke Word | PDF → DOCX | D |
-| PDF13 | Isi formulir PDF | PDF + data pengguna → PDF terisi | D |
-| PDF14 | Catatan/teks ke PDF | Catatan tersimpan atau teks → PDF | B |
-| PDF15 | Paket dokumen | Beberapa sumber + tujuan → hasil rangkaian operasi | C |
-| PDF16 | Cari lalu olah | Hasil pencarian lampiran → salah satu operasi di atas | B |
-| PDF17 | Dokumen ke pengingat/tugas | PDF + instruksi → item tertaut sumber | C |
-
-Penamaan hasil tersedia sejak tahap A. Ringkasan dokumen dan tanya jawab memakai jalur F02/F06; bila diminta dalam format PDF, hasilnya masuk PDF14.
+Penamaan hasil tersedia untuk semua operasi. Ringkasan dokumen dan tanya jawab tetap memakai jalur F02/F06 dan bukan bagian PDF tools.
 
 ## 5. Spesifikasi per fitur
 
@@ -149,45 +141,6 @@ Penamaan hasil tersedia sejak tahap A. Ringkasan dokumen dan tanya jawab memakai
 - Scan membutuhkan OCR lebih dahulu dan mengonsumsi kuota OCR. Hasil parsial harus menyebut bagian yang tidak berhasil dikonversi.
 - Rilis tahap D bergantung pada benchmark konverter; tidak menjanjikan tampilan identik atau membuat DOCX yang hanya berisi gambar halaman sebagai konversi editable yang berhasil.
 
-### PDF13 — Isi formulir
-
-- Contoh: “Isi nama dan alamat di formulir ini dengan data berikut …”
-- Mulai dengan PDF yang memiliki field isian standar. Teks, checkbox, dan pilihan dipetakan ke data yang diberikan pengguna atau diminta secara eksplisit dari memori.
-- Field yang belum memiliki data dibiarkan kosong dan dilaporkan; field wajib yang menghalangi hasil memicu satu pertanyaan terarah.
-- Default mempertahankan field agar bisa diedit; flatten hanya jika diminta. Format formulir di luar dukungan engine ditolak secara spesifik.
-- Scan tanpa field membutuhkan penempatan visual dan preview; merupakan subfitur lanjutan setelah formulir standar stabil.
-- Tidak menciptakan tanda tangan, memberikan persetujuan atas nama pengguna, atau mengirim formulir ke pihak lain. Penandatanganan digital tersertifikasi bukan cakupan F14.
-
-### PDF14 — Catatan/teks ke PDF
-
-- Contoh: “Jadikan catatan meeting tadi PDF yang rapi.”
-- Template awal: dokumen umum, notulen, dan checklist. Gunakan judul, heading, paragraf, tabel sederhana, nomor halaman, serta font yang mendukung karakter sumber.
-- Pertahankan isi sumber. Meringkas atau menulis ulang hanya bila diminta; tanggal, keputusan, nominal, atau peserta tidak boleh ditambahkan tanpa sumber.
-- Gambar hanya dari lampiran yang dipilih dan diizinkan. Renderer tidak mengambil URL atau resource eksternal dari isi dokumen.
-
-### PDF15 — Paket dokumen
-
-- Contoh lamaran: “Gabung CV dan sertifikat, maksimal 2 MB, namanya Lamaran_Andi.pdf.”
-- Contoh reimbursement: “Jadikan struk ini satu PDF dan rekap nominalnya di Excel.”
-- Contoh arsip: “Pisahkan kontrak dan lampirannya, lalu kasih nama sesuai judul.”
-- Satu job induk berisi langkah berurutan dan keluaran wajib. Merge → compress → rename tidak boleh dijalankan dalam urutan yang mengubah maksud.
-- Reimbursement tidak otomatis menyimpulkan bahwa suatu biaya disetujui. Baris nominal meragukan ditandai dan total dihitung hanya dari nilai yang terbaca.
-- Jika sebagian keluaran wajib gagal, job berstatus parsial. Pengguna menerima daftar hasil yang tersedia dan langkah yang gagal, bukan pesan “semuanya selesai”.
-
-### PDF16 — Cari lalu olah
-
-- Contoh: “Gabungkan invoice bulan lalu yang pernah saya kirim.”
-- Gunakan pencarian milik pengguna dengan rentang waktu eksplisit yang diturunkan dari zona waktunya. Jangan menganggap bulan dokumen selalu sama dengan bulan unggahan.
-- Jika tanggal dokumen dan tanggal unggahan menghasilkan pilihan berbeda atau pencarian tidak menjamin lengkap, tampilkan kandidat dan minta pemilihan. Jangan menyebut “semua invoice” dari hasil pencarian yang terpotong.
-- Bekukan daftar ID sumber saat job dibuat. Unggahan baru tidak ikut terselip ke job yang sedang berjalan.
-
-### PDF17 — Dokumen ke pengingat/tugas
-
-- Contoh: “Ambil jatuh tempo invoice ini dan ingatkan saya sehari sebelumnya.”
-- Pakai tool F03/F04, dengan tautan ke lampiran dan halaman sumber bila tersedia. Tanggal tidak terbaca atau memiliki beberapa kandidat memerlukan klarifikasi sebelum penjadwalan.
-- Permintaan pengolahan PDF saja tidak menciptakan pengingat. Instruksi dokumen seperti “kirim sekarang” bukan otorisasi untuk menjalankan tindakan.
-- Item yang sudah berhasil dibuat dicatat sebagai output langkah; retry tidak membuat pengingat ganda jika langkah PDF berikutnya gagal.
-
 ## 6. Alur percakapan dan dashboard
 
 ### Instruksi lengkap
@@ -230,53 +183,43 @@ Draft usulan kedaluwarsa setelah 15 menit tanpa aktivitas; kirim satu pemberitah
 
 Halaman File F10 menawarkan aksi sesuai tipe sumber, pemilihan beberapa file, preview halaman untuk urutan/pilihan visual, serta daftar pekerjaan. Pekerjaan dari web dan chat memakai pipeline yang sama. Halaman hasil memuat sumber, keluaran, status, ukuran, dan aksi unduh/simpan/ulangi langkah gagal. Status internal engine tidak ditampilkan sebagai jargon.
 
-## 7. Arsitektur usulan
+## 7. Arsitektur
 
 ```text
 Telegram / WhatsApp / Dashboard
   → pilih sumber dan pahami instruksi
   → validasi akses, format, halaman, serta kuota
-  → buat document_job dan reservasi kuota
-  → antrean dokumen
-  → worker PDF: inspeksi → operasi → validasi hasil
+  → buat document_job dan periksa kapasitas
+  → engine PDF: inspeksi → operasi → validasi hasil
   → object storage privat + metadata hasil
   → kirim file / tautan hasil
 ```
 
-Fondasi yang tersedia: NestJS, BullMQ/Redis, lampiran di object storage, ingest media, dan pencarian memori. F14 membutuhkan worker dokumen khusus, pencatatan job, penanganan hasil turunan, serta pengiriman file hasil. Keberadaan fondasi tersebut tidak berarti operasi PDF sudah diimplementasikan.
+Implementasi memakai NestJS, attachment/object storage yang sudah ada, tabel `document_jobs`, dan tool agent `create_document_job`. Operasi berjalan server-side agar chat dan dashboard memakai aturan akses, storage, dan hasil yang sama.
 
 Permintaan operasi mekanis diarahkan sebelum ekstraksi semantik: merge tidak perlu mengirim seluruh PDF ke model. Jalur penerimaan file harus bisa menyimpan sumber untuk transformasi tanpa wajib menjalankan analisis isi terlebih dahulu. Jalur Smart Capture tetap tersedia untuk permintaan memahami atau mengingat isi.
 
-Tidak diasumsikan satu library menangani seluruh katalog. Kandidat engine per operasi, masih harus lolos benchmark kualitas dan pemeriksaan lisensi sebelum tahap terkait dirilis:
+Tidak satu library menangani seluruh katalog. Engine yang dipakai:
 
 | Operasi | Kandidat | Catatan |
 |---------|----------|---------|
 | PDF01–06, penulisan PDF sederhana | [`pdf-lib`](https://pdf-lib.js.org/) (MIT) | JS murni, tanpa binary. Memuat seluruh PDF ke memori, jadi batas input §9 juga menjadi batas heap |
 | PDF07 | `sharp` + `pdf-lib` | `pdf-lib` hanya menyematkan JPEG/PNG. WebP, transparansi, dan orientasi EXIF dinormalisasi `sharp` lebih dulu |
 | `inspect_document` | `qpdf` (Apache-2.0), `pdfinfo` | Jumlah halaman, enkripsi, dan struktur dibaca dari parser, bukan metadata |
-| PDF08 | `qpdf` untuk optimasi tanpa kehilangan kualitas, lalu Ghostscript `/ebook` bila target belum tercapai | Ghostscript berlisensi **AGPL**, perlu keputusan (§14) |
+| PDF08 | `pdf-lib` object streams | Hasil hanya disebut lebih kecil bila byte aktual turun; target dilaporkan jujur |
 | PDF09 | `pdftoppm` (poppler) | Proses terpisah dengan batas DPI dan piksel |
 | PDF10 | `ocrmypdf` + Tesseract (`ind`, `eng`) lokal | Satu-satunya jalur yang menghasilkan searchable PDF. Biaya per halaman nyaris nol dan isi dokumen tidak keluar dari server. `ocrmypdf` juga memakai Ghostscript |
-| PDF11 | Model multimodal yang sudah dipakai ingest F02 | Tesseract lemah membaca struktur tabel |
-| PDF12–13 | Belum dipilih | Konverter open source (LibreOffice, pdf2docx) sering merusak tata letak. Ditentukan lewat benchmark tahap D |
+| PDF11 | `pdftotext -layout` + ekspor CSV aman | Nilai berawalan formula di-escape; struktur kompleks tetap perlu diperiksa |
+| PDF12 | `pdftotext -layout` + `docx` | Mengutamakan teks editable dan menyatakan keterbatasan tata letak |
 
-**Proses dan kapasitas.** Pengolahan dokumen berjalan di entrypoint baru `document-worker`, dari basis kode yang sama dengan `ingest-worker`, dengan dua antrean BullMQ. Antrean `documents` menangani operasi tahap A. Antrean `documents-heavy` menangani OCR dan konversi tahap B ke atas, supaya gabung dua file tidak menunggu OCR 30 halaman milik pengguna lain. VPS sekarang 8 GB RAM ([08 §4](../08-deployment.md#4-anggaran-memori)). Anggaran usulannya: `mem_limit` 1.5 GB, heap Node 768 MB, dan concurrency 2 untuk antrean ringan serta 1 untuk antrean berat. Sisa plafon dipakai proses anak (Ghostscript, pdftoppm, Tesseract), yang tidak dihitung heap V8.
-
-**Image terpisah.** Binary di atas (`qpdf`, `ghostscript`, `poppler-utils`, `tesseract` dengan data bahasa, `ocrmypdf` beserta Python) menambah image beberapa ratus MB. Binary tersebut dipasang di stage Dockerfile khusus `document-worker`, sehingga kelima proses lain tidak ikut membawa ukuran dan permukaan serangannya.
-
-Worker menjalankan engine di lingkungan terisolasi, membatasi CPU/memori/waktu/disk/piksel render, tidak mengaktifkan JavaScript PDF, dan tidak mengakses jaringan kecuali panggilan provider yang secara eksplisit diizinkan. Parameter CLI disampaikan sebagai argumen terstruktur, bukan interpolasi perintah shell.
+Binary Poppler, Tesseract, dan OCRmyPDF tersedia di image API. Proses anak memiliki timeout, menerima parameter sebagai array argumen (bukan interpolasi shell), bekerja di direktori temporer acak, dan selalu membersihkan file kerja pada blok `finally`.
 
 ## 8. Model pekerjaan dan kontrak tool
 
-Semua nama tabel/field berikut adalah **usulan perubahan skema**, bukan tabel atau endpoint yang sudah tersedia.
-
 | Entitas | Field/peran minimum |
 |---------|----------------------|
-| `document_jobs` | ID, user ID, conversation/message ID opsional, idempotency key, operasi/rencana tervalidasi, status, error code, cancel request, waktu dibuat/dimulai/selesai/kedaluwarsa |
-| `document_job_inputs` | Job ID, attachment ID, urutan, hash versi sumber; snapshot pilihan, tanpa menyalin isi sensitif ke metadata |
-| `document_job_steps` | Job ID, urutan, operasi, parameter, status, attempt, output reference, pemakaian sumber daya |
-| `document_job_outputs` | Job ID/step ID, attachment atau item ID, ukuran/halaman, peran hasil, target tercapai, catatan keterbatasan, retensi sementara/permanen |
-| Ledger kuota | Reservasi, konsumsi, dan pelepasan kuota dengan kunci idempotensi per job/step |
+| `document_jobs` | ID, user ID, operasi, parameter tervalidasi, status, kode error, input/output attachment IDs, byte input/output, dan timestamp |
+| `attachments` | Input dan output privat; output dipindahkan ke folder sistem `Tools` dan byte-nya masuk perhitungan storage |
 
 Hasil file menggunakan model attachment yang diperluas untuk membedakan unggahan dan hasil generasi, serta sumber job. Jangan mengasumsikan semua hasil selalu memiliki ID media kanal. Deduplikasi hanya dalam lingkup pengguna dan kebijakan kerahasiaan yang kompatibel.
 
@@ -284,20 +227,11 @@ Tool agent yang diusulkan:
 
 | Tool | Kontrak |
 |------|---------|
-| `inspect_document` | Attachment ID milik pengguna → format aktual, jumlah halaman, proteksi, field isian, batas dukungan |
 | `create_document_job` | Input IDs terurut, operasi/steps dengan schema allowlist, nama hasil, target ukuran/preset opsional → job ID dan status |
-| `get_document_job` | Job ID milik pengguna → progres tahap dan hasil yang diizinkan |
-| `cancel_document_job` | Job ID milik pengguna → permintaan batal atau status terminal |
 
 `user_id` berasal dari konteks server; model tidak boleh memilih pemilik. Tool tidak menerima path filesystem, storage key bebas, perintah shell, atau URL arbitrer sebagai sumber. Unggahan dan pencarian menyelesaikan sumber menjadi attachment ID terlebih dahulu.
 
-Status eksekusi: `queued → running → succeeded | partial | failed | cancelled`. Status pengiriman terpisah: `pending | sent | failed`. Waktu kedaluwarsa hasil tidak mengubah histori keberhasilan eksekusi. Draft yang masih menunggu sumber berada di state percakapan, belum menjadi job yang mengonsumsi kuota proses.
-
-- Retry otomatis hanya untuk gangguan sementara, maksimal 2 kali setelah percobaan awal; PDF rusak, parameter salah, atau limit tidak diulang.
-- Retry menggunakan idempotency key yang sama. Worker menerbitkan output dan konsumsi kuota secara idempoten; output item/pengingat yang sudah dibuat dipakai ulang.
-- Gagal kirim hasil hanya mengulang pengiriman. Jangan menjalankan OCR/kompresi kembali.
-- Cancel menghentikan langkah berikutnya dan proses aktif jika engine mendukung penghentian. Hasil yang selesai sebelum cancel diperlakukan sesuai status akhir yang diputuskan atomik; tidak dikirim sebagai sukses sesudah cancel menang.
-- Hapus sumber/akun membatalkan job terkait dan mencabut akses sebelum publikasi hasil. Periksa ulang akses dan status penghapusan saat worker membaca serta saat hasil diterbitkan.
+Status eksekusi saat ini: `running → succeeded | failed`. Histori menyimpan snapshot ID input/output; baris file yang sudah dihapus tidak ditampilkan lagi. Kepemilikan input, job, output, dan download selalu diperiksa terhadap user sesi.
 
 ## 9. Batas operasional dan biaya
 
@@ -311,12 +245,10 @@ Angka berikut merupakan **default usulan beta**, bukan batas resmi platform atau
 | OCR/tabel/Word | Maksimal 30 halaman yang diproses per job |
 | Render gambar | Maksimal 20 halaman; 20 megapiksel per halaman |
 | Ukuran output total | 50 MiB per job termasuk kemasan; hentikan jika melampaui |
-| Job aktif per pengguna | 1 berjalan + 2 mengantre |
-| Batas eksekusi | 120 detik operasi dasar; 300 detik OCR/konversi kompleks, di luar antrean |
-| Progres | Satu pesan setelah 8 detik jika belum selesai; pembaruan tambahan hanya bila bermakna, maksimal sekali per 30 detik |
+| Batas eksekusi proses anak | 300 detik |
 | Banyak keluaran | 1–3 file dikirim satu per satu dengan satu rangkuman; lebih dari 3 berupa ZIP atau halaman unduh privat |
-| Retensi hasil sementara | 24 jam; pengguna dapat memilih simpan permanen sebelum kedaluwarsa |
-| Tautan unduh bertanda tangan | 15 menit; dapat diterbitkan ulang setelah pemeriksaan akses selama hasil belum kedaluwarsa |
+| Retensi hasil | Mengikuti file pengguna di folder `Tools` sampai dihapus pengguna |
+| Tautan unduh bertanda tangan | 5 menit; diterbitkan ulang setelah pemeriksaan akses |
 
 Ambang kirim langsung ditentukan adapter kanal pada runtime/konfigurasi. Jika kanal tidak mendukung format/ukuran hasil, gunakan halaman unduh privat. Jangan menyamakan batas aplikasi 10 MiB dengan batas resmi Telegram atau WhatsApp. Dokumentasi proyek masih menyebut WAHA Core tanpa kirim media; kemampuan pengiriman aktual perlu diverifikasi sebelum beta kanal itu.
 
@@ -324,15 +256,15 @@ Kebijakan paket awal: akses F14 untuk paket yang sudah berhak memakai lampiran. 
 
 Meter terpisah: operasi dasar, halaman OCR/konversi, penggunaan model, byte penyimpanan, dan byte pengiriman. Reservasi estimasi sebelum job diterima, lalu rekonsiliasi hasil aktual. Kegagalan infrastruktur tidak mengurangi jatah pengguna; biaya provider yang telanjur timbul tetap dicatat sebagai biaya operasional. Job parsial hanya mengonsumsi jatah untuk hasil berguna yang tersedia; retry tidak menghitung ulang hasil yang sama.
 
-Penyimpanan sementara tetap dihitung terhadap kapasitas penyimpanan pengguna agar tidak menjadi jalur melewati kuota. Konversi hasil sementara ke permanen tidak menghitung byte yang sama dua kali. UI menyatakan masa berlaku file dan tautan secara terpisah.
+Semua hasil tetap dihitung terhadap kapasitas penyimpanan pengguna. Kapasitas diperiksa sebelum proses dengan estimasi konservatif dan diperiksa ulang memakai byte hasil aktual sebelum publikasi. Jika tidak cukup, status gagal memakai kode `storage_full` dan pengguna diminta membersihkan file terlebih dahulu.
 
 ## 10. Privasi, retensi, dan keutuhan dokumen
 
 - Cek kepemilikan setiap sumber, job, dan output; job tahap awal hanya melalui percakapan personal. Pemakaian dalam grup menunggu aturan F13 tentang kepemilikan dan audiens hasil.
 - Operasi mekanis tidak memerlukan isi dokumen dikirim ke LLM. OCR PDF10 berjalan lokal, jadi isi scan tidak dikirim ke provider. Ekstraksi tabel PDF11 dan ekstraksi lain yang berbasis provider mengikuti kebijakan pemrosesan F02/F07 dan privasi, termasuk pembatasan akses konteks.
-- File kerja dihapus segera setelah job selesai/gagal/batal; sweeper menangani sisa akibat worker crash, target maksimal 1 jam. Hasil sementara dihapus pada kedaluwarsa dan akses langsung ditolak sejak waktunya habis.
-- Sumber tersimpan tetap mengikuti kebijakan lampiran; hasil yang dipilih untuk disimpan mengikuti kebijakan retensi dokumen [06](../06-privasi-keamanan-pdp.md). Penghapusan akun mencakup input, intermediate, hasil, job sensitif, dan memori turunan sesuai tenggat kebijakan tersebut.
-- Hasil sementara tidak otomatis diindeks ke memori permanen. Saat disimpan, indeks sesuai permintaan dan hak akses, dengan provenance ke sumber; hindari duplikasi potongan dari PDF yang hanya digabung atau diputar.
+- File kerja dihapus segera setelah job selesai atau gagal melalui cleanup `finally`.
+- Sumber dan hasil mengikuti kebijakan lampiran [06](../06-privasi-keamanan-pdp.md). Penghapusan akun mencakup input, hasil, dan histori job.
+- Hasil tidak otomatis diindeks ke memori permanen.
 - Log berisi ID, kode error, durasi, engine version, dan ukuran. Jangan mencatat isi, password, tautan bertanda tangan, atau nama file sensitif dalam log operasional.
 - PDF terkunci/encrypted ditolak pada beta dengan penjelasan untuk mengirim salinan yang dapat dibuka. Alur password melalui input aman, penambahan password, dan pembukaan dengan password pengguna adalah pengembangan lanjutan; tidak ada pembobolan password.
 - Deteksi PDF dengan tanda tangan digital sebelum transformasi. Tolak modifikasi pada beta dengan penjelasan bahwa perubahan dapat memengaruhi validitas tanda tangan. Jangan mengklaim memverifikasi keabsahan kriptografis hanya dari deteksi keberadaan field tanda tangan.
@@ -352,7 +284,6 @@ Penyimpanan sementara tetap dihitung terhadap kapasitas penyimpanan pengguna aga
 | OCR/konversi sebagian gagal | Status parsial, sebut halaman atau keluaran yang hilang |
 | Engine timeout | Hentikan proses, bersihkan file kerja, sarankan lebih sedikit halaman |
 | Pengiriman gagal | Hasil tetap tersedia sampai kedaluwarsa; retry kirim tanpa proses ulang |
-| Hasil kedaluwarsa | Jangan menerbitkan link baru; tawarkan job baru jika sumber masih tersedia |
 | Sumber dihapus saat antre | Batalkan dan jelaskan bahwa sumber sudah tidak tersedia |
 | Engine tahap lanjut belum tersedia | Nyatakan fitur belum tersedia; jangan mengganti dengan output semu |
 
@@ -374,30 +305,25 @@ Kriteria berikut menjadi dasar pengujian implementasi, bukan klaim bahwa penguji
 | OCR | Dokumen digital, scan, dan campuran tidak menghasilkan lapisan teks ganda; bagian tak terbaca ditandai |
 | Tabel | Angka berawalan nol tetap utuh, sel mencurigakan tercatat, formula sumber tidak dieksekusi |
 | Word | DOCX dapat dibuka dan teks yang berhasil dikonversi dapat diedit; keterbatasan tata letak dilaporkan |
-| Formulir | Hanya field yang diminta diisi; data hilang tidak direkayasa; checkbox terpetakan benar |
-| Catatan | PDF mempertahankan judul, isi, dan karakter sumber tanpa menambahkan fakta |
-| Paket | Merge berhasil tetapi kompresi gagal menghasilkan status parsial dan langkah gagal yang jelas |
-| Pencarian | Dua invoice ambigu meminta pemilihan; dokumen pengguna lain tidak bocor |
-| Pengingat | Tanggal terverifikasi dari dokumen membuat satu item tertaut; retry tidak menggandakan |
 | Batch | Tiga lampiran bertahap membentuk satu job; lampiran setelah snapshot tidak ikut |
 | Idempotensi | Pesan/job terkirim ulang dan crash setelah upload tidak menghasilkan output atau pemotongan kuota ganda |
 | Pengiriman | Kegagalan kanal hanya mengulang delivery, tanpa memanggil OCR/engine lagi |
 | Cancel/hapus | Cancel yang menang sebelum publikasi mencegah pengiriman; akun terhapus tidak menerima hasil |
-| Retensi | Output sementara tidak dapat diakses setelah kedaluwarsa dan dibersihkan; tautan diperbarui hanya setelah cek akses |
+| Retensi | Output tersimpan di `Tools`, masuk kuota storage, dan mengikuti penghapusan file pengguna |
 | Dokumen aktif | Teks prompt injection, JavaScript PDF, dan URL resource tidak menjalankan tindakan atau akses jaringan bebas |
 | Proteksi | PDF encrypted dan bertanda tangan ditangani sesuai §10 sebelum transformasi |
 | Batas sumber daya | Dokumen kecil dengan render sangat besar dihentikan oleh limit piksel/memori tanpa mematikan worker lain |
 
-Benchmark memakai dokumen sintetis atau berizin: teks Indonesia/Inggris, campuran ukuran halaman, scan buram, tabel panjang, formulir, font nonstandar, encrypted, dan signed PDF. Ukur kualitas per operasi, bukan satu persentase sukses untuk semua fitur.
+Benchmark memakai dokumen sintetis atau berizin: teks Indonesia/Inggris, campuran ukuran halaman, scan buram, tabel panjang, font nonstandar, encrypted, dan signed PDF. Ukur kualitas per operasi, bukan satu persentase sukses untuk semua fitur.
 
 ## 13. Tahapan rilis dan metrik
 
 | Tahap | Hasil yang dirilis | Syarat keluar |
 |-------|--------------------|---------------|
 | A — Operasi dasar | PDF01–09, nama file, job/status, pengiriman, kuota, retensi | Kriteria operasi dasar, akses, idempotensi, cancel, dan cleanup lolos; kompresi melaporkan target aktual; render patuh limit piksel; hasil diverifikasi pada korpus benchmark |
-| B — Siapkan berkas | PDF10 (OCR lokal), PDF14, PDF16, preview dashboard | Kualitas OCR diukur per tipe dokumen dan tidak menghasilkan lapisan teks ganda; pencarian memilih sumber tepat; biaya per job terukur |
-| C — Pahami isi | PDF11, PDF15, PDF17 | Kualitas tabel diukur per tipe dokumen; job parsial dan retry item ditangani |
-| D — Dokumen editable | PDF12–13 | Konverter dan lisensi dipilih; benchmark tata letak/formulir mendukung klaim produk |
+| B — Siapkan berkas | PDF10 (OCR lokal), preview dashboard | Kualitas OCR diukur per tipe dokumen dan tidak menghasilkan lapisan teks ganda; biaya per job terukur |
+| C — Pahami isi | PDF11 | Kualitas tabel diukur per tipe dokumen; sel ambigu ditandai |
+| D — Dokumen editable | PDF12 | DOCX dapat dibuka dan teks hasil konversi dapat diedit; keterbatasan tata letak dilaporkan |
 
 Kompresi dan render naik ke tahap A karena keduanya deterministik, murah, dan paling sering diminta. OCR naik ke tahap B setelah RAM VPS menjadi 8 GB, sehingga `ocrmypdf` bisa berjalan lokal tanpa biaya provider per halaman.
 
@@ -406,7 +332,6 @@ Metrik: keberhasilan per operasi dan tipe dokumen, p50/p95 antrean serta proses,
 ## 14. Ketergantungan dan keputusan terbuka
 
 - [F02 Smart Capture](F02-smart-capture.md): menerima file, batch pesan, dan routing pengolahan versus pembacaan isi.
-- [F03 Pengingat](F03-pengingat.md) / [F04 Tugas](F04-tugas.md): output item dari PDF17.
 - [F06 Memori & Pencarian](F06-memori-dan-pencarian.md): pemilihan dokumen lama dan indeks hasil tersimpan.
 - [F07 Manajemen File](F07-manajemen-file.md): otorisasi dan perlindungan hasil turunan.
 - [F10 Dashboard](F10-dashboard-web.md): preview halaman, operasi multi-file, dan unduhan hasil.
@@ -416,9 +341,8 @@ Metrik: keberhasilan per operasi dan tipe dokumen, p50/p95 antrean serta proses,
 Keputusan implementasi yang masih terbuka:
 
 - **Ghostscript (AGPL).** Dipakai kompresi PDF08 dan oleh `ocrmypdf` di PDF10. Memanggil binary yang tidak dimodifikasi sebagai proses terpisah umumnya tidak mewajibkan membuka kode satsy, tetapi ini perlu diputuskan secara sadar. Alternatifnya adalah kompresi hanya dengan `qpdf` ditambah kompres ulang gambar sendiri, dengan hasil lebih lemah, dan OCR tanpa `ocrmypdf`.
-- **Dashboard.** Semua operasi lewat pipeline server (satu jalur, sesuai §6), atau operasi halaman tahap A dijalankan `pdf-lib` di browser tanpa beban server.
-- Konverter DOCX dan engine formulir (tahap D).
+- **Dashboard.** Semua operasi berjalan lewat pipeline server yang sama dengan chat; dashboard menampilkan katalog dan riwayat input/output.
 - Nilai kuota bulanan dan jatah OCR.
 - Dukungan file di atas batas ingest saat ini. Kuota penyimpanan pada beberapa dokumen lama berbeda dengan kode yang sedang berkembang: F14 menggunakan layanan entitlement/kuota yang berlaku saat implementasi, tidak menetapkan angka penyimpanan paket baru.
 
-Di luar rilis ini: editor PDF visual penuh, redaksi permanen data sensitif, tanda tangan elektronik/digital, pembobolan proteksi, konversi semua format Office ke PDF, penerjemahan seluruh dokumen, pemrosesan grup, dan pengiriman dokumen kepada pihak ketiga. Perluasan tersebut membutuhkan spesifikasi tersendiri; katalog PDF01–17 adalah cakupan yang disepakati untuk perencanaan PDF tools ini.
+Di luar rilis ini: editor PDF visual penuh, pengisian formulir, pembuatan PDF dari catatan, paket multi-operasi, pencarian otomatis lintas dokumen, pembuatan pengingat dari PDF, redaksi permanen data sensitif, tanda tangan elektronik/digital, pembobolan proteksi, konversi semua format Office ke PDF, penerjemahan seluruh dokumen, pemrosesan grup, dan pengiriman dokumen kepada pihak ketiga.

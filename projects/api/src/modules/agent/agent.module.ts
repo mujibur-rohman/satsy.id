@@ -26,6 +26,8 @@ import {
 import { UpdatePreferencesTool } from './tools/update-preferences.tool.js';
 import { FinanceModule } from '../finance/finance.module.js';
 import { CreateFinancialTransactionTool, SearchFinancialTransactionsTool, UpdateFinancialTransactionTool, DeleteFinancialTransactionTool } from './tools/finance-tools.js';
+import { DocumentsModule } from '../documents/documents.module.js';
+import { CreateDocumentJobTool } from './tools/document-tools.js';
 
 const TOOLS = [
   CreateItemTool,
@@ -49,10 +51,11 @@ const TOOLS = [
   SearchFinancialTransactionsTool,
   UpdateFinancialTransactionTool,
   DeleteFinancialTransactionTool,
+  CreateDocumentJobTool,
 ];
 
 @Module({
-  imports: [AttachmentsModule, ItemsModule, MemoriesModule, UsersModule, FinanceModule],
+  imports: [AttachmentsModule, ItemsModule, MemoriesModule, UsersModule, FinanceModule, DocumentsModule],
   providers: [
     AgentService,
     ...TOOLS,

@@ -29,7 +29,7 @@ export const API_ERRORS = {
   recurrenceExhausted: 'Pengulangannya sudah nggak punya jadwal berikutnya.',
   noteTitleRequired: 'Catatan perlu judul.',
   systemFolderLocked:
-    'Folder Suara, Foto, Dokumen, dan Tautan nggak bisa diubah — satsy nyimpen file baru ke situ.',
+    'Folder bawaan, termasuk Tools, nggak bisa diubah — satsy nyimpen file baru ke situ.',
   folderNameTaken: (name: string): string =>
     `Sudah ada folder bernama ${name} di sini. Pakai nama lain ya.`,
   folderIntoItself: 'Folder nggak bisa dipindah ke dalam dirinya sendiri.',
@@ -102,7 +102,7 @@ export const API_ERRORS_EN: ApiErrors = {
   recurrenceExhausted: 'That recurrence has no future occurrences.',
   noteTitleRequired: 'A note needs a title.',
   systemFolderLocked:
-    'The Audio, Photos, Documents, and Links folders cannot be changed — satsy files new arrivals there.',
+    'Built-in folders, including Tools, cannot be changed — satsy files new items there.',
   folderNameTaken: (name: string): string =>
     `A folder named ${name} already exists here. Pick another name.`,
   folderIntoItself: 'A folder cannot be moved inside itself.',

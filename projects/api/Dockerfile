@@ -33,7 +33,9 @@ FROM node:24-alpine AS runtime
 # tini menjadi PID 1 supaya SIGTERM sampai ke Node dan `enableShutdownHooks`
 # sempat menutup koneksi BullMQ. curl dipakai healthcheck compose — lebih murah
 # daripada menyalakan proses Node kedua tiap 30 detik di tiap kontainer.
-RUN apk add --no-cache tini curl
+RUN apk add --no-cache \
+    tini curl poppler-utils tesseract-ocr tesseract-ocr-data-eng \
+    tesseract-ocr-data-ind ocrmypdf
 
 WORKDIR /app
 ENV NODE_ENV=production

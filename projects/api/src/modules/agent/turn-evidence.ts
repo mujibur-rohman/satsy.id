@@ -21,10 +21,14 @@ export function rows(result: Record<string, unknown>): Record<string, unknown>[]
 export function permitsCall(intent: Intent, name: string, args: Record<string, unknown>, evidence: ToolEvidence[]): boolean {
   if (!allowedTools(intent).has(name)) return false;
   if (name === 'create_item') return intent.actions.some((a) => a.entity === args.kind && a.operation === 'create' && a.explicitMutation);
-  if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file', 'update_financial_transaction', 'delete_financial_transaction'].includes(name)) {
+  if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file', 'update_financial_transaction', 'delete_financial_transaction', 'create_document_job'].includes(name)) {
     // Re-read each turn. Persisted IDs are hints, never fresh authorization.
     const candidates = evidence.filter((e) => e.result.ok === true && readTools.has(e.name))
       .flatMap((e) => rows(e.result).map((row) => ({ row, tool: e.name })));
+    if (name === 'create_document_job') {
+      const ids = Array.isArray(args.input_ids) ? args.input_ids : [];
+      return ids.length > 0 && ids.every((id) => candidates.some(({ row, tool }) => tool === 'search_files' && row.id === id));
+    }
     const target = candidates.find(({ row }) => row.id === args.id);
     if (!target) return false;
     const entity = target.tool === 'search_financial_transactions' ? 'finance' : target.tool === 'search_memory' ? 'memory' : target.tool === 'search_files' ? 'file' : target.row.kind;
@@ -125,6 +129,15 @@ export function groundedReply(
   timezone = 'Asia/Jakarta',
   persona: 'ringkas' | 'ramah' | 'tegas' = 'ramah',
 ): string {
+  const storageFailure = evidence.find((entry) =>
+    entry.name === 'create_document_job' && entry.result.code === 'storage_full');
+  if (storageFailure) {
+    return english
+      ? 'There is not enough storage for the result. Delete files you no longer need first, then try again.'
+      : persona === 'ramah'
+        ? 'Penyimpanan lu nggak cukup buat hasilnya. Bersihin file yang udah nggak kepakai dulu, lalu coba lagi.'
+        : 'Penyimpananmu tidak cukup untuk hasilnya. Hapus file yang tidak diperlukan dulu, lalu coba lagi.';
+  }
   const successful = evidence.filter((e) => e.result.ok === true);
   const changes = successful.filter((e) => !readTools.has(e.name) && e.name !== 'download_file');
   const failed = evidence.some((e) => e.result.ok !== true);
@@ -140,14 +153,14 @@ export function groundedReply(
     if (!failed && proposed.trim() && changes.every((e) => mentions(proposed, titleOf(e)))) return proposed;
 
     const kinds: Record<string, string> = english
-      ? { reminder: 'reminder', task: 'task', event: 'event', note: 'note', fact: 'note' }
-      : { reminder: 'pengingat', task: 'tugas', event: 'acara', note: 'catatan', fact: 'catatan' };
+      ? { reminder: 'reminder', task: 'task', event: 'event', note: 'note', fact: 'note', document: 'document' }
+      : { reminder: 'pengingat', task: 'tugas', event: 'acara', note: 'catatan', fact: 'catatan', document: 'dokumen' };
     const casual = !english && persona === 'ramah';
     const verbs: Record<string, string> = english
-      ? { create_item: 'saved', save_memory: 'saved', update_item: 'updated', update_memory: 'updated', delete_item: 'deleted', delete_memory: 'deleted', complete_item: 'marked as done', snooze_item: 'snoozed', update_preferences: 'updated' }
+      ? { create_item: 'saved', save_memory: 'saved', update_item: 'updated', update_memory: 'updated', delete_item: 'deleted', delete_memory: 'deleted', complete_item: 'marked as done', snooze_item: 'snoozed', update_preferences: 'updated', create_document_job: 'generated' }
       : casual
-        ? { create_item: 'udah gua simpan', save_memory: 'udah gua simpan', update_item: 'udah gua ubah', update_memory: 'udah gua ubah', delete_item: 'udah gua hapus', delete_memory: 'udah gua hapus', complete_item: 'udah gua tandai selesai', snooze_item: 'udah gua tunda', update_preferences: 'udah gua perbarui' }
-        : { create_item: 'sudah aku simpan', save_memory: 'sudah aku simpan', update_item: 'sudah aku ubah', update_memory: 'sudah aku ubah', delete_item: 'sudah aku hapus', delete_memory: 'sudah aku hapus', complete_item: 'sudah aku tandai selesai', snooze_item: 'sudah aku tunda', update_preferences: 'sudah aku perbarui' };
+        ? { create_item: 'udah gua simpan', save_memory: 'udah gua simpan', update_item: 'udah gua ubah', update_memory: 'udah gua ubah', delete_item: 'udah gua hapus', delete_memory: 'udah gua hapus', complete_item: 'udah gua tandai selesai', snooze_item: 'udah gua tunda', update_preferences: 'udah gua perbarui', create_document_job: 'udah gua bikin' }
+        : { create_item: 'sudah aku simpan', save_memory: 'sudah aku simpan', update_item: 'sudah aku ubah', update_memory: 'sudah aku ubah', delete_item: 'sudah aku hapus', delete_memory: 'sudah aku hapus', complete_item: 'sudah aku tandai selesai', snooze_item: 'sudah aku tunda', update_preferences: 'sudah aku perbarui', create_document_job: 'sudah aku buat' };
     const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
       ? new Date(value).toLocaleString(english ? 'en-US' : 'id-ID', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
       : undefined;

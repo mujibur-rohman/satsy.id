@@ -29,6 +29,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       [ROUTES.events]: t("Acara", "Events"),
       [ROUTES.finance]: t("Keuangan", "Finance"),
       [ROUTES.files]: t("File", "Files"),
+      [ROUTES.pdfTools]: "PDF Tools",
       [ROUTES.settings]: t("Pengaturan", "Settings"),
       [ROUTES.subscription]: t("Langganan", "Subscription"),
       [ROUTES.privacy]: t("Data & Privasi", "Data & Privacy"),

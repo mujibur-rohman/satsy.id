@@ -51,6 +51,9 @@ export class FoldersService {
     userId: string,
     input: { name: string; parentId?: string | null },
   ): Promise<FolderDto> {
+    // Reserve built-in names before checking siblings, including Tools on a
+    // brand-new account that has not opened the file manager yet.
+    await this.folders.ensureSystemFolders(userId);
     const parentId = input.parentId ?? null;
 
     if (parentId) {

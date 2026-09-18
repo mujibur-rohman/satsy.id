@@ -346,6 +346,47 @@ export class AttachmentsService {
     });
   }
 
+  /** Store a file produced by a server-side tool in the immutable Tools folder. */
+  async storeGenerated(
+    user: User,
+    file: { filename: string; mimeType: string; bytes: Buffer },
+  ): Promise<Attachment> {
+    if (!this.storage.isConfigured) {
+      throw new NotFoundException(API_ERRORS.notFound('Penyimpanan'));
+    }
+
+    const used = await this.attachments.storageUsedBytes(user.id);
+    const sha256 = createHash('sha256').update(file.bytes).digest('hex');
+    const duplicate = await this.attachments.findDuplicateByHash(user.id, sha256);
+    const extraBytes = duplicate?.storageKey ? 0 : file.bytes.byteLength;
+
+    if (used + extraBytes > storageLimitBytes(user)) {
+      throw new BadRequestException(API_ERRORS.storageFull);
+    }
+
+    const filename = safeName(file.filename);
+    const key = duplicate?.storageKey ?? attachmentKey(
+      user.id,
+      sha256,
+      extname(filename).slice(0, 10),
+    );
+
+    if (!duplicate?.storageKey) {
+      await this.storage.put(key, file.bytes, file.mimeType);
+    }
+
+    return this.attachments.create(user.id, {
+      folderId: await this.folders.systemFolderId(user.id, 'tools'),
+      storageKey: key,
+      filename,
+      mimeType: file.mimeType,
+      sizeBytes: String(file.bytes.byteLength),
+      sha256,
+      extractionStatus: 'skipped',
+      extractionError: null,
+    });
+  }
+
   private async sharedOrFail(token: string): Promise<Attachment> {
     const attachment = await this.attachments.findByShareToken(token);
 

@@ -75,7 +75,7 @@ Pilihan persona langsung menjadi preferensi akun. Jika dilewati, kebutuhan koson
 │ • 3 acara/bulan       │  │ • 10 acara/bulan      │  │ • Catatan unlimited   │
 │ • 5 catatan, permanen │  │ • 50 catatan          │  │ • Masuk grup WA &     │
 │ • Tanpa file & voice  │  │ • Voice, file 15 GB   │  │   Telegram (segera)   │
-│                       │  │ • Sync Google Calendar│  │ • PDF tools (segera)  │
+│                       │  │ • Sync Google Calendar│  │ • PDF tools           │
 │ [ Mulai gratis ]      │  │ [ Coba 7 hari ]       │  │ [ Pilih Max ]         │
 └───────────────────────┘  └───────────────────────┘  └───────────────────────┘
 

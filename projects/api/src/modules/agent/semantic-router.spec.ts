@@ -64,6 +64,13 @@ describe('semantic routing contract', () => {
     expect(allowedTools(intent('task', 'read')).has('delete_item')).toBe(false);
     expect(permitsCall(intent('task', 'create'), 'create_item', { kind: 'reminder' }, [])).toBe(false);
   });
+  it('routes document transformations through file lookup and the PDF job tool', () => {
+    const pdfIntent = intent('document', 'transform');
+    expect([...allowedTools(pdfIntent)]).toEqual(['search_files', 'create_document_job']);
+    const found = [evidence('search_files', { ok: true, files: [{ id: 'file-1' }, { id: 'file-2' }] })];
+    expect(permitsCall(pdfIntent, 'create_document_job', { input_ids: ['file-1', 'file-2'] }, found)).toBe(true);
+    expect(permitsCall(pdfIntent, 'create_document_job', { input_ids: ['file-1', 'other-user-file'] }, found)).toBe(false);
+  });
   it('requires a fresh result of the right kind before changing an ID', () => {
     const read = [evidence('search_items', { ok: true, items: [{ id: '1', kind: 'task' }, { id: '2', kind: 'event' }] })];
     expect(permitsCall(intent('task', 'delete'), 'delete_item', { id: '1' }, [])).toBe(false);
@@ -113,6 +120,12 @@ describe('semantic routing contract', () => {
 });
 
 describe('grounded response', () => {
+  it('keeps the actionable storage-full response for PDF generation', () => {
+    const pdfIntent = intent('document', 'transform');
+    const result = [evidence('create_document_job', { ok: false, code: 'storage_full' })];
+    expect(groundedReply(pdfIntent, result, 'Gagal', false)).toContain('Bersihin file');
+    expect(groundedReply(pdfIntent, result, 'Failed', true)).toContain('Delete files');
+  });
   it('does not repeat generated success after failure or no mutation', () => {
     expect(groundedReply(intent(), [evidence('save_memory', { ok: false })], 'Sudah disimpan!', false)).not.toContain('Sudah disimpan');
     expect(groundedReply(intent(), [evidence('search_memory', { ok: true, memories: [] })], 'Sudah disimpan!', false)).toContain('Belum ada yang gua ubah');

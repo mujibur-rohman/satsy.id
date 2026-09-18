@@ -10,6 +10,7 @@ import {
   CalendarDaysIcon,
   NotebookPenIcon,
   PaperclipIcon,
+  FileCogIcon,
   SettingsIcon,
   ShieldCheckIcon,
   WalletCardsIcon,
@@ -73,6 +74,7 @@ const WORK: NavItem[] = [
     icon: PaperclipIcon,
     href: ROUTES.files,
   },
+  { label: ["PDF Tools", "PDF Tools"], icon: FileCogIcon, href: ROUTES.pdfTools },
 ]
 
 const ACCOUNT: NavItem[] = [

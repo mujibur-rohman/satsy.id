@@ -30,12 +30,12 @@ export function LandingFaq({ locale }: { locale: SupportedLocale }) {
     ],
     [
       t(
-        "PDF tools dan downloader sudah bisa dipakai?",
-        "Are PDF tools and the downloader available?"
+        "PDF tools sudah bisa dipakai?",
+        "Are PDF tools available?"
       ),
       t(
-        "Belum. Mockup PDF tools serta TikTok dan Instagram downloader di halaman ini adalah preview konsep fitur yang sedang dikembangkan, bukan layanan yang sudah aktif.",
-        "Not yet. The PDF tools and TikTok and Instagram downloader mockups on this page preview features in development, not currently available services."
+        "Sudah. PDF01–PDF12 bisa dipakai lewat chat, dari operasi halaman sampai OCR, tabel, dan Word. Hasilnya tersimpan di folder Tools dan tetap memakai kapasitas penyimpananmu. Downloader media masih terpisah dan belum aktif.",
+        "Yes. PDF01–PDF12 are available through chat, from page operations to OCR, tables, and Word. Results are stored in the Tools folder and count toward your storage. Media downloaders remain separate and are not active yet."
       ),
     ],
     [

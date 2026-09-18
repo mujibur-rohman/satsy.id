@@ -25,6 +25,7 @@ export const SYSTEM_FOLDERS = [
   'document',
   'link',
   'finance',
+  'tools',
 ] as const;
 export type SystemFolder = (typeof SYSTEM_FOLDERS)[number];
 
@@ -35,6 +36,7 @@ export const SYSTEM_FOLDER_NAMES: Record<SystemFolder, string> = {
   document: 'Dokumen',
   link: 'Tautan',
   finance: 'Finance',
+  tools: 'Tools',
 };
 
 /** Deep enough for any real filing, shallow enough that a move cannot loop far. */

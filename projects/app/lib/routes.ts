@@ -20,6 +20,7 @@ export const ROUTES = {
   finance: "/keuangan",
   /** Manajer berkas: akar, berisi empat folder bawaan dan semua berkas. */
   files: "/file",
+  pdfTools: "/pdf-tools",
   /** Sampah berkas. Segmen statis, jadi ia tidak bertabrakan dengan id folder. */
   filesTrash: "/file/sampah",
   /** Data sensitif: dienkripsi terpisah, dibuka satu per satu (F07). */

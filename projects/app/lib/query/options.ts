@@ -11,6 +11,7 @@ import { itemsApi } from "@/lib/api/items"
 import { memoriesApi } from "@/lib/api/memories"
 import { onboardingApi } from "@/lib/api/onboarding"
 import { preferencesApi } from "@/lib/api/preferences"
+import { pdfToolsApi } from "@/lib/api/pdf-tools"
 import type {
   AttachmentsQuery,
   ItemsQuery,
@@ -118,6 +119,21 @@ export const foldersTrashQuery = () =>
   queryOptions({
     queryKey: queryKeys.folders.trash(),
     queryFn: () => foldersApi.trashed(),
+  })
+
+export const pdfCapabilitiesQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.pdfTools.capabilities(),
+    queryFn: pdfToolsApi.capabilities,
+    staleTime: 24 * 60 * 60 * 1000,
+  })
+
+export const pdfJobsQuery = () =>
+  queryOptions({
+    queryKey: queryKeys.pdfTools.jobs(),
+    queryFn: () => pdfToolsApi.jobs(),
+    refetchInterval: (query) =>
+      query.state.data?.some((job) => job.status === "running") ? 3000 : false,
   })
 
 /**
