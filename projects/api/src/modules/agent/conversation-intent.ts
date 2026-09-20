@@ -47,6 +47,9 @@ const DATA_LOOKUP =
 const GREETING =
   /^\s*(?:hai|halo|hello|hi|hey|pagi|siang|sore|malam|ass?alamu(?:'|’)alaikum)[!.,\s]*$/i;
 
+const PENDING_CANCELLATION =
+  /^\s*(?:(?:eh|oh|oke|ok|yaudah|udah)\s+)*(?:(?:nggak|gak|ga|tidak)\s+jadi|batal(?:in|kan)?|cancel)(?:\s+(?:deh|aja|saja|ya|yah|dong))*[.!]*\s*$/i;
+
 /** Lightweight conversation that may reach the model without becoming factual lookup. */
 const LIGHT_CONVERSATION =
   /\b(?:ngobrol|curhat|brainstorm|ide(?:\s+receh)?|random|receh|menurut(?:mu|\s+kamu|\s+lo)|bantu\s+pilih|pilihin|lagi\s+(?:bosen|bosan)|cerita\s+dong|putus\s+cinta|sedih|capek|kesal|marah|biar\s+(?:aku|saya)\s+senang|jokes?|small\s*talk|chat|vent|silly\s+ideas?|brainstorming)\b/i;
@@ -79,6 +82,9 @@ const CONTEXTUAL_PRODUCT_FOLLOW_UP =
 const OFFER_ACCEPTANCE =
   /^(?:(?:ya|yaudah|yaudh|yadah|yauda|udah|iya|iyaa|iyap|yup|yes|yep|ok(?:e|ay)?|sip|siap|boleh|gas|lanjut(?:kan|in)?|jadi(?:in|kan)?|buat(?:in|kan)?|bikin(?:in|kan)?|hapus(?:in|kan)?|ubah(?:in|kan)?|ganti(?:in|kan)?|tunda(?:in|kan)?|selesai(?:in|kan)?|simpan(?:in|kan)?|catat(?:in|kan)?|tolong|please|sure|go|ahead|dong|aja|deh|sekalian|lagi|ulang)[\s,.!]*)+$/i;
 
+const ADVANCE_REMINDER_OFFER =
+  /(?:\b(?:tambah(?:kan)?|pasang|set|add)\b.*\b(?:pengingat(?:nya)?|reminder|notifikasi(?:nya)?|notification)\b.*\b(?:sebelum|lebih\s+awal|in\s+advance|before)\b|\b(?:ingat(?:kan)?|ingetin|colek|remind|notify)\b.*\b(?:sebelum|lebih\s+awal|in\s+advance|before)\b)/i;
+
 const SCOPE_BOUNDARY_REPLY =
   /^(?:Itu di luar yang (?:aku|saya) kerjakan\.|Waduh, yang itu bukan lapak gue\.|That is outside what I handle\.|Hai, aku di sini|Yo, gue standby|Selamat datang\.|Hi\. I handle your|Kalau kamu mungkin dalam bahaya|If you may be in immediate danger)/i;
 
@@ -106,6 +112,55 @@ export function isConversationClose(text: string): boolean {
     (META_CONVERSATION_WORDS.test(normalized) &&
       normalized.split(' ').length <= 10)
   );
+}
+
+/** A cancellation answers an open clarification; it never deletes stored data. */
+export function isPendingCancellation(text: string): boolean {
+  return PENDING_CANCELLATION.test(text);
+}
+
+export function acceptsAdvanceReminderOffer(
+  text: string,
+  pendingQuestion: string,
+): boolean {
+  return OFFER_ACCEPTANCE.test(text.trim().replace(/['’]+$/, '')) &&
+    ADVANCE_REMINDER_OFFER.test(pendingQuestion);
+}
+
+export function advanceReminderLeadQuestion(
+  locale: string | undefined,
+  persona: 'ringkas' | 'ramah' | 'tegas' = 'ramah',
+): string {
+  if (locale?.toLowerCase().startsWith('en')) {
+    return persona === 'ringkas'
+      ? 'How early—30 minutes or 1 hour?'
+      : persona === 'tegas'
+        ? 'How early should I nudge you—30 minutes or 1 hour?'
+        : 'How early would you like the reminder—30 minutes or 1 hour?';
+  }
+  return persona === 'ringkas'
+    ? 'Berapa lama sebelumnya—30 menit atau 1 jam?'
+    : persona === 'tegas'
+      ? 'Mau gue colek berapa lama sebelumnya—30 menit atau 1 jam?'
+      : 'Mau aku ingetin berapa lama sebelumnya—30 menit atau 1 jam?';
+}
+
+export function pendingCancellationReply(
+  locale: string | undefined,
+  persona: 'ringkas' | 'ramah' | 'tegas' = 'ramah',
+): string {
+  if (locale?.toLowerCase().startsWith('en')) {
+    return persona === 'ringkas'
+      ? 'Cancelled. No changes were made.'
+      : persona === 'tegas'
+        ? 'Cool, cancelled. Nothing changed.'
+        : 'Okay, cancelled. I haven’t changed anything.';
+  }
+  return persona === 'ringkas'
+    ? 'Baik, dibatalkan. Tidak ada perubahan.'
+    : persona === 'tegas'
+      ? 'Sip, batal. Belum ada yang gue ubah.'
+      : 'Oke, nggak jadi. Belum ada yang aku ubah.';
 }
 
 export function quickReplyFor(locale: string | undefined): string {

@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  acceptsAdvanceReminderOffer,
+  advanceReminderLeadQuestion,
   ambiguousReminderClock,
   continuesProductContext,
   eventStartQuestion,
   isConversationClose,
+  isPendingCancellation,
   needsEventStart,
   needsReminderTime,
+  pendingCancellationReply,
   reminderDayPeriodQuestion,
   reminderTimeQuestion,
   requiresCaptureTool,
@@ -41,6 +45,43 @@ describe('isConversationClose', () => {
   it('does not mistake an empty or very long message for a close', () => {
     expect(isConversationClose('   ')).toBe(false);
     expect(isConversationClose('oke '.repeat(40))).toBe(false);
+  });
+});
+
+describe('pending clarification cancellation', () => {
+  it.each(['eh ga jadi deh', 'nggak jadi', 'batalin aja', 'cancel'])(
+    'recognises a cancellation: %s',
+    (text) => {
+      expect(isPendingCancellation(text)).toBe(true);
+    },
+  );
+
+  it('does not consume a new request that merely contains similar words', () => {
+    expect(
+      isPendingCancellation('pengingatnya nggak jadi besok, pindah Jumat'),
+    ).toBe(false);
+  });
+
+  it('answers without implying that stored data was deleted', () => {
+    expect(pendingCancellationReply('id-ID')).toBe(
+      'Oke, nggak jadi. Belum ada yang aku ubah.',
+    );
+  });
+});
+
+describe('advance reminder offer', () => {
+  const offer =
+    'Mau aku tambahkan pengingatnya agar bunyi sebelum waktunya?';
+
+  it('recognises a bare acceptance of the offer', () => {
+    expect(acceptsAdvanceReminderOffer("oke'", offer)).toBe(true);
+    expect(acceptsAdvanceReminderOffer('1 jam sebelumnya', offer)).toBe(false);
+  });
+
+  it('asks for the missing lead instead of creating another reminder', () => {
+    expect(advanceReminderLeadQuestion('id-ID')).toBe(
+      'Mau aku ingetin berapa lama sebelumnya—30 menit atau 1 jam?',
+    );
   });
 });
 

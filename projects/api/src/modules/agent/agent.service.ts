@@ -8,13 +8,17 @@ import { shouldRetrieveMemory } from '../memories/retrieval-trigger.js';
 import { AGENT_TOOLS, type AgentTool } from './tools/agent-tool.js';
 import { routeFor } from './model-router.js';
 import {
+  acceptsAdvanceReminderOffer,
+  advanceReminderLeadQuestion,
   ambiguousReminderClock,
   continuesProductContext,
   eventStartQuestion,
   isConversationClose,
+  isPendingCancellation,
   isSafetyOrGreeting,
   needsEventStart,
   needsReminderTime,
+  pendingCancellationReply,
   quickReplyFor,
   reminderDayPeriodQuestion,
   reminderTimeQuestion,
@@ -33,8 +37,8 @@ import {
   type ResponseUsage,
   type ToolDefinition,
 } from './responses-client.js';
-import { classify, cohort, allowedTools, divergenceOf, failedRouterReadFallback, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
-import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, stateFromEvidence, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
+import { classify, cohort, allowedTools, divergenceOf, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
+import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 
 /**
@@ -125,6 +129,35 @@ export class AgentService {
     const asked = request.history?.at(-1);
     const pending = pendingQuestion(request.history);
 
+    // Cancelling while satsy is still asking for a required detail abandons
+    // that unfinished request. There is no stored item to search or delete.
+    if (pending && isPendingCancellation(request.text)) {
+      return {
+        text: pendingCancellationReply(
+          request.user.locale,
+          request.preference?.persona ?? 'ramah',
+        ),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
+
+    // Accepting an offer for an advance notification updates the existing
+    // reminder. If the offer omitted the lead, ask for that missing value
+    // before routing so an acknowledgement cannot become a duplicate create.
+    if (pending && acceptsAdvanceReminderOffer(request.text, pending)) {
+      return {
+        text: advanceReminderLeadQuestion(
+          request.user.locale,
+          request.preference?.persona ?? 'ramah',
+        ),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
+
     const routerEnabled = this.config.routerMode && this.config.routerMode !== 'off' && cohort(request.user.id, this.config);
     const enforcing = routerEnabled && this.config.routerMode === 'enforce';
     const classifierUsage = emptyUsage();
@@ -182,9 +215,8 @@ export class AgentService {
         latencyMs: Date.now() - started,
         inputTokens: classified.usage.inputTokens, outputTokens: classified.usage.outputTokens }));
       if (enforcing) {
-        const recovered = classified.failed ? failedRouterReadFallback(request.text, request.history) : undefined;
-        intent = recovered ?? classified.intent;
-        routerFailed = classified.failed && !recovered;
+        intent = classified.intent;
+        routerFailed = classified.failed;
       }
     }
     if (scopedReply) {
@@ -230,13 +262,15 @@ export class AgentService {
       degraded: request.cheapModel === true,
       ...(intent ? { simple: intent.effort === 'simple' } : {}),
     });
-    const repeated = pending && isRepeat(request.text, request.history);
+    // A resolved semantic intent supersedes the old clarification. Repeating
+    // a lookup must not re-inject an assistant's mistaken request for a date.
+    const repeated = (!intent || intent.needsClarification) && pending && isRepeat(request.text, request.history);
 
     const input: ResponseInput[] = [
       developerInstructions(locale),
       userProfile(request.user, request.preference),
       ...(intent ? [{ role: 'developer' as const, content:
-        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Work only on these actions. Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
+        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Each array entry is one requested operation. Repeated entries are separate operations: call the corresponding mutation tool once per entry, on a distinct item, and do not reply until every entry has a result. Work only on these actions. For references such as "itu", "keduanya", or "semuanya", the newest assistant reply that actually listed or identified stored items is the active target set. Preserve that reply's item count and time range; never fall back to an older query's date or empty result. Re-read the active targets from tools before mutation, using their displayed titles and date range to search. Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
       ...(request.history ?? []),
       turnMessage({
         now,
@@ -300,13 +334,18 @@ export class AgentService {
       : undefined;
 
     for (let turn = 0; turn < MAX_TOOL_TURNS; turn += 1) {
+      const remainingMutations = intent ? remainingItemMutations(intent, evidence) : [];
+      const continuingBatch = evidence.some((entry) =>
+        ['create_item', 'update_item', 'delete_item', 'complete_item', 'snooze_item'].includes(entry.name) &&
+          entry.result.ok === true,
+      ) && remainingMutations.length > 0;
       const response = await this.client.create({
         model: route.model,
         input,
         tools: allowed ? this.definitions.filter((tool) => allowed.has(tool.name)) : this.definitions,
-        ...(intent ? { parallelToolCalls: false } : {}),
+        ...(intent ? { parallelToolCalls: remainingMutations.length > 1 } : {}),
         maxOutputTokens: this.config.maxOutputTokens,
-        ...(turn === 0 && requireProductTool
+        ...((turn === 0 && requireProductTool) || continuingBatch
           ? { toolChoice: 'required' as const }
           : {}),
         promptCacheKey: `user:${request.user.id}:${locale}`,
@@ -328,6 +367,14 @@ export class AgentService {
       }
 
       if (response.toolCalls.length === 0) {
+        if (continuingBatch) {
+          input.push({ role: 'developer', content:
+              `The user requested more item changes than you have completed. ` +
+              `${remainingMutations.length} mutation call(s) are still required for: ` +
+              `${remainingMutations.join(', ')}. Apply each remaining operation to its distinct item now; ` +
+              `do not mutate an item already listed under changed and do not reply yet.` });
+          continue;
+        }
         return {
           ...(await finish(response.text?.trim() || fallbackFor(request.user.locale).empty)),
           model: route.model,
@@ -521,6 +568,41 @@ export class AgentService {
       ...(attachFile ? { attachFile } : {}),
     });
   }
+}
+
+/**
+ * Match successful item writes against the router's one-entry-per-operation
+ * contract. A batch stays open until every requested item mutation has a write.
+ */
+function remainingItemMutations(intent: Intent, evidence: ToolEvidence[]): string[] {
+  const toolFor = (operation: string): string | undefined => ({
+    create: 'create_item',
+    update: 'update_item',
+    delete: 'delete_item',
+    complete: 'complete_item',
+    snooze: 'snooze_item',
+  })[operation];
+  const requested = intent.actions
+    .filter((action) => toolFor(action.operation) && action.explicitMutation &&
+      ['reminder', 'task', 'event'].includes(action.entity))
+    .map((action) => `${toolFor(action.operation)}:${action.entity}`);
+  const candidates = evidence
+    .filter((entry) => ['search_items', 'get_agenda'].includes(entry.name) && entry.result.ok === true)
+    .flatMap((entry) => rows(entry.result));
+  const completed = evidence
+    .filter((entry) => ['create_item', 'update_item', 'delete_item', 'complete_item', 'snooze_item'].includes(entry.name) &&
+      entry.result.ok === true)
+    .map((entry) => {
+      const target = candidates.find((row) => row.id === entry.args.id);
+      return `${entry.name}:${String(entry.result.kind ?? entry.args.kind ?? target?.kind ?? '')}`;
+    });
+
+  return requested.filter((operation) => {
+    const matched = completed.indexOf(operation);
+    if (matched === -1) return true;
+    completed.splice(matched, 1);
+    return false;
+  });
 }
 
 /**

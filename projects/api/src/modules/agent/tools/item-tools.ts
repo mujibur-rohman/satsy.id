@@ -292,6 +292,32 @@ export class SearchItemsTool implements AgentTool {
         }
       }
 
+      // A model may over-constrain a plain "when is X?" lookup to the current
+      // year. Before saying the item does not exist, retry the same title/body
+      // query without that inferred date range.
+      if (
+        query &&
+        total === 0 &&
+        (filters.dueAfter || filters.dueBefore)
+      ) {
+        const broadFilters = {
+          ...filters,
+          dueAfter: undefined,
+          dueBefore: undefined,
+        };
+        [items, total] = await this.items.list(context.user.id, {
+          ...broadFilters,
+          q: query,
+        });
+        if (total === 0) {
+          [items, total] = await this.relaxedSearch(
+            context.user.id,
+            query,
+            broadFilters,
+          );
+        }
+      }
+
       const next = nextOffset(offset, items.length, total);
       return JSON.stringify({
         ok: true,
@@ -360,10 +386,12 @@ export class SearchItemsTool implements AgentTool {
 
 function itemSearchTerms(query: string): string[] {
   const words = normaliseSearchText(query).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const withAliases = words.flatMap((word) =>
+    word === 'credit' || word === 'kredit' ? ['credit', 'kredit'] : [word]);
 
   return [
     ...new Set(
-      words.filter(
+      withAliases.filter(
         (word) =>
           word.length > 1 &&
           !/^\d+$/.test(word) &&
@@ -381,7 +409,8 @@ function normaliseSearchText(value: string): string {
   return value
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
-    .toLocaleLowerCase('id-ID');
+    .toLocaleLowerCase('id-ID')
+    .replace(/\bcredit\b/g, 'kredit');
 }
 
 /** Split from update_item because it is by far the most used (04 §5). */
@@ -629,7 +658,9 @@ export class DeleteItemTool implements AgentTool {
     type: 'function',
     name: 'delete_item',
     description:
-      'Delete one item. If multiple items match, ask which one before deleting.',
+      'Delete one item per call. If multiple items match and the user did not ' +
+      'explicitly select all or both, ask which one. If the user explicitly ' +
+      'selects multiple items, call this once for each selected id.',
     strict: true,
     parameters: {
       type: 'object',

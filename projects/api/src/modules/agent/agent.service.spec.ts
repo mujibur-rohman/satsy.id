@@ -136,6 +136,60 @@ const ask = (
   });
 
 describe('AgentService', () => {
+  it('asks for the lead when accepting an advance-reminder offer', async () => {
+    const { agent, client, invocations } = build([
+      { toolCalls: [toolCall('duplicate', { kind: 'reminder', title: 'Bayar air PDAM' })] },
+    ]);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: "oke'",
+      history: [
+        { role: 'user', content: 'bayar air kapan?' },
+        {
+          role: 'assistant',
+          content: 'Bayar air PDAM jatuhnya 23 Sep 2026 pukul 08:30 WIB. Mau aku tambahkan pengingatnya agar bunyi sebelum waktunya?',
+        },
+      ],
+    });
+
+    expect(reply).toMatchObject({
+      text: 'Mau aku ingetin berapa lama sebelumnya—30 menit atau 1 jam?',
+      model: 'deterministic',
+      toolCalls: 0,
+    });
+    expect(client.requests).toHaveLength(0);
+    expect(invocations).toHaveLength(0);
+  });
+
+  it('abandons an unfinished reminder when the user says it is cancelled', async () => {
+    const { agent, client, invocations } = build([
+      { text: 'Pengingatnya sudah dihapus.' },
+    ]);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'eh ga jadi deh',
+      history: [
+        { role: 'user', content: 'ingetin nanti sore telepon dokter' },
+        {
+          role: 'assistant',
+          content: 'Mau aku ingetin telepon dokter jam berapa sore hari ini?',
+        },
+      ],
+    });
+
+    expect(reply).toMatchObject({
+      text: 'Oke, nggak jadi. Belum ada yang aku ubah.',
+      model: 'deterministic',
+      toolCalls: 0,
+    });
+    expect(client.requests).toHaveLength(0);
+    expect(invocations).toHaveLength(0);
+  });
+
   it('asks for the missing clock without calling the model or a tool', async () => {
     const { agent, client, invocations } = build([
       { text: 'Sudah aku simpan untuk besok.' },

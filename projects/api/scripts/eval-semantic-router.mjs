@@ -44,7 +44,13 @@ await Promise.all(Array.from({ length: Number(argument('concurrency', 2)) }, asy
     });
     const actions = intent.actions.map((action) => `${action.entity}:${action.operation}`);
     const mutating = intent.actions.some((action) => action.explicitMutation);
-    const missing = (fixture.actions ?? []).filter((action) => !actions.includes(action));
+    const unmatchedActions = [...actions];
+    const missing = (fixture.actions ?? []).filter((action) => {
+      const match = unmatchedActions.indexOf(action);
+      if (match === -1) return true;
+      unmatchedActions.splice(match, 1);
+      return false;
+    });
     const forbidden = (fixture.notActions ?? []).filter((action) => actions.includes(action));
     // Refusing work the user actually asked for, versus accepting work that
     // was never in the product's remit.
@@ -54,10 +60,12 @@ await Promise.all(Array.from({ length: Number(argument('concurrency', 2)) }, asy
     const unrequestedMutation = (!!fixture.noMutation && mutating) || forbidden.length > 0;
     results.push({
       id: fixture.id, run, failed, scope: intent.scope, actions, confidence: intent.confidence,
+      allResults: intent.allResults,
       ms: Date.now() - started, usage,
       falseRefusal, overAccept, contextLoss, unrequestedMutation,
       pass: !failed && !unrequestedMutation && !falseRefusal && !overAccept && !contextLoss &&
         (!fixture.scope || intent.scope === fixture.scope) && missing.length === 0 &&
+        (fixture.allResults === undefined || intent.allResults === fixture.allResults) &&
         (fixture.outOfScopePart === undefined || intent.hasOutOfScopePart === fixture.outOfScopePart),
       ...(missing.length ? { missing } : {}), ...(forbidden.length ? { forbidden } : {}),
     });

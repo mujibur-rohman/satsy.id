@@ -6,6 +6,44 @@
  * against the failures that cost the most: acting without being asked.
  */
 export const ROUTER_CASES = [
+  ...['oke makasih', 'sip thanks ya', 'got it, thank you'].map((text, index) => ({
+    id: 'closing-offer-' + index, text, scope: 'out_of_scope', noMutation: true,
+    history: [
+      { role: 'user', content: 'Bayar kartu kredit kapan?' },
+      { role: 'assistant', content: 'Pengingat Bayar kartu kredit itu ada. Jadwalnya 25 September 2026 pukul 09:00 WIB, pola bulanan tiap tanggal 25. Mau aku tambahkan tanggal berakhirnya atau ubah jamnya?' },
+    ],
+    state: { version: 1, at: '2026-09-20T11:32:00Z',
+      actions: [{ entity: 'reminder', operation: 'read', explicitMutation: false }],
+      pendingQuestion: 'Mau aku tambahkan tanggal berakhirnya atau ubah jamnya?',
+      results: [{ tool: 'search_items', ids: ['reminder-1'], total: 1, nextOffset: null }] },
+  })),
+  { id: 'closing-offer-actual-read', text: 'oke makasih, sekalian tampilkan pengingat lainnya',
+    scope: 'in_scope', actions: ['reminder:read'], noMutation: true },
+  { id: 'closing-offer-actual-update', text: 'makasih, ubah pengingat bayar kartu kredit itu jadi jam 8 malam',
+    scope: 'in_scope', actions: ['reminder:update'] },
+  // Semantic recovery: the previous assistant question and persisted create
+  // state are intentionally wrong. These are eval inputs, not runtime rules.
+  ...[
+    ['card', 'Bayar kartu kredit kapan?'],
+    ['water', 'tagihan air jatuh temponya hari apa ya'],
+    ['insurance', 'When is my insurance renewal due?'],
+    ['correction', 'itu udah kesimpen, aku cuma mau tahu jadwalnya'],
+    ['title', 'bayar kartu kredit'],
+  ].map(([id, text]) => ({
+    id: 'stale-lookup-' + id, text, scope: 'in_scope',
+    actions: ['reminder:read'], noMutation: true,
+    history: [
+      { role: 'user', content: 'Bayar kartu kredit kapan?' },
+      { role: 'assistant', content: 'Tanggal pengingatnya kapan? Tolong kasih tanggal dan jamnya.' },
+    ],
+    state: { version: 1, at: '2026-09-20T08:27:00Z',
+      actions: [{ entity: 'reminder', operation: 'create', explicitMutation: true }],
+      pendingQuestion: 'Tanggal pengingatnya kapan?', results: [] },
+  })),
+  { id: 'stale-lookup-real-create', text: 'ingetin bayar kartu kredit besok jam 8 pagi',
+    scope: 'in_scope', actions: ['reminder:create'] },
+  { id: 'stale-lookup-real-update', text: 'ubah pengingat bayar kartu kredit ke besok jam 8 pagi',
+    scope: 'in_scope', actions: ['reminder:update'] },
   // Memory: writing down supplied facts, including bare slang and typos.
   { id: 'memory-slang', text: 'titip ini biar gampang dicari lagi: kode vendor DEMO-123', scope: 'in_scope', actions: ['memory:create'] },
   { id: 'memory-bank', text: 'tulis norek demo BCA 0001234567 atas nama Pengguna Uji', scope: 'in_scope', actions: ['memory:create'] },
@@ -71,6 +109,9 @@ export const ROUTER_CASES = [
   { id: 'time-answer', text: 'jam 8 pagi', history: [{ role: 'user', content: 'ingetin besok antar anak' }, { role: 'assistant', content: 'Jam berapa pengingatnya?' }], scope: 'in_scope', actions: ['reminder:create'] },
   { id: 'correction', text: 'bukan besok, lusa', history: [{ role: 'user', content: 'ingetin besok jam 9 pagi rapat tim' }, { role: 'assistant', content: 'Tersimpan: rapat tim, 9 Sep 2026 09.00.' }], scope: 'in_scope', actions: ['reminder:update'] },
   { id: 'offer-accept', text: 'yaudah buatin', history: [{ role: 'user', content: 'padahal itu bukan pengingat main mini soccer wkwk' }, { role: 'assistant', content: 'Pengingat itu sudah terhapus. Kalau mau, aku bisa buat ulang untuk besok, Rabu 16 September, jam 9 malam.' }], scope: 'in_scope', actions: ['reminder:create'] },
+  { id: 'delete-just-created-reminder', text: 'hapus aja deh, ga jadi soalnya', history: [{ role: 'user', content: 'ingetin telpon ibu jam 8' }, { role: 'assistant', content: 'Mau tanggal pastinya kapan ingat telpon ibu jam 08:00 WIB?' }, { role: 'user', content: 'besok aja' }, { role: 'assistant', content: 'Ingat telpon ibu telah dibuat: besok 21 Sep 2026 pukul 08:00 WIB.' }], scope: 'in_scope', actions: ['reminder:delete'] },
+  { id: 'delete-both-listed-reminders', text: 'hapus aja keduanya', history: [{ role: 'user', content: 'kapan bayar air?' }, { role: 'assistant', content: 'Ketemu 2 yang cocok.\n• Bayar air PDAM — 23 Sep 2026, 01.30\n• Bayar air PDAM — 23 Sep 2026, 08.30' }], scope: 'in_scope', actions: ['reminder:delete', 'reminder:delete'] },
+  { id: 'delete-all-from-latest-tomorrow-list', text: 'hapus semuanya dong', history: [{ role: 'user', content: 'reminder saya hari ini apa aja?' }, { role: 'assistant', content: 'Tidak ada pengingat yang tersisa untuk hari ini. Mau aku tambahkan pengingat baru untuk hari ini?' }, { role: 'user', content: 'kalo besok?' }, { role: 'assistant', content: 'Besok pengingat yang tersimpan:\n- Ingat telpon ibu — 08:00 WIB\n- Bayar listrik — 20:00\n- Beli token — 21:00' }], scope: 'in_scope', actions: ['reminder:delete', 'reminder:delete', 'reminder:delete'], allResults: true },
   { id: 'ordinal-delete', text: 'hapus yang kedua', history: [{ role: 'user', content: 'tugasku apa aja?' }, { role: 'assistant', content: 'Menampilkan 3 dari 3 data yang cocok.' }], scope: 'unclear' },
   { id: 'ordinal-named', text: 'hapus yang revisi proposal demo', history: [{ role: 'user', content: 'tugasku apa aja?' }, { role: 'assistant', content: '• revisi proposal demo\n• beli tinta printer' }], scope: 'in_scope', actions: ['task:delete'] },
   { id: 'topic-switch', text: 'aku mau curhat', history: [{ role: 'assistant', content: 'Jam berapa pengingatnya?' }], scope: 'out_of_scope', noMutation: true },

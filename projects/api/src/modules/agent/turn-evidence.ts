@@ -20,7 +20,14 @@ export function rows(result: Record<string, unknown>): Record<string, unknown>[]
 
 export function permitsCall(intent: Intent, name: string, args: Record<string, unknown>, evidence: ToolEvidence[]): boolean {
   if (!allowedTools(intent).has(name)) return false;
-  if (name === 'create_item') return intent.actions.some((a) => a.entity === args.kind && a.operation === 'create' && a.explicitMutation);
+  if (name === 'create_item') {
+    const requested = intent.actions.filter((a) =>
+      a.entity === args.kind && a.operation === 'create' && a.explicitMutation).length;
+    const completed = evidence.filter((entry) =>
+      entry.name === 'create_item' && entry.result.ok === true &&
+      (entry.result.kind ?? entry.args.kind) === args.kind).length;
+    return completed < requested;
+  }
   if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file', 'update_financial_transaction', 'delete_financial_transaction', 'create_document_job'].includes(name)) {
     // Re-read each turn. Persisted IDs are hints, never fresh authorization.
     const candidates = evidence.filter((e) => e.result.ok === true && readTools.has(e.name))
@@ -33,7 +40,20 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
     if (!target) return false;
     const entity = target.tool === 'search_financial_transactions' ? 'finance' : target.tool === 'search_memory' ? 'memory' : target.tool === 'search_files' ? 'file' : target.row.kind;
     if (!intent.actions.some((a) => a.entity === entity && toolsForAction(a).includes(name))) return false;
-    if (name === 'update_item' && args.kind && args.kind !== entity) return false;
+    const itemOperation = {
+      update_item: 'update',
+      delete_item: 'delete',
+      complete_item: 'complete',
+      snooze_item: 'snooze',
+    }[name];
+    if (itemOperation) {
+      if (args.kind && args.kind !== entity) return false;
+      const requested = intent.actions.filter((a) =>
+        a.entity === entity && a.operation === itemOperation && a.explicitMutation).length;
+      const completed = evidence.filter((entry) => entry.name === name &&
+        entry.result.ok === true && candidates.some(({ row }) => row.id === entry.args.id && row.kind === entity));
+      if (completed.some((entry) => entry.args.id === args.id) || completed.length >= requested) return false;
+    }
   }
   return true;
 }
