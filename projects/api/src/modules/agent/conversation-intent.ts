@@ -15,6 +15,12 @@ const META_CONVERSATION_WORDS =
 const ACTION_WORDS =
   /\b(ingatkan|ingetin|ingat|catat|simpan|buat|bikin|tambah|tulis|ubah|ganti|hapus|selesaikan|selesaikan|tunda|unduh|kirim(?:in|kan)?|cari(?:in|kan)?|tampilkan|jelaskan|rangkum|hubungkan|mulai|jadwalkan|remind|save|create|add|change|delete|complete|snooze|send|find|show|explain)\b/i;
 
+const REDUNDANT_SAVE_CONFIRMATION =
+  /^\s*(?:(?:oke|ok|iya|ya|yes),?\s+)?(?:langsung\s+)?(?:simpan(?:kan)?|save)(?:\s+(?:aja|saja|it))?(?:\s+ya)?[.!]?\s*$/i;
+
+const GENERIC_POST_MUTATION_FOLLOW_UP =
+  /\s*(?:(?:mau|ingin)(?:kah)?\s+(?:aku|saya|gue)\s+.*(?:detail\s+lain|lanjut\s+ke\s+.*(?:lain|lainnya))|(?:ada|mau)\s+(?:yang\s+)?(?:lain|lainnya|lagi)(?:\s+yang\s+.*)?|(?:would\s+you\s+like\s+me\s+to|want\s+me\s+to).*(?:more\s+details|another\s+(?:task|reminder)|anything\s+else)|anything\s+else)\?\s*$/iu;
+
 const TIME_OR_DATA_WORDS =
   /\b(jam|pukul|besok|lusa|kemarin|hari ini|senin|selasa|rabu|kamis|jumat|sabtu|minggu|pagi|siang|sore|malam|menit|minggu depan|bulan depan|https?:\/\/|www\.)\b/i;
 
@@ -25,7 +31,10 @@ const REMINDER_DATE =
   /\b(?:besok|lusa|hari\s+ini|tanggal\s+\d{1,2}|senin|selasa|rabu|kamis|jumat|sabtu|minggu|minggu\s+depan|bulan\s+depan|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\s+(?:week|month))\b/i;
 
 const EXPLICIT_REMINDER_TIME =
-  /(?:\b(?:jam|pukul|at)\s*\d{1,2}(?:[.:]\d{2})?\b|\b\d{1,2}[.:]\d{2}\b|\b(?:\d+\s*(?:detik|menit|jam|hari|minggu|bulan)|setengah\s+jam|sejam)\s+(?:lagi|dari\s+sekarang)\b|\b(?:in\s+)?\d+\s*(?:seconds?|minutes?|hours?|days?|weeks?|months?)\s+(?:from\s+now)?\b|\b(?:waktu|jam)\s+yang\s+sama\b|\bsame\s+time\b)/i;
+  /(?:\b(?:jam|jm|pukul|at)\s*\d{1,2}(?:[.:]\d{2})?\b|\b\d{1,2}[.:]\d{2}\b|\b(?:\d+\s*(?:detik|menit|jam|hari|minggu|bulan)|setengah\s+jam|sejam)\s+(?:lagi|dari\s+sekarang)\b|\b(?:in\s+)?\d+\s*(?:seconds?|minutes?|hours?|days?|weeks?|months?)\s+(?:from\s+now)?\b|\b(?:waktu|jam)\s+yang\s+sama\b|\bsame\s+time\b)/i;
+
+const CLOCK_ANSWER =
+  /^\s*(?:jam|pukul)\s*(?:[01]?\d|2[0-3])(?:[.:][0-5]\d)?(?:\s*(?:pagi|siang|sore|malam|am|pm))?(?:\s+(?:aja|saja|ya))?[.!]?\s*$/i;
 
 const DAY_PERIOD = /\b(?:pagi|siang|sore|malam|a\.?m\.?|p\.?m\.?)\b/i;
 
@@ -167,6 +176,43 @@ export function quickReplyFor(locale: string | undefined): string {
   return locale?.toLowerCase().startsWith('en') ? 'Okay.' : 'Oke.';
 }
 
+/** A save-only reply after a verified create acknowledges work already done. */
+export function isRedundantSaveConfirmation(text: string): boolean {
+  return REDUNDANT_SAVE_CONFIRMATION.test(text);
+}
+
+export function alreadySavedReply(locale: string | undefined): string {
+  return locale?.toLowerCase().startsWith('en')
+    ? 'It’s already saved.'
+    : 'Sudah tersimpan.';
+}
+
+/** Remove broad “anything else?” copy after a successful mutation. */
+export function withoutGenericPostMutationFollowUp(text: string): string {
+  return text.replace(GENERIC_POST_MUTATION_FOLLOW_UP, '').trim();
+}
+
+/** Normalize common Indonesian clock abbreviations before semantic routing. */
+export function normalizeClockShorthand(text: string): string {
+  return text
+    .replace(/\bjm(?=\s*\d)/gi, 'jam')
+    .replace(/\bpk(?=\s*\d)/gi, 'pukul');
+}
+
+export function isExplicitClockAnswer(text: string): boolean {
+  return CLOCK_ANSWER.test(normalizeClockShorthand(text));
+}
+
+/** Recover only an explicitly named create that is waiting for its clock. */
+export function pendingClockCreateEntity(
+  pendingQuestion: string,
+): 'task' | 'reminder' | 'event' | undefined {
+  if (!/\b(?:jam|waktu|time|deadline|kapan|when)\b/i.test(pendingQuestion)) return;
+  if (/\b(?:tugas|task)\b/i.test(pendingQuestion)) return 'task';
+  if (/\b(?:pengingat|reminder|ingatkan|ingetin)\b/i.test(pendingQuestion)) return 'reminder';
+  if (/\b(?:acara|event)\b/i.test(pendingQuestion)) return 'event';
+}
+
 /**
  * A reminder without a clock cannot ever fire. Catch the high-confidence
  * creation phrases before the model can invent midnight and persist a dead
@@ -241,7 +287,7 @@ export function ambiguousReminderClock(
     return undefined;
   }
 
-  const match = /\b(?:jam|pukul|at)\s*(\d{1,2})(?:[.:](\d{2}))?\b/i.exec(text);
+  const match = /\b(?:jam|jm|pukul|at)\s*(\d{1,2})(?:[.:](\d{2}))?\b/i.exec(text);
   if (!match) return undefined;
 
   const hour = Number(match[1]);

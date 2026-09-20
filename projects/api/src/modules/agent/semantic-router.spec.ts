@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, type Intent } from './semantic-router.js';
+import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, ROUTER_INSTRUCTIONS, ROUTER_VERSION, type Intent } from './semantic-router.js';
 import { groundedReply, outcomeLedger, permitsCall, replyIssues, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import type { AgentConfig } from '../../config/configuration.js';
 import type { ResponsesClient } from './responses-client.js';
@@ -19,6 +19,25 @@ const classification = (value: unknown) => ({ text: null, refusal: null, usage,
 const evidence = (name: string, result: Record<string, unknown>, args = {}): ToolEvidence => ({ name, result, args });
 
 describe('semantic routing contract', () => {
+  it('routes starting existing work as a task update rather than task creation', () => {
+    expect(ROUTER_VERSION).toContain('task-completion');
+    expect(ROUTER_INSTRUCTIONS).toContain('"mulai kerjain X"');
+    expect(ROUTER_INSTRUCTIONS).toContain('are task/update with explicitMutation=true');
+    expect(ROUTER_INSTRUCTIONS).toContain('update its status to in_progress');
+    expect(ROUTER_INSTRUCTIONS).toContain('the word "mulai/start" is never evidence of creation');
+    expect(ROUTER_INSTRUCTIONS).toContain('"ubah ke belum mulai"');
+    expect(ROUTER_INSTRUCTIONS).toContain('"eh saya belum mulai X"');
+    expect(ROUTER_INSTRUCTIONS).toContain('do not need another confirmation');
+    expect(ROUTER_INSTRUCTIONS).toContain('Cancellation words do not erase an explicit mutation');
+    expect(ROUTER_INSTRUCTIONS).toContain('continues task/update with explicitMutation=true');
+    expect(ROUTER_INSTRUCTIONS).toContain('"X udah kelar"');
+    expect(ROUTER_INSTRUCTIONS).toContain('are task/complete with explicitMutation=true');
+    expect(ROUTER_INSTRUCTIONS).toContain('call complete_item so completed_at is recorded');
+    expect([...allowedTools(intent('task', 'update'))]).toEqual([
+      'search_items', 'get_agenda', 'update_item',
+    ]);
+    expect(allowedTools(intent('task', 'update')).has('create_item')).toBe(false);
+  });
   it('clears stale actions and retrieval flags from an AI closing decision', () => {
     const closed = acceptedIntent({ ...intent('reminder', 'read'),
       conversation: 'acknowledgement', needsMemory: true, allResults: true });
@@ -318,6 +337,69 @@ describe('semantic agent integration', () => {
       toolCalls: 3,
     });
   });
+  it('forces a fresh lookup before moving an in-progress task back to todo', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('task', 'update')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items',
+        arguments: JSON.stringify({ query: 'Audit invoice', kind: 'task', status: null,
+          due_after: null, due_before: null, offset: 0 }) }], usage })
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'move', name: 'update_item',
+        arguments: JSON.stringify({ id: 'a2b3c873-fe23-4cb5-9497-93dc698bb2e1', status: 'active' }) }], usage })
+      .mockResolvedValueOnce({ text: 'Tugas Audit invoice sudah dipindahkan ke belum mulai.', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 1, items: [{
+      id: 'a2b3c873-fe23-4cb5-9497-93dc698bb2e1', kind: 'task', status: 'in_progress', title: 'Audit invoice',
+    }] }));
+    const update = vi.fn().mockResolvedValue(JSON.stringify({ ok: true,
+      id: 'a2b3c873-fe23-4cb5-9497-93dc698bb2e1', kind: 'task', status: 'active', title: 'Audit invoice' }));
+    const agent = new AgentService(client as unknown as ResponsesClient, [
+      { definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'update_item', type: 'function', description: '', strict: true, parameters: {} }, run: update },
+    ], { isConfigured: false } as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null,
+      text: 'ubah audit invoice jadi belum mulai atau todo' });
+
+    expect(client.create.mock.calls[1][0].tools.map((tool: { name: string }) => tool.name))
+      .toEqual(['search_items']);
+    expect(client.create.mock.calls[1][0].toolChoice).toBe('required');
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({
+      query: 'Audit invoice', kind: 'task', status: null,
+    }), expect.anything());
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: 'active' }), expect.anything());
+    expect(reply.text).toBe('Tugas Audit invoice sudah dipindahkan ke belum mulai.');
+  });
+  it('routes "udah kelar" through lookup and complete_item', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('task', 'complete')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items',
+        arguments: JSON.stringify({ query: 'revisi deck', kind: 'task', status: null,
+          due_after: null, due_before: null, offset: 0 }) }], usage })
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'done', name: 'complete_item',
+        arguments: JSON.stringify({ id: '5398b270-737a-42b9-b80b-003f66953d90' }) }], usage })
+      .mockResolvedValueOnce({ text: 'Tugas revisi deck sudah ditandai selesai.', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 1, items: [{
+      id: '5398b270-737a-42b9-b80b-003f66953d90', kind: 'task', status: 'in_progress', title: 'revisi deck',
+    }] }));
+    const complete = vi.fn().mockResolvedValue(JSON.stringify({ ok: true,
+      id: '5398b270-737a-42b9-b80b-003f66953d90', kind: 'task', status: 'done', title: 'revisi deck',
+      completed_at: '2026-09-20T16:53:22.894Z' }));
+    const agent = new AgentService(client as unknown as ResponsesClient, [
+      { definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'complete_item', type: 'function', description: '', strict: true, parameters: {} }, run: complete },
+    ], { isConfigured: false } as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'revisi deck udah kelar' });
+
+    expect(client.create.mock.calls[1][0].tools.map((tool: { name: string }) => tool.name))
+      .toEqual(['search_items']);
+    expect(search).toHaveBeenCalledOnce();
+    expect(complete).toHaveBeenCalledWith(expect.objectContaining({
+      id: '5398b270-737a-42b9-b80b-003f66953d90',
+    }), expect.anything());
+    expect(reply.text).toBe('Tugas revisi deck sudah ditandai selesai.');
+  });
   it('keeps a two-reminder delete open until both listed reminders are deleted', async () => {
     const twoDeletes = { ...intent('reminder', 'delete'), actions: [
       { entity: 'reminder', operation: 'delete', explicitMutation: true },
@@ -376,6 +458,33 @@ describe('semantic agent integration', () => {
     expect(reply.text).toBe('Sama anak kantor, di Sudirman.');
     expect(client.create).toHaveBeenCalledTimes(3);
     expect(search).toHaveBeenCalledOnce();
+  });
+  it('recovers a task create when "jm 17" completes a pending deadline after router failure', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification({}))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'create', name: 'create_item',
+        arguments: JSON.stringify({ kind: 'task', title: 'URGENT: Kirim proposal', due_at: '2026-09-25T17:00:00+07:00' }) }], usage })
+      .mockResolvedValueOnce({ text: 'Tugas “URGENT: Kirim proposal” sudah disimpan untuk Jumat pukul 17.00.', toolCalls: [], usage }) };
+    const create = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, kind: 'task',
+      title: 'URGENT: Kirim proposal', due_at: '2026-09-25T17:00:00+07:00' }));
+    const agent = new AgentService(client as unknown as ResponsesClient,
+      [{ definition: { name: 'create_item', type: 'function', description: '', strict: true, parameters: {} }, run: create }],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const now = new Date('2026-09-20T12:56:56.631Z');
+    const pending = 'Mau aku simpan sebagai tugas "URGENT: Kirim proposal" dengan deadline Jumat siang jam berapa tepatnya?';
+
+    const reply = await agent.respond({ user, preference: null, now, text: 'jm 17', history: [
+      { role: 'user', content: 'catet tugas URGENT buat kirim proposal Jumat siang' },
+      { role: 'assistant', content: pending },
+    ], conversationState: { version: 1, at: '2026-09-20T12:55:45.040Z',
+      actions: [], pendingQuestion: pending, results: [], successfulMutations: [] } });
+
+    const routed = JSON.parse(client.create.mock.calls[0][0].input[1].content as string);
+    expect(routed.message).toBe('jam 17');
+    expect(create).toHaveBeenCalledOnce();
+    expect(reply.text).toContain('URGENT: Kirim proposal');
+    expect(reply.conversationState?.successfulMutations).toEqual(['create_item']);
   });
   function build(i: Intent, modelCalls: unknown[], mode: AgentConfig['routerMode'] = 'enforce') {
     const client = { isConfigured: true, create: vi.fn().mockResolvedValueOnce(classification(i)) };

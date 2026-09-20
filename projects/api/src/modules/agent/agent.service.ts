@@ -10,20 +10,26 @@ import { routeFor } from './model-router.js';
 import {
   acceptsAdvanceReminderOffer,
   advanceReminderLeadQuestion,
+  alreadySavedReply,
   ambiguousReminderClock,
   continuesProductContext,
   eventStartQuestion,
   isConversationClose,
+  isExplicitClockAnswer,
   isPendingCancellation,
+  isRedundantSaveConfirmation,
   isSafetyOrGreeting,
   needsEventStart,
   needsReminderTime,
+  normalizeClockShorthand,
+  pendingClockCreateEntity,
   pendingCancellationReply,
   quickReplyFor,
   reminderDayPeriodQuestion,
   reminderTimeQuestion,
   requiresProductTool,
   strictScopeReply,
+  withoutGenericPostMutationFollowUp,
 } from './conversation-intent.js';
 import {
   developerInstructions,
@@ -38,7 +44,7 @@ import {
   type ToolDefinition,
 } from './responses-client.js';
 import { classify, cohort, allowedTools, divergenceOf, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
-import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
+import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 
 /**
@@ -61,6 +67,8 @@ const FALLBACK_REPLIES = {
       'I completed part of that, but something is still unfinished. Tell me what to continue with.',
   },
 } as const;
+
+const ITEM_LOOKUP_TOOLS = new Set(['search_items', 'get_agenda']);
 
 export interface AgentRequest {
   conversationState?: ConversationState;
@@ -127,7 +135,27 @@ export class AgentService {
     const now = request.now ?? new Date();
     const locale = supportedLocale(request.user.locale);
     const asked = request.history?.at(-1);
-    const pending = pendingQuestion(request.history);
+    const freshState = request.conversationState && request.conversationState.version === 1 &&
+      now.getTime() - new Date(request.conversationState.at).getTime() < 30 * 60_000
+      ? request.conversationState : undefined;
+    const pending = freshState
+      ? freshState.pendingQuestion ?? undefined
+      : pendingQuestion(request.history);
+    const routedText = pending
+      ? normalizeClockShorthand(request.text)
+      : request.text;
+
+    // A save-only reply after a verified create refers to work already done.
+    if (freshState?.successfulMutations?.some((name) =>
+      ['create_item', 'save_memory', 'create_financial_transaction'].includes(name)) &&
+      isRedundantSaveConfirmation(request.text)) {
+      return {
+        text: alreadySavedReply(request.user.locale),
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+      };
+    }
 
     // Cancelling while satsy is still asking for a required detail abandons
     // that unfinished request. There is no stored item to search or delete.
@@ -163,10 +191,6 @@ export class AgentService {
     const classifierUsage = emptyUsage();
     let intent: Intent | undefined;
     let routerFailed = false;
-    const freshState = request.conversationState && request.conversationState.version === 1 &&
-      now.getTime() - new Date(request.conversationState.at).getTime() < 30 * 60_000
-      ? request.conversationState : undefined;
-
     // A bare acknowledgement after a completed reply closes the conversation
     // in every router mode. Only an actual pending question may turn "oke"
     // into confirmation for more work.
@@ -201,7 +225,7 @@ export class AgentService {
     if (enforcing || (routerEnabled && !isSafetyOrGreeting(request.text))) {
       const started = Date.now();
       const classified = await classify(this.client, this.config, {
-        userId: request.user.id, text: request.text, history: request.history, state: freshState,
+        userId: request.user.id, text: routedText, history: request.history, state: freshState,
       });
       accumulate(classifierUsage, classified.usage);
       // Shadow mode exists to produce this line: how the two routers differ on
@@ -217,6 +241,20 @@ export class AgentService {
       if (enforcing) {
         intent = classified.intent;
         routerFailed = classified.failed;
+        const recoveredEntity = pending && isExplicitClockAnswer(routedText)
+          ? pendingClockCreateEntity(pending)
+          : undefined;
+        if (recoveredEntity && intent.scope === 'unclear') {
+          intent = {
+            scope: 'in_scope', confidence: 1,
+            actions: [{ entity: recoveredEntity, operation: 'create', explicitMutation: true }],
+            needsClarification: false, conversation: 'none', effort: 'complex', needsMemory: false,
+            hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+          };
+          routerFailed = false;
+          this.logger.log(JSON.stringify({ event: 'intent_recovered', messageId: request.messageId,
+            reason: 'pending_clock_answer', entity: recoveredEntity }));
+        }
       }
     }
     if (scopedReply) {
@@ -230,19 +268,19 @@ export class AgentService {
 
     if (!intent) {
       const answeringTimeQuestion = pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending);
-      const ambiguousClock = ambiguousReminderClock(request.text, answeringTimeQuestion);
+      const ambiguousClock = ambiguousReminderClock(routedText, answeringTimeQuestion);
       const text = ambiguousClock
         ? reminderDayPeriodQuestion(
             ambiguousClock,
             request.user.locale,
             request.preference?.persona ?? 'ramah',
           )
-        : needsEventStart(request.text)
+          : needsEventStart(routedText)
           ? eventStartQuestion(
               request.user.locale,
               request.preference?.persona ?? 'ramah',
             )
-          : needsReminderTime(request.text)
+          : needsReminderTime(routedText)
             ? reminderTimeQuestion(request.user.locale, request.preference?.persona)
             : undefined;
       if (text) {
@@ -251,7 +289,7 @@ export class AgentService {
     }
 
     const requireProductTool = intent ? allowedTools(intent).size > 0 : requiresProductTool(
-      request.text,
+      routedText,
       pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending),
       contextualFollowUp,
     );
@@ -276,7 +314,7 @@ export class AgentService {
         now,
         timezone: request.user.timezone,
         locale,
-        text: request.text,
+        text: routedText,
         memories: await this.recall(request, intent),
         ...(repeated && pending ? { unansweredQuestion: pending } : {}),
       }),
@@ -323,6 +361,9 @@ export class AgentService {
         request.user.timezone,
         request.preference?.persona ?? 'ramah',
       );
+      if (successfulMutations(evidence).length > 0) {
+        text = withoutGenericPostMutationFollowUp(text);
+      }
       return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
     };
     let toolCalls = 0;
@@ -335,6 +376,7 @@ export class AgentService {
 
     for (let turn = 0; turn < MAX_TOOL_TURNS; turn += 1) {
       const remainingMutations = intent ? remainingItemMutations(intent, evidence) : [];
+      const freshItemLookupRequired = !!intent && itemMutationNeedsFreshLookup(intent, evidence);
       const continuingBatch = evidence.some((entry) =>
         ['create_item', 'update_item', 'delete_item', 'complete_item', 'snooze_item'].includes(entry.name) &&
           entry.result.ok === true,
@@ -342,10 +384,11 @@ export class AgentService {
       const response = await this.client.create({
         model: route.model,
         input,
-        tools: allowed ? this.definitions.filter((tool) => allowed.has(tool.name)) : this.definitions,
+        tools: (allowed ? this.definitions.filter((tool) => allowed.has(tool.name)) : this.definitions)
+          .filter((tool) => !freshItemLookupRequired || ITEM_LOOKUP_TOOLS.has(tool.name)),
         ...(intent ? { parallelToolCalls: remainingMutations.length > 1 } : {}),
         maxOutputTokens: this.config.maxOutputTokens,
-        ...((turn === 0 && requireProductTool) || continuingBatch
+        ...((turn === 0 && requireProductTool) || continuingBatch || freshItemLookupRequired
           ? { toolChoice: 'required' as const }
           : {}),
         promptCacheKey: `user:${request.user.id}:${locale}`,
@@ -603,6 +646,17 @@ function remainingItemMutations(intent: Intent, evidence: ToolEvidence[]): strin
     completed.splice(matched, 1);
     return false;
   });
+}
+
+/** Existing-item mutations must establish their target from this turn's data. */
+function itemMutationNeedsFreshLookup(intent: Intent, evidence: ToolEvidence[]): boolean {
+  const changesExistingItem = intent.actions.some((action) =>
+    ['reminder', 'task', 'event'].includes(action.entity) &&
+    ['update', 'delete', 'complete', 'snooze'].includes(action.operation));
+  if (!changesExistingItem) return false;
+
+  return !evidence.some((entry) =>
+    ITEM_LOOKUP_TOOLS.has(entry.name) && entry.result.ok === true);
 }
 
 /**

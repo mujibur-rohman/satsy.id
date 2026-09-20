@@ -213,7 +213,9 @@ export class SearchItemsTool implements AgentTool {
         status: {
           type: ['string', 'null'],
           enum: [...ITEM_STATUSES, null],
-          description: 'Use null to include active and snoozed items only',
+          description:
+            'Current stored status filter. Use null for status changes so all open states ' +
+            '(active, in_progress, and snoozed) are searched; never use the requested destination status here.',
         },
         due_after: {
           type: ['string', 'null'],

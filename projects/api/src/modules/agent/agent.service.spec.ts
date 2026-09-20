@@ -136,6 +136,35 @@ const ask = (
   });
 
 describe('AgentService', () => {
+  it('does not create an item twice when the user confirms a completed save', async () => {
+    const { agent, client, invocations } = build([
+      { toolCalls: [toolCall('duplicate', { kind: 'task', title: 'beresin lemari' })] },
+    ]);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'langsung simpan aja',
+      now: new Date('2026-09-20T12:33:58.129Z'),
+      history: [
+        { role: 'user', content: 'masukin tugas beresin lemari' },
+        { role: 'assistant', content: 'Udah aku simpan tugas "beresin lemari". Mau aku tambahkan detail lain atau lanjut ke tugas/ingat yang lain?' },
+      ],
+      conversationState: {
+        version: 1,
+        at: '2026-09-20T12:32:56.961Z',
+        actions: [{ entity: 'task', operation: 'create', explicitMutation: true }],
+        pendingQuestion: null,
+        successfulMutations: ['create_item'],
+        results: [],
+      },
+    });
+
+    expect(reply).toMatchObject({ text: 'Sudah tersimpan.', model: 'deterministic', toolCalls: 0 });
+    expect(client.requests).toHaveLength(0);
+    expect(invocations).toHaveLength(0);
+  });
+
   it('asks for the lead when accepting an advance-reminder offer', async () => {
     const { agent, client, invocations } = build([
       { toolCalls: [toolCall('duplicate', { kind: 'reminder', title: 'Bayar air PDAM' })] },

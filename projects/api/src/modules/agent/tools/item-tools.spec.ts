@@ -27,6 +27,15 @@ const cardReminder = {
 } as Item;
 
 describe('SearchItemsTool recovery', () => {
+  it('tells the model not to filter a status transition by its destination', () => {
+    const tool = new SearchItemsTool({} as ItemsService);
+    const status = tool.definition.parameters.properties?.status as { description?: string };
+
+    expect(status.description).toContain('Use null for status changes');
+    expect(status.description).toContain('active, in_progress, and snoozed');
+    expect(status.description).toContain('never use the requested destination status');
+  });
+
   it('matches Indonesian kredit with a stored credit spelling', async () => {
     const list = vi.fn(async (_userId: string, query: { q?: string }) =>
       query.q === 'credit' ? [[cardReminder], 1] : [[], 0]);

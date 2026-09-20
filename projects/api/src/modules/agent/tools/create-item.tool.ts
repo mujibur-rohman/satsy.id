@@ -95,7 +95,10 @@ export class CreateItemTool implements AgentTool {
             'clearly required, such as a meeting, gym session, pickup, or trip. ' +
             'Leave null for immediate actions such as taking medicine or paying a bill.',
         },
-        priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
+        priority: {
+          type: ['integer', 'null'], minimum: 1, maximum: 4,
+          description: 'Task priority: 1 for urgent/mendesak/penting banget/deadline hari ini, 2 for harus/jangan lupa, 3 for neutral, 4 for kalau sempat/someday.',
+        },
         tags: { type: 'array', items: { type: 'string' } },
       },
     },

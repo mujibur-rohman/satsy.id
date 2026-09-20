@@ -62,6 +62,7 @@ export function stateFromEvidence(intent: Intent, evidence: ToolEvidence[], text
   return {
     version: 1, at: now.toISOString(), actions: intent.actions,
     pendingQuestion: text.trimEnd().endsWith('?') ? text : null,
+    successfulMutations: successfulMutations(evidence),
     results: evidence.filter((e) => e.result.ok === true && readTools.has(e.name)).slice(-8).map((e) => ({
       tool: e.name,
       ids: rows(e.result).flatMap((row) => typeof row.id === 'string' ? [row.id] : []).slice(0, 100),
@@ -74,6 +75,10 @@ export function stateFromEvidence(intent: Intent, evidence: ToolEvidence[], text
 const normalise = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const changesOf = (evidence: ToolEvidence[]) =>
   evidence.filter((e) => e.result.ok === true && !readTools.has(e.name) && e.name !== 'download_file');
+
+export function successfulMutations(evidence: ToolEvidence[]): string[] {
+  return changesOf(evidence).map((entry) => entry.name);
+}
 
 /** Reject explicit success claims when this turn has no successful write. */
 export function unverifiedSuccess(text: string, evidence: ToolEvidence[]): boolean {

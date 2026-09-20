@@ -62,6 +62,32 @@ describe('prompt assembly', () => {
       expect(content).toContain('Understand Indonesian');
       expect(content).not.toContain('Kamu adalah satsy');
     });
+
+    it('tells both language prompts to preserve inferred task priority', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('Gunakan 1 untuk "urgent"');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('jangan mengubahnya menjadi null');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('Use 1 for "urgent"');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('never turn it into null');
+    });
+
+    it('searches every open state before changing a task board status', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('search_items dengan status null');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('status pencarian\n  adalah status lama, bukan status tujuan');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('Ulangi pencarian tanpa filter status');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('jangan minta konfirmasi lagi');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('search_items with status null');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('the old state, not\n  the requested destination');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('Retry\n  without a status filter first');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('do not ask for another confirmation');
+    });
+
+    it('uses complete_item directly for Indonesian completion language', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('follow-up "udah kelar" adalah perintah selesai');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('langsung panggil complete_item');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('tanpa menawarkan catatan\n  progres');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('the follow-up "udah kelar" are completion commands');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('call\n  complete_item immediately');
+    });
   });
 
   /**

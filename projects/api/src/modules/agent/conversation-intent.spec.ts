@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   acceptsAdvanceReminderOffer,
   advanceReminderLeadQuestion,
+  alreadySavedReply,
   ambiguousReminderClock,
   continuesProductContext,
   eventStartQuestion,
   isConversationClose,
+  isExplicitClockAnswer,
   isPendingCancellation,
+  isRedundantSaveConfirmation,
   needsEventStart,
   needsReminderTime,
+  normalizeClockShorthand,
+  pendingClockCreateEntity,
   pendingCancellationReply,
   reminderDayPeriodQuestion,
   reminderTimeQuestion,
@@ -17,6 +22,7 @@ import {
   requiresProductTool,
   requiresReminderTool,
   strictScopeReply,
+  withoutGenericPostMutationFollowUp,
 } from './conversation-intent.js';
 
 describe('isConversationClose', () => {
@@ -45,6 +51,29 @@ describe('isConversationClose', () => {
   it('does not mistake an empty or very long message for a close', () => {
     expect(isConversationClose('   ')).toBe(false);
     expect(isConversationClose('oke '.repeat(40))).toBe(false);
+  });
+});
+
+describe('redundant save confirmation', () => {
+  it.each(['langsung simpan aja', 'simpan saja', 'iya, langsung simpan ya', 'save it'])(
+    'recognises a save-only reply: %s',
+    (text) => expect(isRedundantSaveConfirmation(text)).toBe(true),
+  );
+
+  it.each(['simpan tugas cuci mobil', 'langsung simpan dan ingatkan besok'])(
+    'does not consume new work: %s',
+    (text) => expect(isRedundantSaveConfirmation(text)).toBe(false),
+  );
+
+  it('answers clearly that the preceding write already completed', () => {
+    expect(alreadySavedReply('id-ID')).toBe('Sudah tersimpan.');
+    expect(alreadySavedReply('en-US')).toBe('It’s already saved.');
+  });
+
+  it('removes the generic question that caused the duplicate interaction', () => {
+    expect(withoutGenericPostMutationFollowUp(
+      'Udah aku simpan tugas "beresin lemari". Mau aku tambahkan detail lain atau lanjut ke tugas/ingat yang lain?',
+    )).toBe('Udah aku simpan tugas "beresin lemari".');
   });
 });
 
@@ -105,6 +134,28 @@ describe('ambiguous reminder clock guard', () => {
     expect(reminderDayPeriodQuestion('8', 'en-US')).toBe(
       'Do you mean 8 AM or PM?',
     );
+  });
+});
+
+describe('clock-answer shorthand', () => {
+  it('normalizes common Indonesian abbreviations', () => {
+    expect(normalizeClockShorthand('jm 17')).toBe('jam 17');
+    expect(normalizeClockShorthand('pk13.30')).toBe('pukul13.30');
+  });
+
+  it.each(['jm 17', 'jam 17', 'pukul 13.30', 'pk 8 malam'])(
+    'recognises a standalone clock answer: %s',
+    (text) => expect(isExplicitClockAnswer(text)).toBe(true),
+  );
+
+  it('recovers the explicitly named task waiting for its clock', () => {
+    expect(pendingClockCreateEntity(
+      'Mau aku simpan sebagai tugas "URGENT: Kirim proposal" dengan deadline Jumat siang jam berapa tepatnya?',
+    )).toBe('task');
+  });
+
+  it('does not invent an entity for a generic pending question', () => {
+    expect(pendingClockCreateEntity('Jam berapa tepatnya?')).toBeUndefined();
   });
 });
 
