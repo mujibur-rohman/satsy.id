@@ -65,9 +65,32 @@ describe('prompt assembly', () => {
 
     it('tells both language prompts to preserve inferred task priority', () => {
       expect(DEVELOPER_INSTRUCTIONS).toContain('Gunakan 1 untuk "urgent"');
-      expect(DEVELOPER_INSTRUCTIONS).toContain('jangan mengubahnya menjadi null');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('menjadi null');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('cari itemnya lalu panggil\n  update_item');
       expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('Use 1 for "urgent"');
       expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('never turn it into null');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('find it, then call update_item');
+    });
+
+    it('uses an explicit sentinel when removing an existing deadline', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('due_at\n  bernilai string "none"');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('null berarti tidak mengubah deadline');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('due_at set\n  to the string "none"');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('Null means leave the deadline unchanged');
+    });
+
+    it('keeps task, reminder, and event lists scoped to the requested entity', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('"Tugas gue apa aja" hanya boleh menampilkan task');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('bukan get_agenda');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('must show tasks only');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('Never mix reminders or events into a task list');
+    });
+
+    it('updates item tags incrementally instead of creating or replacing', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('add_tags untuk tag yang ditambahkan');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('tambahin tag kantor ke tugas proposal');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('add_tags for additions');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('replace older tags');
     });
 
     it('searches every open state before changing a task board status', () => {
@@ -79,6 +102,12 @@ describe('prompt assembly', () => {
       expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('the old state, not\n  the requested destination');
       expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('Retry\n  without a status filter first');
       expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('do not ask for another confirmation');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('tugas yang sudah selesai dan ingin dikembalikan ke Todo');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('mengosongkan completed_at');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('move a completed task back to Todo');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('clears completed_at');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('kandidat done');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('targets the done candidate');
     });
 
     it('uses complete_item directly for Indonesian completion language', () => {

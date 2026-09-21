@@ -104,7 +104,9 @@ export function outcomeLedger(evidence: ToolEvidence[]): string {
     .map((e) => ({ action: e.name, reason: e.result.reason ?? e.result.code }));
   return JSON.stringify({
     changed: changesOf(evidence).map((e) => ({ action: e.name, title: titleOf(e, evidence), kind: e.result.kind,
-      due_at: e.result.due_at, recurrence: e.result.recurrence, lead_minutes: e.result.lead_minutes })),
+      status: e.result.status, completed_at: e.result.completed_at, due_at: e.result.due_at,
+      priority: e.result.priority, tags: e.result.tags,
+      recurrence: e.result.recurrence, lead_minutes: e.result.lead_minutes })),
     ...(failures.length ? { not_done: failures } : {}),
     found: evidence.filter((e) => e.result.ok === true && readTools.has(e.name)).map((e) => ({ action: e.name, count: rows(e.result).length,
       total: e.result.total ?? e.result.scheduled_total })),
@@ -134,6 +136,16 @@ export function replyIssues(intent: Intent, evidence: ToolEvidence[], text: stri
       }
       if (/tidak ada (?:item|pengingat|reminder) yang belum selesai|no unfinished (?:item|reminder)/i.test(text)) {
         found.push('It contradicts the item that was just created by saying no unfinished item exists.');
+      }
+    }
+    if (e.name === 'update_item' && typeof e.result.status === 'string') {
+      const statusWords: Record<string, string[]> = {
+        active: ['belummulai', 'belumdimulai', 'todo', 'aktif', 'notstarted', 'active'],
+        in_progress: ['dikerjakan', 'sedangdikerjakan', 'inprogress'],
+      };
+      const expected = statusWords[e.result.status] ?? [];
+      if (expected.length && !expected.some((word) => said.includes(word))) {
+        found.push(`It does not say that “${title ?? 'the task'}” now has status ${e.result.status}.`);
       }
     }
     return found;
@@ -190,7 +202,8 @@ export function groundedReply(
     // else falls back to a receipt built from tool results.
     const mentions = (text: string, title: unknown) =>
       typeof title !== 'string' || !title.trim() || text.toLocaleLowerCase().includes(title.trim().toLocaleLowerCase());
-    if (!failed && proposed.trim() && changes.every((e) => mentions(proposed, titleOf(e)))) return proposed;
+    if (!failed && proposed.trim() && changes.every((e) => mentions(proposed, titleOf(e))) &&
+      replyIssues(intent, evidence, proposed).length === 0) return proposed;
 
     const kinds: Record<string, string> = english
       ? { reminder: 'reminder', task: 'task', event: 'event', note: 'note', fact: 'note', document: 'document' }
@@ -215,8 +228,49 @@ export function groundedReply(
         ? (english ? 'Your settings' : 'Pengaturanmu')
         : `${english ? 'The' : aide ? 'Baik,' : hangout ? 'Sip,' : 'Oke,'} ${kind}${typeof title === 'string' && title ? ` “${title}”` : ''}`;
       const when = date(e.result.due_at);
+      const statusLabels: Record<string, string> = {
+        active: english ? 'with status Not Started' : 'dengan status belum mulai',
+        in_progress: english ? 'with status In Progress' : 'dengan status sedang dikerjakan',
+      };
+      const status = e.name === 'update_item'
+        ? statusLabels[String(e.result.status)]
+        : undefined;
+      const priorityLabels: Record<number, string> = english
+        ? { 1: 'Urgent', 2: 'High', 3: 'Normal', 4: 'Low' }
+        : { 1: 'Mendesak', 2: 'Tinggi', 3: 'Normal', 4: 'Rendah' };
+      const priority = e.name === 'update_item' && typeof e.result.priority === 'number'
+        && typeof e.args.priority === 'number'
+        ? (english
+            ? `with ${priorityLabels[e.result.priority]} priority`
+            : `dengan prioritas ${priorityLabels[e.result.priority]}`)
+        : undefined;
+      const withoutDeadline = e.name === 'update_item' && e.args.due_at === 'none'
+        && e.result.due_at === null
+        ? (english ? 'without a deadline' : 'tanpa deadline')
+        : undefined;
+      const addedTags = e.name === 'update_item' && Array.isArray(e.args.add_tags)
+        ? e.args.add_tags.filter((tag): tag is string => typeof tag === 'string'
+          && Array.isArray(e.result.tags) && e.result.tags.some((saved) => typeof saved === 'string'
+            && saved.toLocaleLowerCase('id-ID') === tag.toLocaleLowerCase('id-ID')))
+        : [];
+      const removedTags = e.name === 'update_item' && Array.isArray(e.args.remove_tags)
+        ? e.args.remove_tags.filter((tag): tag is string => typeof tag === 'string'
+          && Array.isArray(e.result.tags) && !e.result.tags.some((saved) => typeof saved === 'string'
+            && saved.toLocaleLowerCase('id-ID') === tag.toLocaleLowerCase('id-ID')))
+        : [];
+      const tagChange = addedTags.length || removedTags.length
+        ? [
+            addedTags.length && (english ? `with tag ${addedTags.join(', ')}` : `dengan tag ${addedTags.join(', ')}`),
+            removedTags.length && (english ? `without tag ${removedTags.join(', ')}` : `tanpa tag ${removedTags.join(', ')}`),
+          ].filter(Boolean).join(', ')
+        : undefined;
       const extras = [
-        when && (english ? `for ${when}` : `untuk ${when}`),
+        status,
+        priority,
+        withoutDeadline,
+        tagChange,
+        when && ['create_item', 'update_item', 'snooze_item'].includes(e.name)
+          && (english ? `for ${when}` : `untuk ${when}`),
         typeof e.result.lead_minutes === 'number' && e.result.lead_minutes > 0
           && (english ? `with a ${e.result.lead_minutes}-minute heads-up` : `dengan pengingat ${e.result.lead_minutes} menit sebelumnya`),
         e.result.recurrence && (english ? 'repeating' : 'berulang'),

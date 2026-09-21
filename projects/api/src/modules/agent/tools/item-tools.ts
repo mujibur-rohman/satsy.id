@@ -161,6 +161,31 @@ function itemId(args: Record<string, unknown>): string | null {
   return UUID.test(id) ? id : null;
 }
 
+function requestedTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Map(value
+    .filter((tag): tag is string => typeof tag === 'string')
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+    .map((tag) => [tag.toLocaleLowerCase('id-ID'), tag])).values()];
+}
+
+function changedTags(
+  existing: string[],
+  additions: string[],
+  removals: string[],
+): string[] {
+  const removed = new Set(removals.map((tag) => tag.toLocaleLowerCase('id-ID')));
+  const result = new Map(existing
+    .filter((tag) => !removed.has(tag.toLocaleLowerCase('id-ID')))
+    .map((tag) => [tag.toLocaleLowerCase('id-ID'), tag]));
+  for (const tag of additions) {
+    const key = tag.toLocaleLowerCase('id-ID');
+    if (!result.has(key)) result.set(key, tag);
+  }
+  return [...result.values()];
+}
+
 const UNKNOWN_ID = JSON.stringify({
   ok: false,
   reason: 'Itu bukan id item. Cari dulu itemnya pakai search_items.',
@@ -185,6 +210,8 @@ export class SearchItemsTool implements AgentTool {
       'Search the user’s items. Use this before completing, snoozing, changing, ' +
       'or deleting an item identified in words so the exact item is known. ' +
       'Also use it to list reminders, tasks, or events. Prefer only ' +
+      'Set kind to the exact requested type for an entity-specific list; ' +
+      'for example, a task list must use kind task and contain no reminders. ' +
       'title or body/detail words; extra action and schedule words are tolerated. Results include ' +
       'the stored body, including meeting links and other details; use it when the ' +
       'user asks for those details. Use due_after and due_before whenever the user ' +
@@ -215,7 +242,9 @@ export class SearchItemsTool implements AgentTool {
           enum: [...ITEM_STATUSES, null],
           description:
             'Current stored status filter. Use null for status changes so all open states ' +
-            '(active, in_progress, and snoozed) are searched; never use the requested destination status here.',
+            '(active, in_progress, and snoozed) are searched; never use the requested destination status here. ' +
+            'To reopen a completed task, use done. A named task search with null also includes matching done tasks, ' +
+            'so choose the done result when moving it back to Todo and do not create a replacement.',
         },
         due_after: {
           type: ['string', 'null'],
@@ -266,6 +295,31 @@ export class SearchItemsTool implements AgentTool {
           query,
           filters,
         );
+      }
+
+      // A named task may be reopened after completion. Include matching done
+      // work even when an open namesake exists, so the model can select the
+      // done row instead of changing the already-open task or making a duplicate.
+      if (
+        query &&
+        filters.status === undefined &&
+        filters.kind?.length === 1 &&
+        filters.kind[0] === 'task'
+      ) {
+        const completedFilters = { ...filters, status: ['done'] as never[] };
+        let [completedItems, completedTotal] = await this.items.list(context.user.id, {
+          ...completedFilters,
+          q: query,
+        });
+        if (completedTotal === 0) {
+          [completedItems, completedTotal] = await this.relaxedSearch(
+            context.user.id,
+            query,
+            completedFilters,
+          );
+        }
+        items = [...new Map([...items, ...completedItems].map((item) => [item.id, item])).values()];
+        total += completedTotal;
       }
 
       // People say "meeting" whether they saved a point-in-time reminder or
@@ -536,8 +590,9 @@ export class UpdateItemTool implements AgentTool {
     type: 'function',
     name: 'update_item',
     description:
-      'Change an existing item’s title, body, time, recurrence, priority, type, ' +
-      'or Kanban status. Set only changed fields. Use complete_item to finish it.',
+      'Change an existing item’s title, body, time, recurrence, priority, tags, type, ' +
+      'or Kanban status. Set only changed fields. Use due_at "none" to remove a deadline. ' +
+      'Use complete_item to finish it.',
     strict: true,
     parameters: {
       type: 'object',
@@ -553,6 +608,8 @@ export class UpdateItemTool implements AgentTool {
         'recurrence_until',
         'lead_minutes',
         'priority',
+        'add_tags',
+        'remove_tags',
         'kind',
         'status',
       ],
@@ -562,7 +619,9 @@ export class UpdateItemTool implements AgentTool {
         body: { type: ['string', 'null'] },
         due_at: {
           type: ['string', 'null'],
-          description: 'ISO 8601 with the user timezone offset',
+          description:
+            'New deadline as ISO 8601 with the user timezone offset. Use "none" ' +
+            'to remove the deadline; null means unchanged.',
         },
         ends_at: {
           type: ['string', 'null'],
@@ -590,7 +649,26 @@ export class UpdateItemTool implements AgentTool {
           description:
             'New advance-warning minutes. Use 0 to remove the advance warning.',
         },
-        priority: { type: ['integer', 'null'], minimum: 1, maximum: 4 },
+        priority: {
+          type: ['integer', 'null'],
+          minimum: 1,
+          maximum: 4,
+          description:
+            'New priority: 1 = Urgent/Mendesak, 2 = High/Tinggi, ' +
+            '3 = Normal, 4 = Low/Rendah; null means unchanged.',
+        },
+        add_tags: {
+          type: ['array', 'null'],
+          items: { type: 'string' },
+          description:
+            'Tags to add while preserving existing tags. Send only the new tags; null means none.',
+        },
+        remove_tags: {
+          type: ['array', 'null'],
+          items: { type: 'string' },
+          description:
+            'Tags to remove while preserving all other tags. Send only the removed tags; null means none.',
+        },
         kind: { type: ['string', 'null'], enum: [...ITEM_KINDS, null] },
         status: {
           type: ['string', 'null'],
@@ -612,10 +690,31 @@ export class UpdateItemTool implements AgentTool {
     if (!id) return UNKNOWN_ID;
 
     try {
+      const additions = requestedTags(args.add_tags);
+      const removals = requestedTags(args.remove_tags);
+      if ([...additions, ...removals].some((tag) => tag.length > 50)) {
+        return JSON.stringify({
+          ok: false,
+          reason: 'Setiap tag maksimal 50 karakter.',
+        });
+      }
+      let tags: string[] | undefined;
+      if (additions.length > 0 || removals.length > 0) {
+        const current = await this.items.findOne(context.user.id, id);
+        tags = changedTags(current.tags, additions, removals);
+        if (tags.length > 20) {
+          return JSON.stringify({
+            ok: false,
+            reason: 'Satu item maksimal memiliki 20 tag.',
+          });
+        }
+      }
       const item = await this.items.update(context.user, id, {
         ...(typeof args.title === 'string' && { title: args.title }),
         ...(typeof args.body === 'string' && { body: args.body }),
-        ...(typeof args.due_at === 'string' && { dueAt: args.due_at }),
+        ...(typeof args.due_at === 'string' && {
+          dueAt: args.due_at === 'none' ? null : args.due_at,
+        }),
         ...(typeof args.ends_at === 'string' && { endsAt: args.ends_at }),
         ...(typeof args.all_day === 'boolean' && { allDay: args.all_day }),
         ...(typeof args.recurrence === 'string' && {
@@ -629,6 +728,7 @@ export class UpdateItemTool implements AgentTool {
           leadMinutes: args.lead_minutes > 0 ? args.lead_minutes : null,
         }),
         ...(typeof args.priority === 'number' && { priority: args.priority }),
+        ...(tags !== undefined && { tags }),
         ...(typeof args.kind === 'string' && { kind: args.kind as never }),
         ...(typeof args.status === 'string' && {
           status: args.status as 'active' | 'in_progress',

@@ -343,6 +343,26 @@ export class AgentService {
           ? 'Nothing has been saved yet. Please confirm the item and its date and time.'
           : 'Belum ada yang tersimpan. Pastikan dulu item, tanggal, dan jam yang dimaksud, ya.'
         : proposed };
+      // Existing-item writes are especially vulnerable to context bleed: the
+      // model may accurately name today's change and then append an older
+      // task/status from history. Build these confirmations exclusively from
+      // this turn's tool results, whose ids and stored values are authoritative.
+      const exactItemReceipt = evidence.some((entry) =>
+        ['update_item', 'delete_item', 'complete_item', 'snooze_item'].includes(entry.name));
+      if (exactItemReceipt) {
+        let text = groundedReply(
+          intent,
+          evidence,
+          '',
+          locale === 'en-US',
+          request.user.timezone,
+          request.preference?.persona ?? 'ramah',
+        );
+        if (successfulMutations(evidence).length > 0) {
+          text = withoutGenericPostMutationFollowUp(text);
+        }
+        return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
+      }
       const stepFailed = evidence.some((e) => e.result.ok !== true);
       const issues = replyIssues(intent, evidence, proposed, request.text);
       let text: string | undefined = proposed;

@@ -20,7 +20,7 @@ const evidence = (name: string, result: Record<string, unknown>, args = {}): Too
 
 describe('semantic routing contract', () => {
   it('routes starting existing work as a task update rather than task creation', () => {
-    expect(ROUTER_VERSION).toContain('task-completion');
+    expect(ROUTER_VERSION).toContain('entity-scoped-lists');
     expect(ROUTER_INSTRUCTIONS).toContain('"mulai kerjain X"');
     expect(ROUTER_INSTRUCTIONS).toContain('are task/update with explicitMutation=true');
     expect(ROUTER_INSTRUCTIONS).toContain('update its status to in_progress');
@@ -33,8 +33,19 @@ describe('semantic routing contract', () => {
     expect(ROUTER_INSTRUCTIONS).toContain('"X udah kelar"');
     expect(ROUTER_INSTRUCTIONS).toContain('are task/complete with explicitMutation=true');
     expect(ROUTER_INSTRUCTIONS).toContain('call complete_item so completed_at is recorded');
+    expect(ROUTER_INSTRUCTIONS).toContain('"ubah revisi deck ke todo"');
+    expect(ROUTER_INSTRUCTIONS).toContain('Reopening is never task/create');
+    expect(ROUTER_INSTRUCTIONS).toContain('can NEVER be create');
+    expect(ROUTER_INSTRUCTIONS).toContain('"ubah revisi deck ke todo" is exactly one task/update action');
+    expect(ROUTER_INSTRUCTIONS).toContain('not a second action');
+    expect(ROUTER_INSTRUCTIONS).toContain('"revisi deck ga usah pake deadline" is exactly one task/update');
+    expect(ROUTER_INSTRUCTIONS).toContain('"ubah prioritas revisi deck jadi paling tinggi"');
+    expect(ROUTER_INSTRUCTIONS).toContain('"tambahin tag kantor ke tugas proposal"');
+    expect(ROUTER_INSTRUCTIONS).toContain('are each exactly one task/update');
+    expect(ROUTER_INSTRUCTIONS).toContain('"tambahin tag revisi di task revisi deck"');
+    expect(ROUTER_INSTRUCTIONS).toContain('can NEVER be a read, create, or memory action');
     expect([...allowedTools(intent('task', 'update'))]).toEqual([
-      'search_items', 'get_agenda', 'update_item',
+      'search_items', 'update_item',
     ]);
     expect(allowedTools(intent('task', 'update')).has('create_item')).toBe(false);
   });
@@ -64,6 +75,16 @@ describe('semantic routing contract', () => {
     expect(result.intent.scope).toBe('unclear');
     expect([...allowedTools(result.intent)]).toEqual([]);
   });
+  it('pins the non-reasoning router temperature so identical messages classify identically', async () => {
+    const client = { create: vi.fn().mockResolvedValue(classification(intent('task', 'update'))) } as unknown as ResponsesClient;
+    await classify(client, { ...config, routerModel: 'gpt-4o-mini' }, {
+      userId: '1', text: 'tambahin tag revisi di task revisi deck',
+    });
+    expect(client.create).toHaveBeenCalledWith(expect.objectContaining({
+      model: 'gpt-4o-mini',
+      temperature: 0,
+    }));
+  });
   it('fails closed on malformed, low-confidence, unauthorized or uncertain mutations', () => {
     for (const value of [{}, { ...intent(), confidence: 0.7 }, { ...intent(), needsClarification: true },
       { ...intent(), actions: [{ entity: 'memory', operation: 'create', explicitMutation: false }] }]) {
@@ -73,7 +94,7 @@ describe('semantic routing contract', () => {
   it('searches before clarifying a safe read-only lookup', () => {
     const lookup = acceptedIntent({ ...intent('event', 'read'), needsClarification: true });
     expect(lookup).toMatchObject({ scope: 'in_scope', needsClarification: false });
-    expect([...allowedTools(lookup)]).toEqual(['search_items', 'get_agenda']);
+    expect([...allowedTools(lookup)]).toEqual(['search_items']);
   });
   it('requires stronger evidence for rejection and rejects contradictory classification', () => {
     expect(acceptedIntent({ ...intent(), scope: 'out_of_scope', confidence: 0.89, actions: [] }).scope).toBe('unclear');
@@ -91,7 +112,7 @@ describe('semantic routing contract', () => {
     expect([...allowedTools(casual)]).toEqual([]);
   });
   it('permits lookup prerequisites but not unrelated mutations', () => {
-    expect([...allowedTools(intent('task', 'delete'))]).toEqual(['search_items', 'get_agenda', 'delete_item']);
+    expect([...allowedTools(intent('task', 'delete'))]).toEqual(['search_items', 'delete_item']);
     expect(allowedTools(intent('task', 'read')).has('delete_item')).toBe(false);
     expect(permitsCall(intent('task', 'create'), 'create_item', { kind: 'reminder' }, [])).toBe(false);
     const created = [evidence('create_item', { ok: true, kind: 'task' }, { kind: 'task' })];
@@ -107,6 +128,13 @@ describe('semantic routing contract', () => {
     const found = [evidence('search_files', { ok: true, files: [{ id: 'file-1' }, { id: 'file-2' }] })];
     expect(permitsCall(pdfIntent, 'create_document_job', { input_ids: ['file-1', 'file-2'] }, found)).toBe(true);
     expect(permitsCall(pdfIntent, 'create_document_job', { input_ids: ['file-1', 'other-user-file'] }, found)).toBe(false);
+  });
+  it('keeps entity-specific lists out of the mixed agenda tool', () => {
+    expect([...allowedTools(intent('task', 'read'))]).toEqual(['search_items']);
+    expect([...allowedTools(intent('reminder', 'read'))]).toEqual(['search_items']);
+    expect([...allowedTools(intent('event', 'read'))]).toEqual(['search_items']);
+    expect([...allowedTools(intent('agenda', 'read'))]).toEqual(['get_agenda', 'search_items']);
+    expect(ROUTER_INSTRUCTIONS).toContain('"tugas gue apa aja" is task/read only');
   });
   it('requires a fresh result of the right kind before changing an ID', () => {
     const read = [evidence('search_items', { ok: true, items: [
@@ -161,6 +189,21 @@ describe('semantic routing contract', () => {
 });
 
 describe('grounded response', () => {
+  it('does not accept a bare title as confirmation of a status update', () => {
+    const changed = [
+      evidence('search_items', { ok: true, items: [{
+        id: 'task-1', kind: 'task', title: 'revisi deck', status: 'done',
+      }] }),
+      evidence('update_item', {
+        ok: true, id: 'task-1', kind: 'task', title: 'revisi deck', status: 'active',
+      }, { id: 'task-1', status: 'active' }),
+    ];
+
+    expect(replyIssues(intent('task', 'update'), changed, 'revisi deck'))
+      .toContain('It does not say that “revisi deck” now has status active.');
+    expect(groundedReply(intent('task', 'update'), changed, 'revisi deck', false))
+      .toContain('status belum mulai');
+  });
   it('rejects a save claim without a write, including after read-only tools', () => {
     const claim = 'Jam 10 pagi telah tersimpan sebagai acara.';
     expect(unverifiedSuccess(claim, [])).toBe(true);
@@ -253,6 +296,34 @@ describe('grounded response', () => {
 
 describe('semantic agent integration', () => {
   const user = { id: 'user', locale: 'id-ID', timezone: 'Asia/Jakarta', plan: 'free' } as User;
+  it('lists only tasks when the user asks specifically for tasks', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('task', 'read')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items',
+        arguments: JSON.stringify({ query: null, kind: 'task', status: null,
+          due_after: null, due_before: null, offset: 0 }) }], usage })
+      .mockResolvedValueOnce({ text: '• revisi deck\n• beresin lemari', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 2, items: [
+      { id: '5398b270-737a-42b9-b80b-003f66953d90', kind: 'task', title: 'revisi deck', display_state: 'belum_dimulai' },
+      { id: '70ac8820-6dbf-49cf-86fe-6464600d5203', kind: 'task', title: 'beresin lemari', display_state: 'selesai' },
+    ] }));
+    const agenda = vi.fn();
+    const agent = new AgentService(client as unknown as ResponsesClient, [
+      { definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'get_agenda', type: 'function', description: '', strict: true, parameters: {} }, run: agenda },
+    ], { isConfigured: false } as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'tugas gue apa aja' });
+
+    expect(client.create.mock.calls[1][0].tools.map((tool: { name: string }) => tool.name))
+      .toEqual(['search_items']);
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ kind: 'task' }), expect.anything());
+    expect(agenda).not.toHaveBeenCalled();
+    expect(reply.text).toContain('revisi deck');
+    expect(reply.text).toContain('beresin lemari');
+    expect(reply.text).not.toContain('Bayar air PDAM');
+  });
   it('keeps a two-reminder batch open until both activities are created', async () => {
     const twoReminders = { ...intent('reminder', 'create'), actions: [
       { entity: 'reminder', operation: 'create', explicitMutation: true },
@@ -332,10 +403,11 @@ describe('semantic agent integration', () => {
       ['power', '2026-09-21T20:00:00+07:00'],
       ['token', '2026-09-21T21:00:00+07:00'],
     ]);
-    expect(reply).toMatchObject({
-      text: 'Bayar listrik jam 8 malam dan Beli token jam 9 malam sudah diubah.',
-      toolCalls: 3,
-    });
+    expect(reply.toolCalls).toBe(3);
+    expect(reply.text).toContain('pengingat “Bayar listrik” sudah aku ubah');
+    expect(reply.text).toContain('pukul 20.00');
+    expect(reply.text).toContain('pengingat “Beli token” sudah aku ubah');
+    expect(reply.text).toContain('pukul 21.00');
   });
   it('forces a fresh lookup before moving an in-progress task back to todo', async () => {
     const client = { isConfigured: true, create: vi.fn()
@@ -367,7 +439,7 @@ describe('semantic agent integration', () => {
       query: 'Audit invoice', kind: 'task', status: null,
     }), expect.anything());
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: 'active' }), expect.anything());
-    expect(reply.text).toBe('Tugas Audit invoice sudah dipindahkan ke belum mulai.');
+    expect(reply.text).toBe('Oke, tugas “Audit invoice” sudah aku ubah dengan status belum mulai.');
   });
   it('routes "udah kelar" through lookup and complete_item', async () => {
     const client = { isConfigured: true, create: vi.fn()
@@ -398,7 +470,41 @@ describe('semantic agent integration', () => {
     expect(complete).toHaveBeenCalledWith(expect.objectContaining({
       id: '5398b270-737a-42b9-b80b-003f66953d90',
     }), expect.anything());
-    expect(reply.text).toBe('Tugas revisi deck sudah ditandai selesai.');
+    expect(reply.text).toBe('Oke, tugas “revisi deck” sudah aku tandai selesai.');
+  });
+  it('does not leak a previously discussed task into a completion receipt', async () => {
+    const wardrobeId = '70ac8820-6dbf-49cf-86fe-6464600d5203';
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('task', 'complete')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items',
+        arguments: JSON.stringify({ query: 'beresin lemari', kind: 'task', status: null,
+          due_after: null, due_before: null, offset: 0 }) }], usage })
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'done', name: 'complete_item',
+        arguments: JSON.stringify({ id: wardrobeId }) }], usage })
+      // Exact production failure: a prior task is appended despite no update_item call.
+      .mockResolvedValueOnce({ text: 'Revisi deck jadi todo, dan beresin lemari selesai.', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 1, items: [{
+      id: wardrobeId, kind: 'task', status: 'active', title: 'beresin lemari',
+      due_at: '2026-09-25T00:00:00+07:00',
+    }] }));
+    const complete = vi.fn().mockResolvedValue(JSON.stringify({ ok: true,
+      id: wardrobeId, kind: 'task', status: 'done', title: 'beresin lemari',
+      due_at: '2026-09-25T00:00:00+07:00', completed_at: '2026-09-21T01:16:26+07:00' }));
+    const agent = new AgentService(client as unknown as ResponsesClient, [
+      { definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'complete_item', type: 'function', description: '', strict: true, parameters: {} }, run: complete },
+    ], { isConfigured: false } as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'tandai selesai', history: [
+      { role: 'assistant', content: 'Yang deadline 25 September adalah beresin lemari. Mau aku tandai selesai?' },
+    ] });
+
+    expect(complete).toHaveBeenCalledOnce();
+    expect(reply.text).toContain('beresin lemari');
+    expect(reply.text).toContain('selesai');
+    expect(reply.text).not.toContain('Revisi deck');
+    expect(reply.text).not.toContain('25 September');
   });
   it('keeps a two-reminder delete open until both listed reminders are deleted', async () => {
     const twoDeletes = { ...intent('reminder', 'delete'), actions: [
