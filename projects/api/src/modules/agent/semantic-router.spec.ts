@@ -94,6 +94,33 @@ describe('semantic routing contract', () => {
     );
     expect(ROUTER_INSTRUCTIONS).toContain('a negative reply such as "tidak"');
   });
+  it('treats a captionless attachment as a read and never as a mutation', async () => {
+    const client = { create: vi.fn() } as unknown as ResponsesClient;
+    const result = await classify(client, config, {
+      userId: 'user',
+      text: '<isi-lampiran nama="image.jpg">\nTotal: 43.500\n</isi-lampiran>',
+      history: [
+        { role: 'user', content: 'ubah rekening BNI saya' },
+        { role: 'assistant', content: 'Belum ada yang aku ubah.' },
+      ],
+      state: {
+        version: 1,
+        at: new Date().toISOString(),
+        actions: [
+          { entity: 'memory', operation: 'update', explicitMutation: true },
+        ],
+        pendingQuestion: 'Detail mana yang mau diubah?',
+        results: [],
+      },
+    });
+
+    expect(result.failed).toBe(false);
+    expect(result.intent.actions).toEqual([
+      { entity: 'file', operation: 'read', explicitMutation: false },
+    ]);
+    expect(result.intent.readMode).toBe('detail');
+    expect(client.create).not.toHaveBeenCalled();
+  });
   it('routes forgetting stored information to deletion and limits it to one write', () => {
     expect(ROUTER_INSTRUCTIONS).toContain(
       '"Lupakan nomor rekening BCA saya" is exactly memory/delete',

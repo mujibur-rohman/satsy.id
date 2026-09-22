@@ -8,6 +8,10 @@ export const INGEST_COPY = {
     'Suaranya nggak kedengeran jelas di aku. Boleh ketik aja isinya?',
   timedOut:
     'Voice note kamu kelamaan aku prosesnya. Coba kirim ulang, atau ketik aja isinya ya.',
+  imageTimedOut:
+    'Foto kamu kelamaan aku prosesnya. Coba kirim ulang, atau ketik poin pentingnya ya.',
+  fileTimedOut:
+    'File kamu kelamaan aku prosesnya. Coba kirim ulang, atau ketik poin pentingnya ya.',
   tooLong: `Voice note-nya kepanjangan buat aku dengerin (maksimal ${maximumMinutes} menit). Boleh dipecah jadi beberapa, atau ketik poin-poinnya?`,
   tooLarge:
     'File suaranya kegedean buat aku proses. Boleh kirim yang lebih pendek, atau ketik aja isinya?',
@@ -35,6 +39,10 @@ export const INGEST_COPY_EN: IngestCopy = {
     "I couldn't hear that voice note clearly. Could you type what it says?",
   timedOut:
     'That voice note took too long to process. Send it again or type its contents.',
+  imageTimedOut:
+    'That image took too long to process. Send it again or type the important details.',
+  fileTimedOut:
+    'That file took too long to process. Send it again or type the important details.',
   tooLong: `That voice note is too long for me to process (maximum ${maximumMinutes} minutes). Split it into shorter parts or type the key points.`,
   tooLarge:
     'That audio file is too large to process. Send a shorter version or type its contents.',

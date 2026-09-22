@@ -83,6 +83,23 @@ describe('Ingest readiness', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it('calls an image a photo when image processing times out', async () => {
+    const photo = message({ mediaRefs: [{ id: 'file-2', kind: 'image' }] });
+    const { service } = setup([
+      row({
+        channelMediaId: 'file-2',
+        mimeType: 'image/jpeg',
+        extractionStatus: 'pending',
+      }),
+    ]);
+    const late = new Date(accepted.getTime() + INGEST_DEADLINE_MS + 1);
+
+    expect(await service.prepare(photo, accepted, late)).toEqual({
+      state: 'failed',
+      reply: INGEST_COPY.imageTimedOut,
+    });
+  });
+
   it('is ready once the transcript is on the message', async () => {
     const { service } = setup([row()]);
 

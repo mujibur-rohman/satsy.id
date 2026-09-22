@@ -106,7 +106,10 @@ export class IngestService {
       if (waiting) {
         return {
           state: 'failed',
-          reply: readable.length > 0 ? copy.timedOut : gateway.textOnly,
+          reply:
+            readable.length > 0
+              ? timedOutReply(readable, copy)
+              : gateway.textOnly,
         };
       }
 
@@ -132,6 +135,16 @@ export class IngestService {
       ),
     };
   }
+}
+
+function timedOutReply(
+  media: ReturnType<typeof mediaRefsOf>,
+  copy: ReturnType<typeof ingestCopy>,
+): string {
+  if (media.every((ref) => ref.kind === 'audio')) return copy.timedOut;
+  if (media.every((ref) => ref.kind === 'image')) return copy.imageTimedOut;
+
+  return copy.fileTimedOut;
 }
 
 /**

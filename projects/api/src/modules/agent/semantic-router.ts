@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { AgentConfig } from '../../config/configuration.js';
+import { withoutIngestedBlocks } from '../ingest/media.js';
 import type { ResponsesClient, ResponseUsage, ToolDefinition } from './responses-client.js';
 import { GREETING_REPLY, SAFETY_REPLY } from './conversation-intent.js';
 
@@ -51,7 +52,7 @@ export interface ConversationState {
   /** Actual tool results, never IDs invented by a language model. */
   results: { tool: string; ids: string[]; total: number | null; nextOffset: number | null }[];
 }
-export const ROUTER_VERSION = 'semantic-v32-latest-command-isolated-relative-dates';
+export const ROUTER_VERSION = 'semantic-v33-attachment-read-isolated-relative-dates';
 /** Cohort buckets stay put across schema versions so rollout percentages do not reshuffle users. */
 const COHORT_SALT = 'semantic-v1';
 export const unclearIntent = (): Intent => ({ scope: 'unclear', confidence: 0,
@@ -273,6 +274,36 @@ export async function classify(
   request: { userId: string; text: string; history?: { role: 'user' | 'assistant'; content: string }[]; state?: ConversationState; now?: Date; timezone?: string },
 ): Promise<{ intent: Intent; usage: ResponseUsage; failed: boolean }> {
   const usage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0, reasoningTokens: 0 };
+  // Ingestion appends OCR inside a labelled block. With no user caption there
+  // is no authorization to turn amounts, dates or imperative-looking text in
+  // that block into a mutation. Treat the arrival itself as "read this file";
+  // the answering model can describe what it saw after re-reading the stored
+  // file, and stale conversation state cannot turn a new upload into old work.
+  if (isAttachmentOnly(request.text)) {
+    return {
+      intent: {
+        scope: 'in_scope',
+        confidence: 1,
+        actions: [
+          { entity: 'file', operation: 'read', explicitMutation: false },
+        ],
+        needsClarification: false,
+        conversation: 'none',
+        effort: 'simple',
+        needsMemory: false,
+        hasOutOfScopePart: false,
+        allResults: false,
+        readMode: 'detail',
+        requestedLimit: null,
+        dueAfter: null,
+        dueBefore: null,
+        timePreset: 'none',
+        mutationDatePreset: 'none',
+      },
+      usage,
+      failed: false,
+    };
+  }
   if (request.state?.pendingConfirmation?.type === 'event_conflict') {
     const pending = await classifyPendingDecision(client, config, request);
     Object.assign(usage, pending.usage);
@@ -350,6 +381,10 @@ export async function classify(
   } finally {
     clearTimeout(timer);
   }
+}
+
+function isAttachmentOnly(text: string): boolean {
+  return /<isi-lampiran\b/u.test(text) && withoutIngestedBlocks(text).trim() === '';
 }
 
 /** Re-check a high-impact relative mutation date without conversation history. */
