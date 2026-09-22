@@ -160,3 +160,44 @@ export function toShortClock(
 
   return `${pad(local.hour)}.${pad(local.minute)}`;
 }
+
+/** Inclusive Saturday–Sunday range for the weekend containing the next Sunday. */
+export function currentWeekendRange(
+  now: Date,
+  timeZone: string,
+): { dueAfter: string; dueBefore: string } {
+  const local = partsIn(now, timeZone);
+  const daysToSaturday = local.weekday === 0 ? -1 : (6 - local.weekday + 7) % 7;
+  const calendar = new Date(Date.UTC(local.year, local.month - 1, local.day + daysToSaturday, 12));
+  const year = calendar.getUTCFullYear();
+  const month = calendar.getUTCMonth();
+  const day = calendar.getUTCDate();
+  const instantAt = (dayOffset: number, hour: number, minute: number, second: number): Date => {
+    const localAsUtc = Date.UTC(year, month, day + dayOffset, hour, minute, second);
+    let instant = new Date(localAsUtc);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      instant = new Date(localAsUtc - offsetMinutes(instant, timeZone) * 60_000);
+    }
+    return instant;
+  };
+
+  return {
+    dueAfter: toOffsetIso(instantAt(0, 0, 0, 0), timeZone),
+    dueBefore: toOffsetIso(instantAt(1, 23, 59, 59), timeZone),
+  };
+}
+
+/** YYYY-MM-DD for a weekday in the Monday–Sunday calendar week after this one. */
+export function nextCalendarWeekday(now: Date, timeZone: string, weekday: number): string {
+  const local = partsIn(now, timeZone);
+  const daysUntilNextMonday = local.weekday === 0 ? 1 : 8 - local.weekday;
+  const offsetInsideWeek = weekday === 0 ? 6 : weekday - 1;
+  const target = new Date(Date.UTC(
+    local.year,
+    local.month - 1,
+    local.day + daysUntilNextMonday + offsetInsideWeek,
+    12,
+  ));
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${target.getUTCFullYear()}-${pad(target.getUTCMonth() + 1)}-${pad(target.getUTCDate())}`;
+}

@@ -14,6 +14,10 @@ const createTaskIntent: Intent = {
   allResults: false,
   readMode: 'none',
   requestedLimit: null,
+  dueAfter: null,
+  dueBefore: null,
+  timePreset: 'none',
+  mutationDatePreset: 'none',
 };
 
 describe('stateFromEvidence', () => {
@@ -55,5 +59,65 @@ describe('stateFromEvidence', () => {
 
     expect(state.successfulMutations).toEqual([]);
     expect(state.pendingQuestion).toBe('Tugas mana yang kamu maksud?');
+  });
+
+  it('does not report an idempotent replay as another mutation', () => {
+    const state = stateFromEvidence(
+      createTaskIntent,
+      [{
+        name: 'create_item',
+        args: { kind: 'task', title: 'beresin lemari' },
+        result: { ok: true, deduplicated: true, kind: 'task', title: 'beresin lemari' },
+      }],
+      'Tugasnya sudah ada.',
+      new Date('2026-09-20T12:32:56.961Z'),
+    );
+
+    expect(state.successfulMutations).toEqual([]);
+  });
+
+  it('keeps an AI clarification pending even when prose follows its question mark', () => {
+    const text = 'Tanggal dan waktunya bertentangan. Tanggal serta jam yang benar yang mana? Pilih nilai yang tepat.';
+    const state = stateFromEvidence(
+      { ...createTaskIntent, scope: 'unclear', actions: [], needsClarification: true },
+      [],
+      text,
+      new Date('2026-09-21T11:01:49.545Z'),
+    );
+
+    expect(state.pendingQuestion).toBe(text);
+  });
+
+  it('keeps an in-scope ambiguity question pending when a final instruction follows it', () => {
+    const text = 'Ada dua acara yang cocok. Mau ubah keduanya? Beri tahu aku pilihanmu.';
+    const state = stateFromEvidence(
+      { ...createTaskIntent, actions: [{ entity: 'event', operation: 'update', explicitMutation: true }] },
+      [],
+      text,
+      new Date('2026-09-21T13:22:26.473Z'),
+    );
+
+    expect(state.pendingQuestion).toBe(text);
+  });
+
+  it('persists a structured pending event-conflict decision', () => {
+    const state = stateFromEvidence(
+      { ...createTaskIntent, actions: [{ entity: 'event', operation: 'create', explicitMutation: true }] },
+      [{
+        name: 'create_item',
+        args: { kind: 'event', title: 'Meeting BOD' },
+        result: { ok: false, code: 'event_conflict_confirmation_required' },
+      }],
+      '“Meeting BOD” bentrok dengan “Meeting Tim”. Tetap buat acaranya?',
+      new Date('2026-09-21T08:04:00Z'),
+    );
+
+    expect(state.pendingConfirmation).toEqual({
+      type: 'event_conflict',
+      tool: 'create_item',
+    });
+    expect(state.pendingQuestion).toBe(
+      '“Meeting BOD” bentrok dengan “Meeting Tim”. Tetap buat acaranya?',
+    );
   });
 });

@@ -43,9 +43,10 @@ import {
   type ResponseUsage,
   type ToolDefinition,
 } from './responses-client.js';
-import { classify, cohort, allowedTools, divergenceOf, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
+import { classify, cohort, allowedTools, divergenceOf, isolatedMutationDatePreset, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
 import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
+import { currentWeekendRange, nextCalendarWeekday } from './local-time.js';
 
 /**
  * 04-desain-ai-agent.md §5: a runaway loop is the fastest way to spend one
@@ -138,9 +139,7 @@ export class AgentService {
     const freshState = request.conversationState && request.conversationState.version === 1 &&
       now.getTime() - new Date(request.conversationState.at).getTime() < 30 * 60_000
       ? request.conversationState : undefined;
-    const pending = freshState
-      ? freshState.pendingQuestion ?? undefined
-      : pendingQuestion(request.history);
+    const pending = freshState?.pendingQuestion ?? pendingQuestion(request.history);
     const routedText = pending
       ? normalizeClockShorthand(request.text)
       : request.text;
@@ -159,7 +158,7 @@ export class AgentService {
 
     // Cancelling while satsy is still asking for a required detail abandons
     // that unfinished request. There is no stored item to search or delete.
-    if (pending && isPendingCancellation(request.text)) {
+    if (pending && !freshState?.pendingConfirmation && isPendingCancellation(request.text)) {
       return {
         text: pendingCancellationReply(
           request.user.locale,
@@ -212,7 +211,8 @@ export class AgentService {
       const previousAssistantMessage = [...(request.history ?? [])]
         .reverse()
         .find((message) => message.role === 'assistant')?.content;
-      contextualFollowUp = continuesProductContext(request.text, previousAssistantMessage);
+      contextualFollowUp = !!freshState?.pendingConfirmation ||
+        continuesProductContext(request.text, previousAssistantMessage);
       scopedReply = strictScopeReply(
         request.text,
         request.user.locale,
@@ -224,10 +224,19 @@ export class AgentService {
 
     if (enforcing || (routerEnabled && !isSafetyOrGreeting(request.text))) {
       const started = Date.now();
-      const classified = await classify(this.client, this.config, {
+      let classified = await classify(this.client, this.config, {
         userId: request.user.id, text: routedText, history: request.history, state: freshState,
+        now, timezone: request.user.timezone,
       });
       accumulate(classifierUsage, classified.usage);
+      if (classified.failed && freshState && (pending || freshState.results.length > 0) &&
+        !(pending && isExplicitClockAnswer(routedText))) {
+        classified = await classify(this.client, this.config, {
+          userId: request.user.id, text: routedText, history: request.history, state: freshState,
+          now, timezone: request.user.timezone,
+        });
+        accumulate(classifierUsage, classified.usage);
+      }
       // Shadow mode exists to produce this line: how the two routers differ on
       // real traffic, per turn, before any percentage of users is moved over.
       this.logger.log(JSON.stringify({ event: 'intent_route', version: ROUTER_VERSION,
@@ -241,6 +250,11 @@ export class AgentService {
       if (enforcing) {
         intent = classified.intent;
         routerFailed = classified.failed;
+        if (intent.mutationDatePreset !== 'none') {
+          const isolatedDate = await isolatedMutationDatePreset(this.client, this.config, routedText);
+          accumulate(classifierUsage, isolatedDate.usage);
+          intent = { ...intent, mutationDatePreset: isolatedDate.preset };
+        }
         const recoveredEntity = pending && isExplicitClockAnswer(routedText)
           ? pendingClockCreateEntity(pending)
           : undefined;
@@ -250,6 +264,7 @@ export class AgentService {
             actions: [{ entity: recoveredEntity, operation: 'create', explicitMutation: true }],
             needsClarification: false, conversation: 'none', effort: 'complex', needsMemory: false,
             hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+            dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
           };
           routerFailed = false;
           this.logger.log(JSON.stringify({ event: 'intent_recovered', messageId: request.messageId,
@@ -257,6 +272,15 @@ export class AgentService {
         }
       }
     }
+    if (intent?.timePreset === 'this_weekend') {
+      intent = { ...intent, ...currentWeekendRange(now, request.user.timezone) };
+    }
+    const mutationDate = intent?.mutationDatePreset !== undefined && intent.mutationDatePreset !== 'none'
+      ? nextCalendarWeekday(now, request.user.timezone, [
+          'next_week_sunday', 'next_week_monday', 'next_week_tuesday', 'next_week_wednesday',
+          'next_week_thursday', 'next_week_friday', 'next_week_saturday',
+        ].indexOf(intent.mutationDatePreset))
+      : undefined;
     if (scopedReply) {
       return {
         text: scopedReply,
@@ -308,7 +332,7 @@ export class AgentService {
       developerInstructions(locale),
       userProfile(request.user, request.preference),
       ...(intent ? [{ role: 'developer' as const, content:
-        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Each array entry is one requested operation. Repeated entries are separate operations: call the corresponding mutation tool once per entry, on a distinct item, and do not reply until every entry has a result. Work only on these actions. For references such as "itu", "keduanya", or "semuanya", the newest assistant reply that actually listed or identified stored items is the active target set. Preserve that reply's item count and time range; never fall back to an older query's date or empty result. Re-read the active targets from tools before mutation, using their displayed titles and date range to search. Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
+        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Each array entry is one requested operation. Repeated entries are separate operations: call the corresponding mutation tool once per entry, on a distinct item, and do not reply until every entry has a result. Work only on these actions. For references such as "itu", "keduanya", or "semuanya", the newest assistant reply that actually listed or identified stored items is the active target set. Preserve that reply's item count and time range; never fall back to an older query's date or empty result. Re-read the active targets from tools before mutation, using their displayed titles and current stored date range to search. Search boundaries are supplied by the classifier when the date identifies existing data. A replacement date in an update is not a search boundary: locate the current item from its prior title/context, then write the replacement date.${mutationDate ? ` The requested mutation date is exactly ${mutationDate} in ${request.user.timezone}; use that calendar date for due_at and ends_at while preserving the requested or prior clock time and duration.` : ''}${freshState?.pendingConfirmation?.type === 'event_conflict' && intent.actions.some((action) => action.entity === 'event' && action.operation === 'create') ? ' The prior event creation is pending because of a conflict and does not exist yet. If the latest message revises one detail, call create_item with the original title/date/time/duration plus only that revision; a location fragment belongs in the event body/location and is never a new title or update_item call.' : ''} Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
       ...(request.history ?? []),
       turnMessage({
         now,
@@ -364,13 +388,13 @@ export class AgentService {
         return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
       }
       const stepFailed = evidence.some((e) => e.result.ok !== true);
-      const issues = replyIssues(intent, evidence, proposed, request.text);
+      const issues = replyIssues(intent, evidence, proposed, request.text, request.user.timezone);
       let text: string | undefined = proposed;
       if (stepFailed || issues.length) {
         const rewrite = await this.writeReply([...input, { role: 'assistant', content: proposed }], route, request,
           `Rewrite your last reply to the user. ${issues.join(' ')} ${stepFailed ? 'Some steps were not done: say plainly which, without technical details.' : ''} Verified outcome of this turn: ${outcomeLedger(evidence)}. Only what is under "changed" happened; name each changed item by its title. Keep your persona and the user's language.`,
           total);
-        text = rewrite && replyIssues(intent, evidence, rewrite, request.text).length === 0 ? rewrite : undefined;
+        text = rewrite && replyIssues(intent, evidence, rewrite, request.text, request.user.timezone).length === 0 ? rewrite : undefined;
         this.logger.log(JSON.stringify({ event: 'agent_reply_check', messageId: request.messageId, issues, stepFailed, rewritten: !!text }));
       }
       text ??= groundedReply(
@@ -451,12 +475,35 @@ export class AgentService {
       // return every result before asking again — a missing `call_id` is an
       // error, not a silent gap.
       const execute = async (call: typeof response.toolCalls[number]) => {
-        const args = decodeResult(call.arguments);
+        let args = decodeResult(call.arguments);
+        let toolArguments = call.arguments;
+        if (call.name === 'search_items' && intent?.dueAfter && intent.dueBefore) {
+          args = { ...args, due_after: intent.dueAfter, due_before: intent.dueBefore };
+          toolArguments = JSON.stringify(args);
+        }
+        if (mutationDate && ['create_item', 'update_item'].includes(call.name)) {
+          const onDate = (value: unknown): unknown => {
+            if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return value;
+            const separator = value.indexOf('T');
+            return separator > 0 ? `${mutationDate}${value.slice(separator)}` : value;
+          };
+          args = { ...args, due_at: onDate(args.due_at), ends_at: onDate(args.ends_at) };
+          toolArguments = JSON.stringify(args);
+        }
         const started = Date.now();
         const blocked = !!intent && !permitsCall(intent, call.name, args, evidence);
         let output = blocked
           ? JSON.stringify({ ok: false, code: 'intent_mismatch', reason: 'Read the intended item first; only perform the requested operation.' })
-          : await this.runTool(call.name, call.arguments, request.user, now, request.messageId, attachFile);
+          : await this.runTool(
+              call.name,
+              toolArguments,
+              request.user,
+              now,
+              request.messageId,
+              attachFile,
+              freshState?.pendingConfirmation?.type === 'event_conflict' &&
+                call.name === freshState.pendingConfirmation.tool,
+            );
         evidence.push({ name: call.name, args, result: decodeResult(output) });
         this.logger.log(toolLogLine({ messageId: request.messageId, userId: request.user.id,
           mode: routerEnabled ? this.config.routerMode : 'off', turn, name: call.name, args,
@@ -508,9 +555,10 @@ export class AgentService {
         blockingFailures.length > 0 &&
         blockingFailures.length === response.toolCalls.length
       ) {
+        const text = [...new Set(blockingFailures)].join('\n');
         return {
-          text: [...new Set(blockingFailures)].join('\n'),
-          ...(intent ? { conversationState: stateFromEvidence(intent, evidence, '', now) } : {}),
+          text,
+          ...(intent ? { conversationState: stateFromEvidence(intent, evidence, text, now) } : {}),
           model: route.model,
           usage: total,
           toolCalls,
@@ -600,6 +648,7 @@ export class AgentService {
     now: Date,
     messageId?: string,
     attachFile?: (id: string) => void,
+    allowEventConflict = false,
   ): Promise<string> {
     const tool = this.tools.find(
       (candidate) => candidate.definition.name === name,
@@ -628,6 +677,7 @@ export class AgentService {
       user,
       now,
       messageId,
+      allowEventConflict,
       ...(attachFile ? { attachFile } : {}),
     });
   }
@@ -752,7 +802,7 @@ function blockingFailureReason(output: string): string | undefined {
     };
 
     return result.ok === false &&
-      result.code === 'reminder_time_required' &&
+      ['reminder_time_required', 'event_conflict_confirmation_required'].includes(String(result.code)) &&
       typeof result.reason === 'string' &&
       result.reason.trim().length > 0
       ? result.reason.trim()

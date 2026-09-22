@@ -1,4 +1,6 @@
 import {
+  currentWeekendRange,
+  nextCalendarWeekday,
   offsetMinutes,
   toHumanLocal,
   toOffsetIso,
@@ -59,5 +61,25 @@ describe('local time', () => {
   it('writes compact clock times in the user locale', () => {
     expect(toShortClock(instant, 'Asia/Jakarta')).toBe('09.00');
     expect(toShortClock(instant, 'Asia/Jakarta', 'en-US')).toBe('9:00 AM');
+  });
+
+  it('calculates this weekend as the nearest local Saturday through Sunday', () => {
+    expect(currentWeekendRange(new Date('2026-09-21T14:15:00Z'), 'Asia/Jakarta')).toEqual({
+      dueAfter: '2026-09-26T00:00:00+07:00',
+      dueBefore: '2026-09-27T23:59:59+07:00',
+    });
+    expect(currentWeekendRange(new Date('2026-09-27T05:00:00Z'), 'Asia/Jakarta')).toEqual({
+      dueAfter: '2026-09-26T00:00:00+07:00',
+      dueBefore: '2026-09-27T23:59:59+07:00',
+    });
+  });
+
+  it('calculates weekdays in the following calendar week', () => {
+    const monday = new Date('2026-09-21T14:15:00Z');
+    expect(nextCalendarWeekday(monday, 'Asia/Jakarta', 5)).toBe('2026-10-02');
+    expect(nextCalendarWeekday(monday, 'Asia/Jakarta', 0)).toBe('2026-10-04');
+
+    const sunday = new Date('2026-09-27T05:00:00Z');
+    expect(nextCalendarWeekday(sunday, 'Asia/Jakarta', 1)).toBe('2026-09-28');
   });
 });

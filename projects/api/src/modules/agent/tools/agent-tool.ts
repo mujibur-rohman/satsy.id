@@ -10,6 +10,8 @@ export interface ToolContext {
    * what lets a photo end up attached to the reminder it produced (F02 §9).
    */
   messageId?: string;
+  /** The user explicitly accepted the pending event-overlap warning. */
+  allowEventConflict?: boolean;
   /** Queue a validated file id for durable delivery after this turn commits. */
   attachFile?: (id: string) => void;
 }

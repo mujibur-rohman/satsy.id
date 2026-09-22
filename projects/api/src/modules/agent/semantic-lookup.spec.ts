@@ -27,6 +27,7 @@ describe('AI-directed lookup from stale create state', () => {
     scope: 'in_scope', confidence: 0.96, needsClarification: false,
     conversation: 'none', effort: 'simple', needsMemory: false,
     hasOutOfScopePart: false, allResults: false, readMode: 'detail', requestedLimit: null,
+    dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
     actions: [{ entity: 'reminder', operation: 'read', explicitMutation: false }],
   };
 

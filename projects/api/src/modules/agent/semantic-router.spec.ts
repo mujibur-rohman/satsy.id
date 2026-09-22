@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, ROUTER_INSTRUCTIONS, ROUTER_VERSION, type Intent } from './semantic-router.js';
+import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, isolatedMutationDatePreset, ROUTER_INSTRUCTIONS, ROUTER_VERSION, situationFor, type Intent } from './semantic-router.js';
 import { groundedReply, outcomeLedger, permitsCall, replyIssues, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import type { AgentConfig } from '../../config/configuration.js';
 import type { ResponsesClient } from './responses-client.js';
@@ -12,15 +12,21 @@ const config = { routerMode: 'enforce', routerPercent: 100, routerModel: 'test-r
 const usage = { inputTokens: 10, outputTokens: 5, cachedTokens: 0, reasoningTokens: 0 };
 const intent = (entity: Intent['actions'][number]['entity'] = 'memory', operation: Intent['actions'][number]['operation'] = 'create'): Intent => ({
   scope: 'in_scope', confidence: 0.96, needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false, hasOutOfScopePart: false,
-  allResults: false, readMode: operation === 'read' ? 'list' : 'none', requestedLimit: null, actions: [{ entity, operation, explicitMutation: !['read', 'download', 'explain'].includes(operation) }],
+  allResults: false, readMode: operation === 'read' ? 'list' : 'none', requestedLimit: null,
+  dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+  actions: [{ entity, operation, explicitMutation: !['read', 'download', 'explain'].includes(operation) }],
 });
 const classification = (value: unknown) => ({ text: null, refusal: null, usage,
   toolCalls: [{ type: 'function_call', call_id: 'route', name: 'classify_intent', arguments: JSON.stringify(value) }] });
+const pendingClassification = (decision: string) => ({ text: null, refusal: null, usage,
+  toolCalls: [{ type: 'function_call', call_id: 'pending', name: 'classify_pending_confirmation', arguments: JSON.stringify({ decision }) }] });
+const mutationDateClassification = (preset: Intent['mutationDatePreset']) => ({ text: null, refusal: null, usage,
+  toolCalls: [{ type: 'function_call', call_id: 'date', name: 'classify_mutation_date', arguments: JSON.stringify({ preset }) }] });
 const evidence = (name: string, result: Record<string, unknown>, args = {}): ToolEvidence => ({ name, result, args });
 
 describe('semantic routing contract', () => {
   it('routes starting existing work as a task update rather than task creation', () => {
-    expect(ROUTER_VERSION).toContain('entity-scoped-lists');
+    expect(ROUTER_VERSION).toContain('isolated-relative-dates');
     expect(ROUTER_INSTRUCTIONS).toContain('"mulai kerjain X"');
     expect(ROUTER_INSTRUCTIONS).toContain('are task/update with explicitMutation=true');
     expect(ROUTER_INSTRUCTIONS).toContain('update its status to in_progress');
@@ -42,12 +48,23 @@ describe('semantic routing contract', () => {
     expect(ROUTER_INSTRUCTIONS).toContain('"ubah prioritas revisi deck jadi paling tinggi"');
     expect(ROUTER_INSTRUCTIONS).toContain('"tambahin tag kantor ke tugas proposal"');
     expect(ROUTER_INSTRUCTIONS).toContain('are each exactly one task/update');
+    expect(ROUTER_INSTRUCTIONS).toContain('Relative changes to an existing event');
+    expect(ROUTER_INSTRUCTIONS).toContain('never ask the user to repeat schedule data already stored');
     expect(ROUTER_INSTRUCTIONS).toContain('"tambahin tag revisi di task revisi deck"');
     expect(ROUTER_INSTRUCTIONS).toContain('can NEVER be a read, create, or memory action');
     expect([...allowedTools(intent('task', 'update'))]).toEqual([
       'search_items', 'update_item',
     ]);
     expect(allowedTools(intent('task', 'update')).has('create_item')).toBe(false);
+  });
+  it('asks about every contradictory schedule field without guessing alternatives', () => {
+    const guidance = situationFor({
+      ...intent('event', 'create'), scope: 'unclear', needsClarification: true,
+    });
+
+    expect(guidance).toContain('weekday that disagrees with a relative day');
+    expect(guidance).toContain('end time that is not after its start time');
+    expect(guidance).toContain('without proposing guessed alternatives');
   });
   it('clears stale actions and retrieval flags from an AI closing decision', () => {
     const closed = acceptedIntent({ ...intent('reminder', 'read'),
@@ -75,6 +92,53 @@ describe('semantic routing contract', () => {
     expect(result.intent.scope).toBe('unclear');
     expect([...allowedTools(result.intent)]).toEqual([]);
   });
+  it('uses an AI decision to turn conflict approval into a required event creation', async () => {
+    const client = { create: vi.fn().mockResolvedValue(pendingClassification('approve')) } as unknown as ResponsesClient;
+    const result = await classify(client, config, {
+      userId: '1', text: 'ya tetep buat',
+      history: [
+        { role: 'user', content: 'kamis besok jam 2 siang ada meeting project' },
+        { role: 'assistant', content: '“Meeting project” bentrok dengan “Meeting vendor”. Tetap buat acaranya?' },
+      ],
+      state: {
+        version: 1, at: new Date().toISOString(),
+        actions: [{ entity: 'event', operation: 'create', explicitMutation: true }],
+        pendingQuestion: '“Meeting project” bentrok dengan “Meeting vendor”. Tetap buat acaranya?',
+        pendingConfirmation: { type: 'event_conflict', tool: 'create_item' },
+        results: [],
+      },
+    });
+
+    expect(result).toMatchObject({
+      failed: false,
+      intent: {
+        scope: 'in_scope',
+        actions: [{ entity: 'event', operation: 'create', explicitMutation: true }],
+      },
+    });
+    expect(client.create).toHaveBeenCalledTimes(1);
+    expect(client.create.mock.calls[0][0]).toMatchObject({
+      toolChoice: 'required',
+      tools: [expect.objectContaining({ name: 'classify_pending_confirmation' })],
+    });
+  });
+  it('uses an AI decision to cancel a pending conflicting event without a write', async () => {
+    const client = { create: vi.fn().mockResolvedValue(pendingClassification('reject')) } as unknown as ResponsesClient;
+    const result = await classify(client, config, {
+      userId: '1', text: 'jangan jadi',
+      state: {
+        version: 1, at: new Date().toISOString(),
+        actions: [{ entity: 'event', operation: 'create', explicitMutation: true }],
+        pendingQuestion: 'Tetap buat acaranya?',
+        pendingConfirmation: { type: 'event_conflict', tool: 'create_item' },
+        results: [],
+      },
+    });
+
+    expect(result.intent).toMatchObject({
+      scope: 'out_of_scope', conversation: 'acknowledgement', actions: [],
+    });
+  });
   it('pins the non-reasoning router temperature so identical messages classify identically', async () => {
     const client = { create: vi.fn().mockResolvedValue(classification(intent('task', 'update'))) } as unknown as ResponsesClient;
     await classify(client, { ...config, routerModel: 'gpt-4o-mini' }, {
@@ -84,6 +148,18 @@ describe('semantic routing contract', () => {
       model: 'gpt-4o-mini',
       temperature: 0,
     }));
+  });
+  it('isolates relative mutation dates from conversation history', async () => {
+    const client = { create: vi.fn()
+      .mockResolvedValueOnce(mutationDateClassification('none'))
+      .mockResolvedValueOnce(mutationDateClassification('next_week_friday')) } as unknown as ResponsesClient;
+
+    await expect(isolatedMutationDatePreset(client, config, 'meeting Budi besok jam 2'))
+      .resolves.toMatchObject({ preset: 'none' });
+    await expect(isolatedMutationDatePreset(client, config, 'maksudku Jumat minggu depan'))
+      .resolves.toMatchObject({ preset: 'next_week_friday' });
+    expect(client.create).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(client.create.mock.calls[0][0].input)).not.toContain('history');
   });
   it('fails closed on malformed, low-confidence, unauthorized or uncertain mutations', () => {
     for (const value of [{}, { ...intent(), confidence: 0.7 }, { ...intent(), needsClarification: true },
@@ -204,6 +280,46 @@ describe('grounded response', () => {
     expect(groundedReply(intent('task', 'update'), changed, 'revisi deck', false))
       .toContain('status belum mulai');
   });
+  it('confirms the new event end time instead of an unchanged status', () => {
+    const changed = [evidence('update_item', {
+      ok: true, id: 'event-1', kind: 'event', title: 'Ketemu Budi', status: 'active',
+      due_at: '2026-09-22T17:00:00+07:00', ends_at: '2026-09-22T18:30:00+07:00',
+    }, { id: 'event-1', ends_at: '2026-09-22T18:30:00+07:00' })];
+
+    expect(replyIssues(intent('event', 'update'), changed,
+      'Ketemu Budi sudah diubah untuk pukul 17.00.')).toContain(
+      'It omits the new end time 18.30 for “Ketemu Budi”.',
+    );
+    const receipt = groundedReply(intent('event', 'update'), changed, '', false);
+    expect(receipt).toContain('17.00–18.30');
+    expect(receipt).not.toContain('status belum mulai');
+  });
+  it('confirms the updated location stored in the event body', () => {
+    const changed = [evidence('update_item', {
+      ok: true, id: 'event-1', kind: 'event', title: 'Lunch dengan Rina', status: 'active',
+      body: 'Lokasi: Richeese', due_at: '2026-09-25T12:00:00+07:00', ends_at: '2026-09-25T13:00:00+07:00',
+    }, { id: 'event-1', body: 'Lokasi: Richeese' })];
+
+    expect(replyIssues(intent('event', 'update'), changed,
+      'Lunch dengan Rina sudah diubah.')).toContain(
+      'It omits the updated detail “Richeese” for “Lunch dengan Rina”.',
+    );
+    expect(groundedReply(intent('event', 'update'), changed, '', false))
+      .toContain('dengan lokasi Richeese');
+  });
+  it('combines duplicate-title delete receipts into one counted confirmation', () => {
+    const deleted = [
+      evidence('delete_item', { ok: true, id: 'event-1', kind: 'event', title: 'Meeting project' }, { id: 'event-1' }),
+      evidence('delete_item', { ok: true, id: 'event-2', kind: 'event', title: 'Meeting project' }, { id: 'event-2' }),
+    ];
+    const twoDeletes = { ...intent('event', 'delete'), actions: [
+      { entity: 'event', operation: 'delete', explicitMutation: true },
+      { entity: 'event', operation: 'delete', explicitMutation: true },
+    ] } satisfies Intent;
+
+    expect(groundedReply(twoDeletes, deleted, '', false))
+      .toBe('2 acara “Meeting project” sudah aku hapus.');
+  });
   it('rejects a save claim without a write, including after read-only tools', () => {
     const claim = 'Jam 10 pagi telah tersimpan sebagai acara.';
     expect(unverifiedSuccess(claim, [])).toBe(true);
@@ -296,6 +412,172 @@ describe('grounded response', () => {
 
 describe('semantic agent integration', () => {
   const user = { id: 'user', locale: 'id-ID', timezone: 'Asia/Jakarta', plan: 'free' } as User;
+  it('enforces the AI-classified local-day range on a tomorrow search', async () => {
+    const tomorrow = {
+      ...intent('event', 'read'),
+      dueAfter: '2026-09-22T00:00:00.000+07:00',
+      dueBefore: '2026-09-22T23:59:59.999+07:00',
+      timePreset: 'custom',
+    } satisfies Intent;
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(tomorrow))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items',
+        arguments: JSON.stringify({ query: null, kind: 'event', status: null,
+          due_after: null, due_before: null, offset: 0 }) }], usage })
+      .mockResolvedValueOnce({ text: 'Ketemu Budi besok.', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 1, items: [
+      { id: 'event-1', kind: 'event', title: 'Ketemu Budi', due_at: '2026-09-22T17:00:00+07:00' },
+    ] }));
+    const agent = new AgentService(client as unknown as ResponsesClient,
+      [{ definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search }],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    await agent.respond({ user, preference: null, text: 'acara besok apa aja?',
+      now: new Date('2026-09-21T13:34:00Z') });
+
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({
+      due_after: tomorrow.dueAfter,
+      due_before: tomorrow.dueBefore,
+    }), expect.anything());
+  });
+  it('replaces an AI-miscalculated weekend with the nearest local Saturday and Sunday', async () => {
+    const weekend = {
+      ...intent('event', 'read'), timePreset: 'this_weekend' as const,
+      dueAfter: '2026-09-24T00:00:00+07:00', dueBefore: '2026-09-24T23:59:59+07:00',
+    } satisfies Intent;
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(weekend))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items',
+        arguments: JSON.stringify({ query: null, kind: 'event', status: null,
+          due_after: null, due_before: null, offset: 0 }) }], usage })
+      .mockResolvedValueOnce({ text: 'Tidak ada acara weekend ini.', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 0, items: [] }));
+    const agent = new AgentService(client as unknown as ResponsesClient,
+      [{ definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search }],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    await agent.respond({ user, preference: null, text: 'weekend ini ada acara apa?',
+      now: new Date('2026-09-21T14:15:00Z') });
+
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({
+      due_after: '2026-09-26T00:00:00+07:00',
+      due_before: '2026-09-27T23:59:59+07:00',
+    }), expect.anything());
+  });
+  it('updates a just-created event when the next message corrects its date', async () => {
+    const correction = { ...intent('event', 'update'), effort: 'complex' as const,
+      mutationDatePreset: 'next_week_friday' as const } satisfies Intent;
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(correction))
+      .mockResolvedValueOnce(mutationDateClassification('next_week_friday'))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items',
+        arguments: JSON.stringify({ query: 'Meeting dengan Klien', kind: 'event', status: null,
+          due_after: null, due_before: null, offset: 0 }) }], usage })
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'move', name: 'update_item',
+        // Reproduce the bug: the executor picks the nearest Friday. The semantic
+        // preset must replace its calendar date before the tool runs.
+        arguments: JSON.stringify({ id: 'meeting-client', due_at: '2026-09-25T14:00:00+07:00',
+          ends_at: '2026-09-25T15:00:00+07:00' }) }], usage })
+      .mockResolvedValueOnce({ text: 'Meeting dengan Klien sudah dipindahkan.', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 1, items: [{
+      id: 'meeting-client', kind: 'event', title: 'Meeting dengan Klien',
+      due_at: '2026-09-25T14:00:00+07:00', ends_at: '2026-09-25T15:00:00+07:00',
+    }] }));
+    const update = vi.fn().mockResolvedValue(JSON.stringify({ ok: true,
+      id: 'meeting-client', kind: 'event', title: 'Meeting dengan Klien',
+      due_at: '2026-10-02T14:00:00+07:00', ends_at: '2026-10-02T15:00:00+07:00',
+    }));
+    const agent = new AgentService(client as unknown as ResponsesClient, [
+      { definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'update_item', type: 'function', description: '', strict: true, parameters: {} }, run: update },
+    ], { isConfigured: false } as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'maksudku Jumat minggu depan',
+      now: new Date('2026-09-21T14:33:17Z'), history: [
+        { role: 'user', content: 'jadwalkan meeting client Jumat jam 2' },
+        { role: 'assistant', content: 'Udah aku simpan sebagai acara: Meeting dengan Klien — 25 Sep 2026, jam 14:00–15:00.' },
+      ], conversationState: { version: 1, at: '2026-09-21T14:33:15Z',
+        actions: [{ entity: 'event', operation: 'create', explicitMutation: true }],
+        pendingQuestion: null, successfulMutations: ['create_item'], results: [] } });
+
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ due_after: null, due_before: null }), expect.anything());
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'meeting-client', due_at: '2026-10-02T14:00:00+07:00', ends_at: '2026-10-02T15:00:00+07:00',
+    }), expect.anything());
+    expect(reply.text).toContain('Jumat, 2 Oktober pukul 14.00–15.00');
+  });
+  it('retries a transient router failure for a contextual follow-up', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification({}))
+      .mockResolvedValueOnce(classification(intent('event', 'read')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'find', name: 'search_items',
+        arguments: JSON.stringify({ query: 'Meeting vendor', kind: 'event' }) }], usage })
+      .mockResolvedValueOnce({ text: 'Ada dua Meeting vendor.', toolCalls: [], usage }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({ ok: true, total: 2, items: [
+      { id: 'event-1', kind: 'event', title: 'Meeting vendor' },
+      { id: 'event-2', kind: 'event', title: 'Meeting vendor' },
+    ] }));
+    const agent = new AgentService(client as unknown as ResponsesClient,
+      [{ definition: { name: 'search_items', type: 'function', description: '', strict: true, parameters: {} }, run: search }],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({
+      user, preference: null, text: 'cek keduanya',
+      history: [{ role: 'assistant', content: 'Ada dua acara yang cocok. Mau cek keduanya?' }],
+      conversationState: {
+        version: 1, at: new Date().toISOString(),
+        actions: [{ entity: 'event', operation: 'read', explicitMutation: false }],
+        pendingQuestion: 'Ada dua acara yang cocok. Mau cek keduanya?',
+        results: [{ tool: 'search_items', ids: ['event-1', 'event-2'], total: 2, nextOffset: null }],
+      },
+    });
+
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(client.create.mock.calls[1][0].tools[0].name).toBe('classify_intent');
+    expect(reply.text).toContain('dua Meeting vendor');
+  });
+  it('executes create_item before replying to an AI-approved conflict confirmation', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(pendingClassification('approve'))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{ type: 'function_call', call_id: 'create', name: 'create_item',
+        arguments: JSON.stringify({ kind: 'event', title: 'Meeting project',
+          due_at: '2026-09-22T14:00:00+07:00', ends_at: '2026-09-22T15:00:00+07:00' }) }], usage })
+      .mockResolvedValueOnce({ text: 'Meeting project sudah dibuat.', toolCalls: [], usage }) };
+    const create = vi.fn(async (args: Record<string, unknown>, context: { allowEventConflict?: boolean }) =>
+      JSON.stringify({ ok: true, title: args.title, kind: args.kind,
+        due_at: args.due_at, ends_at: args.ends_at, conflictApproved: context.allowEventConflict }));
+    const agent = new AgentService(client as unknown as ResponsesClient,
+      [{ definition: { name: 'create_item', type: 'function', description: '', strict: true, parameters: {} }, run: create }],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const question = '“Meeting project” bentrok dengan “Meeting vendor”. Tetap buat acaranya?';
+
+    const reply = await agent.respond({
+      user, preference: null, text: 'ya tetep buat',
+      history: [
+        { role: 'user', content: 'kamis besok jam 2 siang ada meeting project' },
+        { role: 'assistant', content: question },
+      ],
+      conversationState: {
+        version: 1, at: new Date().toISOString(),
+        actions: [{ entity: 'event', operation: 'create', explicitMutation: true }],
+        pendingQuestion: question,
+        pendingConfirmation: { type: 'event_conflict', tool: 'create_item' },
+        results: [],
+      },
+    });
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][1]).toMatchObject({ allowEventConflict: true });
+    expect(client.create.mock.calls[1][0]).toMatchObject({ toolChoice: 'required' });
+    expect(reply.toolCalls).toBe(1);
+    expect(reply.text).toContain('Meeting project');
+    expect(reply.text).toContain('simpan');
+  });
   it('lists only tasks when the user asks specifically for tasks', async () => {
     const client = { isConfigured: true, create: vi.fn()
       .mockResolvedValueOnce(classification(intent('task', 'read')))

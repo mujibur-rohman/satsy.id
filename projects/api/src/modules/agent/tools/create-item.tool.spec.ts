@@ -27,28 +27,58 @@ function item(overrides: Partial<Item> = {}): Item {
 
 describe('CreateItemTool event conflicts', () => {
   it.each(['Jam 10 pagi', '10 AM', 'pukul 10.00', 'jam 10 pagi ya'])('does not persist a time-only follow-up as an activity: %s', async (title) => {
-    const items = { create: vi.fn(), conflictsFor: vi.fn() } as unknown as ItemsService;
+    const items = { createIdempotent: vi.fn(), conflictsFor: vi.fn() } as unknown as ItemsService;
     const result = JSON.parse(await new CreateItemTool(items).run({
       kind: 'event', title, due_at: '2026-09-19T10:00:00+07:00',
     }, { user, now: new Date('2026-09-18T16:29:00Z') }));
     expect(result).toMatchObject({ ok: false, code: 'activity_required' });
-    expect(items.create).not.toHaveBeenCalled();
+    expect(items.createIdempotent).not.toHaveBeenCalled();
   });
   it('saves the original meeting and its link when the schedule is complete', async () => {
     const body = 'https://meet.jit.si/nvpmeet';
-    const items = { create: vi.fn().mockResolvedValue(item({
+    const items = { createIdempotent: vi.fn().mockResolvedValue({ item: item({
       kind: 'reminder', title: 'Meeting online', body,
       dueAt: new Date('2026-09-21T03:00:00Z'), endsAt: null,
-    })), conflictsFor: vi.fn().mockResolvedValue([]) } as unknown as ItemsService;
+    }), created: true }), conflictsFor: vi.fn().mockResolvedValue([]) } as unknown as ItemsService;
     const result = JSON.parse(await new CreateItemTool(items).run({
       kind: 'reminder', title: 'Meeting online', body, due_at: '2026-09-21T10:00:00+07:00',
     }, { user, now: new Date('2026-09-18T16:29:00Z') }));
-    expect(items.create).toHaveBeenCalledWith(user, expect.objectContaining({
+    expect(items.createIdempotent).toHaveBeenCalledWith(user, expect.objectContaining({
       kind: 'reminder', title: 'Meeting online', body, dueAt: '2026-09-21T10:00:00+07:00',
     }));
     expect(result).toMatchObject({ ok: true, title: 'Meeting online', body, due_at: '2026-09-21T10:00:00+07:00' });
   });
-  it('defaults an event to one hour and returns overlapping events', async () => {
+  it('drops a note that only paraphrases the event title', async () => {
+    const created = item({
+      title: 'Lunch sama Rina di Sushi Tei',
+      body: null,
+    });
+    const items = {
+      createIdempotent: vi.fn().mockResolvedValue({ item: created, created: true }),
+      findScheduleConflicts: vi.fn().mockResolvedValue([]),
+      conflictsFor: vi.fn().mockResolvedValue([]),
+    } as unknown as ItemsService;
+
+    await new CreateItemTool(items).run({
+      kind: 'event',
+      title: 'Lunch sama Rina di Sushi Tei',
+      body: 'Lunch dengan Rina di Sushi Tei',
+      due_at: '2026-09-25T12:00:00+07:00',
+      ends_at: '2026-09-25T13:00:00+07:00',
+      all_day: false,
+      recurrence: null,
+      recurrence_until: null,
+      lead_minutes: null,
+      priority: null,
+      tags: ['social', 'lunch'],
+    }, { user, now: new Date('2026-09-21T07:49:00Z') });
+
+    expect(items.createIdempotent).toHaveBeenCalledWith(
+      user,
+      expect.objectContaining({ body: undefined }),
+    );
+  });
+  it('asks before creating an event that overlaps another event', async () => {
     const created = item();
     const existing = item({
       id: '0198f1aa-bbbb-7ccc-8ddd-dddddddddddd',
@@ -57,7 +87,8 @@ describe('CreateItemTool event conflicts', () => {
       endsAt: new Date('2026-09-10T08:30:00.000Z'),
     });
     const items = {
-      create: vi.fn().mockResolvedValue(created),
+      createIdempotent: vi.fn().mockResolvedValue({ item: created, created: true }),
+      findScheduleConflicts: vi.fn().mockResolvedValue([existing]),
       conflictsFor: vi.fn().mockResolvedValue([existing]),
     } as unknown as ItemsService;
     const tool = new CreateItemTool(items);
@@ -76,16 +107,9 @@ describe('CreateItemTool event conflicts', () => {
       ),
     ) as Record<string, unknown>;
 
-    expect(items.create).toHaveBeenCalledWith(
-      user,
-      expect.objectContaining({
-        dueAt: '2026-09-10T14:00:00+07:00',
-        endsAt: '2026-09-10T08:00:00.000Z',
-      }),
-    );
     expect(output).toMatchObject({
-      ok: true,
-      ends_at: '2026-09-10T15:00:00+07:00',
+      ok: false,
+      code: 'event_conflict_confirmation_required',
       conflicts: [
         {
           title: 'Review mingguan',
@@ -94,5 +118,52 @@ describe('CreateItemTool event conflicts', () => {
         },
       ],
     });
+    expect(String(output.reason)).toContain('Tetap buat acaranya?');
+    expect(items.createIdempotent).not.toHaveBeenCalled();
+  });
+
+  it('creates the event after the user confirms the overlap', async () => {
+    const created = item();
+    const existing = item({
+      id: '0198f1aa-bbbb-7ccc-8ddd-dddddddddddd',
+      title: 'Review mingguan',
+    });
+    const items = {
+      createIdempotent: vi.fn().mockResolvedValue({ item: created, created: true }),
+      findScheduleConflicts: vi.fn().mockResolvedValue([existing]),
+      conflictsFor: vi.fn().mockResolvedValue([existing]),
+    } as unknown as ItemsService;
+
+    const output = JSON.parse(await new CreateItemTool(items).run({
+      kind: 'event', title: 'Meeting Budi',
+      due_at: '2026-09-10T14:00:00+07:00',
+      ends_at: '2026-09-10T15:00:00+07:00', all_day: false, tags: [],
+    }, {
+      user, now: new Date('2026-09-09T00:00:00.000Z'),
+      allowEventConflict: true,
+    }));
+
+    expect(output).toMatchObject({ ok: true, title: 'Meeting Budi' });
+    expect(items.findScheduleConflicts).not.toHaveBeenCalled();
+    expect(items.createIdempotent).toHaveBeenCalledOnce();
+  });
+
+  it('marks a repeated action from the same message as deduplicated', async () => {
+    const existing = item();
+    const items = {
+      createIdempotent: vi.fn().mockResolvedValue({ item: existing, created: false }),
+      findScheduleConflicts: vi.fn().mockResolvedValue([]),
+      conflictsFor: vi.fn().mockResolvedValue([]),
+    } as unknown as ItemsService;
+
+    const output = JSON.parse(await new CreateItemTool(items).run({
+      kind: 'event', title: 'Meeting vendor', body: null,
+      due_at: '2026-09-24T13:30:00+07:00',
+      ends_at: '2026-09-24T15:00:00+07:00', all_day: false,
+      recurrence: null, recurrence_until: null, lead_minutes: null,
+      priority: null, tags: [],
+    }, { user, now: new Date('2026-09-21T07:32:25Z'), messageId: 'message-1' }));
+
+    expect(output).toMatchObject({ ok: true, deduplicated: true, id: existing.id });
   });
 });

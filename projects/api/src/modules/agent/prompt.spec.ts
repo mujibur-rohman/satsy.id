@@ -93,6 +93,13 @@ describe('prompt assembly', () => {
       expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('replace older tags');
     });
 
+    it('keeps item titles concise without repeating them in body', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('body "Lokasi: Sushi Tei"');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('bukan parafrasa judul');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('body "Location: Sushi');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('not a paraphrase of the title');
+    });
+
     it('searches every open state before changing a task board status', () => {
       expect(DEVELOPER_INSTRUCTIONS).toContain('search_items dengan status null');
       expect(DEVELOPER_INSTRUCTIONS).toContain('status pencarian\n  adalah status lama, bukan status tujuan');

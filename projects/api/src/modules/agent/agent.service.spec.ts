@@ -73,7 +73,7 @@ const toolCall = (id: string, args: unknown) => ({
 
 const stubTool = (
   name: string,
-  calls: { name: string; args: Record<string, unknown> }[],
+  calls: { name: string; args: Record<string, unknown>; allowEventConflict?: boolean }[],
   run: (args: Record<string, unknown>) => Promise<string>,
 ): AgentTool => ({
   definition: {
@@ -83,8 +83,8 @@ const stubTool = (
     strict: true,
     parameters: {},
   },
-  run: async (args) => {
-    calls.push({ name, args });
+  run: async (args, context) => {
+    calls.push({ name, args, allowEventConflict: context.allowEventConflict });
 
     return run(args);
   },
@@ -97,10 +97,10 @@ const build = (
 ): {
   agent: AgentService;
   client: ScriptedClient;
-  invocations: { name: string; args: Record<string, unknown> }[];
+  invocations: { name: string; args: Record<string, unknown>; allowEventConflict?: boolean }[];
 } => {
   const client = new ScriptedClient(script);
-  const invocations: { name: string; args: Record<string, unknown> }[] = [];
+  const invocations: { name: string; args: Record<string, unknown>; allowEventConflict?: boolean }[] = [];
   const tools = [
     'create_item',
     'search_items',
@@ -136,6 +136,38 @@ const ask = (
   });
 
 describe('AgentService', () => {
+  it('passes explicit overlap approval to create_item', async () => {
+    const { agent, invocations } = build([
+      { toolCalls: [toolCall('create', { kind: 'event', title: 'Meeting BOD' })] },
+      { text: 'Meeting BOD sudah dibuat.' },
+    ]);
+
+    await agent.respond({
+      user,
+      preference: null,
+      text: 'saya menerima risiko jadwalnya, silakan diteruskan',
+      now: new Date('2026-09-21T08:05:00Z'),
+      history: [
+        { role: 'user', content: 'besok meeting sama BOD jam 10 sampai 11' },
+        { role: 'assistant', content: '“Meeting BOD” bentrok dengan “Meeting Tim” (10.00–11.00). Tetap buat acaranya?' },
+      ],
+      conversationState: {
+        version: 1,
+        at: '2026-09-21T08:04:00Z',
+        actions: [{ entity: 'event', operation: 'create', explicitMutation: true }],
+        pendingQuestion: null,
+        pendingConfirmation: { type: 'event_conflict', tool: 'create_item' },
+        successfulMutations: [],
+        results: [],
+      },
+    });
+
+    expect(invocations[0]).toMatchObject({
+      name: 'create_item',
+      allowEventConflict: true,
+    });
+  });
+
   it('does not create an item twice when the user confirms a completed save', async () => {
     const { agent, client, invocations } = build([
       { toolCalls: [toolCall('duplicate', { kind: 'task', title: 'beresin lemari' })] },
@@ -704,6 +736,27 @@ describe('AgentService', () => {
       );
 
       const reply = await ask(agent, 'ingetin sesuatu');
+
+      expect(reply.text).toBe(reason);
+      expect(reply.toolCalls).toBe(1);
+      expect(client.requests).toHaveLength(1);
+    });
+
+    it('returns an event-overlap question before any success reply', async () => {
+      const reason = '“Meeting BOD” bentrok dengan “Meeting Tim” (10.00–11.00). Tetap buat acaranya?';
+      const { agent, client } = build(
+        [
+          { toolCalls: [toolCall('c1', { kind: 'event', title: 'Meeting BOD' })] },
+          { text: 'Meeting BOD sudah dibuat.' },
+        ],
+        async () => JSON.stringify({
+          ok: false,
+          code: 'event_conflict_confirmation_required',
+          reason,
+        }),
+      );
+
+      const reply = await ask(agent, 'besok meeting BOD jam 10 sampai 11');
 
       expect(reply.text).toBe(reason);
       expect(reply.toolCalls).toBe(1);

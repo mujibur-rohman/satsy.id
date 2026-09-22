@@ -59,9 +59,18 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
 }
 
 export function stateFromEvidence(intent: Intent, evidence: ToolEvidence[], text: string, now: Date): ConversationState {
+  const waitsForEventConflict = evidence.some((entry) =>
+    entry.name === 'create_item' &&
+    entry.result.code === 'event_conflict_confirmation_required');
+  const waitsForClarification = intent.needsClarification || intent.scope === 'unclear';
   return {
     version: 1, at: now.toISOString(), actions: intent.actions,
-    pendingQuestion: text.trimEnd().endsWith('?') ? text : null,
+    pendingQuestion: text.trim() && (waitsForClarification || text.includes('?'))
+      ? text
+      : null,
+    ...(waitsForEventConflict
+      ? { pendingConfirmation: { type: 'event_conflict' as const, tool: 'create_item' as const } }
+      : {}),
     successfulMutations: successfulMutations(evidence),
     results: evidence.filter((e) => e.result.ok === true && readTools.has(e.name)).slice(-8).map((e) => ({
       tool: e.name,
@@ -74,7 +83,8 @@ export function stateFromEvidence(intent: Intent, evidence: ToolEvidence[], text
 
 const normalise = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const changesOf = (evidence: ToolEvidence[]) =>
-  evidence.filter((e) => e.result.ok === true && !readTools.has(e.name) && e.name !== 'download_file');
+  evidence.filter((e) => e.result.ok === true && e.result.deduplicated !== true &&
+    !readTools.has(e.name) && e.name !== 'download_file');
 
 export function successfulMutations(evidence: ToolEvidence[]): string[] {
   return changesOf(evidence).map((entry) => entry.name);
@@ -117,7 +127,13 @@ export function outcomeLedger(evidence: ToolEvidence[]): string {
  * Language-agnostic checks that a persona reply matches the evidence. Wording
  * is the model's; names of what changed and of what was listed are not.
  */
-export function replyIssues(intent: Intent, evidence: ToolEvidence[], text: string, requestText = ''): string[] {
+export function replyIssues(
+  intent: Intent,
+  evidence: ToolEvidence[],
+  text: string,
+  requestText = '',
+  timezone = 'Asia/Jakarta',
+): string[] {
   if (!text.trim()) return ['The reply is empty.'];
   const said = normalise(text);
   const issues = changesOf(evidence).flatMap((e) => {
@@ -143,9 +159,35 @@ export function replyIssues(intent: Intent, evidence: ToolEvidence[], text: stri
         active: ['belummulai', 'belumdimulai', 'todo', 'aktif', 'notstarted', 'active'],
         in_progress: ['dikerjakan', 'sedangdikerjakan', 'inprogress'],
       };
-      const expected = statusWords[e.result.status] ?? [];
+      const expected = typeof e.args.status === 'string' ? statusWords[e.result.status] ?? [] : [];
       if (expected.length && !expected.some((word) => said.includes(word))) {
         found.push(`It does not say that “${title ?? 'the task'}” now has status ${e.result.status}.`);
+      }
+    }
+    if (e.name === 'update_item') {
+      const localClock = (value: unknown): string | undefined =>
+        typeof value === 'string' && Number.isFinite(Date.parse(value))
+          ? new Date(value).toLocaleTimeString('id-ID', {
+              timeZone: timezone, hour: '2-digit', minute: '2-digit', hour12: false,
+            })
+          : undefined;
+      const endClock = typeof e.args.ends_at === 'string' ? localClock(e.result.ends_at) : undefined;
+      if (endClock && !said.includes(normalise(endClock))) {
+        found.push(`It omits the new end time ${endClock} for “${title ?? 'the event'}”.`);
+      }
+      const startClock = typeof e.args.due_at === 'string' && e.args.due_at !== 'none'
+        ? localClock(e.result.due_at)
+        : undefined;
+      if (startClock && !said.includes(normalise(startClock))) {
+        found.push(`It omits the new start time ${startClock} for “${title ?? 'the item'}”.`);
+      }
+      if (typeof e.args.body === 'string' && e.result.body === e.args.body) {
+        const body = e.args.body.trim();
+        const separator = body.indexOf(':');
+        const value = separator >= 0 ? body.slice(separator + 1).trim() : body;
+        if (value && !said.includes(normalise(value))) {
+          found.push(`It omits the updated detail “${value}” for “${title ?? 'the item'}”.`);
+        }
       }
     }
     return found;
@@ -203,7 +245,7 @@ export function groundedReply(
     const mentions = (text: string, title: unknown) =>
       typeof title !== 'string' || !title.trim() || text.toLocaleLowerCase().includes(title.trim().toLocaleLowerCase());
     if (!failed && proposed.trim() && changes.every((e) => mentions(proposed, titleOf(e))) &&
-      replyIssues(intent, evidence, proposed).length === 0) return proposed;
+      replyIssues(intent, evidence, proposed, '', timezone).length === 0) return proposed;
 
     const kinds: Record<string, string> = english
       ? { reminder: 'reminder', task: 'task', event: 'event', note: 'note', fact: 'note', document: 'document' }
@@ -220,7 +262,12 @@ export function groundedReply(
     const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
       ? new Date(value).toLocaleString(english ? 'en-US' : 'id-ID', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
       : undefined;
-    const lines = changes.map((e) => {
+    const clock = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
+      ? new Date(value).toLocaleTimeString(english ? 'en-US' : 'id-ID', {
+          timeZone: timezone, hour: '2-digit', minute: '2-digit', hour12: false,
+        })
+      : undefined;
+    let lines = changes.map((e) => {
       // Only returned values establish what was stored, never request arguments.
       const title = titleOf(e);
       const kind = kinds[String(e.result.kind)] ?? (e.name.endsWith('_memory') ? kinds.note : english ? 'item' : 'data');
@@ -232,7 +279,7 @@ export function groundedReply(
         active: english ? 'with status Not Started' : 'dengan status belum mulai',
         in_progress: english ? 'with status In Progress' : 'dengan status sedang dikerjakan',
       };
-      const status = e.name === 'update_item'
+      const status = e.name === 'update_item' && typeof e.args.status === 'string'
         ? statusLabels[String(e.result.status)]
         : undefined;
       const priorityLabels: Record<number, string> = english
@@ -264,12 +311,31 @@ export function groundedReply(
             removedTags.length && (english ? `without tag ${removedTags.join(', ')}` : `tanpa tag ${removedTags.join(', ')}`),
           ].filter(Boolean).join(', ')
         : undefined;
+      const changedTime = e.name === 'update_item' &&
+        ((typeof e.args.due_at === 'string' && e.args.due_at !== 'none') || typeof e.args.ends_at === 'string')
+        ? [date(e.result.due_at), clock(e.result.ends_at)].filter(Boolean).join('–')
+        : undefined;
+      const changedBody = e.name === 'update_item' && typeof e.args.body === 'string'
+        && e.result.body === e.args.body
+        ? (() => {
+            const body = e.args.body.trim();
+            const separator = body.indexOf(':');
+            const label = separator >= 0 ? body.slice(0, separator).trim().toLocaleLowerCase('id-ID') : '';
+            const value = separator >= 0 ? body.slice(separator + 1).trim() : body;
+            if (label === 'lokasi' || label === 'location') {
+              return english ? `at ${value}` : `dengan lokasi ${value}`;
+            }
+            return english ? `with note “${body}”` : `dengan catatan “${body}”`;
+          })()
+        : undefined;
       const extras = [
         status,
         priority,
         withoutDeadline,
         tagChange,
-        when && ['create_item', 'update_item', 'snooze_item'].includes(e.name)
+        changedTime && (english ? `for ${changedTime}` : `untuk ${changedTime}`),
+        changedBody,
+        !changedTime && when && ['create_item', 'update_item', 'snooze_item'].includes(e.name)
           && (english ? `for ${when}` : `untuk ${when}`),
         typeof e.result.lead_minutes === 'number' && e.result.lead_minutes > 0
           && (english ? `with a ${e.result.lead_minutes}-minute heads-up` : `dengan pengingat ${e.result.lead_minutes} menit sebelumnya`),
@@ -277,6 +343,31 @@ export function groundedReply(
       ].filter(Boolean);
       return `${subject} ${english ? `has been ${verbs[e.name] ?? 'done'}` : verbs[e.name] ?? 'sudah beres'}${extras.length ? ' ' + extras.join(', ') : ''}.`;
     });
+    const duplicateDeletes = new Map<string, { indices: number[]; title: string; kind: string }>();
+    changes.forEach((entry, index) => {
+      if (entry.name !== 'delete_item') return;
+      const title = titleOf(entry);
+      if (typeof title !== 'string' || !title.trim()) return;
+      const kind = kinds[String(entry.result.kind)] ?? (english ? 'item' : 'data');
+      const key = `${String(entry.result.kind)}\u0000${title.toLocaleLowerCase()}`;
+      const group = duplicateDeletes.get(key) ?? { indices: [], title, kind };
+      group.indices.push(index);
+      duplicateDeletes.set(key, group);
+    });
+    const suppressed = new Set<number>();
+    for (const group of duplicateDeletes.values()) {
+      if (group.indices.length < 2) continue;
+      const [first, ...rest] = group.indices;
+      lines[first] = english
+        ? `${group.indices.length} ${group.kind}${group.indices.length === 1 ? '' : 's'} named “${group.title}” have been deleted.`
+        : aide
+          ? `${group.indices.length} ${group.kind} “${group.title}” sudah saya hapus.`
+          : hangout
+            ? `${group.indices.length} ${group.kind} “${group.title}” udah gue hapus.`
+            : `${group.indices.length} ${group.kind} “${group.title}” sudah aku hapus.`;
+      rest.forEach((index) => suppressed.add(index));
+    }
+    lines = lines.filter((_, index) => !suppressed.has(index));
     if (failed) lines.push(english ? 'Some other steps failed, so those changes were not made.' : aide ? 'Ada langkah lain yang gagal, jadi bagian itu belum saya ubah.' : hangout ? 'Tapi ada yang nyangkut, jadi bagian itu belum gue ubah.' : 'Tapi ada langkah lain yang gagal, jadi bagian itu belum aku ubah.');
     return lines.join('\n');
   }

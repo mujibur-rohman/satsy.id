@@ -4,7 +4,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { configuration } from '../src/config/configuration.js';
 import { validateEnv } from '../src/config/env.validation.js';
-import { Item, User, UserPreference } from '../src/database/entities/index.js';
+import { Item, Message, User, UserPreference } from '../src/database/entities/index.js';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { AgentModule } from '../src/modules/agent/agent.module.js';
 import {
@@ -27,7 +27,12 @@ describe('Agent tools (e2e)', () => {
   let dataSource: DataSource;
   let user: User;
 
-  const run = (name: string, args: Record<string, unknown>) => {
+  const run = (
+    name: string,
+    args: Record<string, unknown>,
+    messageId?: string,
+    allowEventConflict = false,
+  ) => {
     const tool = tools.get(name);
 
     if (!tool) {
@@ -35,7 +40,7 @@ describe('Agent tools (e2e)', () => {
     }
 
     return tool
-      .run(args, { user, now: new Date() })
+      .run(args, { user, now: new Date(), messageId, allowEventConflict })
       .then(JSON.parse) as Promise<Record<string, never>>;
   };
 
@@ -219,6 +224,64 @@ describe('Agent tools (e2e)', () => {
   });
 
   describe('create_item', () => {
+    it('does not store an overlapping event until the user confirms', async () => {
+      const dueAt = soon(4 * DAY);
+      const endsAt = new Date(Date.parse(dueAt) + HOUR).toISOString();
+      await items.create(user, {
+        kind: 'event',
+        title: 'Meeting Tim',
+        dueAt,
+        endsAt,
+      });
+      const args = {
+        kind: 'event', title: 'Meeting BOD', due_at: dueAt,
+        ends_at: endsAt, all_day: false, tags: [],
+      };
+
+      const blocked = await run('create_item', args);
+      expect(blocked).toMatchObject({
+        ok: false,
+        code: 'event_conflict_confirmation_required',
+      });
+      expect(await dataSource.getRepository(Item).countBy({ userId: user.id })).toBe(1);
+
+      const confirmed = await run('create_item', args, undefined, true);
+      expect(confirmed).toMatchObject({ ok: true, title: 'Meeting BOD' });
+      expect(await dataSource.getRepository(Item).countBy({ userId: user.id })).toBe(2);
+    });
+
+    it('stores an identical classifier action only once per source message', async () => {
+      const messages = dataSource.getRepository(Message);
+      const source = await messages.save(messages.create({
+        userId: user.id,
+        channel: 'telegram',
+        channelMessageId: `test-${randomUUID()}`,
+        direction: 'inbound',
+        role: 'user',
+        content: 'meeting vendor Kamis 13.30 sampai 15.00',
+      }));
+      const dueAt = soon(3 * DAY);
+      const endsAt = new Date(Date.parse(dueAt) + 90 * 60_000).toISOString();
+      const args = {
+        kind: 'event', title: 'Meeting vendor', due_at: dueAt,
+        ends_at: endsAt, all_day: false, tags: [],
+      };
+
+      const first = await run('create_item', args, source.id);
+      const replay = await run('create_item', args, source.id);
+
+      expect(first).toMatchObject({ ok: true, deduplicated: false });
+      expect(replay).toMatchObject({
+        ok: true,
+        deduplicated: true,
+        id: first.id,
+      });
+      expect(await dataSource.getRepository(Item).countBy({
+        userId: user.id,
+        sourceMessageId: source.id,
+      })).toBe(1);
+    });
+
     it('files a reminder and reports it back in the user own timezone', async () => {
       const result = await run('create_item', {
         kind: 'reminder',

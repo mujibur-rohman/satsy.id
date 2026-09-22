@@ -336,6 +336,10 @@ const financeIntent = (
     allResults: false,
     readMode: operation === 'read' ? 'list' : 'none',
     requestedLimit: null,
+    dueAfter: null,
+    dueBefore: null,
+    timePreset: 'none',
+    mutationDatePreset: 'none',
   });
 
 describe('finance chat authorization', () => {

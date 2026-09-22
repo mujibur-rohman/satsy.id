@@ -50,9 +50,9 @@ export class CreateItemTool implements AgentTool {
         kind: { type: 'string', enum: ITEM_KINDS },
         title: {
           type: 'string',
-          description: 'The original activity, concise and faithful to the user’s wording. A follow-up such as "10 AM" supplies the schedule, never the activity title; recover the activity from conversation history.',
+          description: 'A concise, recognisable name for the activity. Keep the main activity and person here; move secondary details such as location, agenda, or instructions to body. Example: "lunch sama Budi di Sushi Tei" becomes title "Lunch dengan Budi" and body "Lokasi: Sushi Tei". A follow-up such as "10 AM" supplies the schedule, never the activity title; recover the activity from conversation history.',
         },
-        body: { type: ['string', 'null'], description: 'Preserve the original request’s details and exact URLs, including when this call follows a date/time clarification.' },
+        body: { type: ['string', 'null'], description: 'Only useful details not already stated in title, such as location, agenda, instructions, or exact URLs. Never paraphrase or repeat the title here. Use null when no extra detail remains. Preserve these details when this call follows a date/time clarification.' },
         due_at: {
           type: ['string', 'null'],
           description:
@@ -110,6 +110,7 @@ export class CreateItemTool implements AgentTool {
   ): Promise<string> {
     const kind = String(args.kind ?? 'task');
     const title = String(args.title ?? '').trim();
+    const body = distinctBody(title, optionalString(args.body));
     const dueAt = optionalString(args.due_at);
     const endsAt = eventEnd(
       kind,
@@ -143,10 +144,41 @@ export class CreateItemTool implements AgentTool {
     }
 
     try {
-      const item = await this.items.create(context.user, {
+      if (
+        kind === 'event' &&
+        dueAt &&
+        endsAt &&
+        !context.allowEventConflict
+      ) {
+        const conflicts = await this.items.findScheduleConflicts(
+          context.user.id,
+          new Date(dueAt),
+          new Date(endsAt),
+        );
+        if (conflicts.length) {
+          return JSON.stringify({
+            ok: false,
+            code: 'event_conflict_confirmation_required',
+            reason: conflictQuestion(
+              title,
+              conflicts,
+              context.user.locale,
+              context.user.timezone,
+            ),
+            conflicts: conflicts.map((conflict) => ({
+              id: conflict.id,
+              title: conflict.title,
+              due_at: toOffsetIso(conflict.dueAt!, context.user.timezone),
+              ends_at: toOffsetIso(conflict.endsAt!, context.user.timezone),
+            })),
+          });
+        }
+      }
+
+      const { item, created } = await this.items.createIdempotent(context.user, {
         kind: kind as (typeof ITEM_KINDS)[number],
         title,
-        body: optionalString(args.body),
+        body,
         dueAt,
         endsAt,
         allDay: kind === 'event' && args.all_day === true,
@@ -161,6 +193,7 @@ export class CreateItemTool implements AgentTool {
 
       return JSON.stringify({
         ok: true,
+        deduplicated: !created,
         id: item.id,
         kind: item.kind,
         title: item.title,
@@ -226,6 +259,42 @@ function optionalString(value: unknown): string | undefined {
 
 function optionalNumber(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
+}
+
+/** Drops a note that is only a lightly reworded copy of the title. */
+function distinctBody(
+  title: string,
+  body: string | undefined,
+): string | undefined {
+  if (!body) return undefined;
+  const canonical = (value: string) => value
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase('id-ID')
+    .replace(/\b(?:sama|bersama|with)\b/gu, 'dengan')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+  return canonical(title) === canonical(body) ? undefined : body;
+}
+
+function conflictQuestion(
+  title: string,
+  conflicts: { title: string; dueAt: Date | null; endsAt: Date | null }[],
+  locale: string | undefined,
+  timezone: string,
+): string {
+  const english = locale?.toLowerCase().startsWith('en');
+  const clock = (value: Date | null) => value?.toLocaleTimeString(
+    english ? 'en-US' : 'id-ID',
+    { timeZone: timezone, hour: '2-digit', minute: '2-digit', hour12: english },
+  ) ?? '?';
+  const first = conflicts[0];
+  const more = conflicts.length > 1
+    ? english ? ` and ${conflicts.length - 1} other event(s)` : ` dan ${conflicts.length - 1} acara lain`
+    : '';
+  return english
+    ? `“${title}” overlaps “${first.title}” (${clock(first.dueAt)}–${clock(first.endsAt)})${more}. Create it anyway?`
+    : `“${title}” bentrok dengan “${first.title}” (${clock(first.dueAt)}–${clock(first.endsAt)})${more}. Tetap buat acaranya?`;
 }
 
 function eventEnd(

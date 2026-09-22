@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import {
   And,
   ArrayOverlap,
@@ -38,6 +39,25 @@ import { CalendarQueue } from '../calendar/calendar-queue.service.js';
 const DEFAULT_LIMIT = 50;
 const OPEN_STATUSES: ItemStatus[] = ['active', 'in_progress', 'snoozed'];
 
+function itemActionKey(value: {
+  kind: string;
+  title: string;
+  dueAt: Date | null;
+  endsAt: Date | null;
+  allDay: boolean;
+  recurrence: string | null;
+}): string {
+  const canonical = JSON.stringify({
+    kind: value.kind,
+    title: value.title.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID'),
+    dueAt: value.dueAt?.toISOString() ?? null,
+    endsAt: value.endsAt?.toISOString() ?? null,
+    allDay: value.allDay,
+    recurrence: value.recurrence,
+  });
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
 /**
  * Every rule about items lives here, and nowhere else.
  *
@@ -61,6 +81,22 @@ export class ItemsService {
   ) {}
 
   async create(user: User, dto: CreateItemDto): Promise<Item> {
+    return (await this.createInternal(user, dto, false)).item;
+  }
+
+  /** Prevents a duplicated classifier action or turn replay from writing twice. */
+  async createIdempotent(
+    user: User,
+    dto: CreateItemDto,
+  ): Promise<{ item: Item; created: boolean }> {
+    return this.createInternal(user, dto, true);
+  }
+
+  private async createInternal(
+    user: User,
+    dto: CreateItemDto,
+    idempotent: boolean,
+  ): Promise<{ item: Item; created: boolean }> {
     const recurrence = this.validateRecurrence(dto.recurrence);
     const dueAt = this.resolveDueAt(
       dto.dueAt ?? null,
@@ -71,6 +107,24 @@ export class ItemsService {
     );
     const endsAt = this.parseDate(dto.endsAt);
     this.validateEventSchedule(dto.kind, dueAt, endsAt);
+    const sourceActionKey = idempotent && dto.sourceMessageId
+      ? itemActionKey({
+          kind: dto.kind,
+          title: dto.title,
+          dueAt,
+          endsAt,
+          allDay: dto.allDay ?? false,
+          recurrence,
+        })
+      : null;
+
+    if (dto.sourceMessageId && sourceActionKey) {
+      const existing = await this.items.findOne(user.id, {
+        sourceMessageId: dto.sourceMessageId,
+        sourceActionKey,
+      });
+      if (existing) return { item: existing, created: false };
+    }
 
     const created = await this.items.create(user.id, {
       kind: dto.kind,
@@ -86,6 +140,7 @@ export class ItemsService {
       priority: dto.priority ?? null,
       tags: dto.tags ?? [],
       sourceMessageId: dto.sourceMessageId ?? null,
+      sourceActionKey,
       confidence: dto.confidence ?? null,
     });
 
@@ -93,7 +148,7 @@ export class ItemsService {
     await this.adoptAttachments(created);
     this.queueCalendarSync(created);
 
-    return created;
+    return { item: created, created: true };
   }
 
   /**

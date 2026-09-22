@@ -47,6 +47,10 @@ export type ItemCreator = (typeof ITEM_CREATORS)[number];
   where:
     "kind = 'task' AND status NOT IN ('done', 'snoozed', 'cancelled', 'archived') AND deleted_at IS NULL",
 })
+@Index('uq_items_source_action', ['sourceMessageId', 'sourceActionKey'], {
+  unique: true,
+  where: 'source_message_id IS NOT NULL AND source_action_key IS NOT NULL',
+})
 // Carries the sweep that collects reminders missed during an outage (F03 §5).
 @Index('idx_items_undelivered', ['userId', 'dueAt'], {
   where:
@@ -147,6 +151,10 @@ export class Item {
     foreignKeyConstraintName: 'fk_items_source_message',
   })
   sourceMessage?: Message | null;
+
+  /** Stable fingerprint for an agent action within its source message. */
+  @Column({ type: 'text', nullable: true })
+  sourceActionKey: string | null;
 
   @Column({ type: 'text', default: 'ai' })
   createdBy: ItemCreator;
