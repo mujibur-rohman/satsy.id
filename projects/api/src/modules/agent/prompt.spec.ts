@@ -100,6 +100,30 @@ describe('prompt assembly', () => {
       expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('not a paraphrase of the title');
     });
 
+    it('keeps note titles separate from their complete content', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('Judul adalah label topik singkat');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('search_memory dengan kind note');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('Mengganti judul, topik, atau isi catatan');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('melupakan, menghapus, atau membuang');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('content adalah isi lengkap');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('metadata konteks, bukan isi catatan');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('menjawab singkat seperti "catatan"');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('"salah, rumah321"');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('bukan hanya nilai baru "rumah321"');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('pesan terbaru sudah lengkap');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('tetap perintah simpan');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('title is a short topic label');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('search_memory with kind note');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('Changing a note title, topic, or body');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('forget, delete, or remove');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('content is\n  the complete information');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('context metadata, not note content');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('"wrong, rumah321"');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('not only the new value "rumah321"');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('latest message fully states');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('remains a save');
+    });
+
     it('searches every open state before changing a task board status', () => {
       expect(DEVELOPER_INSTRUCTIONS).toContain('search_items dengan status null');
       expect(DEVELOPER_INSTRUCTIONS).toContain('status pencarian\n  adalah status lama, bukan status tujuan');

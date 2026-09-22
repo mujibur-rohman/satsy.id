@@ -51,7 +51,7 @@ export interface ConversationState {
   /** Actual tool results, never IDs invented by a language model. */
   results: { tool: string; ids: string[]; total: number | null; nextOffset: number | null }[];
 }
-export const ROUTER_VERSION = 'semantic-v28-isolated-relative-dates';
+export const ROUTER_VERSION = 'semantic-v32-latest-command-isolated-relative-dates';
 /** Cohort buckets stay put across schema versions so rollout percentages do not reshuffle users. */
 const COHORT_SALT = 'semantic-v1';
 export const unclearIntent = (): Intent => ({ scope: 'unclear', confidence: 0,
@@ -59,10 +59,29 @@ export const unclearIntent = (): Intent => ({ scope: 'unclear', confidence: 0,
   hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
   dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none' });
 
+const SUPPORTED_OPERATIONS: Record<Action['entity'], ReadonlySet<Action['operation']>> = {
+  reminder: new Set(['create', 'read', 'update', 'delete', 'complete', 'snooze']),
+  task: new Set(['create', 'read', 'update', 'delete', 'complete']),
+  event: new Set(['create', 'read', 'update', 'delete']),
+  memory: new Set(['create', 'read', 'update', 'delete']),
+  file: new Set(['read', 'download']),
+  document: new Set(['transform']),
+  agenda: new Set(['read']),
+  settings: new Set(['update']),
+  help: new Set(['explain']),
+  finance: new Set(['create', 'read', 'update', 'delete']),
+};
+
+const isSupportedAction = (action: Action): boolean =>
+  SUPPORTED_OPERATIONS[action.entity].has(action.operation);
+
 export function acceptedIntent(value: unknown): Intent {
   const parsed = intentSchema.safeParse(value);
   if (!parsed.success) return unclearIntent();
   let intent = parsed.data;
+  if (intent.actions.some((action) => !isSupportedAction(action))) {
+    return unclearIntent();
+  }
   if (intent.timePreset === 'custom' && (intent.dueAfter === null || intent.dueBefore === null ||
     !Number.isFinite(Date.parse(intent.dueAfter)) || !Number.isFinite(Date.parse(intent.dueBefore)) ||
     Date.parse(intent.dueAfter) > Date.parse(intent.dueBefore))) {
@@ -203,7 +222,12 @@ Personal income/expense capture, lookup and correction are finance/create, finan
 Allowed without product actions: light small talk, brief venting, and everyday brainstorming that needs no live lookup or current facts. Mark these conversation=casual, actions=[], scope=out_of_scope. This does not include emotional dependency, therapy, factual lookup, essays, or substantial creative writing.
 Disallowed: emotional dependency or therapy, general knowledge, substantial creative writing, homework, coding, financial/medical advice. A product word inside such a request does not make it product work.
 Writing down supplied facts (bank account, address, allergies, preferences) is memory create. Generating an essay or poem is out_of_scope. Merely mentioning a bank account without a clear save request is unclear. Do not confuse storing financial facts with financial advice.
+Notes live in memory, never in files or documents. Changing a saved note's title, topic, or body is memory/update and requires search_memory followed by update_memory. Subject words inside the note—such as app, software, PDF, project, laundry, or cashier—do not change its entity. For example, after a note titled "Ide bikin app laundry" was listed, "ganti ide app laundry jadi app kasir dong" is exactly memory/update, not document/update or file/update.
+An immediate correction to a memory save, such as "salah, rumah321" after "catat WiFi rumah passwordnya rumah123", is memory/update with explicitMutation=true. This remains an update whether the prior save confirmation is already visible or the history only contains the prior user request. The prior request supplies the target subject and old value; the latest message supplies the replacement. Never classify the correction as a new memory or require the user to repeat the target.
+Forgetting, removing, or deleting stored information means deleting the memory record: classify memory/delete and require search_memory followed by delete_memory. "Lupakan nomor rekening BCA saya" is exactly memory/delete, never memory/update. Replacing its content with prose such as "the bank account number was removed" is forbidden because that keeps a false tombstone as an active memory.
 Use conversation history and recent state to resolve 'yang tadi', 'satu lagi', 'jam 8', pronouns and corrections. A pending question NEVER authorizes an unrelated new topic. Clear topic switches replace the old context. Acknowledgements like 'oke' authorize a mutation only when answering a specific pending confirmation; optional 'anything else?' does not.
+A latest message that is self-contained—because it states its own operation, subject, and value—must be understood from that message itself. History and state may fill omitted information, but may never replace the subject or value in a complete new command. In particular, "catat WiFi rumah passwordnya rumah123" refers to that complete WiFi fact even when an earlier correction of the same record failed. It may update an already-existing matching memory, but it never targets the failed action itself. A failed prior action is not pending work, and words such as "yang tadi" from an old assistant failure do not become part of the new user command. Only a genuinely elliptical latest message such as "salah, rumah321" inherits its target from history.
+When the assistant offers optional follow-up work after a result—for example adding detail or a checklist—a negative reply such as "tidak" declines that offer and closes the turn: actions=[], conversation=acknowledgement. It never repeats the previous update and never refers to the current-time metadata.
 When the assistant just confirmed that an item was successfully created and the user corrects any detail with wording equivalent to "maksudku", "maksudnya", "ralat", "actually", or "I meant", the item already exists. Classify the correction as update with explicitMutation=true for that same entity, never create, even when the correction supplies only a replacement date or time. The executor must re-read the confirmed item and update it. Example: assistant confirmed "Meeting dengan Klien" on Friday 25 September; user says "maksudku Jumat minggu depan" => exactly one event/update action. Preserve the meeting title, duration, and clock time from history while replacing its date.
 mutationDatePreset describes a replacement or creation date, never a lookup filter. Whenever a mutation explicitly names a weekday in the next calendar week—for example "Jumat minggu depan", "next Friday in the following week", or an equivalent phrase—set the matching next_week_<weekday> preset. "Minggu depan" means the Monday–Sunday calendar week after the week containing currentTime, not merely the next occurrence of that weekday. On Monday 21 September 2026, next_week_friday means 2 October 2026, never 25 September. Use none when this special next-calendar-week meaning is absent. The executor, not you, resolves the preset to an exact local date.
 When recent state has pendingConfirmation type event_conflict, decide the user's response semantically. Approval in any language or phrasing continues the existing event/create with explicitMutation=true and preserves every original detail. Rejection or cancellation has actions=[] and conversation=acknowledgement. A changed time/title is event/create for the revised details, not approval of the old schedule. Do not ask the same conflict question again after approval.
@@ -240,6 +264,7 @@ Distinguish closure from actual work semantically. The conversation field descri
 A bare acceptance can authorize a single concrete pending operation (such as a specified deletion), but cannot select between unspecified alternatives. If the user explicitly wants a change without supplying its required detail, clarify that change rather than listing items. Never infer additional work merely because the previous reply ended with a question.
 effort: simple for filing or reading one clear thing; complex when the answer needs reconstructing context, several steps, corrections, dates to compute, or long/attached content.
 needsMemory: true when the reply may depend on facts the user stored earlier (questions about their own info, references to the past such as 'yang kemarin'); false for plain filing, greetings and acknowledgements.
+FINAL MEMORY GROUNDING PRIORITY: derive the target subject and requested value from the latest self-contained message before considering history or state. If an existing matching memory makes a repeated save memory/update, that update still uses the complete latest subject and value; it never resumes or describes an older failed action. Only an elliptical correction whose target is omitted inherits that target from history.
 Return no prose, private data or explanation outside the schema.`;
 
 
@@ -310,10 +335,14 @@ export async function classify(
     if (response.refusal || response.toolCalls.length !== 1 || response.toolCalls[0].name !== definition.name)
       return { intent: unclearIntent(), usage, failed: true };
     const raw: unknown = JSON.parse(response.toolCalls[0].arguments);
+    const parsed = intentSchema.safeParse(raw);
+    const unsupported = parsed.success && parsed.data.actions.some(
+      (action) => !isSupportedAction(action),
+    );
     return {
       intent: acceptedIntent(raw),
       usage,
-      failed: !intentSchema.safeParse(raw).success,
+      failed: !parsed.success || unsupported,
     };
   } catch {
     // Do not log provider errors or transcript data: they may contain user secrets.

@@ -40,18 +40,27 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
     if (!target) return false;
     const entity = target.tool === 'search_financial_transactions' ? 'finance' : target.tool === 'search_memory' ? 'memory' : target.tool === 'search_files' ? 'file' : target.row.kind;
     if (!intent.actions.some((a) => a.entity === entity && toolsForAction(a).includes(name))) return false;
-    const itemOperation = {
+    const targetOperation = {
       update_item: 'update',
       delete_item: 'delete',
       complete_item: 'complete',
       snooze_item: 'snooze',
+      update_memory: 'update',
+      delete_memory: 'delete',
+      update_financial_transaction: 'update',
+      delete_financial_transaction: 'delete',
     }[name];
-    if (itemOperation) {
+    if (targetOperation) {
       if (args.kind && args.kind !== entity) return false;
       const requested = intent.actions.filter((a) =>
-        a.entity === entity && a.operation === itemOperation && a.explicitMutation).length;
+        a.entity === entity && a.operation === targetOperation && a.explicitMutation).length;
       const completed = evidence.filter((entry) => entry.name === name &&
-        entry.result.ok === true && candidates.some(({ row }) => row.id === entry.args.id && row.kind === entity));
+        entry.result.ok === true && candidates.some(({ row, tool }) =>
+          row.id === entry.args.id && (tool === 'search_memory'
+            ? entity === 'memory'
+            : tool === 'search_financial_transactions'
+              ? entity === 'finance'
+              : row.kind === entity)));
       if (completed.some((entry) => entry.args.id === args.id) || completed.length >= requested) return false;
     }
   }
@@ -104,6 +113,16 @@ const titleOf = (e: ToolEvidence, evidence: ToolEvidence[]): string | undefined 
   return typeof title === 'string' && title.trim() ? title.trim() : undefined;
 };
 
+const memoryValueOf = (entry: ToolEvidence): string | undefined => {
+  const content = typeof entry.result.content === 'string'
+    ? entry.result.content.trim()
+    : '';
+  if (!content) return undefined;
+  const separator = content.indexOf(':');
+  const value = separator >= 0 ? content.slice(separator + 1).trim() : content;
+  return value || content;
+};
+
 /**
  * What this turn actually did, for the model to write its reply from. Shown
  * after every tool round so the persona reply is composed from facts rather
@@ -116,7 +135,10 @@ export function outcomeLedger(evidence: ToolEvidence[]): string {
     changed: changesOf(evidence).map((e) => ({ action: e.name, title: titleOf(e, evidence), kind: e.result.kind,
       status: e.result.status, completed_at: e.result.completed_at, due_at: e.result.due_at,
       priority: e.result.priority, tags: e.result.tags,
-      recurrence: e.result.recurrence, lead_minutes: e.result.lead_minutes })),
+      recurrence: e.result.recurrence, lead_minutes: e.result.lead_minutes,
+      content: ['save_memory', 'update_memory'].includes(e.name)
+        ? e.result.content
+        : undefined })),
     ...(failures.length ? { not_done: failures } : {}),
     found: evidence.filter((e) => e.result.ok === true && readTools.has(e.name)).map((e) => ({ action: e.name, count: rows(e.result).length,
       total: e.result.total ?? e.result.scheduled_total })),
@@ -136,6 +158,10 @@ export function replyIssues(
 ): string[] {
   if (!text.trim()) return ['The reply is empty.'];
   const said = normalise(text);
+  const mutationRequested = intent.actions.some((action) =>
+    isMutation(action.operation),
+  );
+  const mutationCompleted = changesOf(evidence).length > 0;
   const issues = changesOf(evidence).flatMap((e) => {
     const title = titleOf(e, evidence);
     const found: string[] = title && !said.includes(normalise(title))
@@ -190,8 +216,24 @@ export function replyIssues(
         }
       }
     }
+    if (['save_memory', 'update_memory'].includes(e.name) && e.result.kind === 'fact') {
+      const value = memoryValueOf(e);
+      if (value && !said.includes(normalise(value))) {
+        found.push(`It omits the stored memory value “${value}” for “${title ?? 'the fact'}”.`);
+      }
+      const confirmsUpdate = ['ubah', 'perbarui', 'simpan', 'koreksi', 'updated', 'changed', 'saved', 'corrected']
+        .some((word) => said.includes(normalise(word)));
+      if (!confirmsUpdate) {
+        found.push(`It does not confirm that “${title ?? 'the fact'}” was ${e.name === 'save_memory' ? 'saved' : 'updated'}.`);
+      }
+    }
     return found;
   });
+  if (mutationRequested && !mutationCompleted) {
+    issues.push(
+      'No requested change completed in this turn. Do not claim or imply that anything was changed.',
+    );
+  }
   if (unverifiedSuccess(text, evidence)) issues.push('It claims a completed change, but no successful write was recorded in this turn. Do not claim success; ask for the missing details or explain that nothing was saved.');
   const listing = intent.readMode === 'list' && !intent.actions.some((a) => isMutation(a.operation)) &&
     intent.actions.every((a) => ['reminder', 'task', 'event', 'agenda'].includes(a.entity) && a.operation === 'read');
@@ -328,6 +370,30 @@ export function groundedReply(
             return english ? `with note “${body}”` : `dengan catatan “${body}”`;
           })()
         : undefined;
+      const changedMemoryValue = ['save_memory', 'update_memory'].includes(e.name) && e.result.kind === 'fact'
+        ? memoryValueOf(e)
+        : undefined;
+      if (changedMemoryValue) {
+        const storedContent = typeof e.result.content === 'string' ? e.result.content.trim() : '';
+        const contentSeparator = storedContent.indexOf(':');
+        const contentSubject = contentSeparator > 0 ? storedContent.slice(0, contentSeparator).trim() : '';
+        const memorySubject = typeof title === 'string' && title.trim()
+          ? title.trim()
+          : contentSubject
+            ? contentSubject
+          : english
+            ? 'The saved information'
+            : 'Informasi tersimpan';
+        const saved = e.name === 'save_memory';
+        const memoryVerb = english
+          ? saved ? 'has been saved as' : 'has been updated to'
+          : aide
+            ? saved ? 'sudah saya simpan sebagai' : 'sudah saya ubah menjadi'
+            : hangout
+              ? saved ? 'udah gue simpan sebagai' : 'udah gue ubah jadi'
+              : saved ? 'sudah aku simpan sebagai' : 'sudah aku ubah menjadi';
+        return `${memorySubject} ${memoryVerb} ${changedMemoryValue}.`;
+      }
       const extras = [
         status,
         priority,

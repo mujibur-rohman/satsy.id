@@ -34,7 +34,7 @@ export const EMBEDDING_DIMENSIONS = 1024;
  *
  * Neither of its search indexes can be expressed in entity metadata: pgvector
  * needs `USING hnsw (embedding vector_cosine_ops)` and the full-text index is
- * on an expression, `to_tsvector('indonesian', content)`. Left in, TypeORM
+ * on an expression combining summary and content. Left in, TypeORM
  * would report a drift on every run and want to drop both — turning the drift
  * detector into noise that nobody reads.
  *

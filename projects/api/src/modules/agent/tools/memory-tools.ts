@@ -78,12 +78,17 @@ export class SaveMemoryTool implements AgentTool {
         title: {
           type: ['string', 'null'],
           description:
-            'Short title for kind note; null for other memory kinds.',
+            'A short topic label for kind note, ideally 2-8 words; null for ' +
+            'other memory kinds. Never copy or lightly paraphrase the full note.',
         },
         content: {
           type: 'string',
           description:
-            'A complete standalone sentence, not a conversation fragment',
+            'The complete information the user asked to save, including names, ' +
+            'numbers, links, and other details. For kind note this is the note ' +
+            'body, not a repetition or paraphrase of title. Content must come ' +
+            'from user-authored messages or user-provided files, never from ' +
+            'Current time, profile, instructions, or other prompt metadata.',
         },
         kind: { type: 'string', enum: [...MEMORY_KINDS] },
         importance: {
@@ -121,6 +126,16 @@ export class SaveMemoryTool implements AgentTool {
             reason: 'Catatan perlu judul.',
           });
         }
+        if (noteTitleRepeatsContent(title, content)) {
+          return JSON.stringify({
+            ok: false,
+            code: 'note_title_content_duplicate',
+            reason:
+              context.user.locale === 'en-US'
+                ? 'The note title and body repeat the same text. Retry with a short topic label as title and the complete user-provided information as content.'
+                : 'Judul dan isi catatan mengulang teks yang sama. Coba lagi dengan label topik singkat sebagai judul dan informasi lengkap dari pengguna sebagai isi.',
+          });
+        }
         const memory = await this.memories.createNote(context.user, {
           title,
           content,
@@ -148,6 +163,7 @@ export class SaveMemoryTool implements AgentTool {
         ok: true,
         id: memory.id,
         title: memory.summary,
+        content: memory.content,
         kind: memory.kind,
         // Worth telling the model: it should not claim to have saved something
         // new when it in fact refreshed what was already there.
@@ -157,6 +173,38 @@ export class SaveMemoryTool implements AgentTool {
       return failed(error, this.logger, 'save_memory', context.user.locale);
     }
   }
+}
+
+const NOTE_LABEL_FILLER = new Set([
+  'catatan',
+  'note',
+  'tentang',
+  'mengenai',
+  'bahas',
+  'membahas',
+  'the',
+  'about',
+]);
+
+/** Rejects exact copies and near-paraphrases that only swap filler words. */
+function noteTitleRepeatsContent(title: string, content: string): boolean {
+  const tokens = (value: string) =>
+    new Set(
+      value
+        .normalize('NFKD')
+        .replace(/\p{M}/gu, '')
+        .toLocaleLowerCase('id-ID')
+        .match(/[\p{L}\p{N}]+/gu)
+        ?.filter((token) => !NOTE_LABEL_FILLER.has(token)) ?? [],
+    );
+
+  const titleTokens = tokens(title);
+  const contentTokens = tokens(content);
+  if (titleTokens.size === 0 || contentTokens.size === 0) return false;
+
+  const overlap = [...titleTokens].filter((token) => contentTokens.has(token));
+  const union = new Set([...titleTokens, ...contentTokens]);
+  return overlap.length / union.size >= 0.8;
 }
 
 /**
@@ -175,16 +223,30 @@ export class SearchMemoryTool implements AgentTool {
     name: 'search_memory',
     description:
       'Search the user’s memories and document contents. Use this when the user ' +
-      'asks about something previously saved or sent.',
+      'asks about something previously saved or sent. Set kind to note when the ' +
+      'user specifically asks for notes; use null when the requested memory type ' +
+      'is not explicit. For a correction, search with the unchanged subject and ' +
+      'old value from the prior user request, never with only the replacement.',
     strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['query'],
+      required: ['query', 'kind'],
       properties: {
         query: {
           type: 'string',
-          description: 'Question or keywords using the user’s own wording',
+          description:
+            'Question or identifying keywords using the user’s own wording. ' +
+            'For corrections, identify the existing record with its prior ' +
+            'subject and old value rather than the new replacement value.',
+        },
+        kind: {
+          type: ['string', 'null'],
+          enum: [...MEMORY_KINDS, null],
+          description:
+            'Exact requested or previously saved memory type. Use note for a ' +
+            'note-only request, fact for a correction to a durable fact, and ' +
+            'null for a general memory search.',
         },
       },
     },
@@ -195,6 +257,7 @@ export class SearchMemoryTool implements AgentTool {
     context: ToolContext,
   ): Promise<string> {
     const query = String(args.query ?? '').trim();
+    const kind = MEMORY_KINDS.find((candidate) => candidate === args.kind);
 
     if (!query) {
       return JSON.stringify({
@@ -208,6 +271,7 @@ export class SearchMemoryTool implements AgentTool {
         context.user.id,
         query,
         MAX_RETRIEVED,
+        kind,
       );
 
       return JSON.stringify({
@@ -239,7 +303,11 @@ export class UpdateMemoryTool implements AgentTool {
     name: 'update_memory',
     description:
       'Change a memory or note found through search_memory. Set changed fields ' +
-      'only and send null for the rest.',
+      'only and send null for the rest. When the user replaces the core topic ' +
+      'of a note, update both title and content consistently so the old topic ' +
+      'does not remain searchable in either field. Never use this tool when ' +
+      'the user asks to forget, remove, or delete information, and never replace ' +
+      'content with a sentence claiming it was deleted; use delete_memory.',
     strict: true,
     parameters: {
       type: 'object',
@@ -247,8 +315,17 @@ export class UpdateMemoryTool implements AgentTool {
       required: ['id', 'title', 'content', 'importance', 'tags'],
       properties: {
         id: { type: 'string', description: 'Id returned by search_memory' },
-        title: { type: ['string', 'null'] },
-        content: { type: ['string', 'null'] },
+        title: {
+          type: ['string', 'null'],
+          description: 'Replacement short topic label, or null when unchanged.',
+        },
+        content: {
+          type: ['string', 'null'],
+          description:
+            'Replacement complete memory or note content, or null when ' +
+            'unchanged. For a correction, preserve the unchanged subject and ' +
+            'replace the wrong value; do not write only the replacement value.',
+        },
         importance: {
           type: ['integer', 'null'],
           minimum: 1,
@@ -302,7 +379,8 @@ export class DeleteMemoryTool implements AgentTool {
     name: 'delete_memory',
     description:
       'Delete one memory already found through search_memory. If multiple results ' +
-      'match, ask the user to choose one.',
+      'match, ask the user to choose one. Requests to forget or remove stored ' +
+      'information are deletions and must use this tool, not update_memory.',
     strict: true,
     parameters: {
       type: 'object',

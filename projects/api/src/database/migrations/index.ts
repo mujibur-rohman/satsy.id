@@ -15,6 +15,7 @@ import { FinanceBudgetCadence1760600000000 } from './1760600000000-FinanceBudget
 import { FinanceAttachments1760700000000 } from './1760700000000-FinanceAttachments.js';
 import { PdfTools1760800000000 } from './1760800000000-PdfTools.js';
 import { ItemSourceIdempotency1760900000000 } from './1760900000000-ItemSourceIdempotency.js';
+import { MemoryTitleSearch1761000000000 } from './1761000000000-MemoryTitleSearch.js';
 import { RemoveContacts1760500000000 } from './1760500000000-RemoveContacts.js';
 import { FileFolders1759700000000 } from './1759700000000-FileFolders.js';
 import { RemoveDocumentVault1758800000000 } from './1758800000000-RemoveDocumentVault.js';
@@ -82,4 +83,5 @@ export const migrations = [
   FinanceAttachments1760700000000,
   PdfTools1760800000000,
   ItemSourceIdempotency1760900000000,
+  MemoryTitleSearch1761000000000,
 ];

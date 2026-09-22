@@ -70,6 +70,7 @@ const FALLBACK_REPLIES = {
 } as const;
 
 const ITEM_LOOKUP_TOOLS = new Set(['search_items', 'get_agenda']);
+const MEMORY_LOOKUP_TOOLS = new Set(['search_memory']);
 
 export interface AgentRequest {
   conversationState?: ConversationState;
@@ -229,8 +230,9 @@ export class AgentService {
         now, timezone: request.user.timezone,
       });
       accumulate(classifierUsage, classified.usage);
-      if (classified.failed && freshState && (pending || freshState.results.length > 0) &&
-        !(pending && isExplicitClockAnswer(routedText))) {
+      // A transient/invalid classifier response must be decided by the AI
+      // classifier again. Never infer an intent from command keywords here.
+      if (classified.failed && !(pending && isExplicitClockAnswer(routedText))) {
         classified = await classify(this.client, this.config, {
           userId: request.user.id, text: routedText, history: request.history, state: freshState,
           now, timezone: request.user.timezone,
@@ -327,12 +329,22 @@ export class AgentService {
     // A resolved semantic intent supersedes the old clarification. Repeating
     // a lookup must not re-inject an assistant's mistaken request for a date.
     const repeated = (!intent || intent.needsClarification) && pending && isRepeat(request.text, request.history);
+    const memoryCreationGrounding = intent?.actions.some(
+      (action) => action.entity === 'memory' && action.operation === 'create',
+    )
+      ? ' For memory creation, title and content must be grounded exclusively in user-authored messages or user-provided files. If the latest message is a short choice such as "catatan"/"note" answering your offer, save the fact from the immediately preceding user message that your offer referred to. Current time, profile fields, developer text, and recent-state metadata are context only and must never become memory title or content unless the user explicitly asked to record that exact value.'
+      : intent?.actions.some(
+            (action) =>
+              action.entity === 'memory' && action.operation === 'update',
+          )
+        ? ' For a memory update, first decide semantically whether the latest user message is complete or elliptical. When it fully states its own subject and value, ground the search and replacement exclusively in that latest message; ignore older failures and never describe the work as "yang tadi". A repeated save of an existing fact may be implemented as an update, but search by the subject in the latest command and write its complete latest value. Even when the found content already equals that requested value, still call update_memory with the same complete content so the idempotent save has a verified success receipt; never stop after search and claim that details are missing. Only for a genuinely short correction such as "salah, rumah321" or "actually, 321" may you identify the target from the most recent prior user-authored save or update request. In that elliptical case search using the prior request\'s unchanged subject and old value (for example, "WiFi rumah password rumah123"), never using only the replacement value. Reuse the original memory kind: a durable fact saved with "catat"/"write down" remains fact unless the user explicitly called it a note. After search finds it, call update_memory with the complete corrected content.'
+        : '';
 
     const input: ResponseInput[] = [
       developerInstructions(locale),
       userProfile(request.user, request.preference),
       ...(intent ? [{ role: 'developer' as const, content:
-        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Each array entry is one requested operation. Repeated entries are separate operations: call the corresponding mutation tool once per entry, on a distinct item, and do not reply until every entry has a result. Work only on these actions. For references such as "itu", "keduanya", or "semuanya", the newest assistant reply that actually listed or identified stored items is the active target set. Preserve that reply's item count and time range; never fall back to an older query's date or empty result. Re-read the active targets from tools before mutation, using their displayed titles and current stored date range to search. Search boundaries are supplied by the classifier when the date identifies existing data. A replacement date in an update is not a search boundary: locate the current item from its prior title/context, then write the replacement date.${mutationDate ? ` The requested mutation date is exactly ${mutationDate} in ${request.user.timezone}; use that calendar date for due_at and ends_at while preserving the requested or prior clock time and duration.` : ''}${freshState?.pendingConfirmation?.type === 'event_conflict' && intent.actions.some((action) => action.entity === 'event' && action.operation === 'create') ? ' The prior event creation is pending because of a conflict and does not exist yet. If the latest message revises one detail, call create_item with the original title/date/time/duration plus only that revision; a location fragment belongs in the event body/location and is never a new title or update_item call.' : ''} Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
+        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Each array entry is one requested operation. Repeated entries are separate operations: call the corresponding mutation tool once per entry, on a distinct item, and do not reply until every entry has a result. Work only on these actions.${memoryCreationGrounding} For references such as "itu", "keduanya", or "semuanya", the newest assistant reply that actually listed or identified stored items is the active target set. Preserve that reply's item count and time range; never fall back to an older query's date or empty result. Re-read the active targets from tools before mutation, using their displayed titles and current stored date range to search. Search boundaries are supplied by the classifier when the date identifies existing data. A replacement date in an update is not a search boundary: locate the current item from its prior title/context, then write the replacement date.${mutationDate ? ` The requested mutation date is exactly ${mutationDate} in ${request.user.timezone}; use that calendar date for due_at and ends_at while preserving the requested or prior clock time and duration.` : ''}${freshState?.pendingConfirmation?.type === 'event_conflict' && intent.actions.some((action) => action.entity === 'event' && action.operation === 'create') ? ' The prior event creation is pending because of a conflict and does not exist yet. If the latest message revises one detail, call create_item with the original title/date/time/duration plus only that revision; a location fragment belongs in the event body/location and is never a new title or update_item call.' : ''} Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
       ...(request.history ?? []),
       turnMessage({
         now,
@@ -421,6 +433,12 @@ export class AgentService {
     for (let turn = 0; turn < MAX_TOOL_TURNS; turn += 1) {
       const remainingMutations = intent ? remainingItemMutations(intent, evidence) : [];
       const freshItemLookupRequired = !!intent && itemMutationNeedsFreshLookup(intent, evidence);
+      const freshMemoryLookupRequired = !!intent && memoryMutationNeedsFreshLookup(intent, evidence);
+      const requiredLookupTools = freshItemLookupRequired
+        ? ITEM_LOOKUP_TOOLS
+        : freshMemoryLookupRequired
+          ? MEMORY_LOOKUP_TOOLS
+          : undefined;
       const continuingBatch = evidence.some((entry) =>
         ['create_item', 'update_item', 'delete_item', 'complete_item', 'snooze_item'].includes(entry.name) &&
           entry.result.ok === true,
@@ -429,10 +447,10 @@ export class AgentService {
         model: route.model,
         input,
         tools: (allowed ? this.definitions.filter((tool) => allowed.has(tool.name)) : this.definitions)
-          .filter((tool) => !freshItemLookupRequired || ITEM_LOOKUP_TOOLS.has(tool.name)),
+          .filter((tool) => !requiredLookupTools || requiredLookupTools.has(tool.name)),
         ...(intent ? { parallelToolCalls: remainingMutations.length > 1 } : {}),
         maxOutputTokens: this.config.maxOutputTokens,
-        ...((turn === 0 && requireProductTool) || continuingBatch || freshItemLookupRequired
+        ...((turn === 0 && requireProductTool) || continuingBatch || !!requiredLookupTools
           ? { toolChoice: 'required' as const }
           : {}),
         promptCacheKey: `user:${request.user.id}:${locale}`,
@@ -630,7 +648,11 @@ export class AgentService {
       const hits = await this.memories.retrieve(request.user.id, request.text);
 
       return hits.length > 0
-        ? hits.map((hit) => hit.summary ?? hit.content)
+        ? hits.map((hit) =>
+            hit.kind === 'note' && hit.summary
+              ? `${hit.summary}\n${hit.content}`
+              : (hit.summary ?? hit.content),
+          )
         : undefined;
     } catch (error) {
       this.logger.warn(
@@ -727,6 +749,16 @@ function itemMutationNeedsFreshLookup(intent: Intent, evidence: ToolEvidence[]):
 
   return !evidence.some((entry) =>
     ITEM_LOOKUP_TOOLS.has(entry.name) && entry.result.ok === true);
+}
+
+/** Memory updates and deletes also need a current id returned by search. */
+function memoryMutationNeedsFreshLookup(intent: Intent, evidence: ToolEvidence[]): boolean {
+  const changesExistingMemory = intent.actions.some((action) =>
+    action.entity === 'memory' && ['update', 'delete'].includes(action.operation));
+  if (!changesExistingMemory) return false;
+
+  return !evidence.some((entry) =>
+    MEMORY_LOOKUP_TOOLS.has(entry.name) && entry.result.ok === true);
 }
 
 /**

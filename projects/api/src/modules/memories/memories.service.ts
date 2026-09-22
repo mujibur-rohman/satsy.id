@@ -181,6 +181,7 @@ export class MemoriesService {
     userId: string,
     query: string,
     limit = MAX_RETRIEVED,
+    kind?: MemoryKind,
   ): Promise<HybridHit[]> {
     const embedding = await this.embedder.embed(query);
     const hits = await this.memories.searchHybrid(
@@ -188,6 +189,7 @@ export class MemoriesService {
       embedding,
       query,
       limit,
+      kind,
     );
     const kept = withinBudget(hits, MAX_RETRIEVED_CHARS);
 

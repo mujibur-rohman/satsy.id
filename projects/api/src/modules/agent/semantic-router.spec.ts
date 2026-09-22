@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, isolatedMutationDatePreset, ROUTER_INSTRUCTIONS, ROUTER_VERSION, situationFor, type Intent } from './semantic-router.js';
+import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, isolatedMutationDatePreset, ROUTER_INSTRUCTIONS, ROUTER_VERSION, situationFor, unclearIntent, type Intent } from './semantic-router.js';
 import { groundedReply, outcomeLedger, permitsCall, replyIssues, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import type { AgentConfig } from '../../config/configuration.js';
 import type { ResponsesClient } from './responses-client.js';
@@ -27,6 +27,7 @@ const evidence = (name: string, result: Record<string, unknown>, args = {}): Too
 describe('semantic routing contract', () => {
   it('routes starting existing work as a task update rather than task creation', () => {
     expect(ROUTER_VERSION).toContain('isolated-relative-dates');
+    expect(ROUTER_VERSION.length).toBeLessThanOrEqual(64);
     expect(ROUTER_INSTRUCTIONS).toContain('"mulai kerjain X"');
     expect(ROUTER_INSTRUCTIONS).toContain('are task/update with explicitMutation=true');
     expect(ROUTER_INSTRUCTIONS).toContain('update its status to in_progress');
@@ -56,6 +57,70 @@ describe('semantic routing contract', () => {
       'search_items', 'update_item',
     ]);
     expect(allowedTools(intent('task', 'update')).has('create_item')).toBe(false);
+  });
+  it('rejects unsupported document updates so the AI classifier is retried', async () => {
+    const wrong = intent('document', 'update');
+    expect(acceptedIntent(wrong)).toEqual(unclearIntent());
+
+    const client = {
+      create: vi.fn().mockResolvedValue(classification(wrong)),
+    } as unknown as ResponsesClient;
+    const result = await classify(client, config, {
+      userId: 'user',
+      text: 'ganti ide app laundry jadi app kasir dong',
+    });
+
+    expect(result.failed).toBe(true);
+    expect(result.intent.scope).toBe('unclear');
+    expect(ROUTER_INSTRUCTIONS).toContain('is exactly memory/update');
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      '"salah, rumah321" after "catat WiFi rumah passwordnya rumah123"',
+    );
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      'history only contains the prior user request',
+    );
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      'A latest message that is self-contained',
+    );
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      'refers to that complete WiFi fact',
+    );
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      'A failed prior action is not pending work',
+    );
+    expect(ROUTER_INSTRUCTIONS).toContain('FINAL MEMORY GROUNDING PRIORITY');
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      'it never resumes or describes an older failed action',
+    );
+    expect(ROUTER_INSTRUCTIONS).toContain('a negative reply such as "tidak"');
+  });
+  it('routes forgetting stored information to deletion and limits it to one write', () => {
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      '"Lupakan nomor rekening BCA saya" is exactly memory/delete',
+    );
+    const deletion = intent('memory', 'delete');
+    const found = evidence('search_memory', {
+      ok: true,
+      memories: [{
+        id: 'bank-memory', kind: 'fact', title: null,
+        content: 'Nomor rekening BCA: 8993892938',
+      }],
+    });
+    const removed = evidence(
+      'delete_memory',
+      { ok: true, id: 'bank-memory' },
+      { id: 'bank-memory' },
+    );
+
+    expect(permitsCall(deletion, 'delete_memory', { id: 'bank-memory' }, [found]))
+      .toBe(true);
+    expect(permitsCall(
+      deletion,
+      'delete_memory',
+      { id: 'bank-memory' },
+      [found, removed],
+    )).toBe(false);
+    expect(allowedTools(deletion)).not.toContain('update_memory');
   });
   it('asks about every contradictory schedule field without guessing alternatives', () => {
     const guidance = situationFor({
@@ -307,6 +372,46 @@ describe('grounded response', () => {
     expect(groundedReply(intent('event', 'update'), changed, '', false))
       .toContain('dengan lokasi Richeese');
   });
+  it('confirms a fact update with its stored value instead of returning only its title', () => {
+    const changed = [
+      evidence('search_memory', { ok: true, memories: [{
+        id: 'wifi-memory', kind: 'fact', title: 'WiFi rumah password',
+        content: 'WiFi rumah password: rumah123',
+      }] }),
+      evidence('update_memory', {
+        ok: true, id: 'wifi-memory', kind: 'fact',
+        title: 'WiFi rumah password', content: 'WiFi rumah password: rumah321',
+      }, {
+        id: 'wifi-memory', title: null,
+        content: 'WiFi rumah password: rumah321', importance: null, tags: null,
+      }),
+    ];
+    const memoryUpdate = intent('memory', 'update');
+
+    expect(replyIssues(memoryUpdate, changed, 'WiFi rumah password')).toEqual([
+      'It omits the stored memory value “rumah321” for “WiFi rumah password”.',
+      'It does not confirm that “WiFi rumah password” was updated.',
+    ]);
+    expect(JSON.parse(outcomeLedger(changed)).changed[0]).toMatchObject({
+      action: 'update_memory', content: 'WiFi rumah password: rumah321',
+    });
+    expect(groundedReply(memoryUpdate, changed, 'WiFi rumah password', false))
+      .toBe('WiFi rumah password sudah aku ubah menjadi rumah321.');
+  });
+  it('confirms a newly saved fact with its value instead of returning only its title', () => {
+    const changed = [evidence('save_memory', {
+      ok: true, id: 'bank-memory', kind: 'fact',
+      title: 'Rekening BRI', content: 'Rekening BRI: 0923242342',
+    })];
+    const memoryCreate = intent('memory', 'create');
+
+    expect(replyIssues(memoryCreate, changed, 'Rekening BRI')).toEqual([
+      'It omits the stored memory value “0923242342” for “Rekening BRI”.',
+      'It does not confirm that “Rekening BRI” was saved.',
+    ]);
+    expect(groundedReply(memoryCreate, changed, 'Rekening BRI', false))
+      .toBe('Rekening BRI sudah aku simpan sebagai 0923242342.');
+  });
   it('combines duplicate-title delete receipts into one counted confirmation', () => {
     const deleted = [
       evidence('delete_item', { ok: true, id: 'event-1', kind: 'event', title: 'Meeting project' }, { id: 'event-1' }),
@@ -329,6 +434,17 @@ describe('grounded response', () => {
     expect(replyIssues(intent('memory', 'read'), reads, claim)).toHaveLength(1);
     expect(groundedReply(intent('memory', 'read'), reads, claim, false)).toBe('Belum ada perubahan yang tersimpan.');
     expect(unverifiedSuccess(claim, [evidence('create_item', { ok: true })])).toBe(false);
+  });
+  it('rejects any mutation confirmation when no write completed, regardless of wording', () => {
+    const proposed = 'Siap, aku ganti judul catatan jadi Ide bikin app kasir.';
+    const reads = [evidence('search_files', { ok: true, files: [] })];
+
+    expect(unverifiedSuccess(proposed, reads)).toBe(false);
+    expect(replyIssues(intent('document', 'update'), reads, proposed)).toContain(
+      'No requested change completed in this turn. Do not claim or imply that anything was changed.',
+    );
+    expect(groundedReply(intent('document', 'update'), reads, proposed, false))
+      .toContain('Belum ada yang aku ubah');
   });
   it('allows a detail answer without unrelated titles but still checks list completeness', () => {
     const data = [evidence('search_items', { ok: true, items: [
@@ -412,6 +528,351 @@ describe('grounded response', () => {
 
 describe('semantic agent integration', () => {
   const user = { id: 'user', locale: 'id-ID', timezone: 'Asia/Jakarta', plan: 'free' } as User;
+  it('updates a just-saved fact from a short correction using its prior subject', async () => {
+    const updateArgs = {
+      id: 'wifi-memory',
+      title: null,
+      content: 'Password WiFi rumah: rumah321',
+      importance: null,
+      tags: null,
+    };
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('memory', 'update')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'find', name: 'search_memory',
+        arguments: JSON.stringify({
+          query: 'WiFi rumah password rumah123', kind: 'fact',
+        }),
+      }], usage })
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'update', name: 'update_memory',
+        arguments: JSON.stringify(updateArgs),
+      }], usage })
+      .mockResolvedValueOnce({
+        text: 'Password WiFi rumah sudah dikoreksi menjadi rumah321.',
+        toolCalls: [], usage,
+      }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true,
+      found: 1,
+      memories: [{
+        id: 'wifi-memory', kind: 'fact', title: null,
+        content: 'Password WiFi rumah: rumah123',
+      }],
+    }));
+    const update = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true,
+      id: 'wifi-memory',
+      kind: 'fact',
+      title: null,
+      content: updateArgs.content,
+    }));
+    const agent = new AgentService(client as unknown as ResponsesClient, [
+      { definition: { name: 'search_memory', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'update_memory', type: 'function', description: '', strict: true, parameters: {} }, run: update },
+    ], { isConfigured: false } as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'salah, rumah321',
+      history: [
+        { role: 'user', content: 'catat WiFi rumah passwordnya rumah123' },
+        { role: 'assistant', content: 'WiFi rumah password telah disimpan.' },
+      ],
+    });
+
+    expect(search).toHaveBeenCalledWith(
+      { query: 'WiFi rumah password rumah123', kind: 'fact' },
+      expect.anything(),
+    );
+    expect(update).toHaveBeenCalledWith(updateArgs, expect.anything());
+    expect(JSON.stringify(client.create.mock.calls[1][0].input)).toContain(
+      'never using only the replacement value',
+    );
+    expect(client.create.mock.calls[1][0].tools.map((tool: { name: string }) => tool.name))
+      .toEqual(['search_memory']);
+    expect(reply.text).toContain('rumah321');
+    expect(reply.conversationState?.successfulMutations).toEqual(['update_memory']);
+  });
+
+  it('grounds a complete repeated save in its latest value instead of failed update state', async () => {
+    const updateArgs = {
+      id: 'wifi-memory',
+      title: null,
+      content: 'Password WiFi rumah: rumah123',
+      importance: null,
+      tags: null,
+    };
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('memory', 'update')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'find', name: 'search_memory',
+        arguments: JSON.stringify({
+          query: 'WiFi rumah password rumah123', kind: 'fact',
+        }),
+      }], usage })
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'update', name: 'update_memory',
+        arguments: JSON.stringify(updateArgs),
+      }], usage })
+      .mockResolvedValueOnce({
+        text: 'Password WiFi rumah telah diperbarui.', toolCalls: [], usage,
+      }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true,
+      found: 1,
+      memories: [{
+        id: 'wifi-memory', kind: 'fact', title: null,
+        content: 'Password WiFi rumah: rumah123',
+      }],
+    }));
+    const update = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true, id: 'wifi-memory', kind: 'fact', title: null,
+      content: updateArgs.content,
+    }));
+    const agent = new AgentService(client as unknown as ResponsesClient, [
+      { definition: { name: 'search_memory', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'update_memory', type: 'function', description: '', strict: true, parameters: {} }, run: update },
+    ], { isConfigured: false } as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'catat WiFi rumah passwordnya rumah123',
+      now: new Date('2026-09-22T08:04:57.079Z'),
+      history: [
+        { role: 'user', content: 'catat WiFi rumah passwordnya rumah123' },
+        { role: 'assistant', content: 'WiFi rumah password telah disimpan.' },
+        { role: 'user', content: 'salah, rumah321' },
+        { role: 'assistant', content: 'Belum ada yang aku ubah. Kasih detail atau item yang kamu maksud dulu.' },
+      ],
+      conversationState: {
+        version: 1,
+        at: '2026-09-22T07:49:15.585Z',
+        actions: [{
+          entity: 'memory', operation: 'update', explicitMutation: true,
+        }],
+        pendingQuestion: null,
+        successfulMutations: [],
+        results: [],
+      },
+    });
+
+    expect(search).toHaveBeenCalledWith(
+      { query: 'WiFi rumah password rumah123', kind: 'fact' },
+      expect.anything(),
+    );
+    expect(update).toHaveBeenCalledWith(updateArgs, expect.anything());
+    expect(JSON.stringify(client.create.mock.calls[1][0].input)).toContain(
+      'ground the search and replacement exclusively in that latest message',
+    );
+    expect(JSON.stringify(client.create.mock.calls[1][0].input)).toContain(
+      'still call update_memory with the same complete content',
+    );
+    expect(reply.text).not.toContain('yang tadi');
+    expect(reply.conversationState?.actions).toEqual([{
+      entity: 'memory', operation: 'update', explicitMutation: true,
+    }]);
+    expect(reply.conversationState?.successfulMutations).toEqual(['update_memory']);
+  });
+
+  it('deletes a bank-account memory instead of overwriting it with a tombstone', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('memory', 'delete')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'find', name: 'search_memory',
+        arguments: JSON.stringify({ query: 'nomor rekening BCA', kind: 'fact' }),
+      }], usage })
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'delete', name: 'delete_memory',
+        arguments: JSON.stringify({ id: 'bank-memory' }),
+      }], usage })
+      .mockResolvedValueOnce({
+        text: 'Nomor rekening BCA sudah aku hapus.',
+        toolCalls: [], usage,
+      }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true,
+      found: 1,
+      memories: [{
+        id: 'bank-memory', kind: 'fact', title: null,
+        content: 'Nomor rekening BCA: 8993892938',
+      }],
+    }));
+    const remove = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true,
+      id: 'bank-memory',
+    }));
+    const update = vi.fn();
+    const agent = new AgentService(client as unknown as ResponsesClient, [
+      { definition: { name: 'search_memory', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'delete_memory', type: 'function', description: '', strict: true, parameters: {} }, run: remove },
+      { definition: { name: 'update_memory', type: 'function', description: '', strict: true, parameters: {} }, run: update },
+    ], { isConfigured: false } as MemoriesService,
+    { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'lupakan nomor rekening BCA saya',
+    });
+
+    expect(search).toHaveBeenCalledWith(
+      { query: 'nomor rekening BCA', kind: 'fact' },
+      expect.anything(),
+    );
+    expect(remove).toHaveBeenCalledOnce();
+    expect(update).not.toHaveBeenCalled();
+    expect(reply.conversationState?.successfulMutations).toEqual(['delete_memory']);
+  });
+
+  it('retries a document misclassification and updates the saved note instead', async () => {
+    const updateArgs = {
+      id: 'note-laundry',
+      title: 'Ide bikin app kasir',
+      content: 'Ide membuat aplikasi kasir untuk mencatat produk, transaksi, stok, dan laporan penjualan.',
+      importance: null,
+      tags: null,
+    };
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('document', 'update')))
+      .mockResolvedValueOnce(classification(intent('memory', 'update')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'find', name: 'search_memory',
+        arguments: JSON.stringify({ query: 'ide app laundry', kind: 'note' }),
+      }], usage })
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'update', name: 'update_memory',
+        arguments: JSON.stringify(updateArgs),
+      }], usage })
+      .mockResolvedValueOnce({
+        text: 'Catatan “Ide bikin app kasir” sudah aku ubah.',
+        toolCalls: [], usage,
+      }) };
+    const search = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true,
+      found: 1,
+      memories: [{
+        id: 'note-laundry', kind: 'note', title: 'Ide bikin app laundry',
+        content: 'Ide untuk membuat aplikasi laundry.',
+      }],
+    }));
+    const update = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true,
+      id: 'note-laundry',
+      kind: 'note',
+      title: updateArgs.title,
+      content: updateArgs.content,
+    }));
+    const tools = [
+      { definition: { name: 'search_memory', type: 'function', description: '', strict: true, parameters: {} }, run: search },
+      { definition: { name: 'update_memory', type: 'function', description: '', strict: true, parameters: {} }, run: update },
+    ];
+    const agent = new AgentService(client as unknown as ResponsesClient, tools,
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'ganti ide app laundry jadi app kasir dong',
+      history: [
+        { role: 'user', content: 'cariin note ide konten apa aja?' },
+        { role: 'assistant', content: 'Berikut note yang cocok:\n- Ide Konten: bahas budgeting anak kos\n- Ide bikin app laundry' },
+      ],
+    });
+
+    expect(search).toHaveBeenCalledWith(
+      { query: 'ide app laundry', kind: 'note' },
+      expect.anything(),
+    );
+    expect(update).toHaveBeenCalledWith(updateArgs, expect.anything());
+    expect(reply.text).toContain('Ide bikin app kasir');
+    expect(reply.conversationState?.successfulMutations).toEqual(['update_memory']);
+  });
+
+  it('grounds a short note choice in the preceding user fact, never the prompt clock', async () => {
+    const saveArgs = {
+      title: 'Ukuran sepatu', content: 'Ukuran sepatu saya 42.',
+      kind: 'note', importance: 3, tags: ['ukuran-sepatu'],
+    };
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(intent('memory', 'create')))
+      .mockResolvedValueOnce({ text: null, toolCalls: [{
+        type: 'function_call', call_id: 'save', name: 'save_memory',
+        arguments: JSON.stringify(saveArgs),
+      }], usage })
+      .mockResolvedValueOnce({ text: 'Ukuran sepatu 42 sudah disimpan sebagai catatan.', toolCalls: [], usage }) };
+    const save = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true, id: 'memory-shoe-size', ...saveArgs,
+    }));
+    const agent = new AgentService(client as unknown as ResponsesClient,
+      [{ definition: { name: 'save_memory', type: 'function', description: '', strict: true, parameters: {} }, run: save }],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const question = 'Mau aku simpan ukuran sepatu 42 sebagai catatan, dan ada pengingat/jadwal yang ingin kamu buat sekarang?';
+
+    const reply = await agent.respond({
+      user, preference: null, text: 'catatan',
+      now: new Date('2026-09-22T06:24:18.135Z'),
+      history: [
+        { role: 'user', content: 'ukuran sepatu saya 42' },
+        { role: 'assistant', content: question },
+      ],
+      conversationState: {
+        version: 1, at: '2026-09-22T06:23:53.981Z',
+        actions: [{ entity: 'finance', operation: 'create', explicitMutation: true }],
+        results: [], pendingQuestion: question, successfulMutations: [],
+      },
+    });
+
+    expect(save).toHaveBeenCalledWith(saveArgs, expect.anything());
+    const executionInput = client.create.mock.calls[1][0].input;
+    expect(executionInput[2].content).toContain('must be grounded exclusively in user-authored messages');
+    const currentTurn = executionInput.findLast((entry: { role: string; content?: string }) =>
+      entry.role === 'user' && entry.content?.includes('<waktu>'));
+    expect(currentTurn?.content).toContain('<waktu>Waktu sekarang:');
+    expect(currentTurn?.content).toContain('bukan isi dari pengguna');
+    expect(reply.text).toContain('Ukuran sepatu 42');
+  });
+
+  it('asks the AI classifier again when semantic routing fails', async () => {
+    const client = { isConfigured: true, create: vi.fn()
+      // No classifier tool call is the production failure this fallback covers.
+      .mockResolvedValueOnce({ text: null, refusal: null, toolCalls: [], usage })
+      .mockResolvedValueOnce(classification(intent('memory', 'create')))
+      .mockResolvedValueOnce({ text: null, refusal: null, toolCalls: [{
+        type: 'function_call', call_id: 'save', name: 'save_memory',
+        arguments: JSON.stringify({
+          title: 'PIC proyek Atlas', content: 'Rina adalah PIC proyek Atlas.',
+          kind: 'note', importance: 3, tags: ['atlas', 'pic'],
+        }),
+      }], usage })
+      .mockResolvedValueOnce({ text: 'Catatan “PIC proyek Atlas” sudah disimpan.', toolCalls: [], usage }) };
+    const save = vi.fn().mockResolvedValue(JSON.stringify({
+      ok: true, id: 'memory-1', title: 'PIC proyek Atlas',
+      content: 'Rina adalah PIC proyek Atlas.', kind: 'note',
+    }));
+    const agent = new AgentService(client as unknown as ResponsesClient,
+      [{ definition: { name: 'save_memory', type: 'function', description: '', strict: true, parameters: {} }, run: save }],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({
+      user, preference: null, text: 'catat Rina itu PIC proyek Atlas',
+    });
+
+    expect(save).toHaveBeenCalledOnce();
+    expect(client.create.mock.calls[2][0].toolChoice).toBe('required');
+    expect(client.create.mock.calls[2][0].tools.map((tool: { name: string }) => tool.name))
+      .toEqual(['save_memory']);
+    expect(reply.text).toContain('PIC proyek Atlas');
+    expect(reply.conversationState?.successfulMutations).toEqual(['save_memory']);
+  });
+
   it('enforces the AI-classified local-day range on a tomorrow search', async () => {
     const tomorrow = {
       ...intent('event', 'read'),

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Memory } from '../../database/entities/index.js';
+import { Memory, type MemoryKind } from '../../database/entities/index.js';
 import { ScopedRepository } from '../../database/scoped.repository.js';
 import { toVectorLiteral } from './embedder.js';
 
@@ -89,6 +89,7 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
     embedding: number[],
     query: string,
     limit: number,
+    kind?: MemoryKind,
   ): Promise<HybridHit[]> {
     return this.repository.query<HybridHit[]>(
       `
@@ -98,6 +99,7 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
          WHERE user_id = $1
            AND deleted_at IS NULL
            AND embedding IS NOT NULL
+           AND ($7::text IS NULL OR kind = $7)
            AND (expires_at IS NULL OR expires_at > now())
          ORDER BY embedding <=> $2::vector
          LIMIT $4
@@ -105,14 +107,16 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
       by_text AS (
         SELECT id,
                ROW_NUMBER() OVER (
-                 ORDER BY ts_rank(to_tsvector('indonesian', content),
+                 ORDER BY ts_rank(to_tsvector('indonesian', coalesce(summary, '') || ' ' || content),
                                   plainto_tsquery('indonesian', $3)) DESC
                ) AS rank
           FROM memories
          WHERE user_id = $1
            AND deleted_at IS NULL
+           AND ($7::text IS NULL OR kind = $7)
            AND (expires_at IS NULL OR expires_at > now())
-           AND to_tsvector('indonesian', content) @@ plainto_tsquery('indonesian', $3)
+           AND to_tsvector('indonesian', coalesce(summary, '') || ' ' || content)
+               @@ plainto_tsquery('indonesian', $3)
          LIMIT $4
       )
       SELECT m.id,
@@ -148,6 +152,7 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
         CANDIDATES_PER_LIST,
         limit,
         RRF_K,
+        kind ?? null,
       ],
     );
   }

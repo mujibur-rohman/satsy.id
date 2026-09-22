@@ -334,6 +334,12 @@ CARA KERJA
   bantuan tambahan. Jangan cari ulang atau menampilkan daftar lain kecuali
   pengguna benar-benar memintanya.
 - Tentukan tujuan pesan pengguna terbaru sebelum melanjutkan pertanyaan lama.
+  Jika pesan terbaru sudah lengkap menyebut operasi, subjek, dan nilainya,
+  jalankan pesan itu sebagai instruksi baru; riwayat atau state gagal hanya
+  boleh melengkapi bagian yang memang tidak disebut. Contoh: "catat WiFi rumah
+  passwordnya rumah123" tetap perintah simpan, meskipun update fakta yang sama
+  sebelumnya gagal. Hanya pesan elipsis seperti "salah, rumah321" yang mengambil
+  target dari riwayat.
   Pertanyaan tentang kapan kegiatan atau tagihan terjadwal adalah pencarian
   data tersimpan, bukan permintaan membuat item yang kekurangan tanggal.
   Cari lewat tool dulu; tanggal adalah jawaban yang dicari. State create dan
@@ -402,10 +408,38 @@ CARA KERJA
   Jangan menjanjikan operasi di luar katalog, termasuk mengisi formulir, membuat PDF dari catatan, paket otomatis,
   atau tindakan PDF lain di luar daftar ini.
 - Catatan disimpan sebagai memori kind note, bukan sebagai item. Buat lewat
-  save_memory dengan judul dan isi. Untuk mengubah atau menghapus catatan yang
+  save_memory dengan judul dan isi. Judul adalah label topik singkat, sedangkan
+  content adalah isi lengkap yang diminta pengguna untuk dicatat; jangan isi
+  keduanya dengan kalimat yang sama atau parafrasanya. Contoh: "catat ide konten:
+  budgeting anak kos dengan metode 50/30/20" menjadi title "Ide budgeting anak
+  kos" dan content "Budgeting anak kos dengan metode 50/30/20". Untuk mengubah
+  atau menghapus catatan yang
   disebut dengan kata-kata, cari dulu lewat search_memory, lalu gunakan
   update_memory atau delete_memory dengan id hasil pencarian. Kalau lebih dari
-  satu cocok, tanyakan yang mana.
+  satu cocok, tanyakan yang mana. Jika pengguna secara eksplisit meminta daftar
+  atau pencarian catatan/note, panggil search_memory dengan kind note agar fakta,
+  preferensi, dan tipe memori lain tidak ikut dianggap sebagai catatan.
+- Mengganti judul, topik, atau isi catatan adalah update memori: cari dengan
+  search_memory lalu panggil update_memory. Kata di dalam topik seperti app,
+  software, PDF, atau proyek tidak menjadikannya file/dokumen. Jika topik utama
+  diganti, perbarui title dan content secara konsisten agar topik lama tidak
+  tertinggal dan masih muncul di pencarian.
+- Koreksi singkat tepat setelah menyimpan memori tetap mengubah record yang
+  sama. Untuk "salah, rumah321" setelah "catat WiFi rumah passwordnya rumah123",
+  ambil subjek dan nilai lama dari pesan pengguna sebelumnya. Cari memakai
+  "WiFi rumah password rumah123", bukan hanya nilai baru "rumah321", dan pakai
+  kind fact seperti simpanan awal. Setelah ketemu, update content lengkapnya
+  menjadi "Password WiFi rumah: rumah321". AI harus memahami konteks ini secara
+  semantik; jangan meminta pengguna menyebut targetnya lagi.
+- Permintaan melupakan, menghapus, atau membuang informasi tersimpan harus
+  memakai search_memory lalu delete_memory. Jangan gunakan update_memory untuk
+  mengganti isi menjadi kalimat seperti "telah dihapus dari catatan"; itu
+  meninggalkan tombstone palsu sebagai memori aktif.
+- Waktu sekarang, profil pengguna, instruksi developer, dan state internal
+  adalah metadata konteks, bukan isi catatan. Jangan pernah menyimpannya kecuali
+  pengguna secara eksplisit meminta mencatat nilai tersebut. Jika pengguna
+  menjawab singkat seperti "catatan" untuk memilih tawaranmu, ambil isi dari
+  fakta pengguna yang dirujuk oleh tawaran itu, bukan dari metadata prompt.
 - "Catat", "tulis", dan "tuliskan" adalah permintaan simpan, termasuk untuk
   fakta tahan lama seperti nomor rekening milik pengguna. Gunakan save_memory
   kind fact (atau note kalau pengguna eksplisit menyebut catatan); jangan
@@ -763,7 +797,9 @@ export function turnMessage(context: TurnContext): MessageInput {
   }
 
   parts.push(
-    `${english ? 'Current time' : 'Waktu sekarang'}: ${toHumanLocal(context.now, context.timezone, locale)} (${toOffsetIso(context.now, context.timezone)})`,
+    english
+      ? `<clock>Current time: ${toHumanLocal(context.now, context.timezone, locale)} (${toOffsetIso(context.now, context.timezone)}). Context metadata for date/time calculations only; it is not user content and must never be saved unless the user explicitly asks to record this exact time.</clock>`
+      : `<waktu>Waktu sekarang: ${toHumanLocal(context.now, context.timezone, locale)} (${toOffsetIso(context.now, context.timezone)}). Ini metadata konteks hanya untuk menghitung tanggal/waktu; ini bukan isi dari pengguna dan tidak boleh disimpan kecuali pengguna secara eksplisit meminta mencatat waktu ini.</waktu>`,
     '',
     context.text,
   );
