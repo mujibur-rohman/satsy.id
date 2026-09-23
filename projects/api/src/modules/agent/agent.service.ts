@@ -47,6 +47,7 @@ import { classify, cohort, allowedTools, divergenceOf, isolatedMutationDatePrese
 import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 import { currentWeekendRange, nextCalendarWeekday } from './local-time.js';
+import { captionlessAttachmentReply } from './attachment-reply.js';
 
 /**
  * 04-desain-ai-agent.md §5: a runaway loop is the fastest way to spend one
@@ -276,6 +277,29 @@ export class AgentService {
     }
     if (intent?.timePreset === 'this_weekend') {
       intent = { ...intent, ...currentWeekendRange(now, request.user.timezone) };
+    }
+    // Ingestion is the authority for a captionless upload: by the time this
+    // labelled block reaches the agent, the file and its extracted metadata
+    // are already stored. A deterministic acknowledgement prevents a read-only
+    // turn's empty mutation ledger from becoming "no changes were saved".
+    const attachmentReply = intent?.actions.length === 1 &&
+      intent.actions[0]?.entity === 'file' &&
+      intent.actions[0].operation === 'read' &&
+      !intent.actions[0].explicitMutation
+      ? captionlessAttachmentReply(
+          routedText,
+          request.user.locale,
+          request.preference?.persona ?? 'ramah',
+        )
+      : undefined;
+    if (attachmentReply && intent) {
+      return {
+        text: attachmentReply,
+        model: 'deterministic',
+        usage: classifierUsage,
+        toolCalls: 0,
+        conversationState: stateFromEvidence(intent, [], attachmentReply, now),
+      };
     }
     const mutationDate = intent?.mutationDatePreset !== undefined && intent.mutationDatePreset !== 'none'
       ? nextCalendarWeekday(now, request.user.timezone, [

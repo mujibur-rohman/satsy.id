@@ -64,10 +64,10 @@ class ScriptedClient extends ResponsesClient {
   }
 }
 
-const toolCall = (id: string, args: unknown) => ({
+const toolCall = (id: string, args: unknown, name = 'create_item') => ({
   type: 'function_call' as const,
   call_id: id,
-  name: 'create_item',
+  name,
   arguments: JSON.stringify(args),
 });
 
@@ -878,6 +878,46 @@ function contentOf(input: ResponseInput): string {
 }
 
 describe('durable file replies', () => {
+  it('keeps the correct stored-file acknowledgement for a captionless receipt', async () => {
+    const expected =
+      'File sudah tersimpan. Ini struk BreadTalk dengan total Rp43.500. Mau aku catat sebagai pengeluaran?';
+    const client = new ScriptedClient([]);
+    const tool = stubTool('search_files', [], async () =>
+      JSON.stringify({
+        ok: true,
+        files: [
+          {
+            id: 'file-1',
+            filename: 'image.jpg',
+            detectedType: 'receipt',
+            description: 'Struk BreadTalk dengan total Rp43.500.',
+          },
+        ],
+      }),
+    );
+    const agent = new AgentService(
+      client,
+      [tool],
+      { isConfigured: false } as MemoriesService,
+      {
+        getOrThrow: () => ({
+          ...config,
+          routerMode: 'enforce',
+          routerPercent: 100,
+        }),
+      } as unknown as ConfigService,
+    );
+
+    const reply = await ask(
+      agent,
+      '<isi-lampiran nama="image.jpg" jenis="receipt" deskripsi="Ini struk BreadTalk dengan total Rp43.500.">\nTotal: 43,500\n</isi-lampiran>',
+    );
+
+    expect(reply.text).toBe(expected);
+    expect(reply.model).toBe('deterministic');
+    expect(client.requests).toHaveLength(0);
+  });
+
   it('persists deduplicated file ids in the reply without exposing storage URLs', async () => {
     const client = new ScriptedClient([
       { toolCalls: [toolCall('c1', {})] },

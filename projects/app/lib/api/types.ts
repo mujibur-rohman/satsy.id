@@ -364,6 +364,24 @@ export interface Attachment {
   /** Kode alasan ditolak: too_long, too_large, energy, storage_full, unsupported, unavailable. */
   extractionError: string | null
   excerpt: string | null
+  /** Ringkasan singkat hasil pembacaan file, bukan instruksi pengguna. */
+  description: string | null
+  /** Jenis isi yang terdeteksi; tidak pernah mengotorisasi tindakan. */
+  detectedType:
+    | "receipt"
+    | "invoice"
+    | "identity_document"
+    | "contract"
+    | "report"
+    | "form"
+    | "table"
+    | "screenshot"
+    | "photo"
+    | "document"
+    | "other"
+    | null
+  /** Caption asli yang ditulis pengguna. */
+  sourceCaption: string | null
   truncated: boolean
   /** Alamatnya sendiri, untuk tautan. */
   url: string | null
@@ -493,8 +511,18 @@ export interface StorageSummary {
 /* ── PDF tools (PDF01–PDF12) ───────────────────────────────────────────── */
 
 export type PdfOperation =
-  | "PDF01" | "PDF02" | "PDF03" | "PDF04" | "PDF05" | "PDF06"
-  | "PDF07" | "PDF08" | "PDF09" | "PDF10" | "PDF11" | "PDF12"
+  | "PDF01"
+  | "PDF02"
+  | "PDF03"
+  | "PDF04"
+  | "PDF05"
+  | "PDF06"
+  | "PDF07"
+  | "PDF08"
+  | "PDF09"
+  | "PDF10"
+  | "PDF11"
+  | "PDF12"
 
 export interface PdfCapability {
   id: PdfOperation

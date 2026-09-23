@@ -31,7 +31,7 @@ import {
   withoutIngestedBlocks,
 } from './media.js';
 import { chunk } from './chunks.js';
-import { FileReader } from './file-reader.js';
+import { FileReader, type FileReadResult } from './file-reader.js';
 import { LinkReader } from './link-reader.js';
 import { findLinks } from './links.js';
 import { Transcriber } from './transcriber.js';
@@ -216,6 +216,7 @@ export class IngestWorker {
         mimeType,
         sizeBytes: String(ref.sizeBytes ?? 0),
         durationSeconds: ref.durationSeconds ?? null,
+        sourceCaption: withoutIngestedBlocks(message.content).trim() || null,
         ...patch,
       });
     const refuse = (extractionError: SkipReason) =>
@@ -294,16 +295,61 @@ export class IngestWorker {
     );
 
     // F02 §9: the same file is neither uploaded nor read a second time.
-    if (duplicate?.extractedText) {
+    if (
+      duplicate?.extractedText &&
+      (ref.kind === 'audio' || duplicate.detectedType)
+    ) {
       await record({
         sha256,
         storageKey: duplicate.storageKey,
         sizeBytes: String(bytes.byteLength),
         extractedText: duplicate.extractedText,
+        description: duplicate.description,
+        detectedType: duplicate.detectedType,
         extractionStatus: 'done',
       });
 
       return;
+    }
+
+    // Attachments created before structured classification have OCR text but
+    // no detected type. Reuse their stored object, but read the bytes once to
+    // repair the metadata instead of cloning the incomplete legacy row forever.
+    if (duplicate?.extractedText && ref.kind !== 'audio') {
+      try {
+        const fileName = ref.fileName ?? `${ref.kind}${extension}`;
+        const result = await this.files.read({ bytes, mimeType, fileName });
+        const text = result.extractedText.trim();
+
+        await record({
+          sha256,
+          storageKey: duplicate.storageKey,
+          sizeBytes: String(bytes.byteLength),
+          extractedText: text || duplicate.extractedText,
+          description: result.description ?? duplicate.description,
+          detectedType: result.detectedType,
+          extractionStatus: 'done',
+        });
+
+        return;
+      } catch (error) {
+        if (!isPermanent(error)) throw error;
+
+        this.logger.warn(
+          `Could not refresh attachment metadata from ${duplicate.id}: ${String(error)}`,
+        );
+        await record({
+          sha256,
+          storageKey: duplicate.storageKey,
+          sizeBytes: String(bytes.byteLength),
+          extractedText: duplicate.extractedText,
+          description: duplicate.description,
+          detectedType: duplicate.detectedType,
+          extractionStatus: 'done',
+        });
+
+        return;
+      }
     }
 
     // F07 §5: every plan keeps what it reads, so a file with no room is a
@@ -329,15 +375,20 @@ export class IngestWorker {
 
     try {
       const fileName = ref.fileName ?? `${ref.kind}${extension}`;
-      const text =
+      const result: FileReadResult =
         ref.kind === 'audio'
-          ? await this.transcriber.transcribe({
-              audio: bytes,
-              fileName: `${sha256}${extension}`,
-              mimeType,
-              language: SPOKEN_LANGUAGE,
-            })
+          ? {
+              extractedText: await this.transcriber.transcribe({
+                audio: bytes,
+                fileName: `${sha256}${extension}`,
+                mimeType,
+                language: SPOKEN_LANGUAGE,
+              }),
+              description: null,
+              detectedType: 'other',
+            }
           : await this.files.read({ bytes, mimeType, fileName });
+      const text = result.extractedText.trim();
 
       await this.attachments.update(
         user.id,
@@ -345,6 +396,8 @@ export class IngestWorker {
         text
           ? {
               extractedText: text,
+              description: result.description,
+              detectedType: ref.kind === 'audio' ? null : result.detectedType,
               extractionStatus: 'done',
             }
           : // Silence, or a photo of nothing. F02 §11 is explicit that this
@@ -471,12 +524,19 @@ function inContext(attachment: Attachment): string {
   if (attachment.mimeType.startsWith('audio/')) return text;
 
   if (text.length <= DOCUMENT_PREVIEW_CHARACTERS) {
-    return asFileBlock(attachment.filename, text);
+    return asFileBlock(attachment.filename, text, {
+      description: attachment.description,
+      detectedType: attachment.detectedType,
+    });
   }
 
   return asFileBlock(
     attachment.filename,
     `${text.slice(0, DOCUMENT_PREVIEW_CHARACTERS).trimEnd()}\n\n(dipotong — sisanya sudah aku simpan dan bisa dicari)`,
+    {
+      description: attachment.description,
+      detectedType: attachment.detectedType,
+    },
   );
 }
 

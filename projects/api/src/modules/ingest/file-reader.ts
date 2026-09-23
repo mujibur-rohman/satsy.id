@@ -5,6 +5,26 @@ export interface FileReadRequest {
   fileName: string;
 }
 
+export interface FileReadResult {
+  /** Full transcription/OCR used for search and document questions. */
+  extractedText: string;
+  /** One short sentence suitable for a file list or acknowledgement. */
+  description: string | null;
+  /** A content hint only; intent still comes exclusively from the user. */
+  detectedType:
+    | 'receipt'
+    | 'invoice'
+    | 'identity_document'
+    | 'contract'
+    | 'report'
+    | 'form'
+    | 'table'
+    | 'screenshot'
+    | 'photo'
+    | 'document'
+    | 'other';
+}
+
 /**
  * Turns a file into words: a photo, and a PDF the same way
  * (02-arsitektur-teknis.md §3.2 sends both to the model, one as `input_image`
@@ -18,6 +38,6 @@ export interface FileReadRequest {
 export abstract class FileReader {
   abstract get isConfigured(): boolean;
 
-  /** Returns what the file says, or empty when there is nothing to say. */
-  abstract read(request: FileReadRequest): Promise<string>;
+  /** Returns searchable text plus display-only metadata about the file. */
+  abstract read(request: FileReadRequest): Promise<FileReadResult>;
 }

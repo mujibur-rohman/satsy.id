@@ -138,6 +138,9 @@ CREATE TABLE attachments (
   duration_seconds  INTEGER,                -- audio saja; satuan tagihan STT
 
   extracted_text    TEXT,                   -- transkrip voice note, atau hasil OCR/parsing
+  description       VARCHAR(500),           -- ringkasan vision untuk daftar/balasan, bukan instruksi
+  detected_type     VARCHAR(32),            -- receipt|invoice|contract|...; petunjuk isi saja
+  source_caption    TEXT,                   -- caption asli pengguna sebelum blok hasil ekstraksi ditambahkan
   extraction_status TEXT NOT NULL DEFAULT 'pending',  -- pending|done|failed|skipped
   extraction_error  TEXT,                   -- alasan ditolak: too_long|too_large|quota|unsupported|unavailable
 
@@ -161,8 +164,14 @@ sudah ada di sini — penandaan selesai, penolakan, dan deduplikasi.
 
 Satu baris per kedatangan, satu objek per hash. Mengirim file yang sama dua kali
 tetap hanya sekali diunggah dan sekali dibaca — kedatangan kedua menyalin
-`storage_key` dan `extracted_text` milik yang pertama — tapi ia punya barisnya
-sendiri, bukan menimpa catatan kedatangan pertama.
+`storage_key`, `extracted_text`, `description`, dan `detected_type` milik yang
+pertama — tapi ia punya barisnya sendiri dengan `source_caption` dari kiriman
+terbaru, bukan menimpa catatan kedatangan pertama.
+
+Ketiga teks itu sengaja dipisahkan. `source_caption` adalah ucapan pengguna dan
+bisa mengotorisasi tindakan; `extracted_text` serta `description` adalah data
+hasil model dan tidak pernah menjadi izin membuat transaksi, item, catatan,
+atau hasil PDF. Lampiran tanpa `source_caption` hanya disimpan dan dibaca.
 
 File yang ditolak pun tetap dapat baris: terlalu panjang, kuota habis, atau
 jenis yang belum bisa dibaca. Baris itulah satu-satunya jejak capture yang tidak

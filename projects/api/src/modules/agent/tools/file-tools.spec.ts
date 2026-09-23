@@ -19,6 +19,9 @@ describe('file retrieval through chat', () => {
         filename: 'Formulir_SPTJM_Kelahiran.pdf',
         storageKey: 'private/key',
         extractedText: 'Document content',
+        description: 'Formulir pernyataan kelahiran.',
+        detectedType: 'form',
+        sourceCaption: 'form kelahiran anak',
       },
       { id: 'missing', filename: 'report.pdf', storageKey: null },
     ]);
@@ -30,6 +33,9 @@ describe('file retrieval through chat', () => {
     expect(result.files[0]).toEqual({
       id,
       filename: 'Formulir_SPTJM_Kelahiran.pdf',
+      description: 'Formulir pernyataan kelahiran.',
+      detectedType: 'form',
+      sourceCaption: 'form kelahiran anak',
       downloadable: true,
     });
     expect(result.files[1].downloadable).toBe(false);
@@ -47,7 +53,9 @@ describe('file retrieval through chat', () => {
       { findOneOrFail } as unknown as AttachmentsRepository,
       {} as unknown as FoldersService,
       { isConfigured: true, signedUrl } as unknown as ObjectStorage,
-      { get: () => ({ webAppUrl: 'https://satsy.test' }) } as unknown as ConfigService,
+      {
+        get: () => ({ webAppUrl: 'https://satsy.test' }),
+      } as unknown as ConfigService,
     );
     return { tool: new DownloadFileTool(service), signedUrl, findOneOrFail };
   }

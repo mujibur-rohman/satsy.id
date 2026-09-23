@@ -109,12 +109,25 @@ export class TelegramAdapter implements ChannelAdapter {
       return;
     }
 
-    const me = await this.api.getMe();
-    this.logger.log(`Polling as @${me.username ?? me.first_name}`);
-
     this.running = true;
-    this.controller = new AbortController();
+    const controller = new AbortController();
+    this.controller = controller;
     void this.poll(onMessage);
+    // Identity is useful boot diagnostics, not a prerequisite for receiving
+    // messages. A transient getMe timeout during a hot reload used to leave
+    // this process alive but permanently idle until the next restart.
+    void this.api
+      .getMe(controller.signal)
+      .then((me) =>
+        this.logger.log(`Polling as @${me.username ?? me.first_name}`),
+      )
+      .catch((error) => {
+        if (this.running) {
+          this.logger.warn(
+            `Could not verify Telegram identity; polling remains active: ${String(error)}`,
+          );
+        }
+      });
   }
 
   async stop(): Promise<void> {

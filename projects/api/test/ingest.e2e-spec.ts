@@ -43,7 +43,10 @@ import { IngestWorker } from '../src/modules/ingest/ingest.worker.service.js';
 import { IngestWorkerModule } from '../src/modules/ingest/ingest-worker.module.js';
 import { LinkReader } from '../src/modules/ingest/link-reader.js';
 import { Transcriber } from '../src/modules/ingest/transcriber.js';
-import { FileReader } from '../src/modules/ingest/file-reader.js';
+import {
+  FileReader,
+  type FileReadResult,
+} from '../src/modules/ingest/file-reader.js';
 import {
   AGENT_QUEUE,
   INGEST_QUEUE,
@@ -87,6 +90,15 @@ const EXTRACTED = [
   'Jumlah Rp385.000',
   'Jatuh tempo 20 September 2026',
 ].join('\n');
+const fileRead = (
+  extractedText: string,
+  over: Partial<FileReadResult> = {},
+): FileReadResult => ({
+  extractedText,
+  description: 'Tagihan listrik PLN sebesar Rp385.000.',
+  detectedType: 'invoice',
+  ...over,
+});
 
 /** Deterministic stand-in for the embedding model — see memories.e2e-spec.ts. */
 class WordEmbedder extends Embedder {
@@ -181,7 +193,7 @@ describe('Voice note capture (e2e)', () => {
   let items: ItemsService;
   const respond = vi.fn<(request: AgentRequest) => Promise<AgentReply>>();
   const transcribe = vi.fn(async () => TRANSCRIPT);
-  const read = vi.fn(async () => EXTRACTED);
+  const read = vi.fn(async () => fileRead(EXTRACTED));
   const follow = vi.fn(async (url: string) => ({
     url,
     title: 'Harga satsy',
@@ -306,7 +318,7 @@ describe('Voice note capture (e2e)', () => {
       .mockReset()
       .mockImplementation(async (request) => reply(`Balasan ${request.text}`));
     transcribe.mockReset().mockResolvedValue(TRANSCRIPT);
-    read.mockReset().mockResolvedValue(EXTRACTED);
+    read.mockReset().mockResolvedValue(fileRead(EXTRACTED));
     follow.mockClear();
     storage.objects.clear();
     adapter = new FakeAdapter();
@@ -470,7 +482,7 @@ describe('Voice note capture (e2e)', () => {
       expect(read).toHaveBeenCalledTimes(1);
       // Labelled as data on its way to the model (F06 §7).
       expect(respond.mock.calls[0][0].text).toBe(
-        `<isi-lampiran nama="image.jpg">\n${EXTRACTED}\n</isi-lampiran>`,
+        `<isi-lampiran nama="image.jpg" jenis="invoice" deskripsi="Tagihan listrik PLN sebesar Rp385.000.">\n${EXTRACTED}\n</isi-lampiran>`,
       );
 
       const attachment = await source
@@ -482,6 +494,9 @@ describe('Voice note capture (e2e)', () => {
         mimeType: 'image/jpeg',
         extractionStatus: 'done',
         extractedText: EXTRACTED,
+        description: 'Tagihan listrik PLN sebesar Rp385.000.',
+        detectedType: 'invoice',
+        sourceCaption: null,
         sourceMessageId: turn.inboundMessageId,
       });
 
@@ -537,7 +552,12 @@ describe('Voice note capture (e2e)', () => {
   describe('documents', () => {
     beforeEach(() => {
       adapter.bytes = PDF;
-      read.mockResolvedValue(CONTRACT);
+      read.mockResolvedValue(
+        fileRead(CONTRACT, {
+          description: 'Kontrak katering kantor selama dua belas bulan.',
+          detectedType: 'contract',
+        }),
+      );
     });
 
     it('reads a PDF, previews it to the agent, and keeps the whole of it searchable', async () => {
@@ -558,7 +578,9 @@ describe('Voice note capture (e2e)', () => {
 
       // The agent sees the opening, not the whole contract.
       const sent = respond.mock.calls[0][0].text;
-      expect(sent).toContain('<isi-lampiran nama="kontrak-vendor.pdf">');
+      expect(sent).toContain(
+        '<isi-lampiran nama="kontrak-vendor.pdf" jenis="contract"',
+      );
       expect(sent).toContain('dipotong');
       expect(sent.length).toBeLessThan(CONTRACT.length);
 

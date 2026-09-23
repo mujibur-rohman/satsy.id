@@ -104,6 +104,12 @@ export function FileRow({
           <FileThumbnail file={file} className="h-36 w-full rounded-lg" />
           <p className="text-caption text-muted-foreground">{meta}</p>
 
+          {file.description ? (
+            <p className="line-clamp-2 text-caption text-pretty text-foreground">
+              {file.description}
+            </p>
+          ) : null}
+
           {file.excerpt ? (
             <blockquote className="line-clamp-2 border-l-2 border-border-strong pl-3 text-caption text-pretty text-muted-foreground">
               {file.excerpt}
@@ -257,6 +263,12 @@ export function FileRow({
           </DropdownMenu>
         </div>
       </div>
+
+      {file.description ? (
+        <p className="text-body text-pretty text-foreground">
+          {file.description}
+        </p>
+      ) : null}
 
       {file.excerpt ? (
         // Bagian yang bikin ini bukan sekadar daftar berkas: yang tersimpan

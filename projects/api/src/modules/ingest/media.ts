@@ -171,8 +171,25 @@ export function withoutIngestedBlocks(text: string | null): string {
   );
 }
 
-export function asFileBlock(fileName: string, text: string): string {
+export function asFileBlock(
+  fileName: string,
+  text: string,
+  metadata?: { description?: string | null; detectedType?: string | null },
+): string {
   const safe = fileName.replaceAll(/["<>\n]/gu, '').slice(0, 120);
+  const type = metadata?.detectedType?.replaceAll(/[^a-z_]/gu, '').slice(0, 32);
+  const description = metadata?.description
+    ?.replaceAll(/["<>\n]/gu, ' ')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 500);
+  const attributes = [
+    `nama="${safe}"`,
+    type ? `jenis="${type}"` : '',
+    description ? `deskripsi="${description}"` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
-  return `<isi-lampiran nama="${safe}">\n${text}\n</isi-lampiran>`;
+  return `<isi-lampiran ${attributes}>\n${text}\n</isi-lampiran>`;
 }

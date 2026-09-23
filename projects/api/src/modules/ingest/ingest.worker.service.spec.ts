@@ -17,7 +17,7 @@ import { PLAN_LIMITS } from '../users/plan.js';
 import { IngestWorker } from './ingest.worker.service.js';
 import type { LinkPreview, LinkReader } from './link-reader.js';
 import type { Transcriber } from './transcriber.js';
-import type { FileReader } from './file-reader.js';
+import type { FileReader, FileReadResult } from './file-reader.js';
 
 const AUDIO = Buffer.from('a voice note');
 const SHA = createHash('sha256').update(AUDIO).digest('hex');
@@ -33,6 +33,15 @@ const LONG = Array.from(
 const TRANSCRIPT = 'ingetin besok pagi telpon dokter gigi';
 const EXTRACTED =
   'Tagihan listrik PLN\nPelanggan 5321 9087 4412\nJumlah Rp385.000\nJatuh tempo 20 September 2026';
+const fileRead = (
+  extractedText: string,
+  over: Partial<FileReadResult> = {},
+): FileReadResult => ({
+  extractedText,
+  description: 'Tagihan listrik dengan total Rp385.000.',
+  detectedType: 'invoice',
+  ...over,
+});
 
 /**
  * Pro, because these tests are about what ingestion does with a file, not
@@ -122,7 +131,7 @@ class FakeAttachments {
 const setup = (
   over: {
     transcribe?: () => Promise<string>;
-    read?: () => Promise<string>;
+    read?: () => Promise<FileReadResult>;
     link?: () => Promise<LinkPreview | null>;
     user?: User;
   } = {},
@@ -140,7 +149,7 @@ const setup = (
   });
   const hasEnergy = vi.fn().mockResolvedValue(true);
   const transcribe = vi.fn(over.transcribe ?? (async () => TRANSCRIPT));
-  const read = vi.fn(over.read ?? (async () => EXTRACTED));
+  const read = vi.fn(over.read ?? (async () => fileRead(EXTRACTED)));
   const save = vi.fn().mockResolvedValue(undefined);
   const follow = vi.fn(over.link ?? (async () => null));
   const worker = new IngestWorker(
@@ -364,6 +373,9 @@ describe('Voice note ingestion', () => {
         mimeType: 'image/jpeg',
         extractionStatus: 'done',
         extractedText: EXTRACTED,
+        description: 'Tagihan listrik dengan total Rp385.000.',
+        detectedType: 'invoice',
+        sourceCaption: null,
       });
       // Wrapped and labelled, so the model reads it as something the user
       // handed over rather than something they said (F06 §7).
@@ -371,7 +383,7 @@ describe('Voice note ingestion', () => {
         'user-1',
         { id: 'message-1' },
         {
-          content: `<isi-lampiran nama="image.jpg">\n${EXTRACTED}\n</isi-lampiran>`,
+          content: `<isi-lampiran nama="image.jpg" jenis="invoice" deskripsi="Tagihan listrik dengan total Rp385.000.">\n${EXTRACTED}\n</isi-lampiran>`,
         },
       );
       expect(save).toHaveBeenCalledWith(user, {
@@ -384,9 +396,49 @@ describe('Voice note ingestion', () => {
       });
     });
 
+    it('refreshes missing structured metadata when a legacy duplicate is uploaded', async () => {
+      const { worker, attachments, messages, fetchMedia, put, read } = setup();
+      messages.findOne.mockResolvedValue(photo());
+      fetchMedia.mockResolvedValue(IMAGE);
+      attachments.rows.push({
+        id: 'attachment-legacy',
+        userId: 'user-1',
+        sourceMessageId: 'older-message',
+        sha256: IMAGE_SHA,
+        storageKey: `attachments/user-1/${IMAGE_SHA}.jpg`,
+        sizeBytes: String(IMAGE.byteLength),
+        mimeType: 'image/jpeg',
+        extractionStatus: 'done',
+        extractedText: EXTRACTED,
+        description: EXTRACTED.replaceAll('\n', ' '),
+        detectedType: null,
+      } as Attachment);
+
+      await worker.run(job);
+
+      expect(put).not.toHaveBeenCalled();
+      expect(read).toHaveBeenCalledOnce();
+      expect(attachments.rows.at(-1)).toMatchObject({
+        storageKey: `attachments/user-1/${IMAGE_SHA}.jpg`,
+        description: 'Tagihan listrik dengan total Rp385.000.',
+        detectedType: 'invoice',
+      });
+      expect(messages.update).toHaveBeenCalledWith(
+        'user-1',
+        { id: 'message-1' },
+        {
+          content: `<isi-lampiran nama="image.jpg" jenis="invoice" deskripsi="Tagihan listrik dengan total Rp385.000.">\n${EXTRACTED}\n</isi-lampiran>`,
+        },
+      );
+    });
+
     it('does not fill the memory with a photo that said almost nothing', async () => {
       const { worker, messages, fetchMedia, save } = setup({
-        read: async () => 'Foto kucing.',
+        read: async () =>
+          fileRead('Foto kucing.', {
+            description: 'Seekor kucing.',
+            detectedType: 'photo',
+          }),
       });
       messages.findOne.mockResolvedValue(photo());
       fetchMedia.mockResolvedValue(IMAGE);
@@ -395,6 +447,27 @@ describe('Voice note ingestion', () => {
 
       expect(save).not.toHaveBeenCalled();
       expect(messages.update).toHaveBeenCalled();
+    });
+
+    it('stores the user caption separately from derived OCR metadata', async () => {
+      const { worker, attachments, messages, fetchMedia } = setup();
+      messages.findOne.mockResolvedValue({
+        ...photo(),
+        content: 'catat ini sebagai pengeluaran',
+      });
+      fetchMedia.mockResolvedValue(IMAGE);
+
+      await worker.run(job);
+
+      expect(attachments.rows[0]).toMatchObject({
+        sourceCaption: 'catat ini sebagai pengeluaran',
+        description: 'Tagihan listrik dengan total Rp385.000.',
+        detectedType: 'invoice',
+      });
+      const [, , patch] = messages.update.mock.calls[0];
+      expect(patch.content).toMatch(
+        /^catat ini sebagai pengeluaran\n\n<isi-lampiran/u,
+      );
     });
 
     it('never remembers a transcript, which is already the message', async () => {
@@ -460,7 +533,9 @@ describe('Voice note ingestion', () => {
 
     it('reads a PDF and keeps it in searchable pieces', async () => {
       const { worker, attachments, messages, fetchMedia, put, read, save } =
-        setup({ read: async () => LONG });
+        setup({
+          read: async () => fileRead(LONG, { detectedType: 'contract' }),
+        });
       messages.findOne.mockResolvedValue(pdf());
       fetchMedia.mockResolvedValue(PDF);
 
@@ -479,13 +554,15 @@ describe('Voice note ingestion', () => {
       expect(attachments.rows[0]).toMatchObject({
         filename: 'kontrak.pdf',
         extractionStatus: 'done',
-        extractedText: LONG,
+        extractedText: LONG.trim(),
       });
 
       // The whole contract is in the memories; only its opening goes in front
       // of the model with the message.
       const [, , patch] = messages.update.mock.calls[0];
-      expect(patch.content).toContain('<isi-lampiran nama="kontrak.pdf">');
+      expect(patch.content).toContain(
+        '<isi-lampiran nama="kontrak.pdf" jenis="contract"',
+      );
       expect(patch.content).toContain('dipotong');
       expect(patch.content.length).toBeLessThan(LONG.length);
 
@@ -500,7 +577,11 @@ describe('Voice note ingestion', () => {
 
     it('keeps a short document whole in the message', async () => {
       const { worker, messages, fetchMedia } = setup({
-        read: async () => 'Invoice INV-2026-0871, jatuh tempo 20 September.',
+        read: async () =>
+          fileRead('Invoice INV-2026-0871, jatuh tempo 20 September.', {
+            description: 'Invoice INV-2026-0871.',
+            detectedType: 'invoice',
+          }),
       });
       messages.findOne.mockResolvedValue(pdf());
       fetchMedia.mockResolvedValue(PDF);
@@ -509,7 +590,7 @@ describe('Voice note ingestion', () => {
 
       const [, , patch] = messages.update.mock.calls[0];
       expect(patch.content).toBe(
-        '<isi-lampiran nama="kontrak.pdf">\nInvoice INV-2026-0871, jatuh tempo 20 September.\n</isi-lampiran>',
+        '<isi-lampiran nama="kontrak.pdf" jenis="invoice" deskripsi="Invoice INV-2026-0871.">\nInvoice INV-2026-0871, jatuh tempo 20 September.\n</isi-lampiran>',
       );
     });
 

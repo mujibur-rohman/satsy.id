@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import type {
   Attachment,
+  AttachmentDetectedType,
   ExtractionStatus,
 } from '../../../database/entities/index.js';
 import type { AttachmentGroup } from './query-attachments.dto.js';
@@ -44,6 +45,12 @@ export class AttachmentDto {
   extractionError: string | null;
   /** What satsy read out of it. Long documents are cut for the list. */
   excerpt: string | null;
+  /** Short AI-generated display summary; never treated as user intent. */
+  description: string | null;
+  /** Content hint used for labels and relevant follow-up suggestions. */
+  detectedType: AttachmentDetectedType | null;
+  /** Caption authored by the user before extraction was appended. */
+  sourceCaption: string | null;
   /** True when the whole of it did not fit in the excerpt. */
   truncated: boolean;
   /** The address itself, for a link. Null for a file. */
@@ -158,6 +165,9 @@ export function toAttachmentDto(
     extractionStatus: attachment.extractionStatus,
     extractionError: attachment.extractionError,
     excerpt: text ? text.slice(0, EXCERPT_CHARACTERS) : null,
+    description: attachment.description,
+    detectedType: attachment.detectedType,
+    sourceCaption: attachment.sourceCaption,
     truncated: text.length > EXCERPT_CHARACTERS,
     url: kind === 'link' ? attachment.channelMediaId : null,
     downloadable: !!attachment.storageKey,

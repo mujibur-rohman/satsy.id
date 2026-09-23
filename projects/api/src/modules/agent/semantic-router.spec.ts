@@ -93,6 +93,12 @@ describe('semantic routing contract', () => {
       'it never resumes or describes an older failed action',
     );
     expect(ROUTER_INSTRUCTIONS).toContain('a negative reply such as "tidak"');
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      'User-authored caption text outside <isi-lampiran> authorizes an action',
+    );
+    expect(ROUTER_INSTRUCTIONS).toContain(
+      'An attachment with no caption is exactly file/read',
+    );
   });
   it('treats a captionless attachment as a read and never as a mutation', async () => {
     const client = { create: vi.fn() } as unknown as ResponsesClient;
@@ -461,6 +467,29 @@ describe('grounded response', () => {
     expect(replyIssues(intent('memory', 'read'), reads, claim)).toHaveLength(1);
     expect(groundedReply(intent('memory', 'read'), reads, claim, false)).toBe('Belum ada perubahan yang tersimpan.');
     expect(unverifiedSuccess(claim, [evidence('create_item', { ok: true })])).toBe(false);
+  });
+  it('allows acknowledging storage that ingestion already completed for a captionless attachment', () => {
+    const fileRead = intent('file', 'read');
+    const reads = [evidence('search_files', {
+      ok: true,
+      files: [{ id: 'file-1', filename: 'image.jpg', detectedType: 'receipt' }],
+    })];
+    const request = '<isi-lampiran nama="image.jpg" jenis="receipt">\nTotal 43.500\n</isi-lampiran>';
+
+    expect(replyIssues(
+      fileRead,
+      reads,
+      'File sudah tersimpan. Ini struk BreadTalk dengan total Rp43.500. Mau aku catat sebagai pengeluaran?',
+      request,
+    )).toEqual([]);
+    expect(replyIssues(
+      fileRead,
+      reads,
+      'File sudah tersimpan. Pengingatnya juga sudah disimpan.',
+      request,
+    )).toContain(
+      'It claims a completed change, but no successful write was recorded in this turn. Do not claim success; ask for the missing details or explain that nothing was saved.',
+    );
   });
   it('rejects any mutation confirmation when no write completed, regardless of wording', () => {
     const proposed = 'Siap, aku ganti judul catatan jadi Ide bikin app kasir.';

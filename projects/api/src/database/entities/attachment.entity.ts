@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -20,6 +21,22 @@ export const EXTRACTION_STATUSES = [
   'skipped',
 ] as const;
 export type ExtractionStatus = (typeof EXTRACTION_STATUSES)[number];
+
+/** A content hint for presentation and follow-up suggestions, never intent. */
+export const ATTACHMENT_DETECTED_TYPES = [
+  'receipt',
+  'invoice',
+  'identity_document',
+  'contract',
+  'report',
+  'form',
+  'table',
+  'screenshot',
+  'photo',
+  'document',
+  'other',
+] as const;
+export type AttachmentDetectedType = (typeof ATTACHMENT_DETECTED_TYPES)[number];
 
 /**
  * Why a file was refused, in codes rather than sentences.
@@ -59,6 +76,10 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 @Index('idx_attachments_message', ['sourceMessageId'], {
   where: 'deleted_at IS NULL',
 })
+@Check(
+  'chk_attachments_detected_type',
+  `"detected_type" IS NULL OR "detected_type" IN ('receipt', 'invoice', 'identity_document', 'contract', 'report', 'form', 'table', 'screenshot', 'photo', 'document', 'other')`,
+)
 export class Attachment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -132,6 +153,18 @@ export class Attachment {
   /** The transcript of a voice note, or the OCR of an image. */
   @Column({ type: 'text', nullable: true })
   extractedText: string | null;
+
+  /** Short vision-generated label for file lists and conversational previews. */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  description: string | null;
+
+  /** Content classification only. It must never authorize a product action. */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  detectedType: AttachmentDetectedType | null;
+
+  /** The user's own caption before OCR blocks were appended to the message. */
+  @Column({ type: 'text', nullable: true })
+  sourceCaption: string | null;
 
   @Column({ type: 'text', default: 'pending' })
   extractionStatus: ExtractionStatus;

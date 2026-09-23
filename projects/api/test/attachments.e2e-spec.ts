@@ -128,6 +128,9 @@ describe('Files and search (e2e)', () => {
         filename: 'kontrak.pdf',
         storageKey: 'attachments/rina/a.pdf',
         extractedText: 'Pasal 1. Vendor menyediakan katering harian.',
+        description: 'Kontrak katering harian untuk kantor.',
+        detectedType: 'contract',
+        sourceCaption: 'simpan kontrak vendor ini',
       });
       await attach(rina, {
         filename: 'voice.ogg',
@@ -153,6 +156,11 @@ describe('Files and search (e2e)', () => {
         downloadable: true,
         excerpt: 'ingetin besok telpon dokter',
         truncated: false,
+      });
+      expect(body.attachments[1]).toMatchObject({
+        description: 'Kontrak katering harian untuk kantor.',
+        detectedType: 'contract',
+        sourceCaption: 'simpan kontrak vendor ini',
       });
     });
 

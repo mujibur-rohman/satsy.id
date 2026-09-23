@@ -108,6 +108,29 @@ export function unverifiedSuccess(text: string, evidence: ToolEvidence[]): boole
       || /\b(?:i(?:'ve| have)?\s+(?:successfully\s+)?(?:saved|created|scheduled|updated|deleted|removed|completed)|(?:has been|have been|was|is)\s+(?:saved|created|scheduled|updated|deleted|removed|completed))\b/i.test(sentence);
   });
 }
+
+/**
+ * Ingestion stores an attachment before the agent receives its labelled
+ * contents. A reply such as "File sudah tersimpan" therefore describes a
+ * verified earlier step, not a mutation the agent is pretending to perform.
+ * Remove only those attachment-specific sentences; any unrelated claim that
+ * an item was saved remains subject to the normal write-evidence check.
+ */
+function withoutAttachmentStorageAcknowledgement(text: string): string {
+  return text
+    .split(/(?<=[.!?])|\n/gu)
+    .filter((sentence) => {
+      const attachment = /\b(?:file|berkas|foto|gambar|dokumen|pdf|lampiran|attachment|photo|image|document)\b/i.test(
+        sentence,
+      );
+      const stored = /\b(?:sudah|telah|udah|has been|was|is)\b[\s\S]{0,40}\b(?:di|ter)?simpan\w*\b|\b(?:saved|stored|uploaded)\b/i.test(
+        sentence,
+      );
+
+      return !(attachment && stored);
+    })
+    .join(' ');
+}
 const titleOf = (e: ToolEvidence, evidence: ToolEvidence[]): string | undefined => {
   const title = e.result.title ?? evidence.filter((s) => s.result.ok === true).flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id)?.title;
   return typeof title === 'string' && title.trim() ? title.trim() : undefined;
@@ -234,7 +257,16 @@ export function replyIssues(
       'No requested change completed in this turn. Do not claim or imply that anything was changed.',
     );
   }
-  if (unverifiedSuccess(text, evidence)) issues.push('It claims a completed change, but no successful write was recorded in this turn. Do not claim success; ask for the missing details or explain that nothing was saved.');
+  const captionlessAttachmentRead = intent.actions.length === 1 &&
+    intent.actions[0]?.entity === 'file' &&
+    intent.actions[0].operation === 'read' &&
+    !intent.actions[0].explicitMutation &&
+    /<isi-lampiran\b/u.test(requestText) &&
+    requestText.replace(/<isi-lampiran\b[^>]*>[\s\S]*?<\/isi-lampiran>/gu, '').trim() === '';
+  const checkedText = captionlessAttachmentRead
+    ? withoutAttachmentStorageAcknowledgement(text)
+    : text;
+  if (unverifiedSuccess(checkedText, evidence)) issues.push('It claims a completed change, but no successful write was recorded in this turn. Do not claim success; ask for the missing details or explain that nothing was saved.');
   const listing = intent.readMode === 'list' && !intent.actions.some((a) => isMutation(a.operation)) &&
     intent.actions.every((a) => ['reminder', 'task', 'event', 'agenda'].includes(a.entity) && a.operation === 'read');
   const foundItems = [...new Map(evidence.filter((e) => e.result.ok === true && ['search_items', 'get_agenda'].includes(e.name))

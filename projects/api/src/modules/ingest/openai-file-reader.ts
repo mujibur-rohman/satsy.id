@@ -7,7 +7,11 @@ import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import type { AgentConfig } from '../../config/configuration.js';
-import { FileReader, type FileReadRequest } from './file-reader.js';
+import {
+  FileReader,
+  type FileReadRequest,
+  type FileReadResult,
+} from './file-reader.js';
 
 /**
  * The instruction is deliberately narrow: copy it out, do not interpret it.
@@ -19,7 +23,7 @@ import { FileReader, type FileReadRequest } from './file-reader.js';
  * wrong amount on a bill is worse than no amount (F02 §11).
  */
 const INSTRUCTION = [
-  'Baca berkas ini dan tulis isinya dalam bahasa Indonesia.',
+  'Baca berkas ini dan kembalikan hasil terstruktur dalam bahasa Indonesia.',
   '',
   'Aturan:',
   '- Salin semua teks yang terbaca apa adanya, termasuk angka, tanggal, dan nominal.',
@@ -27,7 +31,23 @@ const INSTRUCTION = [
   '- Jangan menyimpulkan, mengklasifikasi, atau menyarankan tindakan.',
   '- Kalau isinya panjang, tetap salin seluruhnya secara berurutan.',
   '- Kalau tidak ada teks sama sekali, tulis satu kalimat deskripsi singkat isinya.',
+  '- description harus satu kalimat faktual maksimal 240 karakter untuk daftar file.',
+  '- detected_type hanya menggolongkan isi, bukan menentukan tindakan pengguna.',
 ].join('\n');
+
+const DETECTED_TYPES = [
+  'receipt',
+  'invoice',
+  'identity_document',
+  'contract',
+  'report',
+  'form',
+  'table',
+  'screenshot',
+  'photo',
+  'document',
+  'other',
+] as const;
 
 @Injectable()
 export class OpenAiFileReader extends FileReader {
@@ -51,7 +71,7 @@ export class OpenAiFileReader extends FileReader {
     return this.client !== null;
   }
 
-  async read(request: FileReadRequest): Promise<string> {
+  async read(request: FileReadRequest): Promise<FileReadResult> {
     if (!this.client) {
       throw new ServiceUnavailableException(API_ERRORS.agentNotConfigured);
     }
@@ -77,8 +97,59 @@ export class OpenAiFileReader extends FileReader {
           ],
         },
       ],
+      text: {
+        format: {
+          type: 'json_schema',
+          name: 'file_read',
+          strict: true,
+          schema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['extracted_text', 'description', 'detected_type'],
+            properties: {
+              extracted_text: { type: 'string' },
+              description: { type: ['string', 'null'] },
+              detected_type: { type: 'string', enum: DETECTED_TYPES },
+            },
+          },
+        },
+      },
     } as never);
 
-    return ((response as { output_text?: string }).output_text ?? '').trim();
+    const output = (
+      (response as { output_text?: string }).output_text ?? ''
+    ).trim();
+
+    if (!output) {
+      return { extractedText: '', description: null, detectedType: 'other' };
+    }
+
+    const parsed = JSON.parse(output) as {
+      extracted_text: unknown;
+      description: unknown;
+      detected_type: unknown;
+    };
+    const detectedType = DETECTED_TYPES.includes(
+      parsed.detected_type as (typeof DETECTED_TYPES)[number],
+    )
+      ? (parsed.detected_type as FileReadResult['detectedType'])
+      : 'other';
+
+    const description =
+      typeof parsed.description === 'string' && parsed.description.trim()
+        ? parsed.description.trim().slice(0, 500)
+        : null;
+    const extractedText =
+      typeof parsed.extracted_text === 'string'
+        ? parsed.extracted_text.trim()
+        : '';
+
+    return {
+      // A photo with no writing is still readable: its visual description is
+      // the searchable content and keeps ingestion from treating it as empty.
+      extractedText: extractedText || description || '',
+      description,
+      detectedType,
+    };
   }
 }

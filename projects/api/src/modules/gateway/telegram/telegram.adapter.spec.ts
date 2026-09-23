@@ -162,6 +162,24 @@ describe('TelegramAdapter', () => {
     }
   });
 
+  it('keeps polling when the startup identity check fails', async () => {
+    let polling: TelegramAdapter;
+    const getUpdates = vi.fn(async () => {
+      await polling.stop();
+      return [];
+    });
+    const pollApi = {
+      getMe: async () => {
+        throw new Error('temporary network failure');
+      },
+      getUpdates,
+    } as unknown as TelegramApi;
+    polling = new TelegramAdapter(pollApi);
+
+    await polling.start(vi.fn());
+    await vi.waitFor(() => expect(getUpdates).toHaveBeenCalledOnce());
+  });
+
   describe('sending', () => {
     it('renders quick actions as an inline keyboard', async () => {
       await adapter.send('12345', {
