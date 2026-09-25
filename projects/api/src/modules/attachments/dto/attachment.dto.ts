@@ -3,8 +3,11 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsInt,
   IsOptional,
   IsString,
+  Max,
+  Min,
   IsUUID,
   MaxLength,
   MinLength,
@@ -109,6 +112,30 @@ export class UploadAttachmentDto {
   @Transform(nullableUuid)
   @IsUUID()
   folderId?: string | null;
+}
+
+export class PresignUploadDto extends UploadAttachmentDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(FILENAME_MAX)
+  filename: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  mimeType: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(50 * 1024 * 1024)
+  sizeBytes: number;
+}
+
+export class CompleteUploadDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2048)
+  token: string;
 }
 
 export class ShareLinkDto {

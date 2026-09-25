@@ -878,6 +878,346 @@ function contentOf(input: ResponseInput): string {
 }
 
 describe('durable file replies', () => {
+  it('saves text sent right after a photo as its searchable caption', async () => {
+    const client = new ScriptedClient([]);
+    const id = '11111111-1111-4111-8111-111111111111';
+    const calls: { name: string; args: Record<string, unknown> }[] = [];
+    const description = 'Poster edukatif tentang bagian tubuh manusia.';
+    const search = stubTool('search_files', calls, async () => JSON.stringify({
+      ok: true, files: [{ id, filename: 'image.jpg', description, downloadable: true }],
+    }));
+    const caption = stubTool('caption_file', calls, async () => JSON.stringify({ ok: true, id, kind: 'file', filename: 'image.jpg', caption: 'poster human' }));
+    const agent = new AgentService(client, [search, caption],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const now = new Date();
+    const reply = await agent.respond({ user, preference: null, text: 'ini foto poster human', now,
+      conversationState: { version: 1, at: now.toISOString(), actions: [{ entity: 'file', operation: 'read', explicitMutation: false }], pendingQuestion: null, results: [] },
+      history: [
+        { role: 'user', content: `<isi-lampiran nama="image.jpg" jenis="photo" deskripsi="${description}">\nHUMAN BODY PARTS\n</isi-lampiran>` },
+        { role: 'assistant', content: `File sudah tersimpan. ${description}` },
+      ],
+    });
+    expect(calls.map(({ name, args }) => ({ name, args }))).toEqual([
+      { name: 'search_files', args: { query: description } },
+      { name: 'caption_file', args: { id, caption: 'poster human' } },
+    ]);
+    expect(reply.text).toContain('keterangan “poster human” sudah aku tambahkan');
+    expect(client.requests).toHaveLength(0);
+  });
+  it('deletes the only matching file when requested by a partial name', async () => {
+    const client = new ScriptedClient([]);
+    const id = '11111111-1111-4111-8111-111111111111';
+    const calls: { name: string; args: Record<string, unknown> }[] = [];
+    const search = stubTool('search_files', calls, async () => JSON.stringify({
+      ok: true, files: [{ id, filename: 'gang masjid 48.mp3', downloadable: true }],
+    }));
+    const remove = stubTool('delete_file', calls, async () => JSON.stringify({ ok: true, id, kind: 'file', filename: 'gang masjid 48.mp3' }));
+    const agent = new AgentService(client, [search, remove],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const reply = await agent.respond({ user, preference: null, text: 'hapus file gang masjid 48' });
+    expect(calls.map(({ name, args }) => ({ name, args }))).toEqual([
+      { name: 'search_files', args: { query: 'gang masjid 48' } },
+      { name: 'delete_file', args: { id } },
+    ]);
+    expect(reply.text).toContain('gang masjid 48.mp3');
+    expect(reply.conversationState?.successfulMutations).toEqual(['delete_file']);
+    expect(client.requests).toHaveLength(0);
+  });
+
+  it('deletes multiple named files and keeps ambiguous matches untouched', async () => {
+    const client = new ScriptedClient([]);
+    const calls: { name: string; args: Record<string, unknown> }[] = [];
+    const search = stubTool('search_files', calls, async (args) => JSON.stringify({
+      ok: true, files: args.query === 'KTP' ? [
+        { id: '11111111-1111-4111-8111-111111111111', filename: 'KTP-depan.jpg', downloadable: true },
+        { id: '22222222-2222-4222-8222-222222222222', filename: 'KTP-belakang.jpg', downloadable: true },
+      ] : [{ id: '33333333-3333-4333-8333-333333333333', filename: 'invoice.pdf', downloadable: true }],
+    }));
+    const remove = stubTool('delete_file', calls, async (args) => JSON.stringify({ ok: true, id: args.id, kind: 'file', filename: 'invoice.pdf' }));
+    const agent = new AgentService(client, [search, remove],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const reply = await agent.respond({ user, preference: null, text: 'hapus file KTP dan invoice.pdf' });
+    expect(calls.filter((call) => call.name === 'delete_file')).toHaveLength(1);
+    expect(reply.text).toContain('invoice.pdf');
+    expect(reply.text).toContain('Yang mana mau dihapus?');
+  });
+
+  it('deletes all files matching a requested body phrase', async () => {
+    const client = new ScriptedClient([]);
+    const calls: { name: string; args: Record<string, unknown> }[] = [];
+    const files = [
+      { id: '11111111-1111-4111-8111-111111111111', filename: 'audio-a.mp3', downloadable: true },
+      { id: '22222222-2222-4222-8222-222222222222', filename: 'audio-b.mp3', downloadable: true },
+    ];
+    const search = stubTool('search_files', calls, async () => JSON.stringify({ ok: true, files }));
+    const remove = stubTool('delete_file', calls, async (args) => JSON.stringify({
+      ok: true, id: args.id, kind: 'file', filename: files.find((file) => file.id === args.id)?.filename,
+    }));
+    const agent = new AgentService(client, [search, remove],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const reply = await agent.respond({ user, preference: null, text: 'hapus semua file yang isinya gang masjid 48' });
+    expect(calls[0]?.args).toEqual({ query: 'gang masjid 48' });
+    expect(calls.filter((call) => call.name === 'delete_file')).toHaveLength(2);
+    expect(reply.text).toContain('audio-a.mp3, audio-b.mp3');
+  });
+  it('ignores an old rename question when a new named audio file arrives', async () => {
+    const client = new ScriptedClient([]);
+    const agent = new AgentService(client, [],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const reply = await agent.respond({
+      user, preference: null,
+      text: '<isi-lampiran nama="Gang Masjid 48.mp3" jenis="audio">\nubah ktp-2 menjadi dokumen/ktp-2.jpeg\n</isi-lampiran>',
+      history: [{ role: 'assistant', content: 'Mau aku coba lagi dengan ktp-2.jpeg?' }],
+      conversationState: {
+        version: 1, at: new Date().toISOString(), actions: [],
+        pendingQuestion: 'Mau aku coba lagi dengan ktp-2.jpeg?', results: [],
+      },
+    });
+    expect(reply.text).toBe('File Gang Masjid 48.mp3 sudah tersimpan. File ini tentang apa?');
+    expect(reply.conversationState?.pendingQuestion).toBe('File Gang Masjid 48.mp3 sudah tersimpan. File ini tentang apa?');
+    expect(client.requests).toHaveLength(0);
+  });
+  it('moves ktp-2 into Dokumen without calling rename_file', async () => {
+    const client = new ScriptedClient([]);
+    const id = '11111111-1111-4111-8111-111111111111';
+    const calls: { name: string; args: Record<string, unknown> }[] = [];
+    const search = stubTool('search_files', calls, async () => JSON.stringify({
+      ok: true, files: [{ id, filename: 'ktp-2.jpeg', downloadable: true }],
+    }));
+    const move = stubTool('move_file', calls, async () => JSON.stringify({
+      ok: true, id, kind: 'file', filename: 'ktp-2.jpeg', folder: 'Dokumen',
+    }));
+    const rename = stubTool('rename_file', calls, async () => JSON.stringify({ ok: true }));
+    const agent = new AgentService(client, [search, move, rename],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'pindahkan ktp-2 ke folder dokumen' });
+
+    expect(calls).toEqual([
+      { name: 'search_files', args: { query: 'ktp-2' }, allowEventConflict: undefined },
+      { name: 'move_file', args: { id, folder: 'dokumen' }, allowEventConflict: undefined },
+    ]);
+    expect(reply.text).toBe('File ktp-2.jpeg sudah aku pindahkan ke folder Dokumen.');
+    expect(client.requests).toHaveLength(0);
+  });
+
+  it('renames the one matching stored KTP without asking for another upload', async () => {
+    const client = new ScriptedClient([]);
+    const id = '11111111-1111-4111-8111-111111111111';
+    const calls: { name: string; args: Record<string, unknown> }[] = [];
+    const search = stubTool('search_files', calls, async () => JSON.stringify({
+      ok: true, files: [{ id, filename: 'KTP.pdf', downloadable: true }],
+    }));
+    const rename = stubTool('rename_file', calls, async () => JSON.stringify({
+      ok: true, id, kind: 'file', oldFilename: 'KTP.pdf', filename: 'ktp-2.pdf',
+    }));
+    const agent = new AgentService(client, [search, rename],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'ubah file ktp jadi ktp-2 dong' });
+
+    expect(calls).toEqual([
+      { name: 'search_files', args: { query: 'ktp' }, allowEventConflict: undefined },
+      { name: 'rename_file', args: { id, filename: 'ktp-2' }, allowEventConflict: undefined },
+    ]);
+    expect(reply.text).toBe('Nama file KTP.pdf sudah aku ubah jadi ktp-2.pdf.');
+    expect(client.requests).toHaveLength(0);
+  });
+
+  it('asks which file to rename when several stored files match', async () => {
+    const client = new ScriptedClient([]);
+    const search = stubTool('search_files', [], async () => JSON.stringify({
+      ok: true, files: [
+        { id: 'file-1', filename: 'KTP-depan.jpg', downloadable: true },
+        { id: 'file-2', filename: 'KTP-belakang.jpg', downloadable: true },
+      ],
+    }));
+    const rename = stubTool('rename_file', [], async () => JSON.stringify({ ok: true }));
+    const agent = new AgentService(client, [search, rename],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'ubah file ktp jadi ktp-2 dong' });
+
+    expect(reply.text).toContain('Yang mana mau diubah namanya?');
+    expect(reply.text).toContain('KTP-depan.jpg');
+    expect(reply.toolCalls).toBe(1);
+  });
+
+  it('sends the only stored KTP immediately when the user asks for it', async () => {
+    const client = new ScriptedClient([]);
+    const calls: { name: string; args: Record<string, unknown> }[] = [];
+    const fileId = '11111111-1111-4111-8111-111111111111';
+    const search = stubTool('search_files', calls, async () => JSON.stringify({
+      ok: true,
+      files: [{ id: fileId, filename: 'Identitas-Muji.jpg', downloadable: true }],
+    }));
+    const download: AgentTool = {
+      definition: { type: 'function', name: 'download_file', description: '', strict: true, parameters: {} },
+      run: async (args, context) => {
+        calls.push({ name: 'download_file', args });
+        context.attachFile?.(fileId);
+        return JSON.stringify({ ok: true, delivery: 'attachment', filename: 'Identitas-Muji.jpg' });
+      },
+    };
+    const agent = new AgentService(client, [search, download],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'minta ktp saya dong', fileDelivery: true });
+
+    expect(calls).toEqual([
+      { name: 'search_files', args: { query: 'ktp' }, allowEventConflict: undefined },
+      { name: 'download_file', args: { id: fileId } },
+    ]);
+    expect(reply.text).toBe('Ini file Identitas-Muji.jpg.');
+    expect(reply.attachmentIds).toEqual([fileId]);
+    expect(client.requests).toHaveLength(0);
+  });
+
+  it('sends every matching KTP when the search finds more than one', async () => {
+    const client = new ScriptedClient([]);
+    const ids = [
+      '11111111-1111-4111-8111-111111111111',
+      '22222222-2222-4222-8222-222222222222',
+    ];
+    const search = stubTool('search_files', [], async () => JSON.stringify({
+      ok: true,
+      files: ids.map((id, index) => ({ id, filename: `KTP-${index + 1}.jpg`, downloadable: true })),
+    }));
+    const download: AgentTool = {
+      definition: { type: 'function', name: 'download_file', description: '', strict: true, parameters: {} },
+      run: async (args, context) => {
+        context.attachFile?.(String(args.id));
+        return JSON.stringify({ ok: true, delivery: 'attachment' });
+      },
+    };
+    const agent = new AgentService(client, [search, download],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'minta ktp saya dong', fileDelivery: true });
+
+    expect(reply.attachmentIds).toEqual(ids);
+    expect(reply.text).toBe('Aku menemukan 2 file dan mengirimnya:\nKTP-1.jpg\nKTP-2.jpg');
+    expect(reply.toolCalls).toBe(3);
+    expect(client.requests).toHaveLength(0);
+  });
+
+  it('returns a Satsy link alongside matching document attachments', async () => {
+    const client = new ScriptedClient([]);
+    const smallId = '11111111-1111-4111-8111-111111111111';
+    const largeId = '22222222-2222-4222-8222-222222222222';
+    const search = stubTool('search_files', [], async () => JSON.stringify({
+      ok: true,
+      files: [
+        { id: smallId, filename: 'KTP-depan.jpg', downloadable: true },
+        { id: largeId, filename: 'KTP-scan.pdf', downloadable: true },
+      ],
+    }));
+    const download: AgentTool = {
+      definition: { type: 'function', name: 'download_file', description: '', strict: true, parameters: {} },
+      run: async (args, context) => {
+        if (args.id === smallId) {
+          context.attachFile?.(smallId);
+          return JSON.stringify({ ok: true, delivery: 'attachment' });
+        }
+        return JSON.stringify({ ok: true, delivery: 'link', url: 'https://satsy.id/f/large' });
+      },
+    };
+    const agent = new AgentService(client, [search, download],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'minta ktp saya dong', fileDelivery: true });
+
+    expect(reply.attachmentIds).toEqual([smallId]);
+    expect(reply.text).toBe('Aku menemukan 2 file dan mengirimnya:\nKTP-depan.jpg\nKTP-scan.pdf: https://satsy.id/f/large');
+  });
+
+  it('tells the user when the search has more files than can be sent in one request', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const search = stubTool('search_files', [], async () => JSON.stringify({
+      ok: true, hasMore: true,
+      files: [{ id, filename: 'KTP.jpg', downloadable: true }],
+    }));
+    const download = stubTool('download_file', [], async () => JSON.stringify({
+      ok: true, delivery: 'link', url: 'https://satsy.id/f/ktp',
+    }));
+    const agent = new AgentService(new ScriptedClient([]), [search, download],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+
+    const reply = await agent.respond({ user, preference: null, text: 'minta ktp saya dong' });
+
+    expect(reply.text).toContain('https://satsy.id/f/ktp');
+    expect(reply.text).toContain('Masih ada hasil lain.');
+  });
+
+  it('finds a stored file by a glued partial name and returns its Satsy link', async () => {
+    const client = new ScriptedClient([]);
+    const calls: { name: string; args: Record<string, unknown> }[] = [];
+    const fileId = '11111111-1111-4111-8111-111111111111';
+    const search = stubTool('search_files', calls, async () => JSON.stringify({
+      ok: true,
+      files: [
+        { id: 'refused', filename: '10MB-TESTFILE.ORG.pdf', downloadable: false },
+        { id: fileId, filename: '10MB-TESTFILE.ORG.pdf', downloadable: true },
+      ],
+    }));
+    const download: AgentTool = {
+      definition: { type: 'function', name: 'download_file', description: '', strict: true, parameters: {} },
+      run: async (args) => {
+        calls.push({ name: 'download_file', args });
+        return JSON.stringify({ ok: true, delivery: 'link', filename: '10MB-TESTFILE.ORG.pdf', url: 'https://satsy.id/f/test-token' });
+      },
+    };
+    const agent = new AgentService(
+      client,
+      [search, download],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService,
+    );
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'kirimin fileTESTFILE dong',
+      fileDelivery: true,
+    });
+
+    expect(calls).toEqual([
+      { name: 'search_files', args: { query: 'TESTFILE' }, allowEventConflict: undefined },
+      { name: 'download_file', args: { id: fileId } },
+    ]);
+    expect(reply.attachmentIds).toBeUndefined();
+    expect(reply.text).toContain('Ini file 10MB-TESTFILE.ORG.pdf:\nhttps://satsy.id/f/test-token');
+    expect(client.requests).toHaveLength(0);
+  });
+
+  it('does not claim a file is missing when search failed', async () => {
+    const client = new ScriptedClient([]);
+    const search = stubTool('search_files', [], async () => '{"ok":false}');
+    const download = stubTool('download_file', [], async () => '{"ok":true}');
+    const agent = new AgentService(
+      client,
+      [search, download],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService,
+    );
+
+    const reply = await agent.respond({ user, preference: null, text: 'kirimin fileTESTFILE dong' });
+    expect(reply.text).toContain('Pencarian file sedang bermasalah');
+    expect(reply.toolCalls).toBe(1);
+  });
+
   it('keeps the correct stored-file acknowledgement for a captionless receipt', async () => {
     const expected =
       'File sudah tersimpan. Ini struk BreadTalk dengan total Rp43.500. Mau aku catat sebagai pengeluaran?';
@@ -918,6 +1258,35 @@ describe('durable file replies', () => {
     expect(client.requests).toHaveLength(0);
   });
 
+  it('confirms an already-ingested identity file when its caption only says to save it', async () => {
+    const client = new ScriptedClient([]);
+    const agent = new AgentService(
+      client,
+      [],
+      { isConfigured: false } as MemoriesService,
+      {
+        getOrThrow: () => ({
+          ...config,
+          routerMode: 'enforce',
+          routerPercent: 100,
+        }),
+      } as unknown as ConfigService,
+    );
+
+    const reply = await ask(
+      agent,
+      'simpen ini dong\n\n<isi-lampiran nama="image.jpg" jenis="identity_document" deskripsi="Kartu identitas milik dua orang">Data identitas</isi-lampiran>',
+    );
+
+    expect(reply.text).toBe('File sudah tersimpan.');
+    expect(reply.model).toBe('deterministic');
+    expect(reply.toolCalls).toBe(0);
+    expect(reply.conversationState?.actions).toEqual([
+      { entity: 'file', operation: 'read', explicitMutation: false },
+    ]);
+    expect(client.requests).toHaveLength(0);
+  });
+
   it('persists deduplicated file ids in the reply without exposing storage URLs', async () => {
     const client = new ScriptedClient([
       { toolCalls: [toolCall('c1', {})] },
@@ -953,5 +1322,33 @@ describe('durable file replies', () => {
       text: 'Ini filenya.',
       attachmentIds: ['file-id'],
     });
+  });
+
+  it('keeps a verified Satsy file link when the reply model omits it', async () => {
+    const client = new ScriptedClient([
+      { toolCalls: [toolCall('c1', { id: 'file-id' }, 'download_file')] },
+      { text: 'Ini filenya.' },
+    ]);
+    const tool = stubTool('download_file', [], async () => JSON.stringify({
+      ok: true,
+      delivery: 'link',
+      url: 'https://satsy.id/f/test-token',
+    }));
+    const agent = new AgentService(
+      client,
+      [tool],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService,
+    );
+
+    const reply = await agent.respond({
+      user,
+      preference: null,
+      text: 'kirim file',
+      fileDelivery: true,
+    });
+
+    expect(reply.text).toBe('Ini filenya.\nhttps://satsy.id/f/test-token');
+    expect(reply.attachmentIds).toBeUndefined();
   });
 });

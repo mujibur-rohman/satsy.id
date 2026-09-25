@@ -210,7 +210,7 @@ export function pendingClockCreateEntity(
   if (!/\b(?:jam|waktu|time|deadline|kapan|when)\b/i.test(pendingQuestion)) return;
   if (/\b(?:tugas|task)\b/i.test(pendingQuestion)) return 'task';
   if (/\b(?:pengingat|reminder|ingatkan|ingetin)\b/i.test(pendingQuestion)) return 'reminder';
-  if (/\b(?:acara|event)\b/i.test(pendingQuestion)) return 'event';
+  if (/\b(?:acara(?:nya)?|event)\b/i.test(pendingQuestion)) return 'event';
 }
 
 /**

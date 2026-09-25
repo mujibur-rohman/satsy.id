@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { extname } from 'node:path';
 import {
   BadRequestException,
@@ -31,9 +31,22 @@ import { ObjectStorage, attachmentKey } from './object-storage.js';
  * the browser's network tab is worthless by the time it is pasted anywhere.
  */
 const DOWNLOAD_TTL_SECONDS = 300;
+const UPLOAD_TTL_SECONDS = 15 * 60;
+const UPLOAD_COMPLETE_TTL_SECONDS = 2 * 60 * 60;
+export const MAX_WEB_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-/** What one upload from the dashboard may weigh. */
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+/** Compatibility limit for the older multipart API; the web app uses presigned PUT. */
+export const MAX_MULTIPART_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+interface PendingUpload {
+  userId: string;
+  uploadId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  folderId: string | null;
+  expiresAt: number;
+}
 
 /** How many rows the trash shows before it asks to be emptied instead. */
 const TRASH_PAGE = 200;
@@ -279,6 +292,134 @@ export class AttachmentsService {
     return this.signedFor(await this.sharedOrFail(token));
   }
 
+  /** Sign a direct browser-to-bucket PUT; no file bytes enter the API. */
+  async presignUpload(
+    user: User,
+    file: { filename: string; mimeType: string; sizeBytes: number; folderId: string | null },
+  ): Promise<{ url: string; token: string; headers: Record<string, string> }> {
+    if (!this.storage.isConfigured) {
+      throw new NotFoundException(API_ERRORS.notFound('Penyimpanan'));
+    }
+    if (!Number.isSafeInteger(file.sizeBytes) || file.sizeBytes < 1) {
+      throw new BadRequestException(API_ERRORS.uploadEmpty);
+    }
+    if (file.sizeBytes > MAX_WEB_UPLOAD_BYTES) {
+      throw new BadRequestException(API_ERRORS.uploadTooLarge('50 MB'));
+    }
+    if (file.folderId) await this.folders.findOneOrFail(user.id, file.folderId);
+    if (await this.attachments.storageUsedBytes(user.id) + file.sizeBytes > storageLimitBytes(user)) {
+      throw new BadRequestException(API_ERRORS.storageFull);
+    }
+    const pending: PendingUpload = {
+      userId: user.id,
+      uploadId: randomBytes(24).toString('hex'),
+      filename: safeName(file.filename),
+      mimeType: file.mimeType || 'application/octet-stream',
+      sizeBytes: file.sizeBytes,
+      folderId: file.folderId,
+      expiresAt: Date.now() + UPLOAD_COMPLETE_TTL_SECONDS * 1000,
+    };
+    const key = this.pendingKey(pending);
+    const upload = await this.storage.signedPutUrl(
+      key,
+      pending.mimeType,
+      pending.sizeBytes,
+      UPLOAD_TTL_SECONDS,
+    );
+    return {
+      url: upload.url,
+      token: this.signPending(pending),
+      headers: upload.headers,
+    };
+  }
+
+  /** Register only the object that the signed request actually placed in storage. */
+  async completeUpload(user: User, token: string): Promise<Attachment> {
+    const pending = this.verifyPending(user.id, token);
+    const pendingKey = this.pendingKey(pending);
+    const key = this.completedKey(pending);
+    const existing = await this.attachments.findOne(user.id, { storageKey: key });
+    if (existing) return existing;
+
+    const object = await this.storage.stat(pendingKey);
+    if (!object) throw new BadRequestException('Unggahan belum selesai. Coba lagi.');
+    if (object.sizeBytes !== pending.sizeBytes || object.contentType !== pending.mimeType) {
+      await this.storage.remove(pendingKey);
+      throw new BadRequestException('Ukuran atau jenis file tidak sesuai. Unggah lagi.');
+    }
+    if (await this.attachments.storageUsedBytes(user.id) + object.sizeBytes > storageLimitBytes(user)) {
+      await this.storage.remove(pendingKey);
+      throw new BadRequestException(API_ERRORS.storageFull);
+    }
+    const folderId = pending.folderId ?? await this.folders.systemFolderId(
+      user.id,
+      groupOf({ mimeType: pending.mimeType } as Attachment),
+    );
+    if (pending.folderId) await this.folders.findOneOrFail(user.id, pending.folderId);
+    await this.storage.copy(pendingKey, key);
+    let row: Attachment;
+    try {
+      row = await this.attachments.create(user.id, {
+        folderId,
+        storageKey: key,
+        filename: pending.filename,
+        mimeType: pending.mimeType,
+        sizeBytes: String(object.sizeBytes),
+        sha256: null,
+        extractionStatus: 'skipped',
+        extractionError: null,
+      });
+    } catch (error) {
+      await this.storage.remove(key).catch((cleanupError) =>
+        this.logger.warn(`Could not clean up failed upload ${key}: ${String(cleanupError)}`),
+      );
+      throw error;
+    }
+    await this.storage.remove(pendingKey).catch((error) =>
+      this.logger.warn(`Could not remove temporary upload ${pendingKey}: ${String(error)}`),
+    );
+    return row;
+  }
+
+  private pendingKey(pending: PendingUpload): string {
+    return `tmp-uploads/${pending.userId}/${pending.uploadId}`;
+  }
+
+  private completedKey(pending: PendingUpload): string {
+    return `attachments/${pending.userId}/web/${pending.uploadId}`;
+  }
+
+  private signPending(pending: PendingUpload): string {
+    const body = Buffer.from(JSON.stringify(pending)).toString('base64url');
+    const secret = this.config.getOrThrow<SessionConfig>('session').secret;
+    const signature = createHmac('sha256', secret).update(body).digest('base64url');
+    return `${body}.${signature}`;
+  }
+
+  private verifyPending(userId: string, token: string): PendingUpload {
+    const [body, signature, extra] = token.split('.');
+    if (!body || !signature || extra) throw new BadRequestException('Token unggahan tidak valid.');
+    const secret = this.config.getOrThrow<SessionConfig>('session').secret;
+    const expected = createHmac('sha256', secret).update(body).digest();
+    const actual = Buffer.from(signature, 'base64url');
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      throw new BadRequestException('Token unggahan tidak valid.');
+    }
+    let pending: PendingUpload;
+    try {
+      pending = JSON.parse(Buffer.from(body, 'base64url').toString()) as PendingUpload;
+    } catch {
+      throw new BadRequestException('Token unggahan tidak valid.');
+    }
+    if (pending.userId !== userId || pending.expiresAt < Date.now() ||
+        !/^[a-f0-9]{48}$/u.test(pending.uploadId) ||
+        !Number.isSafeInteger(pending.sizeBytes) || pending.sizeBytes < 1 ||
+        pending.sizeBytes > MAX_WEB_UPLOAD_BYTES) {
+      throw new BadRequestException('Token unggahan tidak valid atau kedaluwarsa.');
+    }
+    return pending;
+  }
+
   /**
    * An upload from the dashboard.
    *
@@ -302,9 +443,9 @@ export class AttachmentsService {
       throw new BadRequestException(API_ERRORS.uploadEmpty);
     }
 
-    if (bytes.byteLength > MAX_UPLOAD_BYTES) {
+    if (bytes.byteLength > MAX_MULTIPART_UPLOAD_BYTES) {
       throw new BadRequestException(
-        API_ERRORS.uploadTooLarge(`${MAX_UPLOAD_BYTES / 1024 / 1024} MB`),
+        API_ERRORS.uploadTooLarge(`${MAX_MULTIPART_UPLOAD_BYTES / 1024 / 1024} MB`),
       );
     }
 

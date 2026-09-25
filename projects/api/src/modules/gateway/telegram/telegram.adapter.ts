@@ -338,6 +338,7 @@ export class TelegramAdapter implements ChannelAdapter {
         id: voice.file_id,
         kind: 'audio',
         mimeType: voice.mime_type,
+        ...(voice.file_name && { fileName: voice.file_name }),
         sizeBytes: voice.file_size,
         ...(voice.duration !== undefined && {
           durationSeconds: voice.duration,

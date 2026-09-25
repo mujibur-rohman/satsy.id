@@ -171,6 +171,16 @@ class FakeStorage extends ObjectStorage {
   async signedUrl(key: string) {
     return `https://storage.test/${key}`;
   }
+  async signedPutUrl(key: string) {
+    return { url: `https://storage.test/${key}?upload=1`, headers: {} };
+  }
+  async stat(key: string) {
+    const object = this.objects.get(key);
+    return object ? { sizeBytes: object.byteLength, contentType: null } : null;
+  }
+  async copy(sourceKey: string, destinationKey: string) {
+    this.objects.set(destinationKey, this.objects.get(sourceKey)!);
+  }
   async remove(key: string) {
     this.objects.delete(key);
   }
@@ -598,8 +608,20 @@ describe('Voice note capture (e2e)', () => {
   });
 
   describe('links', () => {
+    it('does not create an attachment for a URL sent alone', async () => {
+      const turn = await capture(link('https://satsy.id/harga'));
+      vi.setSystemTime(new Date(Date.now() + 1500));
+      await conversations.run({ userId: user.id, turnId: turn.id });
+
+      expect(follow).not.toHaveBeenCalled();
+      expect(respond.mock.calls[0][0].text).toBe('https://satsy.id/harga');
+      expect(await source.getRepository(Attachment).countBy({ userId: user.id })).toBe(0);
+    });
+
     it('opens what the user pasted and hands the page to the agent as data', async () => {
-      await capture(link('menarik nih https://satsy.id/harga'));
+      const turn = await capture(link('menarik nih https://satsy.id/harga'));
+      vi.setSystemTime(new Date(Date.now() + 1500));
+      await conversations.run({ userId: user.id, turnId: turn.id });
 
       expect(follow).toHaveBeenCalledWith('https://satsy.id/harga');
       expect(respond.mock.calls[0][0].text).toBe(
@@ -624,10 +646,10 @@ describe('Voice note capture (e2e)', () => {
     it('answers anyway when the site will not be read', async () => {
       follow.mockResolvedValue(null as never);
 
-      await capture(link('https://blocked.test/artikel'));
+      await capture(link('artikel menarik https://blocked.test/artikel'));
 
       expect(respond.mock.calls[0][0].text).toBe(
-        'https://blocked.test/artikel',
+        'artikel menarik https://blocked.test/artikel',
       );
       expect(adapter.sent).toHaveLength(1);
     });

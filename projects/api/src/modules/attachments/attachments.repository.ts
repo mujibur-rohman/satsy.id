@@ -216,8 +216,9 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
       .leftJoin('attachment.sourceMessage', 'sourceMessage')
       .andWhere('attachment.deletedAt IS NULL')
       .andWhere("attachment.mimeType != 'text/uri-list'")
+      .andWhere('attachment.storageKey IS NOT NULL')
       .orderBy('attachment.createdAt', 'DESC')
-      .take(10);
+      .take(11);
     const words = query
       .trim()
       .toLowerCase()

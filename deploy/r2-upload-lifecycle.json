@@ -1,0 +1,15 @@
+{
+  "Rules": [
+    {
+      "ID": "Default Multipart Abort Rule",
+      "Status": "Enabled",
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    },
+    {
+      "ID": "expire-unfinished-web-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "tmp-uploads/" },
+      "Expiration": { "Days": 1 }
+    }
+  ]
+}

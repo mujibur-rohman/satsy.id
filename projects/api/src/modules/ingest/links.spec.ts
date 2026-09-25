@@ -1,6 +1,10 @@
-import { MAX_LINKS, findLinks, isPrivateAddress } from './links.js';
+import { MAX_LINKS, findLinks, isPrivateAddress, onlyLink } from './links.js';
 
 describe('Finding links in a message', () => {
+  it('recognizes a URL sent without an explanation', () => {
+    expect(onlyLink(' https://satsy.id/harga ')).toBe('https://satsy.id/harga');
+    expect(onlyLink('harga: https://satsy.id/harga')).toBeUndefined();
+  });
   it('finds one in the middle of a sentence, without its full stop', () => {
     expect(
       findLinks('nanti baca ini https://satsy.id/harga. penting katanya'),

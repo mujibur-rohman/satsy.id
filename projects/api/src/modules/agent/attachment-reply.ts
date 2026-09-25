@@ -8,11 +8,12 @@ interface AttachmentBlock {
 }
 
 /**
- * A captionless upload has already been stored and read by ingestion. Compose
- * its acknowledgement from that verified block instead of asking the chat
- * model to interpret an empty mutation ledger (`changed: []`).
+ * Ingestion stores an upload before the agent sees its labelled contents.
+ * Compose the acknowledgement from that verified block when the upload is
+ * captionless or the caption only asks to keep the file. A caption requesting
+ * any separate action must continue through normal intent routing.
  */
-export function captionlessAttachmentReply(
+export function storedAttachmentReply(
   input: string,
   locale: string | null | undefined,
   persona: Persona,
@@ -36,7 +37,17 @@ export function captionlessAttachmentReply(
     : casual
       ? `${subject} udah tersimpan.`
       : `${subject} sudah tersimpan.`;
-  const description = sentence(block.description);
+  const sensitiveIdentity = ['identity_document', 'passport', 'id_card'].includes(
+    block.detectedType ?? '',
+  );
+  if (block.detectedType === 'audio') {
+    return english
+      ? `File ${block.filename ?? 'audio'} saved. What is this file about?`
+      : casual
+        ? `File ${block.filename ?? 'audio'} udah tersimpan. File ini tentang apa?`
+        : `File ${block.filename ?? 'audio'} sudah tersimpan. File ini tentang apa?`;
+  }
+  const description = sensitiveIdentity ? undefined : sentence(block.description);
   const total = ['receipt', 'invoice'].includes(block.detectedType ?? '')
     ? receiptTotal(block.text)
     : undefined;
@@ -48,17 +59,19 @@ export function captionlessAttachmentReply(
         : `Totalnya ${total}.`
       : undefined,
   ].filter(Boolean).join(' ');
-  const offer = offerFor(block, english, casual);
+  const offer = sensitiveIdentity ? '' : offerFor(block, english, casual);
 
   return [stored, detail, offer].filter(Boolean).join(' ');
 }
 
 function attachmentOnlyBlock(input: string): AttachmentBlock | undefined {
-  const match = input.match(/^\s*<isi-lampiran\b([^>]*)>([\s\S]*?)<\/isi-lampiran>\s*$/u);
+  const match = input.match(/^\s*([\s\S]*?)\s*<isi-lampiran\b([^>]*)>([\s\S]*?)<\/isi-lampiran>\s*$/u);
   if (!match) return undefined;
+  const caption = match[1]?.trim() ?? '';
+  if (caption && !storageOnlyCaption(caption)) return undefined;
 
   const attribute = (name: string): string | null => {
-    const value = match[1]?.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`, 'u'))?.[1]?.trim();
+    const value = match[2]?.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`, 'u'))?.[1]?.trim();
     return value || null;
   };
 
@@ -66,8 +79,12 @@ function attachmentOnlyBlock(input: string): AttachmentBlock | undefined {
     filename: attribute('nama'),
     detectedType: attribute('jenis'),
     description: attribute('deskripsi'),
-    text: match[2]?.trim() ?? '',
+    text: match[3]?.trim() ?? '',
   };
+}
+
+function storageOnlyCaption(caption: string): boolean {
+  return /^(?:(?:tolong|please)\s+)?(?:(?:simpan|simpen|nyimpen)(?:kan)?|save)\s+(?:(?:file|foto|gambar|dokumen|lampiran)(?:nya)?(?:\s+ini)?|ini|this)(?:\s+(?:dong|ya|yah|aja|saja|please))?[.!]?$/iu.test(caption);
 }
 
 function sentence(value: string | null): string | undefined {
@@ -107,10 +124,10 @@ function offerFor(
   if (block.filename?.toLocaleLowerCase().endsWith('.pdf') ||
       ['contract', 'document'].includes(block.detectedType ?? '')) {
     return english
-      ? 'Would you like me to summarize it?'
+      ? 'You can ask me to find this file later.'
       : casual
-        ? 'Mau gue ringkas isinya?'
-        : 'Mau aku ringkas isinya?';
+        ? 'Nanti bisa minta gue cariin file ini.'
+        : 'Nanti kamu bisa minta aku carikan file ini.';
   }
   return english
     ? 'Would you like help with one follow-up action for this file?'

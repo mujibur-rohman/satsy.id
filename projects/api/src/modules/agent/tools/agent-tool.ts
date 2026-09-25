@@ -14,6 +14,8 @@ export interface ToolContext {
   allowEventConflict?: boolean;
   /** Queue a validated file id for durable delivery after this turn commits. */
   attachFile?: (id: string) => void;
+  /** Only the direct pending-link flow may authorize this URL for storage. */
+  pendingLink?: string;
 }
 
 /**

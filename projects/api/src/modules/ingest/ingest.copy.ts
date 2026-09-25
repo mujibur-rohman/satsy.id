@@ -4,6 +4,8 @@ import { MAX_AUDIO_SECONDS } from './media.js';
 const maximumMinutes = Math.round(MAX_AUDIO_SECONDS / 60);
 
 export const INGEST_COPY = {
+  contentRequestRefused:
+    'Maaf, melihat atau menjawab isi file dan foto yang baru dikirim bukan tugas aku. Aku bisa menyimpan file dan mencarikan file yang sudah kamu simpan. File ini tidak aku simpan.',
   transcriptionFailed:
     'Suaranya nggak kedengeran jelas di aku. Boleh ketik aja isinya?',
   timedOut:
@@ -22,7 +24,9 @@ export const INGEST_COPY = {
   imageUnreadable:
     'Gambarnya nggak kebaca jelas di aku. Boleh kirim ulang yang lebih terang, atau ketik poin pentingnya?',
   imageTooLarge:
-    'Fotonya kegedean buat aku proses. Boleh kirim versi yang lebih kecil, atau ketik isinya?',
+    'Foto ini lebih dari 10 MB, jadi tidak aku simpan. Unggah lewat web Satsy di menu File (maksimal 50 MB).',
+  documentTooLarge:
+    'File ini lebih dari 10 MB, jadi tidak aku simpan. Unggah lewat web Satsy di menu File (maksimal 50 MB).',
   imageUnsupported:
     'Format gambarnya belum bisa aku baca. Coba kirim sebagai foto biasa (JPG atau PNG) ya.',
   fileEnergy:
@@ -35,6 +39,8 @@ export const INGEST_COPY = {
 export type IngestCopy = { [Key in keyof typeof INGEST_COPY]: string };
 
 export const INGEST_COPY_EN: IngestCopy = {
+  contentRequestRefused:
+    "Sorry, I can't inspect or answer questions about a newly sent file or photo. I can save files and find files you've saved. I didn't save this one.",
   transcriptionFailed:
     "I couldn't hear that voice note clearly. Could you type what it says?",
   timedOut:
@@ -53,7 +59,9 @@ export const INGEST_COPY_EN: IngestCopy = {
   imageUnreadable:
     "I couldn't read that image clearly. Send a brighter copy or type the important details.",
   imageTooLarge:
-    'That image is too large to process. Send a smaller version or type its contents.',
+    "This photo is over 10 MB, so I didn't save it. Upload it through Files on the Satsy website (up to 50 MB).",
+  documentTooLarge:
+    "This file is over 10 MB, so I didn't save it. Upload it through Files on the Satsy website (up to 50 MB).",
   imageUnsupported:
     "I can't read that image format yet. Send it as a regular JPG or PNG image.",
   fileEnergy:

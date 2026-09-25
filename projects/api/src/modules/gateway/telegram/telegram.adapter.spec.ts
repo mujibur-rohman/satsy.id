@@ -108,6 +108,31 @@ describe('TelegramAdapter', () => {
       });
     });
 
+    it('preserves the original filename of an uploaded MP3', () => {
+      const inbound = adapter.normalise({
+        update_id: 5,
+        message: {
+          message_id: 10,
+          chat: { id: 12345, type: 'private' },
+          date: 1,
+          audio: {
+            file_id: 'mp3-1',
+            file_unique_id: 'mp3-unique',
+            file_name: 'Gang Masjid 48.mp3',
+            mime_type: 'audio/mpeg',
+            file_size: 2191334,
+            duration: 138,
+          },
+        },
+      });
+
+      expect(inbound?.media?.[0]).toMatchObject({
+        kind: 'audio',
+        fileName: 'Gang Masjid 48.mp3',
+        mimeType: 'audio/mpeg',
+      });
+    });
+
     /** A tapped button has to arrive as an ordinary message, or every caller downstream needs a second path. */
     it('turns a button tap into a message carrying the button value', () => {
       const inbound = adapter.normalise({

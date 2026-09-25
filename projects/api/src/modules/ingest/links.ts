@@ -35,6 +35,19 @@ export function findLinks(text: string | null | undefined): string[] {
   return [...found];
 }
 
+/** A pasted URL with no words from the user yet. */
+export function onlyLink(text: string | null | undefined): string | undefined {
+  const input = text?.trim().replace(/[.,;:!?]+$/u, '');
+  if (!input) return undefined;
+  const links = findLinks(input);
+  if (links.length !== 1) return undefined;
+  try {
+    return new URL(input).toString() === links[0] ? links[0] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Whether an address belongs to the network satsy itself is on.
  *

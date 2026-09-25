@@ -1,4 +1,5 @@
-import { api, apiFetch } from "./client"
+import { api } from "./client"
+import { ApiError } from "./error"
 import type {
   Attachment,
   AttachmentPage,
@@ -53,20 +54,30 @@ export const attachmentsApi = {
   sharedUrl: (token: string) =>
     api.get<AttachmentUrl>(`/attachments/shared/${token}/url`),
 
-  /**
-   * Unggahan dikirim sebagai multipart, jadi ia melewati pembungkus JSON di
-   * `api` dan memakai `apiFetch` langsung — `content-type` harus ditentukan
-   * browser sendiri supaya boundary-nya ikut.
-   */
-  upload: (file: File, folderId: string | null) => {
-    const form = new FormData()
-
-    form.set("file", file)
-    if (folderId) form.set("folderId", folderId)
-
-    return apiFetch<Attachment>("/attachments/upload", {
-      method: "POST",
-      rawBody: form,
+  /** File bytes go straight to storage; the API receives only metadata. */
+  upload: async (file: File, folderId: string | null) => {
+    if (!file.size || file.size > 50 * 1024 * 1024) {
+      throw new ApiError(400, { message: "File harus berukuran 1 byte sampai 50 MB" })
+    }
+    const mimeType = file.type || "application/octet-stream"
+    const ticket = await api.post<{
+      url: string
+      token: string
+      headers: Record<string, string>
+    }>("/attachments/upload/presign", {
+      filename: file.name,
+      mimeType,
+      sizeBytes: file.size,
+      folderId,
+    })
+    const response = await fetch(ticket.url, {
+      method: "PUT",
+      headers: ticket.headers,
+      body: file,
+    })
+    if (!response.ok) throw new ApiError(400, { message: "Unggahan ke penyimpanan gagal. Coba lagi." })
+    return api.post<Attachment>("/attachments/upload/complete", {
+      token: ticket.token,
     })
   },
 }

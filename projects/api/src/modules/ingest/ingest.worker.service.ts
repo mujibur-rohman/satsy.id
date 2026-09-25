@@ -33,7 +33,8 @@ import {
 import { chunk } from './chunks.js';
 import { FileReader, type FileReadResult } from './file-reader.js';
 import { LinkReader } from './link-reader.js';
-import { findLinks } from './links.js';
+import { findLinks, onlyLink } from './links.js';
+import { isAttachmentContentRequest } from './attachment-content-request.js';
 import { Transcriber } from './transcriber.js';
 
 /** Told to the provider rather than detected — see `Transcriber`. */
@@ -83,6 +84,14 @@ export class IngestWorker {
     });
 
     if (!message) return;
+
+    // A queued job may predate the gateway check. Never download or persist
+    // the rejected upload, even if an old queue entry is retried.
+    if (isAttachmentContentRequest(message)) return;
+
+    // A URL without context waits for the user's description before any row
+    // is created. This also protects jobs queued before the gateway changed.
+    if (!mediaRefsOf(message).length && onlyLink(message.content)) return;
 
     const media = mediaRefsOf(message).filter(isIngestible);
     const links = findLinks(withoutIngestedBlocks(message.content));
@@ -142,7 +151,7 @@ export class IngestWorker {
       {
         content: [
           message.content,
-          ...read.map(inContext),
+          ...read.map((row) => inContext(row, media.find((ref) => ref.id === row.channelMediaId))),
           ...followed.map((row) =>
             asLinkBlock(row.channelMediaId!, row.extractedText!.trim()),
           ),
@@ -222,6 +231,14 @@ export class IngestWorker {
     const refuse = (extractionError: SkipReason) =>
       record({ extractionStatus: 'skipped', extractionError });
 
+    // Channel metadata can reject oversized uploads before any download,
+    // regardless of the reader or the account's remaining energy.
+    if ((ref.sizeBytes ?? 0) > maxBytes) {
+      await refuse('too_large');
+
+      return;
+    }
+
     const reader = ref.kind === 'audio' ? this.transcriber : this.files;
 
     if (!this.storage.isConfigured || !reader.isConfigured) {
@@ -260,12 +277,6 @@ export class IngestWorker {
       (ref.durationSeconds ?? 0) > MAX_AUDIO_SECONDS
     ) {
       await refuse('too_long');
-
-      return;
-    }
-
-    if ((ref.sizeBytes ?? 0) > maxBytes) {
-      await refuse('too_large');
 
       return;
     }
@@ -518,15 +529,22 @@ export class IngestWorker {
  * the memories now and pasting it would push everything else out of the
  * context window on every turn afterwards.
  */
-function inContext(attachment: Attachment): string {
+function inContext(attachment: Attachment, ref?: MediaRef): string {
   const text = attachment.extractedText!.trim();
 
-  if (attachment.mimeType.startsWith('audio/')) return text;
+  // Voice notes are spoken commands. A named audio upload is a file whose
+  // transcription is data, even if its words sound like a command.
+  if (attachment.mimeType.startsWith('audio/') &&
+      (!ref?.fileName || /^voice(?:[._-]|$)/iu.test(ref.fileName))) return text;
+
+  const detectedType = attachment.mimeType.startsWith('audio/')
+    ? 'audio'
+    : attachment.detectedType;
 
   if (text.length <= DOCUMENT_PREVIEW_CHARACTERS) {
     return asFileBlock(attachment.filename, text, {
       description: attachment.description,
-      detectedType: attachment.detectedType,
+      detectedType,
     });
   }
 
@@ -535,7 +553,7 @@ function inContext(attachment: Attachment): string {
     `${text.slice(0, DOCUMENT_PREVIEW_CHARACTERS).trimEnd()}\n\n(dipotong — sisanya sudah aku simpan dan bisa dicari)`,
     {
       description: attachment.description,
-      detectedType: attachment.detectedType,
+      detectedType,
     },
   );
 }

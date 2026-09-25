@@ -185,7 +185,64 @@ const setup = (
 
 const job = { userId: 'user-1', messageId: 'message-1' };
 
+describe('rejected content requests', () => {
+  it('does not fetch, store, read, or index the attachment even if queued', async () => {
+    const { worker, attachments, messages, fetchMedia, put, read, save } = setup();
+    messages.findOne.mockResolvedValue(message({
+      content: 'ini isinya apa?',
+      mediaRefs: [{ id: 'photo-1', kind: 'image', mimeType: 'image/jpeg' }],
+    }));
+
+    await worker.run(job);
+
+    expect(attachments.rows).toHaveLength(0);
+    expect(fetchMedia).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(messages.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('oversized chat uploads', () => {
+  it('rejects a photo over 10 MB before downloading or storing it', async () => {
+    const { worker, attachments, messages, fetchMedia, put, read } = setup();
+    messages.findOne.mockResolvedValue(message({
+      mediaRefs: [{
+        id: 'photo-1',
+        kind: 'image',
+        mimeType: 'image/jpeg',
+        sizeBytes: 10 * 1024 * 1024 + 1,
+      }],
+    }));
+
+    await worker.run(job);
+
+    expect(attachments.rows).toMatchObject([{ extractionStatus: 'skipped', extractionError: 'too_large' }]);
+    expect(fetchMedia).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
 describe('Voice note ingestion', () => {
+  it('stores a named audio file and labels its transcript as attachment data', async () => {
+    const { worker, attachments, messages } = setup();
+    messages.findOne.mockResolvedValue(message({ mediaRefs: [{
+      id: 'mp3-1', kind: 'audio', fileName: 'Gang Masjid 48.mp3',
+      mimeType: 'audio/mpeg', sizeBytes: AUDIO.byteLength, durationSeconds: 138,
+    }] }));
+
+    await worker.run(job);
+
+    expect(attachments.rows[0]).toMatchObject({
+      filename: 'Gang Masjid 48.mp3', mimeType: 'audio/mpeg',
+    });
+    expect(messages.update).toHaveBeenCalledWith('user-1', { id: 'message-1' }, {
+      content: `<isi-lampiran nama="Gang Masjid 48.mp3" jenis="audio">\n${TRANSCRIPT}\n</isi-lampiran>`,
+    });
+  });
+
   it('stores the audio and puts the transcript on the message', async () => {
     const { worker, attachments, messages, put, stored } = setup();
 
@@ -627,6 +684,14 @@ describe('Voice note ingestion', () => {
   describe('links', () => {
     const link = (content: string) => message({ mediaRefs: null, content });
 
+    it('does not create a link row before a bare URL gets a description', async () => {
+      const { worker, attachments, messages, follow } = setup();
+      messages.findOne.mockResolvedValue(link('https://satsy.id/harga'));
+      await worker.run(job);
+      expect(follow).not.toHaveBeenCalled();
+      expect(attachments.rows).toHaveLength(0);
+    });
+
     it('opens a link and keeps what the page says about itself', async () => {
       const { worker, attachments, messages, follow } = setup({
         link: async () => ({
@@ -665,7 +730,7 @@ describe('Voice note ingestion', () => {
       const { worker, attachments, messages } = setup({
         link: async () => null,
       });
-      messages.findOne.mockResolvedValue(link('https://blocked.test/x'));
+      messages.findOne.mockResolvedValue(link('artikel menarik https://blocked.test/x'));
 
       await worker.run(job);
 

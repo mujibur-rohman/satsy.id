@@ -3,7 +3,7 @@ import { translateApiMessage } from '../../../common/copy/api-errors.copy.js';
 import { ITEM_KINDS } from '../../../database/entities/index.js';
 import { ItemsService } from '../../items/items.service.js';
 import { toOffsetIso } from '../local-time.js';
-import { reminderTimeQuestion } from '../conversation-intent.js';
+import { eventStartQuestion, reminderTimeQuestion } from '../conversation-intent.js';
 import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
 
@@ -140,6 +140,14 @@ export class CreateItemTool implements AgentTool {
         ok: false,
         code: 'reminder_time_required',
         reason: reminderTimeQuestion(context.user.locale),
+      });
+    }
+
+    if (kind === 'event' && !dueAt) {
+      return JSON.stringify({
+        ok: false,
+        code: 'event_start_required',
+        reason: eventStartQuestion(context.user.locale),
       });
     }
 

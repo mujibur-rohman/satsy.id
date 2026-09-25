@@ -26,6 +26,21 @@ function item(overrides: Partial<Item> = {}): Item {
 }
 
 describe('CreateItemTool event conflicts', () => {
+  it.each(['id-ID', 'en-US'])('asks for a missing event start before accessing storage (%s)', async (locale) => {
+    const items = {
+      createIdempotent: vi.fn(), findScheduleConflicts: vi.fn(),
+    } as unknown as ItemsService;
+    const result = JSON.parse(await new CreateItemTool(items).run({
+      kind: 'event', title: 'Meeting sama client', due_at: null,
+    }, { user: { ...user, locale }, now: new Date('2026-09-23T01:47:10Z') }));
+
+    expect(result).toEqual({
+      ok: false, code: 'event_start_required',
+      reason: locale === 'en-US' ? 'When does the event start?' : 'Acaranya mulai kapan?',
+    });
+    expect(items.createIdempotent).not.toHaveBeenCalled();
+    expect(items.findScheduleConflicts).not.toHaveBeenCalled();
+  });
   it.each(['Jam 10 pagi', '10 AM', 'pukul 10.00', 'jam 10 pagi ya'])('does not persist a time-only follow-up as an activity: %s', async (title) => {
     const items = { createIdempotent: vi.fn(), conflictsFor: vi.fn() } as unknown as ItemsService;
     const result = JSON.parse(await new CreateItemTool(items).run({

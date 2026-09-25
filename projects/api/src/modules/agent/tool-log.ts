@@ -4,7 +4,7 @@ const OPERATIONS: Record<string, string> = {
   create_item: 'create', update_item: 'update', delete_item: 'delete',
   complete_item: 'complete', snooze_item: 'snooze', search_items: 'read', get_agenda: 'read',
   save_memory: 'create', update_memory: 'update', delete_memory: 'delete', search_memory: 'read',
-  search_files: 'read', download_file: 'download', update_preferences: 'update',
+  search_files: 'read', download_file: 'download', rename_file: 'update', move_file: 'update', caption_file: 'update', delete_file: 'delete', update_preferences: 'update',
 };
 
 const MAX_PAYLOAD = 2000;

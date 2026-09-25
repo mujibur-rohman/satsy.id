@@ -6,8 +6,8 @@ type Queryable = Pick<EntityManager, 'query'>;
 
 /**
  * What the account is using, in bytes, counted the way it is billed: one
- * object per distinct `sha256`, because F07 §5 promises the same file sent
- * twice does not cost the allowance twice. Files that were refused before they
+ * object per distinct content hash or storage key. Presigned uploads have no
+ * server-calculated hash, while duplicate chat uploads share one hash. Files that were refused before they
  * were uploaded have no key and take up nothing, and the trash is not counted.
  */
 export async function storageUsedBytes(
@@ -22,8 +22,7 @@ export async function storageUsedBytes(
           WHERE user_id = $1
             AND deleted_at IS NULL
             AND storage_key IS NOT NULL
-            AND sha256 IS NOT NULL
-          GROUP BY sha256
+          GROUP BY COALESCE(sha256, storage_key)
        ) AS distinct_objects`,
     [userId],
   )) as { total: string }[];

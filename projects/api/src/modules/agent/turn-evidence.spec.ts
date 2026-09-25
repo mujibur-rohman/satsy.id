@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Intent } from './semantic-router.js';
-import { stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
+import { replyIssues, stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
 
 const createTaskIntent: Intent = {
   scope: 'in_scope',
@@ -19,6 +19,40 @@ const createTaskIntent: Intent = {
   timePreset: 'none',
   mutationDatePreset: 'none',
 };
+
+describe('replies when a mutation is unfinished', () => {
+  const intent: Intent = {
+    ...createTaskIntent,
+    actions: [{ entity: 'event', operation: 'create', explicitMutation: true }],
+  };
+  const evidence: ToolEvidence[] = [{
+    name: 'create_item', args: { kind: 'event', title: 'Meeting sama client' },
+    result: { ok: false, reason: 'Waktu mulai acara wajib diisi.' },
+  }];
+
+  it.each([
+    'Meeting sama client besok jam berapa?',
+    'Acaranya belum tersimpan. Besok jam berapa?',
+    'Acaranya belum berhasil aku simpan.',
+    'I could not save the event. What time is the meeting tomorrow?',
+    'Mau aku simpan sebagai acara? Jam berapa mulainya?',
+  ])('accepts clarification or an honest failure: %s', (text) => {
+    expect(replyIssues(intent, evidence, text)).toEqual([]);
+    expect(replyIssues(intent, [], text)).toEqual([]);
+  });
+
+  it.each([
+    'Meeting sama client sudah aku buat. Mau tambah lokasi?',
+    'Siap, aku buat acara Meeting sama client. Ada lagi?',
+    'Meeting sudah aku buat. Pengingatnya belum tersimpan.',
+    'Meeting sudah aku buat, tapi pengingatnya belum tersimpan.',
+    'I have saved the meeting. What else?',
+    'Siap, beres.',
+    'Siap, beres. Ada lagi?',
+  ])('still rejects unverified confirmations: %s', (text) => {
+    expect(replyIssues(intent, evidence, text).length).toBeGreaterThan(0);
+  });
+});
 
 describe('stateFromEvidence', () => {
   it('records successful mutations for duplicate-write protection', () => {

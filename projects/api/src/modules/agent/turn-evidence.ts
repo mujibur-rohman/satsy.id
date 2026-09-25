@@ -28,7 +28,7 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
       (entry.result.kind ?? entry.args.kind) === args.kind).length;
     return completed < requested;
   }
-  if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file', 'update_financial_transaction', 'delete_financial_transaction', 'create_document_job'].includes(name)) {
+  if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file', 'rename_file', 'move_file', 'caption_file', 'delete_file', 'update_financial_transaction', 'delete_financial_transaction', 'create_document_job'].includes(name)) {
     // Re-read each turn. Persisted IDs are hints, never fresh authorization.
     const candidates = evidence.filter((e) => e.result.ok === true && readTools.has(e.name))
       .flatMap((e) => rows(e.result).map((row) => ({ row, tool: e.name })));
@@ -47,6 +47,10 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
       snooze_item: 'snooze',
       update_memory: 'update',
       delete_memory: 'delete',
+      rename_file: 'update',
+      move_file: 'update',
+      caption_file: 'update',
+      delete_file: 'delete',
       update_financial_transaction: 'update',
       delete_financial_transaction: 'delete',
     }[name];
@@ -60,6 +64,8 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
             ? entity === 'memory'
             : tool === 'search_financial_transactions'
               ? entity === 'finance'
+              : tool === 'search_files'
+                ? entity === 'file'
               : row.kind === entity)));
       if (completed.some((entry) => entry.args.id === args.id) || completed.length >= requested) return false;
     }
@@ -102,9 +108,11 @@ export function successfulMutations(evidence: ToolEvidence[]): string[] {
 /** Reject explicit success claims when this turn has no successful write. */
 export function unverifiedSuccess(text: string, evidence: ToolEvidence[]): boolean {
   if (changesOf(evidence).length) return false;
-  return text.split(/[.!?\n]+/).some((sentence) => {
+  return text.split(/[.!?\n]+|\b(?:tapi|tetapi|namun|but|however)\b/i).some((sentence) => {
     if (/\b(?:belum|tidak|nggak|gak|gagal|not|never|couldn't|haven't|hasn't|wasn't|was not)\b/i.test(sentence)) return false;
     return /\b(?:sudah|udah|telah|berhasil)\s+(?:(?:aku|saya|gue|kamu|anda|lo)\s+)?(?:di|ter|ku)?(?:simpan|catat|buat|bikin|pasang|jadwalkan|ubah|hapus|selesai|tunda)\w*\b/i.test(sentence)
+      || /^\s*(?:(?:siap|oke|baik)[,\s]+)?(?:aku|saya|gue)\s+(?:simpan|catat|buat|bikin|pasang|jadwalkan|ubah|ganti|hapus|selesaikan|tunda)\w*\b/i.test(sentence)
+      || /^\s*(?:(?:siap|oke|baik)[,\s]+)?(?:beres|done|all set)\s*$/i.test(sentence)
       || /\b(?:i(?:'ve| have)?\s+(?:successfully\s+)?(?:saved|created|scheduled|updated|deleted|removed|completed)|(?:has been|have been|was|is)\s+(?:saved|created|scheduled|updated|deleted|removed|completed))\b/i.test(sentence);
   });
 }
@@ -132,7 +140,7 @@ function withoutAttachmentStorageAcknowledgement(text: string): string {
     .join(' ');
 }
 const titleOf = (e: ToolEvidence, evidence: ToolEvidence[]): string | undefined => {
-  const title = e.result.title ?? evidence.filter((s) => s.result.ok === true).flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id)?.title;
+  const title = e.result.title ?? e.result.filename ?? evidence.filter((s) => s.result.ok === true).flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id)?.title;
   return typeof title === 'string' && title.trim() ? title.trim() : undefined;
 };
 
@@ -252,7 +260,12 @@ export function replyIssues(
     }
     return found;
   });
-  if (mutationRequested && !mutationCompleted) {
+  // A missing write is an outcome, not necessarily a bad reply. Let the
+  // assistant ask for missing details or explain the failure; success claims
+  // remain invalid even if a question or failure explanation follows them.
+  const explainsUnfinished = /\b(?:belum|gagal|tidak berhasil|nggak berhasil|gak berhasil|could not|couldn't|unable|failed|not saved|nothing (?:was|has been) (?:saved|changed)|no changes)\b/i.test(text);
+  if (mutationRequested && !mutationCompleted &&
+      ((!text.includes('?') && !explainsUnfinished) || unverifiedSuccess(text, evidence))) {
     issues.push(
       'No requested change completed in this turn. Do not claim or imply that anything was changed.',
     );
@@ -312,7 +325,7 @@ export function groundedReply(
   const mutationRequested = intent.actions.some((a) => isMutation(a.operation));
   if (changes.length) {
     const titleOf = (e: ToolEvidence): unknown =>
-      e.result.title ?? successful.flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id)?.title;
+      e.result.title ?? e.result.filename ?? successful.flatMap((s) => rows(s.result)).find((row) => row.id === e.args.id)?.title;
     // The model's own reply keeps the persona. It is trusted only when every
     // step succeeded and it names every item that actually changed; anything
     // else falls back to a receipt built from tool results.
@@ -322,17 +335,18 @@ export function groundedReply(
       replyIssues(intent, evidence, proposed, '', timezone).length === 0) return proposed;
 
     const kinds: Record<string, string> = english
-      ? { reminder: 'reminder', task: 'task', event: 'event', note: 'note', fact: 'note', document: 'document' }
-      : { reminder: 'pengingat', task: 'tugas', event: 'acara', note: 'catatan', fact: 'catatan', document: 'dokumen' };
+      ? { reminder: 'reminder', task: 'task', event: 'event', note: 'note', fact: 'note', document: 'document', file: 'file' }
+      : { reminder: 'pengingat', task: 'tugas', event: 'acara', note: 'catatan', fact: 'catatan', document: 'dokumen', file: 'file' };
     const aide = !english && persona === 'ringkas';
     const hangout = !english && persona === 'tegas';
     const verbs: Record<string, string> = english
-      ? { create_item: 'saved', save_memory: 'saved', update_item: 'updated', update_memory: 'updated', delete_item: 'deleted', delete_memory: 'deleted', complete_item: 'marked as done', snooze_item: 'snoozed', update_preferences: 'updated', create_document_job: 'generated' }
+      ? { create_item: 'saved', save_memory: 'saved', update_item: 'updated', update_memory: 'updated', rename_file: 'renamed', move_file: 'moved', delete_item: 'deleted', delete_memory: 'deleted', complete_item: 'marked as done', snooze_item: 'snoozed', update_preferences: 'updated', create_document_job: 'generated' }
       : aide
-        ? { create_item: 'sudah saya simpan', save_memory: 'sudah saya simpan', update_item: 'sudah saya ubah', update_memory: 'sudah saya ubah', delete_item: 'sudah saya hapus', delete_memory: 'sudah saya hapus', complete_item: 'sudah saya tandai selesai', snooze_item: 'sudah saya tunda', update_preferences: 'sudah saya perbarui', create_document_job: 'sudah saya buat' }
+        ? { create_item: 'sudah saya simpan', save_memory: 'sudah saya simpan', update_item: 'sudah saya ubah', update_memory: 'sudah saya ubah', rename_file: 'sudah saya ubah namanya', move_file: 'sudah saya pindahkan', delete_item: 'sudah saya hapus', delete_memory: 'sudah saya hapus', complete_item: 'sudah saya tandai selesai', snooze_item: 'sudah saya tunda', update_preferences: 'sudah saya perbarui', create_document_job: 'sudah saya buat' }
         : hangout
-        ? { create_item: 'udah gue simpan', save_memory: 'udah gue simpan', update_item: 'udah gue ubah', update_memory: 'udah gue ubah', delete_item: 'udah gue hapus', delete_memory: 'udah gue hapus', complete_item: 'udah gue tandai selesai', snooze_item: 'udah gue tunda', update_preferences: 'udah gue perbarui', create_document_job: 'udah gue bikin' }
-          : { create_item: 'sudah aku simpan', save_memory: 'sudah aku simpan', update_item: 'sudah aku ubah', update_memory: 'sudah aku ubah', delete_item: 'sudah aku hapus', delete_memory: 'sudah aku hapus', complete_item: 'sudah aku tandai selesai', snooze_item: 'sudah aku tunda', update_preferences: 'sudah aku perbarui', create_document_job: 'sudah aku buat' };
+        ? { create_item: 'udah gue simpan', save_memory: 'udah gue simpan', update_item: 'udah gue ubah', update_memory: 'udah gue ubah', rename_file: 'udah gue ubah namanya', move_file: 'udah gue pindahin', delete_item: 'udah gue hapus', delete_memory: 'udah gue hapus', complete_item: 'udah gue tandai selesai', snooze_item: 'udah gue tunda', update_preferences: 'udah gue perbarui', create_document_job: 'udah gue bikin' }
+          : { create_item: 'sudah aku simpan', save_memory: 'sudah aku simpan', update_item: 'sudah aku ubah', update_memory: 'sudah aku ubah', rename_file: 'sudah aku ubah namanya', move_file: 'sudah aku pindahkan', delete_item: 'sudah aku hapus', delete_memory: 'sudah aku hapus', complete_item: 'sudah aku tandai selesai', snooze_item: 'sudah aku tunda', update_preferences: 'sudah aku perbarui', create_document_job: 'sudah aku buat' };
+    verbs.caption_file = english ? 'captioned' : aide ? 'sudah saya beri keterangan' : hangout ? 'udah gue kasih keterangan' : 'sudah aku beri keterangan';
     const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
       ? new Date(value).toLocaleString(english ? 'en-US' : 'id-ID', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
       : undefined;

@@ -12,6 +12,19 @@ export abstract class ObjectStorage {
 
   abstract get(key: string): Promise<Buffer>;
 
+  /** Browser uploads bytes to this short-lived URL without proxying through the API. */
+  abstract signedPutUrl(
+    key: string,
+    contentType: string,
+    sizeBytes: number,
+    ttlSeconds: number,
+  ): Promise<{ url: string; headers: Record<string, string> }>;
+
+  abstract stat(key: string): Promise<{ sizeBytes: number; contentType: string | null } | null>;
+
+  /** Promote a temporary browser upload without sending bytes through the API. */
+  abstract copy(sourceKey: string, destinationKey: string): Promise<void>;
+
   /**
    * A URL the browser can fetch directly, valid for `ttlSeconds`.
    *

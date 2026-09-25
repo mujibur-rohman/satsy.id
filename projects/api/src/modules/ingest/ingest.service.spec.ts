@@ -2,6 +2,7 @@ import type { Attachment, Message } from '../../database/entities/index.js';
 import type { AttachmentsRepository } from '../attachments/attachments.repository.js';
 import { GATEWAY_COPY } from '../gateway/gateway.copy.js';
 import type { IngestQueue } from './ingest-queue.service.js';
+import type { ConfigService } from '@nestjs/config';
 import { INGEST_COPY, INGEST_COPY_EN } from './ingest.copy.js';
 import { INGEST_DEADLINE_MS, IngestService } from './ingest.service.js';
 
@@ -35,7 +36,9 @@ const setup = (rows: Attachment[]) => {
   } as unknown as AttachmentsRepository;
   const service = new IngestService(attachments, {
     enqueue,
-  } as unknown as IngestQueue);
+  } as unknown as IngestQueue, {
+    get: () => ({ webAppUrl: 'https://satsy.test' }),
+  } as unknown as ConfigService);
 
   return { service, enqueue };
 };
@@ -52,6 +55,29 @@ describe('Ingest readiness', () => {
         accepted,
       ),
     ).toEqual({ state: 'ready' });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('does not queue or persist a URL sent without a description', async () => {
+    const { service, enqueue } = setup([]);
+    const incoming = message({ mediaRefs: null, content: 'https://satsy.id/harga' });
+    expect(IngestService.needsIngest(incoming)).toBe(false);
+    expect(await service.prepare(incoming, accepted, accepted)).toEqual({ state: 'ready' });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('refuses an inspection request without enqueueing or querying files', async () => {
+    const { service, enqueue } = setup([]);
+    const incoming = message({
+      content: 'tanggal berakhirnya kapan?',
+      mediaRefs: [{ id: 'photo-1', kind: 'image' }],
+    });
+
+    expect(IngestService.needsIngest(incoming)).toBe(false);
+    expect(await service.prepare(incoming, accepted, accepted)).toEqual({
+      state: 'failed',
+      reply: INGEST_COPY.contentRequestRefused,
+    });
     expect(enqueue).not.toHaveBeenCalled();
   });
 
@@ -97,6 +123,26 @@ describe('Ingest readiness', () => {
     expect(await service.prepare(photo, accepted, late)).toEqual({
       state: 'failed',
       reply: INGEST_COPY.imageTimedOut,
+    });
+  });
+
+  it.each([
+    ['image', 'image/jpeg', INGEST_COPY.imageTooLarge],
+    ['document', 'application/pdf', INGEST_COPY.documentTooLarge],
+  ])('directs an oversized %s to the web upload', async (kind, mimeType, reply) => {
+    const incoming = message({ mediaRefs: [{ id: 'file-2', kind: kind as 'image' | 'document' }] });
+    const { service } = setup([
+      row({
+        channelMediaId: 'file-2',
+        mimeType,
+        extractionStatus: 'skipped',
+        extractionError: 'too_large',
+      }),
+    ]);
+
+    expect(await service.prepare(incoming, accepted)).toEqual({
+      state: 'failed',
+      reply: `${reply} https://satsy.test/file`,
     });
   });
 

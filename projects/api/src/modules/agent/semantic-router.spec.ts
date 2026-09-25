@@ -25,8 +25,17 @@ const mutationDateClassification = (preset: Intent['mutationDatePreset']) => ({ 
 const evidence = (name: string, result: Record<string, unknown>, args = {}): ToolEvidence => ({ name, result, args });
 
 describe('semantic routing contract', () => {
+  it('authorizes one searched file deletion per explicit file/delete action', () => {
+    const deletion = intent('file', 'delete');
+    const id = '11111111-1111-4111-8111-111111111111';
+    const found = evidence('search_files', { ok: true, files: [{ id, filename: 'gang masjid 48.mp3' }] });
+    expect(allowedTools(deletion).has('delete_file')).toBe(true);
+    expect(permitsCall(deletion, 'delete_file', { id }, [])).toBe(false);
+    expect(permitsCall(deletion, 'delete_file', { id }, [found])).toBe(true);
+    expect(permitsCall(deletion, 'delete_file', { id }, [found, evidence('delete_file', { ok: true, id }, { id })])).toBe(false);
+  });
   it('routes starting existing work as a task update rather than task creation', () => {
-    expect(ROUTER_VERSION).toContain('isolated-relative-dates');
+    expect(ROUTER_VERSION).toContain('event-schedule-clarification');
     expect(ROUTER_VERSION.length).toBeLessThanOrEqual(64);
     expect(ROUTER_INSTRUCTIONS).toContain('"mulai kerjain X"');
     expect(ROUTER_INSTRUCTIONS).toContain('are task/update with explicitMutation=true');
@@ -495,7 +504,7 @@ describe('grounded response', () => {
     const proposed = 'Siap, aku ganti judul catatan jadi Ide bikin app kasir.';
     const reads = [evidence('search_files', { ok: true, files: [] })];
 
-    expect(unverifiedSuccess(proposed, reads)).toBe(false);
+    expect(unverifiedSuccess(proposed, reads)).toBe(true);
     expect(replyIssues(intent('document', 'update'), reads, proposed)).toContain(
       'No requested change completed in this turn. Do not claim or imply that anything was changed.',
     );

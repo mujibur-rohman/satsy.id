@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Attachment, Message } from '../../database/entities/index.js';
+import type { SessionConfig } from '../../config/configuration.js';
 import { AttachmentsRepository } from '../attachments/attachments.repository.js';
 import { gatewayCopy } from '../gateway/gateway.copy.js';
 import { ingestCopy } from './ingest.copy.js';
 import { IngestQueue } from './ingest-queue.service.js';
-import { findLinks } from './links.js';
+import { findLinks, onlyLink } from './links.js';
+import { isAttachmentContentRequest } from './attachment-content-request.js';
 import { isIngestible, mediaRefsOf, withoutIngestedBlocks } from './media.js';
 
 /**
@@ -45,12 +48,14 @@ export class IngestService {
   constructor(
     private readonly attachments: AttachmentsRepository,
     private readonly queue: IngestQueue,
+    private readonly config: ConfigService,
   ) {}
 
   /** True when a message carries something the ingest worker can do anything with. */
   static needsIngest(message: Pick<Message, 'mediaRefs' | 'content'>): boolean {
+    if (!mediaRefsOf(message).length && onlyLink(message.content)) return false;
     return (
-      mediaRefsOf(message).some(isIngestible) ||
+      (!isAttachmentContentRequest(message) && mediaRefsOf(message).some(isIngestible)) ||
       findLinks(withoutIngestedBlocks(message.content)).length > 0
     );
   }
@@ -61,6 +66,10 @@ export class IngestService {
     now = new Date(),
     locale?: string,
   ): Promise<IngestOutcome> {
+    if (!mediaRefsOf(message).length && onlyLink(message.content)) return { state: 'ready' };
+    if (isAttachmentContentRequest(message)) {
+      return { state: 'failed', reply: ingestCopy(locale).contentRequestRefused };
+    }
     const gateway = gatewayCopy(locale);
     const copy = ingestCopy(locale);
     const media = mediaRefsOf(message);
@@ -118,7 +127,7 @@ export class IngestService {
 
     const refused = settled.find((row) => row!.extractionStatus !== 'done');
 
-    if (refused) return { state: 'failed', reply: replyFor(refused, locale) };
+    if (refused) return { state: 'failed', reply: replyFor(refused, locale, this.webFilesUrl()) };
 
     // Every file was read, so its text is on the message — unless there was
     // nothing in it to read.
@@ -132,8 +141,14 @@ export class IngestService {
           extractionStatus: 'failed',
         } as Attachment,
         locale,
+        this.webFilesUrl(),
       ),
     };
+  }
+
+  private webFilesUrl(): string {
+    const base = this.config.get<SessionConfig>('session')?.webAppUrl;
+    return base ? `${base.replace(/\/$/u, '')}/file` : '';
   }
 }
 
@@ -151,7 +166,7 @@ function timedOutReply(
  * The refusal, in the user's language rather than the column's — and in the
  * words that fit what they sent, which the stored MIME type is enough to know.
  */
-function replyFor(attachment: Attachment, locale?: string): string {
+function replyFor(attachment: Attachment, locale?: string, webFilesUrl = ''): string {
   const image = !!attachment.mimeType?.startsWith('image/');
   const copy = ingestCopy(locale);
   const gateway = gatewayCopy(locale);
@@ -164,7 +179,13 @@ function replyFor(attachment: Attachment, locale?: string): string {
     case 'too_long':
       return copy.tooLong;
     case 'too_large':
-      return image ? copy.imageTooLarge : copy.tooLarge;
+      return [image
+        ? copy.imageTooLarge
+        : attachment.mimeType?.startsWith('audio/')
+          ? copy.tooLarge
+          : copy.documentTooLarge,
+        attachment.mimeType?.startsWith('audio/') ? '' : webFilesUrl,
+      ].filter(Boolean).join(' ');
     case 'energy':
       return attachment.mimeType?.startsWith('audio/')
         ? copy.energy

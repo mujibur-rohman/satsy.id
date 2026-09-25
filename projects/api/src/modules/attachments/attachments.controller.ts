@@ -31,7 +31,9 @@ import {
   AttachmentDto,
   AttachmentPageDto,
   AttachmentUrlDto,
+  CompleteUploadDto,
   MoveAttachmentsDto,
+  PresignUploadDto,
   ShareLinkDto,
   SharedFileDto,
   UpdateAttachmentDto,
@@ -39,7 +41,7 @@ import {
   toAttachmentDto,
 } from './dto/attachment.dto.js';
 import { QueryAttachmentsDto } from './dto/query-attachments.dto.js';
-import { AttachmentsService, MAX_UPLOAD_BYTES } from './attachments.service.js';
+import { AttachmentsService, MAX_MULTIPART_UPLOAD_BYTES } from './attachments.service.js';
 
 /** What multer hands over, without taking on its type package for four fields. */
 interface UploadedFileLike {
@@ -127,7 +129,7 @@ export class AttachmentsController {
 
   @Post('upload')
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }),
+    FileInterceptor('file', { limits: { fileSize: MAX_MULTIPART_UPLOAD_BYTES } }),
   )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -139,7 +141,7 @@ export class AttachmentsController {
       },
     },
   })
-  @ApiOperation({ summary: 'Store a file uploaded from the dashboard' })
+  @ApiOperation({ summary: 'Legacy multipart upload (web app uses presigned PUT)' })
   @ApiOkResponse({ type: AttachmentDto })
   async upload(
     @CurrentUser() user: User,
@@ -152,6 +154,31 @@ export class AttachmentsController {
       body.folderId ?? null,
     );
 
+    return toAttachmentDto(stored, this.attachments.shareBaseUrl);
+  }
+
+  @Post('upload/presign')
+  @ApiOperation({ summary: 'Create a 15-minute direct upload URL (maximum 50 MB)' })
+  presignUpload(
+    @CurrentUser() user: User,
+    @Body() body: PresignUploadDto,
+  ): Promise<{ url: string; token: string; headers: Record<string, string> }> {
+    return this.attachments.presignUpload(user, {
+      filename: body.filename,
+      mimeType: body.mimeType,
+      sizeBytes: body.sizeBytes,
+      folderId: body.folderId ?? null,
+    });
+  }
+
+  @Post('upload/complete')
+  @ApiOperation({ summary: 'Verify and register a direct upload' })
+  @ApiOkResponse({ type: AttachmentDto })
+  async completeUpload(
+    @CurrentUser() user: User,
+    @Body() body: CompleteUploadDto,
+  ): Promise<AttachmentDto> {
+    const stored = await this.attachments.completeUpload(user, body.token);
     return toAttachmentDto(stored, this.attachments.shareBaseUrl);
   }
 

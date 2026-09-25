@@ -1,5 +1,6 @@
 import { AttachmentsModule } from '../attachments/attachments.module.js';
-import { SearchFilesTool, DownloadFileTool } from './tools/file-tools.js';
+import { SearchFilesTool, DownloadFileTool, RenameFileTool, MoveFileTool, DeleteFileTool, CaptionFileTool } from './tools/file-tools.js';
+import { SaveLinkTool } from './tools/save-link.tool.js';
 import { Module } from '@nestjs/common';
 import { ItemsModule } from '../items/items.module.js';
 import { MemoriesModule } from '../memories/memories.module.js';
@@ -52,6 +53,11 @@ const TOOLS = [
   UpdateFinancialTransactionTool,
   DeleteFinancialTransactionTool,
   CreateDocumentJobTool,
+  SaveLinkTool,
+  RenameFileTool,
+  MoveFileTool,
+  DeleteFileTool,
+  CaptionFileTool,
 ];
 
 @Module({

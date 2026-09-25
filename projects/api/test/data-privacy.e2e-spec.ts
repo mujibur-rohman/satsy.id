@@ -32,6 +32,13 @@ class FakeStorage extends ObjectStorage {
   async signedUrl() {
     return 'https://bucket.test/file';
   }
+  async signedPutUrl() {
+    return { url: 'https://bucket.test/upload', headers: {} };
+  }
+  async stat() {
+    return null;
+  }
+  async copy() {}
   async remove(key: string) {
     this.removed.push(key);
   }

@@ -1,6 +1,8 @@
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -84,6 +86,57 @@ export class S3ObjectStorage extends ObjectStorage {
     );
 
     return Buffer.from(await response.Body!.transformToByteArray());
+  }
+
+  async signedPutUrl(key: string, contentType: string, sizeBytes: number, ttlSeconds: number): Promise<{
+    url: string;
+    headers: Record<string, string>;
+  }> {
+    const url = await getSignedUrl(
+      this.require(),
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ContentType: contentType,
+        ContentLength: sizeBytes,
+        ...(this.serverSideEncryption && { ServerSideEncryption: 'AES256' }),
+      }),
+      { expiresIn: ttlSeconds },
+    );
+    return {
+      url,
+      headers: {
+        'Content-Type': contentType,
+        ...(this.serverSideEncryption && { 'x-amz-server-side-encryption': 'AES256' }),
+      },
+    };
+  }
+
+  async stat(key: string): Promise<{ sizeBytes: number; contentType: string | null } | null> {
+    try {
+      const result = await this.require().send(new HeadObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+      }));
+      return {
+        sizeBytes: result.ContentLength ?? 0,
+        contentType: result.ContentType ?? null,
+      };
+    } catch (error) {
+      const failure = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+      if (failure.name === 'NotFound' || failure.name === 'NoSuchKey' ||
+          failure.$metadata?.httpStatusCode === 404) return null;
+      throw error;
+    }
+  }
+
+  async copy(sourceKey: string, destinationKey: string): Promise<void> {
+    await this.require().send(new CopyObjectCommand({
+      Bucket: this.bucket,
+      CopySource: `${this.bucket}/${sourceKey}`,
+      Key: destinationKey,
+      ...(this.serverSideEncryption && { ServerSideEncryption: 'AES256' }),
+    }));
   }
 
   signedUrl(

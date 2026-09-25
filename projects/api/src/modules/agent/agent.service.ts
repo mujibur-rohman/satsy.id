@@ -47,7 +47,14 @@ import { classify, cohort, allowedTools, divergenceOf, isolatedMutationDatePrese
 import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 import { currentWeekendRange, nextCalendarWeekday } from './local-time.js';
-import { captionlessAttachmentReply } from './attachment-reply.js';
+import { storedAttachmentReply } from './attachment-reply.js';
+import { matchesRequestedFile, requestedFileName } from './file-request.js';
+import { requestedFileRename } from './file-rename.js';
+import { requestedFileMove } from './file-move.js';
+import { requestedFileDelete, type FileDeleteRequest } from './file-delete.js';
+import { followUpImageCaption } from './file-caption.js';
+import { onlyLink } from '../ingest/links.js';
+import { withoutIngestedBlocks } from '../ingest/media.js';
 
 /**
  * 04-desain-ai-agent.md §5: a runaway loop is the fastest way to spend one
@@ -145,6 +152,104 @@ export class AgentService {
     const routedText = pending
       ? normalizeClockShorthand(request.text)
       : request.text;
+
+    const authoredText = withoutIngestedBlocks(request.text).trim();
+    const [firstLine, ...otherLines] = authoredText.split(/\n/u);
+    const describedLink = onlyLink(firstLine);
+    const inlineDescription = otherLines.join(' ').trim();
+    if (describedLink && isLinkDescription(inlineDescription)) {
+      const saved = await this.saveDescribedLink(request, describedLink, inlineDescription, now);
+      if (saved) return saved;
+    }
+
+    const pastedLink = onlyLink(request.text);
+    if (pastedLink) {
+      const reply = locale === 'en-US'
+        ? 'What is this link about? Give me a short description and I’ll save it.'
+        : 'Link ini tentang apa? Kasih penjelasan singkat, nanti aku simpan.';
+      return {
+        text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
+        conversationState: {
+          version: 1, at: now.toISOString(), actions: [], pendingQuestion: reply,
+          pendingLink: pastedLink, successfulMutations: [], results: [],
+        },
+      };
+    }
+
+    if (freshState?.pendingLink) {
+      const answer = request.text.trim();
+      const cancelled = /^(?:batal|(?:gak|ga|nggak|tidak) jadi|(?:jangan|ga usah|gak usah|nggak usah|tidak usah) simpan(?: dulu)?|skip|cancel|never mind)[.!]?$/iu.test(answer);
+      if (cancelled) {
+        const reply = locale === 'en-US' ? "Okay, I didn't save the link." : 'Oke, linknya tidak aku simpan.';
+        return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
+          conversationState: { ...freshState, at: now.toISOString(), pendingQuestion: null, pendingLink: undefined } };
+      }
+      if (/^(?:simpan|save|oke|ok|iya|ya)(?: aja| saja| dong)?[.!]?$/iu.test(answer)) {
+        const reply = locale === 'en-US' ? 'What short description should I save with the link?' : 'Penjelasan singkat untuk link ini apa?';
+        return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
+          conversationState: { ...freshState, at: now.toISOString(), pendingQuestion: reply } };
+      }
+      if (isLinkDescription(answer)) {
+        const saved = await this.saveDescribedLink(request, freshState.pendingLink, answer, now, freshState);
+        if (saved) return saved;
+      }
+    }
+
+    const imageCaption = followUpImageCaption(routedText, request.history, freshState?.at, now);
+    if (imageCaption) {
+      const direct = await this.captionRecentImage(request, imageCaption, now);
+      if (direct) return direct;
+    }
+
+    const deletion = requestedFileDelete(routedText);
+    if (deletion) {
+      const direct = await this.deleteNamedFiles(request, deletion, now);
+      if (direct) return direct;
+    }
+
+    const move = requestedFileMove(routedText);
+    if (move) {
+      const direct = await this.moveNamedFile(request, move, now);
+      if (direct) return direct;
+    }
+
+    const rename = requestedFileRename(routedText);
+    if (rename) {
+      const direct = await this.renameNamedFile(request, rename, now);
+      if (direct) return direct;
+    }
+
+    const namedFile = requestedFileName(routedText);
+    if (namedFile) {
+      const direct = await this.sendNamedFile(request, namedFile, now);
+      if (direct) return direct;
+    }
+
+    // The ingest worker has already persisted uploads before this turn starts.
+    // A caption that only says "save this" describes that completed ingest;
+    // answer from the labelled attachment instead of asking a model to infer
+    // success from an empty agent mutation ledger.
+    const storedFileReply = storedAttachmentReply(
+      routedText,
+      request.user.locale,
+      request.preference?.persona ?? 'ramah',
+    );
+    if (storedFileReply) {
+      const fileReadIntent: Intent = {
+        scope: 'in_scope', confidence: 1,
+        actions: [{ entity: 'file', operation: 'read', explicitMutation: false }],
+        needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+        hasOutOfScopePart: false, allResults: false, readMode: 'detail', requestedLimit: null,
+        dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+      };
+      return {
+        text: storedFileReply,
+        model: 'deterministic',
+        usage: emptyUsage(),
+        toolCalls: 0,
+        conversationState: stateFromEvidence(fileReadIntent, [], storedFileReply, now),
+      };
+    }
 
     // A save-only reply after a verified create refers to work already done.
     if (freshState?.successfulMutations?.some((name) =>
@@ -282,25 +387,6 @@ export class AgentService {
     // labelled block reaches the agent, the file and its extracted metadata
     // are already stored. A deterministic acknowledgement prevents a read-only
     // turn's empty mutation ledger from becoming "no changes were saved".
-    const attachmentReply = intent?.actions.length === 1 &&
-      intent.actions[0]?.entity === 'file' &&
-      intent.actions[0].operation === 'read' &&
-      !intent.actions[0].explicitMutation
-      ? captionlessAttachmentReply(
-          routedText,
-          request.user.locale,
-          request.preference?.persona ?? 'ramah',
-        )
-      : undefined;
-    if (attachmentReply && intent) {
-      return {
-        text: attachmentReply,
-        model: 'deterministic',
-        usage: classifierUsage,
-        toolCalls: 0,
-        conversationState: stateFromEvidence(intent, [], attachmentReply, now),
-      };
-    }
     const mutationDate = intent?.mutationDatePreset !== undefined && intent.mutationDatePreset !== 'none'
       ? nextCalendarWeekday(now, request.user.timezone, [
           'next_week_sunday', 'next_week_monday', 'next_week_tuesday', 'next_week_wednesday',
@@ -387,7 +473,14 @@ export class AgentService {
     // No product work: the persona model still writes the words, from a
     // description of the situation. The fixed text is only for when it cannot.
     if (intent && intent.scope !== 'in_scope') {
-      const draft = await this.writeReply(input, route, request, situationFor(intent, routerFailed), total);
+      let draft = await this.writeReply(input, route, request, situationFor(intent, routerFailed), total);
+      if (draft && unverifiedSuccess(draft, [])) {
+        draft = await this.writeReply(
+          [...input, { role: 'assistant', content: draft }], route, request,
+          `${situationFor(intent, routerFailed)} Rewrite your last reply: no data was saved or changed. Remove every claim that you already recorded or completed the request, and ask only for the missing details.`,
+          total,
+        );
+      }
       const text = draft && !unverifiedSuccess(draft, [])
         ? draft
         : routerReply(intent, locale === 'en-US', routerFailed);
@@ -398,11 +491,17 @@ export class AgentService {
     // against the evidence; a reply that fails the check is rewritten once
     // from the verified outcome, and only then replaced by a plain receipt.
     const finish = async (proposed: string): Promise<Pick<AgentReply, 'text' | 'conversationState'>> => {
-      if (!intent) return { text: unverifiedSuccess(proposed, evidence)
+      const withFileLinks = (reply: string): string => evidence.reduce((text, entry) => {
+        if (entry.name !== 'download_file' || entry.result.ok !== true ||
+            entry.result.delivery !== 'link' || typeof entry.result.url !== 'string' ||
+            text.includes(entry.result.url)) return text;
+        return `${text.trim()}\n${entry.result.url}`;
+      }, reply);
+      if (!intent) return { text: withFileLinks(unverifiedSuccess(proposed, evidence)
         ? locale === 'en-US'
           ? 'Nothing has been saved yet. Please confirm the item and its date and time.'
           : 'Belum ada yang tersimpan. Pastikan dulu item, tanggal, dan jam yang dimaksud, ya.'
-        : proposed };
+        : proposed) };
       // Existing-item writes are especially vulnerable to context bleed: the
       // model may accurately name today's change and then append an older
       // task/status from history. Build these confirmations exclusively from
@@ -421,6 +520,7 @@ export class AgentService {
         if (successfulMutations(evidence).length > 0) {
           text = withoutGenericPostMutationFollowUp(text);
         }
+        text = withFileLinks(text);
         return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
       }
       const stepFailed = evidence.some((e) => e.result.ok !== true);
@@ -444,6 +544,9 @@ export class AgentService {
       if (successfulMutations(evidence).length > 0) {
         text = withoutGenericPostMutationFollowUp(text);
       }
+      // The Satsy page URL comes from the verified tool result, so the final
+      // answer must keep it even when the reply model omits it.
+      text = withFileLinks(text);
       return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
     };
     let toolCalls = 0;
@@ -626,6 +729,332 @@ export class AgentService {
       toolCalls,
       ...(attachmentIds.length ? { attachmentIds } : {}),
     };
+  }
+
+  private async saveDescribedLink(
+    request: AgentRequest,
+    url: string,
+    description: string,
+    now: Date,
+    state?: ConversationState,
+  ): Promise<AgentReply | undefined> {
+    const save = this.tools.find((tool) => tool.definition.name === 'save_pending_link');
+    if (!save) return undefined;
+    const result = decodeResult(await save.run(
+      { url, description },
+      { user: request.user, now, messageId: request.messageId, pendingLink: url },
+    ));
+    const english = request.user.locale === 'en-US';
+    const reply = result.ok === true
+      ? english ? 'Link saved with your description.' : 'Link sudah aku simpan dengan penjelasanmu.'
+      : english ? "I couldn't save the link. Please try again." : 'Linknya belum berhasil aku simpan. Coba lagi ya.';
+    return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
+      conversationState: {
+        ...state,
+        version: 1, at: now.toISOString(), actions: [], results: [],
+        pendingQuestion: result.ok === true ? null : state?.pendingQuestion ?? null,
+        pendingLink: result.ok === true ? undefined : url,
+        successfulMutations: result.ok === true ? ['save_pending_link'] : [],
+      } };
+  }
+
+  private async sendNamedFile(
+    request: AgentRequest,
+    name: string,
+    now: Date,
+  ): Promise<AgentReply | undefined> {
+    const search = this.tools.find((tool) => tool.definition.name === 'search_files');
+    const download = this.tools.find((tool) => tool.definition.name === 'download_file');
+    if (!search || !download) return undefined;
+
+    const english = request.user.locale === 'en-US';
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: [{ entity: 'file', operation: 'download', explicitMutation: false }],
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'detail', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    const context = { user: request.user, now, messageId: request.messageId };
+    const found = decodeResult(await search.run({ query: name }, context));
+    const candidates = rows(found).filter((row) => row.downloadable === true);
+    const exact = candidates.filter((row) =>
+      typeof row.filename === 'string' && matchesRequestedFile(row.filename, name));
+    const named = candidates.filter((row) =>
+      typeof row.filename === 'string' &&
+      row.filename.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
+    const matches = exact.length ? exact : named.length ? named : candidates;
+    let reply: string;
+    const attachmentIds: string[] = [];
+    let calls = 1;
+
+    if (found.ok !== true) {
+      reply = english ? 'File search is unavailable right now. Please try again.' : 'Pencarian file sedang bermasalah. Coba lagi sebentar.';
+    } else if (matches.length === 0) {
+      reply = english ? `I couldn't find a saved file named ${name}.` : `Aku belum menemukan file tersimpan bernama ${name}.`;
+    } else {
+      const sent: { filename: string; url?: string }[] = [];
+      const failed: string[] = [];
+      const seen = new Set<string>();
+      for (const file of matches) {
+        const id = typeof file.id === 'string' ? file.id : '';
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const filename = typeof file.filename === 'string' ? file.filename : name;
+        const delivered = decodeResult(await download.run({ id }, {
+          ...context,
+          ...(request.fileDelivery && { attachFile: (fileId: string) => {
+            if (!attachmentIds.includes(fileId)) attachmentIds.push(fileId);
+          } }),
+        }));
+        calls++;
+        if (delivered.ok === true && delivered.delivery === 'link' && typeof delivered.url === 'string') {
+          sent.push({ filename, url: delivered.url });
+        } else if (delivered.ok === true && delivered.delivery === 'attachment' && attachmentIds.includes(id)) {
+          sent.push({ filename });
+        } else {
+          failed.push(filename);
+        }
+      }
+      if (sent.length === 1 && failed.length === 0) {
+        const file = sent[0]!;
+        reply = file.url
+          ? english ? `Here's ${file.filename}:\n${file.url}` : `Ini file ${file.filename}:\n${file.url}`
+          : english ? `Here's ${file.filename}.` : `Ini file ${file.filename}.`;
+      } else if (sent.length > 0) {
+        const intro = english ? `I found ${sent.length} files and sent them:` : `Aku menemukan ${sent.length} file dan mengirimnya:`;
+        const list = sent.map((file) => file.url ? `${file.filename}: ${file.url}` : file.filename).join('\n');
+        const missing = failed.length > 0
+          ? english ? `\nCouldn't send: ${failed.join(', ')}.` : `\nBelum bisa mengirim: ${failed.join(', ')}.`
+          : '';
+        reply = `${intro}\n${list}${missing}`;
+      } else {
+        reply = english ? `I found matching files, but can't send them right now.` : 'File yang cocok ketemu, tapi belum bisa aku kirim sekarang.';
+      }
+      if (found.hasMore === true) {
+        reply += english
+          ? '\nThere are more matches. Ask with a more specific name to get the rest.'
+          : '\nMasih ada hasil lain. Sebut nama yang lebih spesifik untuk mengambil sisanya.';
+      }
+    }
+
+    return {
+      text: reply,
+      model: 'deterministic',
+      usage: emptyUsage(),
+      toolCalls: calls,
+      ...(attachmentIds.length ? { attachmentIds } : {}),
+      conversationState: stateFromEvidence(intent, [
+        { name: 'search_files', args: { query: name }, result: found },
+      ], reply, now),
+    };
+  }
+
+  private async deleteNamedFiles(
+    request: AgentRequest,
+    deletion: FileDeleteRequest,
+    now: Date,
+  ): Promise<AgentReply | undefined> {
+    const search = this.tools.find((tool) => tool.definition.name === 'search_files');
+    const remove = this.tools.find((tool) => tool.definition.name === 'delete_file');
+    if (!search || !remove) return undefined;
+    const english = request.user.locale === 'en-US';
+    const context = { user: request.user, now, messageId: request.messageId };
+    const evidence: ToolEvidence[] = [];
+    const selected = new Map<string, string>();
+    const unresolved: string[] = [];
+    const ambiguous: string[] = [];
+    let unavailable = false;
+
+    for (const name of deletion.names) {
+      const query = name.replace(/^(?:yang\s+)?(?:isinya|berisi|tentang|contains?|with\s+content)\s+/iu, '').trim();
+      const found = decodeResult(await search.run({ query }, context));
+      evidence.push({ name: 'search_files', args: { query }, result: found });
+      if (found.ok !== true) { unavailable = true; unresolved.push(name); continue; }
+      const candidates = rows(found).filter((row) => row.downloadable === true && typeof row.id === 'string');
+      const exact = candidates.filter((row) => typeof row.filename === 'string' && matchesRequestedFile(row.filename, query));
+      const matches = exact.length ? exact : candidates;
+      if (!matches.length) { unresolved.push(name); continue; }
+      if ((!deletion.all && matches.length !== 1) || found.hasMore === true) {
+        ambiguous.push(`${name || (english ? 'all files' : 'semua file')} (${matches.map((row) => String(row.filename ?? '')).filter(Boolean).join(', ')}${found.hasMore === true ? ', …' : ''})`);
+        continue;
+      }
+      for (const file of matches) selected.set(String(file.id), String(file.filename ?? name));
+    }
+
+    const deleted: string[] = [];
+    const failed: string[] = [];
+    for (const [id, filename] of selected) {
+      const result = decodeResult(await remove.run({ id }, context));
+      evidence.push({ name: 'delete_file', args: { id }, result });
+      if (result.ok === true) deleted.push(String(result.filename ?? filename));
+      else failed.push(filename);
+    }
+
+    const lines: string[] = [];
+    if (deleted.length) lines.push(english
+      ? `Moved to Trash: ${deleted.join(', ')}.`
+      : `Sudah aku pindahkan ke Trash: ${deleted.join(', ')}.`);
+    if (ambiguous.length) lines.push(english
+      ? `Several files match ${ambiguous.join(', ')}. Which one do you mean?`
+      : `Ada beberapa file yang cocok dengan ${ambiguous.join(', ')}. Yang mana mau dihapus?`);
+    if (unresolved.length) lines.push(unavailable
+      ? english ? 'File search is unavailable right now. Please try again.' : 'Pencarian file sedang bermasalah. Coba lagi sebentar.'
+      : english ? `I couldn't find: ${unresolved.join(', ')}.` : `Aku belum menemukan: ${unresolved.join(', ')}.`);
+    if (failed.length) lines.push(english
+      ? `Could not delete: ${failed.join(', ')}.` : `Belum berhasil menghapus: ${failed.join(', ')}.`);
+    const reply = lines.join('\n');
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: deletion.names.map(() => ({ entity: 'file' as const, operation: 'delete' as const, explicitMutation: true })),
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: deletion.all, readMode: 'none', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: evidence.length,
+      conversationState: stateFromEvidence(intent, evidence, reply, now) };
+  }
+
+  private async captionRecentImage(
+    request: AgentRequest,
+    caption: { caption: string; filename: string; description: string | null },
+    now: Date,
+  ): Promise<AgentReply | undefined> {
+    const search = this.tools.find((tool) => tool.definition.name === 'search_files');
+    const update = this.tools.find((tool) => tool.definition.name === 'caption_file');
+    if (!search || !update) return undefined;
+    const english = request.user.locale === 'en-US';
+    const context = { user: request.user, now, messageId: request.messageId };
+    const found = decodeResult(await search.run({ query: caption.description || caption.caption }, context));
+    const evidence: ToolEvidence[] = [{ name: 'search_files', args: { query: caption.description || caption.caption }, result: found }];
+    const candidates = rows(found).filter((row) => row.downloadable === true &&
+      row.filename === caption.filename &&
+      (!caption.description || row.description === caption.description));
+    const unique = found.ok === true && found.hasMore !== true && candidates.length === 1 ? candidates[0] : undefined;
+    let reply: string;
+    if (unique && typeof unique.id === 'string') {
+      const id = unique.id;
+      const result = decodeResult(await update.run({ id, caption: caption.caption }, context));
+      evidence.push({ name: 'caption_file', args: { id, caption: caption.caption }, result });
+      reply = result.ok === true
+        ? english ? `Got it. I added “${caption.caption}” to the saved photo.` : `Oke, keterangan “${caption.caption}” sudah aku tambahkan ke foto yang tersimpan.`
+        : english ? 'I understood the photo description, but could not save it yet.' : 'Aku paham keterangan fotonya, tapi belum berhasil menyimpannya.';
+    } else {
+      reply = found.ok !== true
+        ? english ? 'I understood the photo description, but file search is unavailable right now.' : 'Aku paham keterangan fotonya, tapi pencarian file sedang bermasalah.'
+        : english ? 'I understood the photo description, but could not identify exactly which saved photo to update.' : 'Aku paham keterangan fotonya, tapi belum bisa memastikan foto tersimpan yang mana.';
+    }
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: [{ entity: 'file', operation: 'update', explicitMutation: true }],
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: evidence.length,
+      conversationState: stateFromEvidence(intent, evidence, reply, now) };
+  }
+
+  private async renameNamedFile(
+    request: AgentRequest,
+    rename: { source: string; filename: string },
+    now: Date,
+  ): Promise<AgentReply | undefined> {
+    const search = this.tools.find((tool) => tool.definition.name === 'search_files');
+    const update = this.tools.find((tool) => tool.definition.name === 'rename_file');
+    if (!search || !update) return undefined;
+    const english = request.user.locale === 'en-US';
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: [{ entity: 'file', operation: 'update', explicitMutation: true }],
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    const context = { user: request.user, now, messageId: request.messageId };
+    const found = decodeResult(await search.run({ query: rename.source }, context));
+    const candidates = rows(found).filter((row) => row.downloadable === true);
+    const exact = candidates.filter((row) => typeof row.filename === 'string' &&
+      matchesRequestedFile(row.filename, rename.source));
+    const named = candidates.filter((row) => typeof row.filename === 'string' &&
+      row.filename.toLocaleLowerCase().includes(rename.source.toLocaleLowerCase()));
+    const matches = exact.length ? exact : named.length ? named : candidates;
+    const evidence: ToolEvidence[] = [{ name: 'search_files', args: { query: rename.source }, result: found }];
+    let reply: string;
+    if (found.ok !== true) {
+      reply = english ? 'File search is unavailable right now. Please try again.' : 'Pencarian file sedang bermasalah. Coba lagi sebentar.';
+    } else if (matches.length === 0) {
+      reply = english ? `I couldn't find a saved file named ${rename.source}.` : `Aku belum menemukan file tersimpan bernama ${rename.source}.`;
+    } else if (matches.length > 1 || found.hasMore === true) {
+      const names = matches.map((row) => String(row.filename ?? rename.source)).join(', ');
+      reply = english ? `I found several files: ${names}. Which one should I rename?` : `Aku menemukan beberapa file: ${names}. Yang mana mau diubah namanya?`;
+    } else {
+      const id = String(matches[0]!.id ?? '');
+      const result = decodeResult(await update.run({ id, filename: rename.filename }, context));
+      evidence.push({ name: 'rename_file', args: { id, filename: rename.filename }, result });
+      reply = result.ok === true && typeof result.filename === 'string'
+        ? english ? `Renamed ${String(result.oldFilename)} to ${result.filename}.` : `Nama file ${String(result.oldFilename)} sudah aku ubah jadi ${result.filename}.`
+        : english ? 'I found the file, but could not rename it right now.' : 'Filenya ketemu, tapi namanya belum berhasil aku ubah.';
+    }
+    return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: evidence.length,
+      conversationState: stateFromEvidence(intent, evidence, reply, now) };
+  }
+
+  private async moveNamedFile(
+    request: AgentRequest,
+    move: { source: string; folder: string },
+    now: Date,
+  ): Promise<AgentReply | undefined> {
+    const search = this.tools.find((tool) => tool.definition.name === 'search_files');
+    const update = this.tools.find((tool) => tool.definition.name === 'move_file');
+    if (!search || !update) return undefined;
+    const english = request.user.locale === 'en-US';
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: [{ entity: 'file', operation: 'update', explicitMutation: true }],
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    const context = { user: request.user, now, messageId: request.messageId };
+    const found = decodeResult(await search.run({ query: move.source }, context));
+    const candidates = rows(found).filter((row) => row.downloadable === true);
+    const exact = candidates.filter((row) => typeof row.filename === 'string' &&
+      matchesRequestedFile(row.filename, move.source));
+    const named = candidates.filter((row) => typeof row.filename === 'string' &&
+      row.filename.toLocaleLowerCase().includes(move.source.toLocaleLowerCase()));
+    const matches = exact.length ? exact : named.length ? named : candidates;
+    const evidence: ToolEvidence[] = [{ name: 'search_files', args: { query: move.source }, result: found }];
+    let reply: string;
+    if (found.ok !== true) {
+      reply = english ? 'File search is unavailable right now. Please try again.' : 'Pencarian file sedang bermasalah. Coba lagi sebentar.';
+    } else if (matches.length === 0) {
+      reply = english ? `I couldn't find a saved file named ${move.source}.` : `Aku belum menemukan file tersimpan bernama ${move.source}.`;
+    } else if (matches.length > 1 || found.hasMore === true) {
+      const names = matches.map((row) => String(row.filename ?? move.source)).join(', ');
+      reply = english ? `I found several files: ${names}. Which one should I move?` : `Aku menemukan beberapa file: ${names}. Yang mana mau dipindahkan?`;
+    } else {
+      const id = String(matches[0]!.id ?? '');
+      const result = decodeResult(await update.run({ id, folder: move.folder }, context));
+      evidence.push({ name: 'move_file', args: { id, folder: move.folder }, result });
+      if (result.ok === true) {
+        reply = english
+          ? `Moved ${String(result.filename)} to ${String(result.folder)}.`
+          : `File ${String(result.filename)} sudah aku pindahkan ke folder ${String(result.folder)}.`;
+      } else if (result.code === 'folder_not_found') {
+        reply = english
+          ? `Folder ${move.folder} doesn't exist yet. Which existing folder should I use?`
+          : `Folder ${move.folder} belum ada. Mau dipindahkan ke folder yang mana?`;
+      } else if (result.code === 'folder_ambiguous') {
+        reply = english
+          ? `Several folders are named ${move.folder}. Which one should I use?`
+          : `Ada beberapa folder bernama ${move.folder}. Yang mana tujuan pemindahannya?`;
+      } else {
+        reply = english ? 'I found the file, but could not move it right now.' : 'Filenya ketemu, tapi belum berhasil aku pindahkan.';
+      }
+    }
+    return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: evidence.length,
+      conversationState: stateFromEvidence(intent, evidence, reply, now) };
   }
 
   /** A tool-free reply in persona. Undefined when the model cannot give one, so the caller picks the fallback. */
@@ -849,6 +1278,12 @@ function emptyUsage(): ResponseUsage {
   };
 }
 
+function isLinkDescription(text: string): boolean {
+  return !!text && text.length <= 500 && !text.endsWith('?') &&
+    !/^(?:simpan|save|oke|ok|iya|ya)(?: aja| saja| dong)?[.!]?$/iu.test(text) &&
+    !/^(?:ingatkan|ingetin|buat|cari|cariin|carikan|hapus|ubah|ganti|rename|kirim|kirimin|kirimkan|minta|ambil|ambilkan|unduh|download|show|find|delete|remind|send|get)\b/iu.test(text);
+}
+
 function blockingFailureReason(output: string): string | undefined {
   try {
     const result = JSON.parse(output) as {
@@ -858,7 +1293,7 @@ function blockingFailureReason(output: string): string | undefined {
     };
 
     return result.ok === false &&
-      ['reminder_time_required', 'event_conflict_confirmation_required'].includes(String(result.code)) &&
+      ['reminder_time_required', 'event_start_required', 'event_conflict_confirmation_required'].includes(String(result.code)) &&
       typeof result.reason === 'string' &&
       result.reason.trim().length > 0
       ? result.reason.trim()

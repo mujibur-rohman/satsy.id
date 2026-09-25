@@ -1,0 +1,10 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-unfinished-web-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "tmp-uploads/" },
+      "Expiration": { "Days": 1 }
+    }
+  ]
+}
