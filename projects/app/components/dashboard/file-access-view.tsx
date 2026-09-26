@@ -1,9 +1,9 @@
 "use client"
 
 import { TriangleAlertIcon } from "lucide-react"
+import { usePathname } from "next/navigation"
 
 import { FileManager } from "@/components/dashboard/file-manager"
-import { Localized } from "@/components/localized"
 import {
   CompoundAlert,
   CompoundAlertDescription,
@@ -15,6 +15,7 @@ import { useI18n } from "@/components/locale-provider"
 import { formatDate } from "@/lib/format"
 
 export function FileAccessView() {
+  const pathname = usePathname()
   const { user, isPending } = useSession()
   const { locale, t } = useI18n()
 
@@ -35,18 +36,7 @@ export function FileAccessView() {
   }
 
   return (
-    <section className="flex w-full max-w-[1400px] min-w-0 flex-col gap-6 self-center sm:gap-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-h2 text-foreground sm:text-h1">
-          <Localized id="File" en="Files" />
-        </h1>
-        <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
-          <Localized
-            id="Pengelolaan file yang kamu kirim lewat chat. Semua file tersimpan dengan rapi."
-            en="Manage the files you have sent through chat. All files are neatly organized."
-          />
-        </p>
-      </header>
+    <section className="flex w-full max-w-[1600px] min-w-0 flex-col gap-4 self-center">
       {user?.storagePurgeAt ? (
         <CompoundAlert variant="destructive" className="px-3 py-3 sm:px-4">
           <TriangleAlertIcon />
@@ -66,7 +56,7 @@ export function FileAccessView() {
           </div>
         </CompoundAlert>
       ) : null}
-      <FileManager canUpload />
+      <FileManager key={pathname} canUpload />
     </section>
   )
 }

@@ -39,6 +39,7 @@ export function DatePicker({
   startYear,
   placeholder,
   clearable = false,
+  compact = false,
   className,
   "aria-label": ariaLabel,
 }: {
@@ -51,6 +52,8 @@ export function DatePicker({
   startYear?: number
   placeholder?: string
   clearable?: boolean
+  /** Use a short date label in dense toolbars. */
+  compact?: boolean
   className?: string
   "aria-label"?: string
 }) {
@@ -59,12 +62,12 @@ export function DatePicker({
   const format = React.useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
-        weekday: "short",
+        weekday: compact ? undefined : "short",
         day: "numeric",
-        month: "long",
+        month: compact ? "short" : "long",
         year: "numeric",
       }),
-    [locale]
+    [locale, compact]
   )
   const selected = dayToDate(value)
   const before = min ? dayToDate(min) : undefined
@@ -95,7 +98,10 @@ export function DatePicker({
               ? format.format(selected)
               : (placeholder ?? t("Pilih tanggal", "Pick a date"))}
           </span>
-          <CalendarIcon data-icon="inline-end" className="text-muted-foreground" />
+          <CalendarIcon
+            data-icon="inline-end"
+            className="text-muted-foreground"
+          />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0">
           <Calendar

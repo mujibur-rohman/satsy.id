@@ -4,6 +4,7 @@ import { useDraggable } from "@dnd-kit/core"
 import { cn } from "cn"
 import {
   DownloadIcon,
+  Share2Icon,
   FolderInputIcon,
   Link2Icon,
   Link2OffIcon,
@@ -15,6 +16,7 @@ import {
 import { useI18n } from "@/components/locale-provider"
 import { FileThumbnail } from "@/components/dashboard/file-thumbnail"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
@@ -24,6 +26,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useDownloadAttachment } from "@/hooks/use-attachments"
+import { copyToClipboard } from "@/hooks/use-attachments"
+import { toast } from "sonner"
 import type { Attachment } from "@/lib/api/types"
 import { extensionOf } from "@/lib/file-icons"
 import { formatBytes, formatDate, formatDuration } from "@/lib/format"
@@ -74,26 +78,22 @@ export function FileRow({
     return (
       <li
         className={cn(
-          "rounded-card flex min-h-72 flex-col gap-3 border border-border bg-card p-3",
-          selected ? "border-primary bg-secondary/40" : "shadow-card",
+          "flex min-w-0 flex-col rounded-xl border border-border bg-card p-3 shadow-card",
+          selected && "border-primary bg-secondary/40",
           isDragging && "opacity-40"
         )}
       >
-        <div className="flex items-center gap-2">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <Checkbox
             checked={selected}
             onChange={(event) => onSelect(file.id, event.target.checked)}
             aria-label={t(`Pilih ${file.filename}`, `Select ${file.filename}`)}
           />
-          <p className="min-w-0 flex-1 truncate text-label text-foreground">
-            {file.filename}
-          </p>
           <FileActionMenu file={file} actions={actions} />
         </div>
-
         <div
           ref={setNodeRef}
-          className="flex min-w-0 flex-1 cursor-grab flex-col gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+          className="flex min-w-0 flex-1 cursor-grab flex-col rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
           aria-label={t(
             `${file.filename}, tarik untuk memindahkan`,
             `${file.filename}, drag to move`
@@ -101,24 +101,27 @@ export function FileRow({
           {...attributes}
           {...listeners}
         >
-          <FileThumbnail file={file} className="h-36 w-full rounded-lg" />
-          <p className="text-caption text-muted-foreground">{meta}</p>
-
-          {file.description ? (
-            <p className="line-clamp-2 text-caption text-pretty text-foreground">
-              {file.description}
+          <FileThumbnail file={file} className="h-32 w-full rounded-lg" />
+          <p
+            className="mt-2 truncate text-sm font-medium text-foreground"
+            title={file.filename}
+          >
+            {file.filename}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {formatDate(file.createdAt, undefined, locale)} ·{" "}
+            {formatBytes(file.sizeBytes)}
+          </p>
+          {file.description || file.excerpt ? (
+            <p className="mt-2 line-clamp-2 min-h-9 text-xs text-foreground">
+              {file.description || file.excerpt}
+              {!file.description && file.truncated ? "…" : ""}
             </p>
-          ) : null}
-
-          {file.excerpt ? (
-            <blockquote className="line-clamp-2 border-l-2 border-border-strong pl-3 text-caption text-pretty text-muted-foreground">
-              {file.excerpt}
-              {file.truncated ? "…" : ""}
-            </blockquote>
-          ) : null}
-
-          {wasRefused(file) ? (
-            <p className="line-clamp-2 text-caption text-destructive-text">
+          ) : (
+            <div className="min-h-9" />
+          )}
+          {wasRefused(file) && (
+            <p className="mt-2 line-clamp-2 text-xs text-destructive-text">
               {REFUSAL_REASONS[locale === "en-US" ? "en-US" : "id-ID"][
                 file.extractionError ?? ""
               ] ??
@@ -126,33 +129,67 @@ export function FileRow({
                   "Isinya nggak berhasil dibaca",
                   "The content could not be read"
                 )}
-              {t(". Filenya tetap tersimpan.", ". The file is still stored.")}
             </p>
-          ) : null}
-
-          {file.shareUrl ? (
-            <p className="flex items-center gap-1.5 text-caption text-primary-text">
-              <Link2Icon className="size-3.5" aria-hidden="true" />
-              {t(
-                "Bisa dibuka lewat tautan",
-                "Anyone with the link can open it"
-              )}
-            </p>
-          ) : null}
+          )}
+          <div className="mt-auto flex min-h-8 flex-wrap items-end gap-1 pt-2">
+            {file.detectedType && (
+              <Badge variant="light" className="capitalize">
+                {file.detectedType.replaceAll("_", " ")}
+              </Badge>
+            )}
+            {file.shareUrl && (
+              <Badge variant="light">{t("Dibagikan", "Shared")}</Badge>
+            )}
+          </div>
         </div>
-
-        {file.downloadable ? (
+        <div className="mt-2 grid grid-cols-3 gap-2 border-t border-border pt-2">
           <Button
             variant="outlined"
             size="sm"
+            iconOnly
             className="w-full"
+            disabled={!file.downloadable || download.isPending}
             onClick={() => download.mutate(file.id)}
-            loading={download.isPending && download.variables === file.id}
-            leftIcon={<DownloadIcon className="size-4" />}
+            aria-label={t(
+              `Unduh ${file.filename}`,
+              `Download ${file.filename}`
+            )}
           >
-            {t("Unduh", "Download")}
+            <DownloadIcon />
           </Button>
-        ) : null}
+          <Button
+            variant="outlined"
+            size="sm"
+            iconOnly
+            className="w-full"
+            disabled={!file.downloadable}
+            onClick={() => actions.onShare(file)}
+            aria-label={t(`Bagikan ${file.filename}`, `Share ${file.filename}`)}
+          >
+            <Share2Icon />
+          </Button>
+          <Button
+            variant="outlined"
+            size="sm"
+            iconOnly
+            className="w-full"
+            disabled={!file.downloadable}
+            onClick={() => {
+              if (!file.shareUrl) return actions.onShare(file)
+              void copyToClipboard(file.shareUrl)
+                .then(() => toast.success(t("Tautan disalin", "Link copied")))
+                .catch(() =>
+                  toast.error(t("Tautan gagal disalin", "Could not copy link"))
+                )
+            }}
+            aria-label={t(
+              `Salin tautan ${file.filename}`,
+              `Copy link to ${file.filename}`
+            )}
+          >
+            <Link2Icon />
+          </Button>
+        </div>
       </li>
     )
   }

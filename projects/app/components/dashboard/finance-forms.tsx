@@ -379,7 +379,9 @@ export function FinanceBudgetDialog({
             <FinanceSelect
               label={t("Siklus budget", "Budget cycle")}
               value={cadence}
-              onChange={(value) => setCadence(value as "daily" | "weekly" | "monthly")}
+              onChange={(value) =>
+                setCadence(value as "daily" | "weekly" | "monthly")
+              }
               options={[
                 ["daily", t("Harian", "Daily")],
                 ["weekly", t("Mingguan", "Weekly")],
@@ -393,14 +395,14 @@ export function FinanceBudgetDialog({
                     "Usage resets every day at midnight. Transaction history is preserved."
                   )
                 : cadence === "weekly"
-                ? t(
-                    "Senin–Minggu. Pemakaian otomatis kembali ke nol setiap Senin pukul 00.00. Riwayat transaksi tetap tersimpan.",
-                    "Monday–Sunday. Usage resets every Monday at midnight. Transaction history is preserved."
-                  )
-                : t(
-                    "Pemakaian otomatis kembali ke nol setiap tanggal 1 pukul 00.00. Riwayat transaksi tetap tersimpan.",
-                    "Usage resets on the first day of each month at midnight. Transaction history is preserved."
-                  )}{" "}
+                  ? t(
+                      "Senin–Minggu. Pemakaian otomatis kembali ke nol setiap Senin pukul 00.00. Riwayat transaksi tetap tersimpan.",
+                      "Monday–Sunday. Usage resets every Monday at midnight. Transaction history is preserved."
+                    )
+                  : t(
+                      "Pemakaian otomatis kembali ke nol setiap tanggal 1 pukul 00.00. Riwayat transaksi tetap tersimpan.",
+                      "Usage resets on the first day of each month at midnight. Transaction history is preserved."
+                    )}{" "}
               {timezone}.
             </FieldDescription>
             {budget && (

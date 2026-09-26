@@ -53,6 +53,10 @@ export const financeApi = {
     api.get<FinancialTransaction[]>("/finance/transactions/export", {
       params: { from, to, ...filters, offset: undefined },
     }),
+  reportPdf: (from: string, to: string, transactions: boolean) =>
+    api.download("/finance/report.pdf", {
+      params: { from, to, transactions },
+    }),
   createTransaction: (input: CreateFinancialTransactionInput) =>
     api.post<FinancialTransaction>("/finance/transactions", input),
   updateTransaction: (

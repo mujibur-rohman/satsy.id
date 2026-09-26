@@ -17,8 +17,13 @@ import {
   budgetCycle,
   localDay,
   dayStart,
+  monthRange,
+  reportPeriod,
   validateRange,
 } from './finance-period.js';
+import { buildFinanceReport } from './finance-report.js';
+import { renderFinanceReportPdf } from './finance-report.pdf.js';
+import { ReportFinanceDto } from './dto/report-finance.dto.js';
 import {
   FinanceBudgetRepository,
   FinanceRepository,
@@ -80,14 +85,38 @@ export class FinanceService {
     ).map(toTransactionView);
   }
 
+  /** An A4 statement of the same numbers the dashboard shows, ready to print. */
+  async report(user: User, query: ReportFinanceDto) {
+    const month = monthRange(localDay(new Date(), user.timezone));
+    const from = query.from ?? dayStart(month.start, user.timezone);
+    const to = query.to ?? dayStart(addDay(month.end), user.timezone);
+    const [summary, rows] = await Promise.all([
+      this.summary(user.id, from, to, user.timezone),
+      this.export(user.id, { from, to }),
+    ]);
+    return renderFinanceReportPdf(
+      buildFinanceReport({
+        owner: {
+          name: user.displayName?.trim() || user.email,
+          email: user.email,
+        },
+        timezone: user.timezone,
+        summary,
+        transactions: rows,
+        includeTransactions: query.transactions ?? false,
+      }),
+    );
+  }
+
   async largestExpense(userId: string, from?: string, to?: string) {
     validateRange(from, to);
-    const occurredAt = from || to
-      ? And(
-          ...(from ? [MoreThanOrEqual(new Date(from))] : []),
-          ...(to ? [LessThan(new Date(to))] : []),
-        )
-      : undefined;
+    const occurredAt =
+      from || to
+        ? And(
+            ...(from ? [MoreThanOrEqual(new Date(from))] : []),
+            ...(to ? [LessThan(new Date(to))] : []),
+          )
+        : undefined;
     const [row] = await this.transactions.find(userId, {
       where: { type: 'expense', ...(occurredAt ? { occurredAt } : {}) },
       order: { amountIdr: 'DESC', occurredAt: 'DESC', id: 'DESC' },
@@ -211,18 +240,23 @@ export class FinanceService {
       budgetPeriods(budget, from, to).map((period) => ({ budget, period })),
     );
     const dailySpending = await Promise.all(
-      budgets.filter((budget) => budget.cadence === 'daily').map(async (budget) => {
-        const periods = occurrences.filter((entry) => entry.budget.id === budget.id);
-        if (!periods.length) return [budget.id, new Map<string, number>()] as const;
-        const spent = await this.transactions.budgetSpentByDay(
-          userId,
-          periods[0].period.start,
-          addDay(periods[periods.length - 1].period.end),
-          budget.periodTimezone,
-          budget.category,
-        );
-        return [budget.id, spent] as const;
-      }),
+      budgets
+        .filter((budget) => budget.cadence === 'daily')
+        .map(async (budget) => {
+          const periods = occurrences.filter(
+            (entry) => entry.budget.id === budget.id,
+          );
+          if (!periods.length)
+            return [budget.id, new Map<string, number>()] as const;
+          const spent = await this.transactions.budgetSpentByDay(
+            userId,
+            periods[0].period.start,
+            addDay(periods[periods.length - 1].period.end),
+            budget.periodTimezone,
+            budget.category,
+          );
+          return [budget.id, spent] as const;
+        }),
     );
     const dailySpendingByBudget = new Map(dailySpending);
     const budgetViews = await Promise.all(
@@ -232,15 +266,16 @@ export class FinanceService {
         periodEnd: period.end,
         templateStart: budget.periodStart,
         templateEnd: budget.periodEnd,
-        spentIdr: budget.cadence === 'daily'
-          ? (dailySpendingByBudget.get(budget.id)?.get(period.start) ?? 0)
-          : await this.transactions.budgetSpent(
-              userId,
-              period.start,
-              addDay(period.end),
-              budget.periodTimezone,
-              budget.category,
-            ),
+        spentIdr:
+          budget.cadence === 'daily'
+            ? (dailySpendingByBudget.get(budget.id)?.get(period.start) ?? 0)
+            : await this.transactions.budgetSpent(
+                userId,
+                period.start,
+                addDay(period.end),
+                budget.periodTimezone,
+                budget.category,
+              ),
       })),
     );
     return {
@@ -419,19 +454,6 @@ function normalizeCategory(value?: string): string {
   return (FINANCE_CATEGORIES as readonly string[]).includes(normalized)
     ? normalized
     : 'lainnya';
-}
-
-function reportPeriod(from: string, to: string) {
-  const start = new Date(from).getTime();
-  const end = new Date(to).getTime();
-  const duration = Math.max(end - start, 24 * 60 * 60 * 1000);
-  const days = duration / (24 * 60 * 60 * 1000);
-  const bucket = days <= 14 ? 'day' : days <= 90 ? 'week' : 'month';
-  return {
-    bucket: bucket as 'day' | 'week' | 'month',
-    previousFrom: new Date(start - duration).toISOString(),
-    previousTo: new Date(start).toISOString(),
-  };
 }
 
 function validateDto<T extends object>(type: ClassConstructor<T>, dto: object) {

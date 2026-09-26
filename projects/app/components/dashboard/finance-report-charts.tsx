@@ -15,7 +15,13 @@ const money = new Intl.NumberFormat("id-ID", {
 })
 const amount = new Intl.NumberFormat("id-ID")
 
-export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
+export function FinanceReportCharts({
+  summary,
+  section = "main",
+}: {
+  summary: FinanceSummary
+  section?: "main" | "sources"
+}) {
   const { t } = useI18n()
   const { resolvedTheme } = useTheme()
   const reducedMotion = useSyncExternalStore(
@@ -35,6 +41,14 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
           },
         ]
       : summary.categories
+  const categoryColors = [
+    "var(--success)",
+    "var(--warning)",
+    "var(--destructive)",
+    "var(--chart-2)",
+    "var(--chart-5)",
+    "var(--primary)",
+  ]
   const allSources = [...(summary.sources ?? [])]
     .filter((row) => row.income > 0 || row.expense > 0)
     .sort((a, b) => b.expense + b.income - (a.expense + a.income))
@@ -44,8 +58,12 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
           ...allSources.slice(0, 6),
           {
             source: t("Sumber lainnya", "Other sources"),
-            income: allSources.slice(6).reduce((sum, row) => sum + row.income, 0),
-            expense: allSources.slice(6).reduce((sum, row) => sum + row.expense, 0),
+            income: allSources
+              .slice(6)
+              .reduce((sum, row) => sum + row.income, 0),
+            expense: allSources
+              .slice(6)
+              .reduce((sum, row) => sum + row.expense, 0),
             count: allSources.slice(6).reduce((sum, row) => sum + row.count, 0),
           },
         ]
@@ -64,7 +82,7 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
       background: "transparent",
     },
     theme: { mode: resolvedTheme === "dark" ? "dark" : "light" },
-    colors: ["#2e9e6b", "#e26a6a", "#5d7082"],
+    colors: ["var(--success)", "var(--destructive)", "var(--chart-5)"],
     dataLabels: { enabled: false },
     stroke: { curve: "smooth", width: [3, 3, 2] },
     fill: {
@@ -93,10 +111,30 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
       background: "transparent",
     },
     theme: { mode: resolvedTheme === "dark" ? "dark" : "light" },
-    colors: ["#2e9e6b", "#f0a81e", "#e26a6a", "#5d7082", "#b47a5a"],
+    colors: categoryColors,
     labels: categoryRows.map((item) => item.category),
     dataLabels: { enabled: false },
-    legend: { position: "bottom" },
+    legend: { show: false },
+    plotOptions: {
+      pie: {
+        donut: {
+          size: "68%",
+          labels: {
+            show: true,
+            name: { show: true, fontSize: "12px" },
+            value: {
+              show: true,
+              formatter: (value) => `Rp ${money.format(Number(value))}`,
+            },
+            total: {
+              show: true,
+              label: t("Total", "Total"),
+              formatter: () => `Rp ${money.format(summary.expense)}`,
+            },
+          },
+        },
+      },
+    },
     stroke: { width: 3, colors: ["var(--card)"] },
     tooltip: {
       y: {
@@ -113,8 +151,10 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
       background: "transparent",
     },
     theme: { mode: resolvedTheme === "dark" ? "dark" : "light" },
-    colors: ["#e26a6a", "#2e9e6b"],
-    plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "60%" } },
+    colors: ["var(--destructive)", "var(--success)"],
+    plotOptions: {
+      bar: { horizontal: true, borderRadius: 3, barHeight: "60%" },
+    },
     dataLabels: { enabled: false },
     grid: { borderColor: "var(--border)", strokeDashArray: 4 },
     xaxis: {
@@ -130,14 +170,12 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
     legend: { position: "top", horizontalAlign: "left" },
   }
 
-  return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.7fr)]">
-      <div className="min-w-0 overflow-hidden">
+  return section === "main" ? (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="min-w-0 overflow-hidden rounded-xl bg-card p-4 ring-1 ring-border sm:p-5">
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-h2">
-              {t("Arus kas tercatat", "Recorded cash flow")}
-            </h2>
+            <h2 className="text-h2">{t("Arus kas", "Cash flow")}</h2>
             <p className="text-sm text-muted-foreground">
               {t(
                 "Pemasukan, pengeluaran, dan selisihnya per periode.",
@@ -165,7 +203,9 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
               {
                 name: t("Selisih masuk–keluar", "Income minus expenses"),
                 type: "line",
-                data: summary.timeline.map((item) => item.income - item.expense),
+                data: summary.timeline.map(
+                  (item) => item.income - item.expense
+                ),
               },
             ]}
           />
@@ -173,7 +213,7 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
           <ChartEmpty />
         )}
       </div>
-      <div className="min-w-0 overflow-hidden border-t border-border pt-6 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6">
+      <div className="min-w-0 overflow-hidden rounded-xl bg-card p-4 ring-1 ring-border sm:p-5">
         <h2 className="text-h2">
           {t("Kategori pengeluaran", "Spending categories")}
         </h2>
@@ -184,61 +224,109 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
           )}
         </p>
         {categoryRows.length ? (
-          <Chart
-            type="donut"
-            height={310}
-            options={donutOptions}
-            series={categoryRows.map((item) => item.amount)}
-          />
-        ) : (
-          <ChartEmpty />
-        )}
-      </div>
-      <div className="min-w-0 border-t border-border pt-6 xl:col-span-2">
-        <h2 className="text-h2">
-          {t("Per sumber pembayaran", "By payment source")}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            "Pemasukan dan pengeluaran menurut sumber pada periode aktif.",
-            "Income and spending by source in the selected period."
-          )}
-        </p>
-        {sourceRows.length ? (
           <>
-            <Chart
-              type="bar"
-              height={Math.max(270, sourceRows.length * 55 + 100)}
-              options={sourceOptions}
-              series={[
-                {
-                  name: t("Pengeluaran", "Expenses"),
-                  data: sourceRows.map((row) => row.expense),
-                },
-                {
-                  name: t("Pemasukan", "Income"),
-                  data: sourceRows.map((row) => row.income),
-                },
-              ]}
-            />
-            <div className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
-              {sourceRows.map((row, index) => (
-                <div key={sourceLabels[index]} className="min-w-0 border-b border-border py-2">
-                  <p className="truncate font-medium" title={sourceLabels[index]}>
-                    {sourceLabels[index]}
-                    <span className="ml-1 font-normal text-muted-foreground">({row.count} {t("transaksi", "transactions")})</span>
-                  </p>
-                  <p className="tabular-nums text-muted-foreground">
-                    {t("Keluar", "Out")}: Rp{amount.format(row.expense)} · {t("Masuk", "In")}: Rp{amount.format(row.income)}
-                  </p>
-                </div>
-              ))}
+            <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+              <Chart
+                type="donut"
+                height={260}
+                options={donutOptions}
+                series={categoryRows.map((item) => item.amount)}
+              />
+              <div className="min-w-0">
+                {categoryRows.map((row, index) => (
+                  <div
+                    key={row.category}
+                    className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border py-2 text-xs last:border-b-0"
+                  >
+                    <span className="flex min-w-0 items-center gap-2 truncate capitalize">
+                      <span
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: categoryColors[index] }}
+                      />
+                      {row.category}
+                    </span>
+                    <span className="tabular-nums">
+                      {amount.format(row.amount)}
+                    </span>
+                    <span className="w-11 text-right text-muted-foreground tabular-nums">
+                      {Math.round((row.amount / summary.expense) * 100)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
+            {summary.categories[0] && (
+              <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3 text-sm">
+                <span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t("Pengeluaran terbesar", "Largest spending")}
+                  </span>
+                  <span className="font-medium capitalize">
+                    {summary.categories[0].category}
+                  </span>
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {amount.format(summary.categories[0].amount)}
+                </span>
+              </div>
+            )}
           </>
         ) : (
           <ChartEmpty />
         )}
       </div>
+    </div>
+  ) : (
+    <div className="min-w-0 rounded-xl bg-card p-4 ring-1 ring-border sm:p-5">
+      <h2 className="text-h2">
+        {t("Per sumber pembayaran", "By payment source")}
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        {t(
+          "Pemasukan dan pengeluaran menurut sumber pada periode aktif.",
+          "Income and spending by source in the selected period."
+        )}
+      </p>
+      {sourceRows.length ? (
+        <>
+          <Chart
+            type="bar"
+            height={Math.max(270, sourceRows.length * 55 + 100)}
+            options={sourceOptions}
+            series={[
+              {
+                name: t("Pengeluaran", "Expenses"),
+                data: sourceRows.map((row) => row.expense),
+              },
+              {
+                name: t("Pemasukan", "Income"),
+                data: sourceRows.map((row) => row.income),
+              },
+            ]}
+          />
+          <div className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
+            {sourceRows.map((row, index) => (
+              <div
+                key={sourceLabels[index]}
+                className="min-w-0 border-b border-border py-2"
+              >
+                <p className="truncate font-medium" title={sourceLabels[index]}>
+                  {sourceLabels[index]}
+                  <span className="ml-1 font-normal text-muted-foreground">
+                    ({row.count} {t("transaksi", "transactions")})
+                  </span>
+                </p>
+                <p className="text-muted-foreground tabular-nums">
+                  {t("Keluar", "Out")}: Rp{amount.format(row.expense)} ·{" "}
+                  {t("Masuk", "In")}: Rp{amount.format(row.income)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <ChartEmpty />
+      )}
     </div>
   )
 }

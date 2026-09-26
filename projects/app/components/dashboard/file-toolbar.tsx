@@ -7,6 +7,8 @@ import {
   FolderPlusIcon,
   Grid2X2Icon,
   HardDriveIcon,
+  ArrowDownUpIcon,
+  FilterIcon,
   ListIcon,
   SearchIcon,
   Trash2Icon,
@@ -23,11 +25,12 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import type { AttachmentSort, Folder } from "@/lib/api/types"
+import type { AttachmentKind, AttachmentSort, Folder } from "@/lib/api/types"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { folderName, type FileViewMode } from "@/lib/files"
 
@@ -42,12 +45,14 @@ export function FileToolbar({
   path,
   search,
   sort,
+  kind,
   view,
   inTrash,
   canUpload,
   onOpen,
   onSearch,
   onSort,
+  onKindChange,
   onViewChange,
   onNewFolder,
   onUpload,
@@ -56,12 +61,14 @@ export function FileToolbar({
   path: Folder[]
   search: string
   sort: AttachmentSort
+  kind: AttachmentKind | "all"
   view: FileViewMode
   inTrash: boolean
   canUpload: boolean
   onOpen: (id: string | null) => void
   onSearch: (value: string) => void
   onSort: (value: AttachmentSort) => void
+  onKindChange: (value: AttachmentKind | "all") => void
   onViewChange: (value: FileViewMode) => void
   onNewFolder: () => void
   onUpload: () => void
@@ -70,85 +77,50 @@ export function FileToolbar({
   const { t } = useI18n()
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <Breadcrumb path={path} inTrash={inTrash} onOpen={onOpen} />
-
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-          <ToggleGroup
-            value={[view]}
-            onValueChange={(value) =>
-              value[0] && onViewChange(value[0] as FileViewMode)
-            }
-            variant="outline"
-            size="sm"
-            spacing={0}
-            aria-label={t("Pilih tampilan file", "Choose file view")}
-          >
-            <ToggleGroupItem
-              value="list"
-              aria-label={t("Tampilan daftar", "List view")}
-              className="min-h-11 min-w-11 px-2.5"
-            >
-              <ListIcon data-icon="inline-start" />
-              <span className="hidden lg:inline">{t("Daftar", "List")}</span>
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="grid"
-              aria-label={t("Tampilan grid", "Grid view")}
-              className="min-h-11 min-w-11 px-2.5"
-            >
-              <Grid2X2Icon data-icon="inline-start" />
-              <span className="hidden lg:inline">Grid</span>
-            </ToggleGroupItem>
-          </ToggleGroup>
-
-          <Button
-            variant={inTrash ? "light" : "text"}
-            size="sm"
-            onClick={onToggleTrash}
-            className="size-11 sm:w-auto sm:px-3"
-          >
-            {inTrash ? <HardDriveIcon /> : <Trash2Icon />}
-            <span className="sr-only sm:not-sr-only">
-              {inTrash
-                ? t("Kembali ke file", "Back to files")
-                : t("Sampah", "Trash")}
-            </span>
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-h1 text-foreground">{t("File", "Files")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t(
+              "Kelola semua file yang kamu kirim lewat chat. Semua file tersimpan dengan rapi.",
+              "Manage files sent through chat. Everything stays neatly organized."
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <Button variant="outlined" onClick={onToggleTrash}>
+            {inTrash ? (
+              <HardDriveIcon data-icon="inline-start" />
+            ) : (
+              <Trash2Icon data-icon="inline-start" />
+            )}
+            {inTrash
+              ? t("Kembali ke file", "Back to files")
+              : t("Sampah", "Trash")}
           </Button>
           {!inTrash && (
             <>
-              <Button
-                variant="outlined"
-                size="sm"
-                onClick={onNewFolder}
-                className="size-11 sm:w-auto sm:px-3"
-              >
-                <FolderPlusIcon />
-                <span className="sr-only sm:not-sr-only">
-                  {t("Folder baru", "New folder")}
-                </span>
+              <Button variant="outlined" onClick={onNewFolder}>
+                <FolderPlusIcon data-icon="inline-start" />
+                {t("Folder baru", "New folder")}
               </Button>
-              {canUpload ? (
-                <Button
-                  size="sm"
-                  onClick={onUpload}
-                  className="size-11 sm:w-auto sm:px-3"
-                >
-                  <UploadIcon />
-                  <span className="sr-only sm:not-sr-only">
-                    {t("Unggah", "Upload")}
-                  </span>
+              {canUpload && (
+                <Button onClick={onUpload}>
+                  <UploadIcon data-icon="inline-start" />
+                  {t("Unggah", "Upload")}
                 </Button>
-              ) : null}
+              )}
             </>
           )}
         </div>
       </div>
 
+      <Breadcrumb path={path} inTrash={inTrash} onOpen={onOpen} />
+
       {!inTrash && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <InputGroup className="min-h-12 w-full sm:max-w-sm">
+        <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center">
+          <InputGroup className="min-h-12 w-full md:flex-1">
             <InputGroupAddon>
               <SearchIcon />
             </InputGroupAddon>
@@ -158,29 +130,84 @@ export function FileToolbar({
               aria-label={t("Cari file", "Search files")}
               placeholder={t(
                 "Cari nama file atau isinya…",
-                "Search file names or contents…"
+                "Search filenames or contents…"
               )}
             />
           </InputGroup>
-
-          <Select
-            value={sort}
-            onValueChange={(value) => onSort(value as AttachmentSort)}
-          >
-            <SelectTrigger
-              className="min-h-12 sm:w-44"
-              aria-label={t("Urutkan", "Sort")}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Select
+              value={sort}
+              onValueChange={(value) => onSort(value as AttachmentSort)}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SORTS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {t(...option.label)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="min-h-12 w-36 sm:w-44"
+                aria-label={t("Urutkan", "Sort")}
+              >
+                <ArrowDownUpIcon data-icon="inline-start" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {SORTS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {t(...option.label)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Select
+              value={kind}
+              onValueChange={(value) =>
+                onKindChange(value as AttachmentKind | "all")
+              }
+            >
+              <SelectTrigger
+                className="min-h-12 w-30 sm:w-36"
+                aria-label={t("Filter jenis file", "Filter file type")}
+              >
+                <FilterIcon data-icon="inline-start" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">{t("Semua", "All")}</SelectItem>
+                  <SelectItem value="image">{t("Foto", "Photos")}</SelectItem>
+                  <SelectItem value="document">
+                    {t("Dokumen", "Documents")}
+                  </SelectItem>
+                  <SelectItem value="audio">Audio</SelectItem>
+                  <SelectItem value="link">{t("Tautan", "Links")}</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <ToggleGroup
+              value={[view]}
+              onValueChange={(value) =>
+                value[0] && onViewChange(value[0] as FileViewMode)
+              }
+              variant="outline"
+              size="sm"
+              spacing={0}
+              aria-label={t("Pilih tampilan file", "Choose file view")}
+              className="ml-auto"
+            >
+              <ToggleGroupItem
+                value="grid"
+                aria-label={t("Tampilan grid", "Grid view")}
+                className="min-h-12 min-w-11 px-2.5"
+              >
+                <Grid2X2Icon />
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="list"
+                aria-label={t("Tampilan daftar", "List view")}
+                className="min-h-12 min-w-11 px-2.5"
+              >
+                <ListIcon />
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </div>
       )}
     </div>
@@ -264,7 +291,7 @@ function Crumb({
       onClick={onClick}
       aria-current={current ? "page" : undefined}
       className={cn(
-        "rounded-lg px-1.5 py-1 text-h3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "rounded-lg px-1.5 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
         current
           ? "text-foreground"
           : "text-muted-foreground hover:text-primary-text",

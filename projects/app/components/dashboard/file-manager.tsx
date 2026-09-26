@@ -37,7 +37,7 @@ import {
   useUploadAttachment,
 } from "@/hooks/use-attachments"
 import { useFolders, useMoveFolder, useTrashFolder } from "@/hooks/use-folders"
-import type { AttachmentSort, Folder } from "@/lib/api/types"
+import type { AttachmentKind, AttachmentSort, Folder } from "@/lib/api/types"
 import {
   childrenOf,
   folderName,
@@ -54,7 +54,7 @@ const VIEW_CHANGE_EVENT = "satsy:file-view-change"
 function readFileView(): FileViewMode {
   const saved = window.localStorage.getItem(VIEW_STORAGE_KEY)
 
-  return saved === "grid" ? "grid" : "list"
+  return saved === "list" ? "list" : "grid"
 }
 
 function subscribeFileView(onChange: () => void) {
@@ -83,10 +83,11 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
 
   const [search, setSearch] = useState("")
   const [sort, setSort] = useState<AttachmentSort>("newest")
+  const [kind, setKind] = useState<AttachmentKind | "all">("all")
   const view = useSyncExternalStore<FileViewMode>(
     subscribeFileView,
     readFileView,
-    () => "list"
+    () => "grid"
   )
   const [limit, setLimit] = useState(PAGE)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -98,6 +99,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   const folders = useFolders()
   const files = useAttachments({
     ...(folderId ? { folderId } : {}),
+    ...(kind !== "all" ? { kind } : {}),
     ...(search.trim() ? { search: search.trim() } : {}),
     sort,
     limit,
@@ -187,6 +189,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
       path={path}
       search={search}
       sort={sort}
+      kind={kind}
       view={view}
       inTrash={inTrash}
       canUpload={canUpload}
@@ -197,6 +200,10 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
       }}
       onSort={(value) => {
         setSort(value)
+        setLimit(PAGE)
+      }}
+      onKindChange={(value) => {
+        setKind(value)
         setLimit(PAGE)
       }}
       onViewChange={changeView}

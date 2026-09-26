@@ -78,6 +78,20 @@ export function monthRange(day: string) {
   return { start, end: addDay(next.toISOString().slice(0, 10), -1) };
 }
 
+export function reportPeriod(from: string, to: string) {
+  const start = new Date(from).getTime();
+  const end = new Date(to).getTime();
+  const duration = Math.max(end - start, 24 * 60 * 60 * 1000);
+  const days = duration / (24 * 60 * 60 * 1000);
+  const bucket = days <= 14 ? 'day' : days <= 90 ? 'week' : 'month';
+  return {
+    bucket: bucket as 'day' | 'week' | 'month',
+    days,
+    previousFrom: new Date(start - duration).toISOString(),
+    previousTo: new Date(start).toISOString(),
+  };
+}
+
 export function validateRange(from?: string, to?: string) {
   if (
     (from && !Number.isFinite(Date.parse(from))) ||
@@ -93,7 +107,10 @@ export function validateRange(from?: string, to?: string) {
   }
 }
 
-export function budgetCycle(day: string, cadence: 'daily' | 'weekly' | 'monthly') {
+export function budgetCycle(
+  day: string,
+  cadence: 'daily' | 'weekly' | 'monthly',
+) {
   if (cadence === 'daily') return { start: day, end: day };
   if (cadence === 'monthly') return monthRange(day);
   const start = addDay(

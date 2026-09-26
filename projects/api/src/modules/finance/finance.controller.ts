@@ -8,13 +8,16 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiProduces, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import type { User } from '../../database/entities/index.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { CreateBudgetDto } from './dto/create-budget.dto.js';
 import { CreateTransactionDto } from './dto/create-transaction.dto.js';
 import { QueryFinanceDto } from './dto/query-finance.dto.js';
+import { ReportFinanceDto } from './dto/report-finance.dto.js';
 import { FINANCE_CATEGORIES, FinanceService } from './finance.service.js';
 import {
   UpdateBudgetDto,
@@ -31,6 +34,25 @@ export class FinanceController {
   @Get('categories') categories() {
     return FINANCE_CATEGORIES;
   }
+
+  @Get('report.pdf')
+  @ApiProduces('application/pdf')
+  async report(
+    @CurrentUser() user: User,
+    @Query() query: ReportFinanceDto,
+    @Res() response: Response,
+  ): Promise<void> {
+    const pdf = await this.finance.report(user, query);
+    const stamp = localDay(new Date(), user.timezone);
+    response.setHeader('content-type', 'application/pdf');
+    response.setHeader(
+      'content-disposition',
+      `attachment; filename="satsy-keuangan-${stamp}.pdf"`,
+    );
+    response.setHeader('content-length', String(pdf.byteLength));
+    response.send(pdf);
+  }
+
   @Get('transactions/export') export(
     @CurrentUser() user: User,
     @Query() query: QueryFinanceDto,
