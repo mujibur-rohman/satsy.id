@@ -1,8 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Link from "next/link"
-import { SendIcon } from "lucide-react"
 import {
   Card,
   CardHeader,
@@ -10,21 +8,14 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
-import { Button } from "@/components/ui/button"
 import { useI18n } from "@/components/locale-provider"
-import { usePreferences } from "@/hooks/use-preferences"
-import { useChannels } from "@/hooks/use-channels"
 import { localInput } from "@/lib/agenda"
 import type { Item } from "@/lib/api/types"
-import { ROUTES } from "@/lib/routes"
 import { DashboardNotes } from "./dashboard-notes"
 
 export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
   const { t } = useI18n()
   const [today, setToday] = useState("")
-  const channels = useChannels()
-  const preferences = usePreferences()
   useEffect(() => {
     const tick = () => setToday(localInput(new Date(), zone).slice(0, 10))
     tick()
@@ -52,12 +43,8 @@ export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
     : 0
   const total = completed + pending
   const percent = total ? Math.round((completed / total) * 100) : 0
-  const linked = channels.data?.some(
-    (link) =>
-      link.channel === preferences.data?.primaryChannel && !!link.linkedAt
-  )
   return (
-    <aside className="grid items-start gap-5 lg:grid-cols-2 2xl:grid-cols-1">
+    <aside className="my-3 grid items-start gap-4 lg:grid-cols-2 2xl:my-10 2xl:grid-cols-1">
       <Card>
         <CardHeader>
           <CardTitle>
@@ -70,8 +57,8 @@ export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
             )}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-5">
-          <div className="flex items-center gap-5">
+        <CardContent>
+          <div className="flex items-center gap-4">
             <div
               className="relative size-28 shrink-0"
               role="img"
@@ -109,28 +96,30 @@ export function TaskInsights({ items, zone }: { items: Item[]; zone: string }) {
                 {percent}%
               </span>
             </div>
-            <dl className="flex flex-col gap-2 text-xs">
-              <div>
+            <dl className="flex min-w-0 flex-col gap-2 text-xs">
+              <div className="flex items-center gap-2">
                 <dt className="text-muted-foreground">
                   {t("Belum dimulai", "Not started")}
                 </dt>
-                <dd className="font-medium">
+                <dd className="order-first flex size-6 shrink-0 items-center justify-center rounded-full bg-muted font-medium tabular-nums">
                   {items.filter((item) => item.status === "active").length}
                 </dd>
               </div>
-              <div>
+              <div className="flex items-center gap-2">
                 <dt className="text-muted-foreground">
                   {t("Dikerjakan", "In progress")}
                 </dt>
-                <dd className="font-medium">
+                <dd className="order-first flex size-6 shrink-0 items-center justify-center rounded-full bg-warning-tint font-medium text-warning-text tabular-nums">
                   {items.filter((item) => item.status === "in_progress").length}
                 </dd>
               </div>
-              <div>
+              <div className="flex items-center gap-2">
                 <dt className="text-muted-foreground">
                   {t("Selesai minggu ini", "Completed this week")}
                 </dt>
-                <dd className="font-medium">{completed}</dd>
+                <dd className="order-first flex size-6 shrink-0 items-center justify-center rounded-full bg-success-tint font-medium text-success-text tabular-nums">
+                  {completed}
+                </dd>
               </div>
             </dl>
           </div>

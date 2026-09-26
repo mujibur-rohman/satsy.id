@@ -61,7 +61,7 @@ import { queryKeys } from "@/lib/query/keys"
 import { loadTasks } from "@/lib/query/tasks"
 import { taskStatuses, moveTask, changedTaskMoves } from "@/lib/task-board"
 import { cn } from "@/lib/utils"
-import { FilterCombobox } from "./filter-combobox"
+import { DashboardSelect } from "./dashboard-select"
 import { TaskCard, priorityLabel } from "./task-card"
 import { TaskEditor } from "./task-editor"
 import { AgendaError, AgendaLoading } from "./agenda-feedback"
@@ -123,6 +123,7 @@ export function TasksView() {
   const [sort, setSort] = useState("manual")
   const [view, setView] = useState("board")
   const [editing, setEditing] = useState<Item | "new" | null>(null)
+  const [newTaskStatus, setNewTaskStatus] = useState<TaskBoardStatus>("active")
   const [announcement, setAnnouncement] = useState("")
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -228,16 +229,16 @@ export function TasksView() {
     disabled: busy || !!dragging,
   }
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-7">
+    <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-4">
       <CompoundTabs
         value={view}
         onValueChange={(value) => {
           if (!dragging) setView(String(value))
         }}
-        className="gap-7"
+        className="gap-4"
       >
-        <header className="flex flex-wrap items-start justify-between gap-5">
-          <div className="flex max-w-xl flex-col gap-2">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex max-w-2xl flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="light">
                 {t("Ruang pribadi", "Personal workspace")}
@@ -257,14 +258,14 @@ export function TasksView() {
             <h1 className="text-h1">
               {t("Manajemen Tugas", "Task management")}
             </h1>
-            <p className="text-muted-foreground">
+            <p className="mb-3 text-sm text-muted-foreground">
               {t(
                 "Atur prioritas, lacak progres, dan jalani hari satu tugas pada satu waktu.",
                 "Set priorities, track progress, and take your day one task at a time."
               )}
             </p>
           </div>
-          <CompoundTabsList className="h-11">
+          <CompoundTabsList className="my-3 h-11">
             <CompoundTabsTrigger value="board">
               <Columns3Icon />
               {t("Papan Kanban", "Kanban")}
@@ -275,7 +276,7 @@ export function TasksView() {
             </CompoundTabsTrigger>
           </CompoundTabsList>
         </header>
-        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card p-3">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-border">
           <InputGroup className="min-h-11 min-w-48 flex-1">
             <InputGroupAddon>
               <SearchIcon />
@@ -292,49 +293,57 @@ export function TasksView() {
               disabled={!!dragging}
             />
           </InputGroup>
-          <FilterCombobox
+          <DashboardSelect
+            className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
             label={t("Prioritas", "Priority")}
-            emptyLabel={t("Tidak ada pilihan cocok.", "No matching option.")}
+            hideLabel
             value={priority}
             onChange={setPriority}
             disabled={!!dragging}
             options={[
-              { value: "all", label: t("Semua prioritas", "All priorities") },
-              ...[1, 2, 3, 4].map((p) => ({
-                value: String(p),
-                label: priorityLabel(p, locale),
-              })),
+              ["all", t("Semua prioritas", "All priorities")],
+              ...[1, 2, 3, 4].map((p): [string, string] => [
+                String(p),
+                priorityLabel(p, locale),
+              ]),
             ]}
           />
-          <FilterCombobox
+          <DashboardSelect
+            className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
             label={t("Tag", "Tag")}
-            emptyLabel={t("Tidak ada pilihan cocok.", "No matching option.")}
+            hideLabel
             value={tag}
             onChange={setTag}
             disabled={!!dragging}
             options={[
-              { value: "all", label: t("Semua tag", "All tags") },
-              ...tags.map((value) => ({ value, label: `#${value}` })),
+              ["all", t("Semua tag", "All tags")],
+              ...tags.map((value): [string, string] => [value, `#${value}`]),
             ]}
           />
-          <FilterCombobox
+          <DashboardSelect
+            className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
             label={t("Urutan", "Sort order")}
-            emptyLabel={t("Tidak ada pilihan cocok.", "No matching option.")}
+            hideLabel
             value={sort}
             onChange={setSort}
             disabled={!!dragging}
             options={[
-              { value: "manual", label: t("Urutan manual", "Manual order") },
-              {
-                value: "due",
-                label: t("Tenggat terdekat", "Nearest deadline"),
-              },
-              {
-                value: "priority",
-                label: t("Prioritas tertinggi", "Highest priority"),
-              },
+              ["manual", t("Urutan manual", "Manual order")],
+              ["due", t("Tenggat terdekat", "Nearest deadline")],
+              ["priority", t("Prioritas tertinggi", "Highest priority")],
             ]}
           />
+          <Button
+            className="w-full sm:w-auto"
+            disabled={busy || !!dragging}
+            onClick={() => {
+              setNewTaskStatus("active")
+              setEditing("new")
+            }}
+          >
+            <PlusIcon data-icon="inline-start" />
+            {t("Tambah tugas", "Add task")}
+          </Button>
         </div>
         <p className="sr-only" aria-live="polite">
           {announcement}
@@ -344,9 +353,9 @@ export function TasksView() {
         ) : query.isError ? (
           <AgendaError retry={() => void query.refetch()} />
         ) : (
-          <div className="grid min-w-0 items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]">
             <div className="min-w-0">
-              <div className="mb-4 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+              <div className="my-3 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
                 <span>
                   {t(
                     `${visible.length} dari ${cards.length} tugas`,
@@ -381,7 +390,7 @@ export function TasksView() {
                     },
                   }}
                 >
-                  <div className="grid items-start gap-3 md:grid-cols-3">
+                  <div className="grid items-start gap-3 xl:grid-cols-3">
                     {taskStatuses.map((status) => (
                       <BoardColumn
                         key={status}
@@ -425,17 +434,18 @@ export function TasksView() {
                             </EmptyHeader>
                           </Empty>
                         )}
-                        {status === "active" && (
-                          <Button
-                            variant="text"
-                            className="w-full"
-                            disabled={busy || !!dragging}
-                            onClick={() => setEditing("new")}
-                          >
-                            <PlusIcon data-icon="inline-start" />
-                            {t("Tambah tugas", "Add task")}
-                          </Button>
-                        )}
+                        <Button
+                          variant="light"
+                          className="mt-auto w-full"
+                          disabled={busy || !!dragging}
+                          onClick={() => {
+                            setNewTaskStatus(status)
+                            setEditing("new")
+                          }}
+                        >
+                          <PlusIcon data-icon="inline-start" />
+                          {t("Tambah tugas", "Add task")}
+                        </Button>
                       </BoardColumn>
                     ))}
                   </div>
@@ -482,8 +492,9 @@ export function TasksView() {
       </CompoundTabs>
       {editing && (
         <TaskEditor
-          key={editing === "new" ? "new" : editing.id}
+          key={editing === "new" ? `new-${newTaskStatus}` : editing.id}
           item={editing === "new" ? undefined : editing}
+          initialStatus={editing === "new" ? newTaskStatus : undefined}
           zone={zone}
           onClose={() => setEditing(null)}
         />
@@ -511,11 +522,14 @@ function BoardColumn({
       ref={setNodeRef}
       aria-label={title}
       className={cn(
-        "flex min-h-64 min-w-0 flex-col gap-3 rounded-xl bg-secondary/30 p-3",
+        "flex min-h-64 min-w-0 flex-col gap-2 rounded-xl border border-border/60 p-3 lg:min-h-[34rem]",
+        status === "active" && "bg-muted/25",
+        status === "in_progress" && "bg-warning-tint/45",
+        status === "done" && "bg-success-tint/40",
         isOver && "ring-2 ring-primary"
       )}
     >
-      <header className="flex items-start gap-2 px-1 py-3">
+      <header className="flex items-start gap-2 px-1 py-2">
         <span
           className={cn(
             "mt-1.5 size-3 shrink-0 rounded-full",
@@ -527,7 +541,9 @@ function BoardColumn({
           )}
         />
         <div className="min-w-0 flex-1">
-          <h2 className="text-h3">{title}</h2>
+          <h2 className="font-heading text-xl leading-tight font-semibold">
+            {title}
+          </h2>
           <p className="mt-1 text-xs text-muted-foreground">{description}</p>
         </div>
         <Badge variant="light">{count}</Badge>
@@ -569,7 +585,7 @@ function SortableTask({
             {...listeners}
             disabled={dragDisabled}
             aria-label={t(`Seret ${item.title}`, `Drag ${item.title}`)}
-            className="-ml-2 flex size-8 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30"
+            className="flex size-7 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30"
           >
             <GripVerticalIcon className="size-4" />
           </button>

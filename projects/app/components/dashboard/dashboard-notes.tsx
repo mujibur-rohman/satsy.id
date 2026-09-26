@@ -17,6 +17,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { useCreateNote, useNotes } from "@/hooks/use-notes"
 import { ROUTES } from "@/lib/routes"
+import { cn } from "@/lib/utils"
 import type { MemoryNote } from "@/lib/api/types"
 import { NoteEditor } from "./note-editor"
 import { AgendaLoading, AgendaError } from "./agenda-feedback"
@@ -89,11 +90,16 @@ export function DashboardNotes({
                   "Ketik ide atau hal yang ingin kamu ingat…",
                   "An idea, a detail, something to remember…"
                 )}
-                className="min-h-32 resize-y"
+                className={cn("resize-y", compact ? "min-h-24" : "min-h-32")}
               />
             </Field>
           </FieldGroup>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-3",
+              compact && "flex-col items-start"
+            )}
+          >
             <p className="text-xs text-muted-foreground">
               {t(
                 `${draft.length} karakter · Disimpan ke Catatan setelah klik Simpan`,

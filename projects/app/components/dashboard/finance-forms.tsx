@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/finance-input"
 import {
@@ -17,14 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { useI18n } from "@/components/locale-provider"
 import { inputToUtc, localInput } from "@/lib/agenda"
 import { parseFinanceAmount } from "@/lib/finance"
@@ -38,49 +30,10 @@ import type {
   FinancialTransaction,
   FinancialType,
 } from "@/lib/api/types"
-import { cn } from "@/lib/utils"
+import { DashboardSelect as FinanceSelect } from "./dashboard-select"
 import { DateTimePicker } from "./date-time-picker"
 
-export function FinanceSelect({
-  label,
-  value,
-  options,
-  onChange,
-  className,
-}: {
-  label: string
-  value: string
-  options: [string, string][]
-  onChange: (value: string) => void
-  className?: string
-}) {
-  const id = useId()
-  return (
-    <Field className={cn("min-w-0", className)}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select
-        items={options.map(([value, label]) => ({ value, label }))}
-        value={value}
-        onValueChange={(next) => {
-          if (next !== null) onChange(next)
-        }}
-      >
-        <SelectTrigger id={id} className="w-full min-w-0">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {options.map(([value, text]) => (
-              <SelectItem key={value} value={value}>
-                {text}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </Field>
-  )
-}
+export { FinanceSelect }
 
 export function FinanceTransactionDialog({
   transaction,

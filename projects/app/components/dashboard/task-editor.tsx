@@ -24,15 +24,17 @@ import { DateTimePicker } from "./date-time-picker"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import { inputToUtc, localInput } from "@/lib/agenda"
 import { MAX_TAGS, MAX_TAG_LENGTH, parseTags } from "@/lib/tags"
-import type { Item } from "@/lib/api/types"
+import type { Item, TaskBoardStatus } from "@/lib/api/types"
 import { useI18n } from "@/components/locale-provider"
 
 export function TaskEditor({
   item,
+  initialStatus = "active",
   zone,
   onClose,
 }: {
   item?: Item
+  initialStatus?: TaskBoardStatus
   zone: string
   onClose: () => void
 }) {
@@ -80,7 +82,20 @@ export function TaskEditor({
         tags: parsedTags,
       }
       if (item) await update.mutateAsync({ id: item.id, ...input })
-      else await create.mutateAsync({ kind: "task", sortOrder: 0, ...input })
+      else {
+        const created = await create.mutateAsync({
+          kind: "task",
+          sortOrder: 0,
+          ...input,
+        })
+        if (initialStatus !== "active") {
+          try {
+            await update.mutateAsync({ id: created.id, status: initialStatus })
+          } catch {
+            // The task was created in "Belum dimulai"; the mutation reports why moving it failed.
+          }
+        }
+      }
       onClose()
     } catch {
       // Mutation hooks keep the draft open and present the API error.

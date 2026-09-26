@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react"
 import {
   CalendarClockIcon,
+  CheckIcon,
   EllipsisIcon,
   PencilIcon,
   Trash2Icon,
@@ -64,17 +65,43 @@ export function TaskCard({
       <article
         data-card-id={item.id}
         className={cn(
-          "rounded-xl border border-border bg-card p-4 shadow-card",
-          item.status === "in_progress" && "border-t-4 border-t-primary"
+          "rounded-xl border border-border bg-card p-3 shadow-card"
         )}
       >
         <div className="flex items-start gap-2">
-          {dragHandle}
+          <div className="flex shrink-0 items-center gap-1">
+            {dragHandle}
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={
+                item.status === "done"
+                  ? t(
+                      `Tandai ${item.title} belum dimulai`,
+                      `Mark ${item.title} not started`
+                    )
+                  : t(`Selesaikan ${item.title}`, `Complete ${item.title}`)
+              }
+              onClick={() =>
+                onMove(item.id, item.status === "done" ? "active" : "done")
+              }
+              className={cn(
+                "flex size-5 shrink-0 items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                item.status === "done"
+                  ? "border-success bg-success text-success-foreground"
+                  : "border-border-strong bg-card hover:border-primary"
+              )}
+            >
+              {item.status === "done" && (
+                <CheckIcon className="size-3" aria-hidden="true" />
+              )}
+            </button>
+          </div>
           <div className="min-w-0 flex-1">
-            <div className="mb-3 flex flex-wrap gap-1.5">
+            <div className="mb-2 flex flex-wrap gap-1">
               <Badge
                 variant={item.priority === 1 ? "filled" : "light"}
-                color={item.priority === 1 ? "primary" : undefined}
+                color={item.priority === 1 ? "error" : undefined}
               >
                 {priorityLabel(item.priority, locale)}
               </Badge>
@@ -102,7 +129,7 @@ export function TaskCard({
               </button>
             </h3>
             {item.body && (
-              <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                 {item.body}
               </p>
             )}
@@ -114,7 +141,7 @@ export function TaskCard({
                   variant="text"
                   disabled={disabled}
                   iconOnly
-                  className="size-11 shrink-0"
+                  className="size-8 shrink-0"
                   aria-label={t(
                     `Aksi: ${item.title}`,
                     `Actions: ${item.title}`
@@ -172,7 +199,7 @@ export function TaskCard({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {item.dueAt && (
             <span className="inline-flex items-center gap-1">
               <CalendarClockIcon className="size-3" />

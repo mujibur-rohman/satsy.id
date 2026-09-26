@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useI18n } from "@/components/locale-provider"
 import { useItemTags } from "@/hooks/use-items"
 import type { CalendarView } from "@/lib/event-calendar"
-import { FilterCombobox } from "./filter-combobox"
+import { DashboardSelect } from "./dashboard-select"
 
 export const ALL_CATEGORIES = "all"
 
@@ -72,20 +72,17 @@ export function CalendarToolbar({
       {/* The dropdown only appears once there is something to choose between,
           so an account that never tags anything is not asked to filter by it. */}
       {(tags.data?.tags.length ?? 0) > 0 && (
-        <FilterCombobox
+        <DashboardSelect
+          className="w-full sm:w-44 [&_button[data-slot=select-trigger]]:h-11"
           label={t("Kategori", "Category")}
-          emptyLabel={t("Tidak ada kategori cocok.", "No matching category.")}
+          hideLabel
           value={category}
           onChange={onCategoryChange}
           options={[
-            {
-              value: ALL_CATEGORIES,
-              label: t("Semua kategori", "All categories"),
-            },
-            ...(tags.data?.tags ?? []).map(({ tag, count }) => ({
-              value: tag,
-              label: `${tag} · ${count}`,
-            })),
+            [ALL_CATEGORIES, t("Semua kategori", "All categories")],
+            ...(tags.data?.tags ?? []).map(
+              ({ tag, count }): [string, string] => [tag, `${tag} · ${count}`]
+            ),
           ]}
         />
       )}
