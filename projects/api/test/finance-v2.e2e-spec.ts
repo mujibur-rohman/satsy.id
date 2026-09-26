@@ -74,7 +74,6 @@ describe('finance database integration (rollback-only fixtures)', () => {
     await service.create(user, {
       type: 'expense',
       amountIdr: 8000,
-      status: 'needs_review',
       occurredAt: '2026-09-17T05:00:00Z',
     });
     await service.createBudget(user, {
@@ -107,16 +106,15 @@ describe('finance database integration (rollback-only fixtures)', () => {
       rows,
     );
   });
-  it('uses full budget periods while weekly summaries exclude review records and other users', async () => {
+  it('uses full budget periods while weekly summaries include all transactions for the user', async () => {
     const report = await service.summary(
       user.id,
       '2026-09-13T17:00:00Z',
       '2026-09-20T17:00:00Z',
       user.timezone,
     );
-    expect(report.expense).toBe(131000);
-    expect(report.needsReview).toBe(1);
-    expect(report.budgets[0].spentIdr).toBe(133000);
+    expect(report.expense).toBe(139000);
+    expect(report.budgets[0].spentIdr).toBe(141000);
     const next = await service.summary(
       user.id,
       '2026-09-30T17:00:00Z',

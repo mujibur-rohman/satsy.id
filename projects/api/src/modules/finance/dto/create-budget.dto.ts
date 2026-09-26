@@ -10,9 +10,9 @@ import {
 } from 'class-validator';
 
 export class CreateBudgetDto {
-  @ApiProperty({ enum: ['weekly', 'monthly'] })
-  @IsEnum(['weekly', 'monthly'])
-  cadence: 'weekly' | 'monthly';
+  @ApiProperty({ enum: ['daily', 'weekly', 'monthly'] })
+  @IsEnum(['daily', 'weekly', 'monthly'])
+  cadence: 'daily' | 'weekly' | 'monthly';
 
   @ApiProperty({ example: 2000000 })
   @IsInt()

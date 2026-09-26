@@ -26,7 +26,7 @@ import {
 } from './tools/memory-tools.js';
 import { UpdatePreferencesTool } from './tools/update-preferences.tool.js';
 import { FinanceModule } from '../finance/finance.module.js';
-import { CreateFinancialTransactionTool, SearchFinancialTransactionsTool, UpdateFinancialTransactionTool, DeleteFinancialTransactionTool } from './tools/finance-tools.js';
+import { CreateFinancialTransactionTool, CreateFinancialTransactionsTool, SearchFinancialTransactionsTool, SearchFinancialTransactionsByTimeTool, UpdateFinancialTransactionTool, DeleteFinancialTransactionTool, DeleteFinancialTransactionsTool, GetFinancialReportTool, GetLargestFinancialExpenseTool, ListFinancialBudgetsTool, CreateFinancialBudgetTool, UpdateFinancialBudgetTool, DeleteFinancialBudgetTool } from './tools/finance-tools.js';
 import { DocumentsModule } from '../documents/documents.module.js';
 import { CreateDocumentJobTool } from './tools/document-tools.js';
 
@@ -58,6 +58,15 @@ const TOOLS = [
   MoveFileTool,
   DeleteFileTool,
   CaptionFileTool,
+  CreateFinancialTransactionsTool,
+  DeleteFinancialTransactionsTool,
+  GetFinancialReportTool,
+  ListFinancialBudgetsTool,
+  CreateFinancialBudgetTool,
+  UpdateFinancialBudgetTool,
+  DeleteFinancialBudgetTool,
+  SearchFinancialTransactionsByTimeTool,
+  GetLargestFinancialExpenseTool,
 ];
 
 @Module({

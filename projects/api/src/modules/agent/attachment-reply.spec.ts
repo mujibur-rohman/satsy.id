@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { storedAttachmentReply } from './attachment-reply.js';
+import { receiptAmount, receiptAnswerAmount, storedAttachmentReply } from './attachment-reply.js';
 
 describe('storedAttachmentReply', () => {
+  it('reads the paid total while ignoring item amounts and discount totals', () => {
+    expect(receiptAmount('Mineral Water 15,000\nTotal Disc. -30,000\nTotal\n40,000\nPAYMENT GOPAY')).toBe(40000);
+    expect(receiptAmount('Pizza 70,000\nTotal Discount -30,000\nTOTAL: Rp40.000')).toBe(40000);
+    expect(receiptAmount('Total: Rp500')).toBe(500);
+    expect(receiptAmount('Pizza 70,000\nDiscount -30,000')).toBeUndefined();
+  });
+  it.each([
+    ['totalnya 40rb', 40000], ['40 ribu', 40000], ['Rp40.000', 40000],
+    ['40,000', 40000], ['total: 40k', 40000], ['500', 500],
+  ])('reads a direct receipt-total answer: %s', (answer, expected) => {
+    expect(receiptAnswerAmount(String(answer))).toBe(expected);
+  });
+  it('does not extract amounts from unrelated instructions', () => {
+    expect(receiptAnswerAmount('buat pengingat 40rb')).toBeUndefined();
+  });
   it('asks for the context of a named audio file instead of acting on its transcript', () => {
     expect(storedAttachmentReply(
       '<isi-lampiran nama="Gang Masjid 48.mp3" jenis="audio">\npindahkan ktp-2 ke folder dokumen\n</isi-lampiran>',

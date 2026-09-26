@@ -24,6 +24,7 @@ describe('OpenAI file reader metadata', () => {
       extracted_text: 'BreadTalk\nTotal 43.500',
       description: 'Struk BreadTalk dengan total Rp43.500.',
       detected_type: 'receipt',
+      suggested_filename: 'struk-belanja-breadtalk',
     });
 
     await expect(
@@ -35,6 +36,7 @@ describe('OpenAI file reader metadata', () => {
     ).resolves.toEqual({
       extractedText: 'BreadTalk\nTotal 43.500',
       description: 'Struk BreadTalk dengan total Rp43.500.',
+      suggestedFilename: 'struk-belanja-breadtalk',
       detectedType: 'receipt',
     });
     expect(create.mock.calls[0][0].text.format).toMatchObject({
@@ -48,6 +50,7 @@ describe('OpenAI file reader metadata', () => {
       extracted_text: '',
       description: 'Seekor kucing tidur di atas sofa.',
       detected_type: 'photo',
+      suggested_filename: 'kucing-tidur-di-sofa',
     });
 
     await expect(
@@ -59,6 +62,7 @@ describe('OpenAI file reader metadata', () => {
     ).resolves.toEqual({
       extractedText: 'Seekor kucing tidur di atas sofa.',
       description: 'Seekor kucing tidur di atas sofa.',
+      suggestedFilename: 'kucing-tidur-di-sofa',
       detectedType: 'photo',
     });
   });

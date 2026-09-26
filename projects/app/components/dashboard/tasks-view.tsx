@@ -151,7 +151,7 @@ export function TasksView() {
     const shortcut = (event: KeyboardEvent) => {
       if (
         (event.metaKey || event.ctrlKey) &&
-        event.key.toLowerCase() === "f" &&
+        event.key?.toLowerCase() === "f" &&
         !document.querySelector('[role="dialog"]')
       ) {
         event.preventDefault()

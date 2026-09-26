@@ -42,7 +42,18 @@ const FILE_SEARCH_STOPWORDS = new Set([
   'saya',
   'tolong',
   'yang',
+  'yg',
 ]);
+
+export function fileSearchWords(query: string): string[] {
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/u)
+    .map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter((word) => word && !FILE_SEARCH_STOPWORDS.has(word))
+    .slice(0, 10);
+}
 
 @Injectable()
 export class AttachmentsRepository extends ScopedRepository<Attachment> {
@@ -219,13 +230,7 @@ export class AttachmentsRepository extends ScopedRepository<Attachment> {
       .andWhere('attachment.storageKey IS NOT NULL')
       .orderBy('attachment.createdAt', 'DESC')
       .take(11);
-    const words = query
-      .trim()
-      .toLowerCase()
-      .split(/\s+/)
-      .map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
-      .filter((word) => word && !FILE_SEARCH_STOPWORDS.has(word))
-      .slice(0, 10);
+    const words = fileSearchWords(query);
     words.forEach((word, index) => {
       builder.andWhere(
         `(attachment.filename ILIKE :fileWord${index}

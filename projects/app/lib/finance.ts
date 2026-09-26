@@ -6,7 +6,7 @@ export const financeMoney = new Intl.NumberFormat("id-ID", {
   currency: "IDR",
   maximumFractionDigits: 0,
 })
-export type FinancePreset = "week" | "month" | "quarter" | "custom"
+export type FinancePreset = "day" | "week" | "month" | "quarter" | "custom"
 
 export function addFinanceDays(day: string, amount: number) {
   const date = new Date(`${day}T12:00:00Z`)
@@ -20,6 +20,7 @@ export function financeRange(
   now = new Date()
 ) {
   const today = localInput(now, timezone).slice(0, 10)
+  if (preset === "day") return { from: today, to: today }
   const date = new Date(`${today}T12:00:00Z`)
   if (preset === "week") {
     const from = addFinanceDays(today, -((date.getUTCDay() + 6) % 7))
@@ -56,6 +57,15 @@ export function parseFinanceAmount(value: string) {
 }
 
 export function financeCsv(rows: FinancialTransaction[], timezone: string) {
+  const dateFormatter = new Intl.DateTimeFormat("id-ID", {
+    timeZone: timezone,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
   const escape = (value: unknown) => {
     let text = String(value ?? "")
     if (/^[\s\u0000-\u001f]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text))
@@ -63,28 +73,26 @@ export function financeCsv(rows: FinancialTransaction[], timezone: string) {
     return `"${text.replaceAll('"', '""')}"`
   }
   const header = [
-    "tanggal",
-    "zona_waktu",
-    "jenis",
-    "nominal_idr",
-    "merchant_keterangan",
-    "kategori",
-    "sumber_pembayaran",
-    "status",
+    "Tanggal dan jam",
+    "Jenis",
+    "Nominal (Rp)",
+    "Tempat / nama",
+    "Keterangan",
+    "Kategori",
+    "Sumber pembayaran",
   ]
   return (
     "\uFEFF" +
     [
       header,
       ...rows.map((row) => [
-        localInput(new Date(row.occurredAt), timezone),
-        timezone,
-        row.type,
+        dateFormatter.format(new Date(row.occurredAt)),
+        row.type === "income" ? "Pemasukan" : "Pengeluaran",
         row.amountIdr,
-        row.merchant || row.description,
+        row.merchant,
+        row.description,
         row.category,
         row.paymentSource,
-        row.status,
       ]),
     ]
       .map((row) => row.map(escape).join(","))

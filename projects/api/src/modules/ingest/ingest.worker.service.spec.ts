@@ -407,6 +407,25 @@ describe('Voice note ingestion', () => {
         ],
       });
 
+    it('saves a generic photo with the content-based filename from the reader', async () => {
+      const { worker, attachments, messages, fetchMedia } = setup({
+        read: async () => fileRead('HUMAN BODY PARTS', {
+          description: 'Poster edukatif tentang bagian tubuh manusia.',
+          suggestedFilename: 'poster-edukatif-bagian-tubuh',
+          detectedType: 'photo',
+        }),
+      });
+      messages.findOne.mockResolvedValue(photo());
+      fetchMedia.mockResolvedValue(IMAGE);
+
+      await worker.run(job);
+
+      expect(attachments.rows[0].filename).toBe('poster-edukatif-bagian-tubuh.jpg');
+      expect(messages.update.mock.calls[0][2].content).toContain(
+        '<isi-lampiran nama="poster-edukatif-bagian-tubuh.jpg"',
+      );
+    });
+
     it('reads a photo, stores it, and keeps what it said in memory', async () => {
       const { worker, attachments, messages, fetchMedia, put, read, save } =
         setup();

@@ -36,6 +36,7 @@ import { LinkReader } from './link-reader.js';
 import { findLinks, onlyLink } from './links.js';
 import { isAttachmentContentRequest } from './attachment-content-request.js';
 import { Transcriber } from './transcriber.js';
+import { contentImageFilename } from './image-filename.js';
 
 /** Told to the provider rather than detected — see `Transcriber`. */
 const SPOKEN_LANGUAGE = 'id';
@@ -206,6 +207,11 @@ export class IngestWorker {
     existing: Attachment | undefined,
   ): Promise<void> {
     const { mimeType, extension, maxBytes } = describeMedia(ref);
+    const originalFilename = ref.fileName ?? `${ref.kind}${extension}`;
+    const imageFilename = (suggestedFilename?: string | null) =>
+      ref.kind === 'image'
+        ? contentImageFilename(originalFilename, suggestedFilename)
+        : originalFilename;
     // Every arrival lands in the folder for its kind. A file with no place is
     // a file nobody finds again, and the four system folders exist precisely
     // so this decision never has to be made per message.
@@ -221,7 +227,7 @@ export class IngestWorker {
         folderId,
         channelMediaId: ref.id,
         sourceMessageId: message.id,
-        filename: ref.fileName ?? `${ref.kind}${extension}`,
+        filename: originalFilename,
         mimeType,
         sizeBytes: String(ref.sizeBytes ?? 0),
         durationSeconds: ref.durationSeconds ?? null,
@@ -311,6 +317,7 @@ export class IngestWorker {
       (ref.kind === 'audio' || duplicate.detectedType)
     ) {
       await record({
+        filename: imageFilename(duplicate.filename),
         sha256,
         storageKey: duplicate.storageKey,
         sizeBytes: String(bytes.byteLength),
@@ -333,6 +340,7 @@ export class IngestWorker {
         const text = result.extractedText.trim();
 
         await record({
+          filename: imageFilename(result.suggestedFilename),
           sha256,
           storageKey: duplicate.storageKey,
           sizeBytes: String(bytes.byteLength),
@@ -350,6 +358,7 @@ export class IngestWorker {
           `Could not refresh attachment metadata from ${duplicate.id}: ${String(error)}`,
         );
         await record({
+          filename: imageFilename(duplicate.filename),
           sha256,
           storageKey: duplicate.storageKey,
           sizeBytes: String(bytes.byteLength),
@@ -406,6 +415,7 @@ export class IngestWorker {
         { id: row.id },
         text
           ? {
+              filename: imageFilename(result.suggestedFilename),
               extractedText: text,
               description: result.description,
               detectedType: ref.kind === 'audio' ? null : result.detectedType,

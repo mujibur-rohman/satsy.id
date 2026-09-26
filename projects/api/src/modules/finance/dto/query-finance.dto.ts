@@ -12,8 +12,6 @@ import {
 } from 'class-validator';
 import {
   FINANCIAL_TYPES,
-  FINANCIAL_STATUSES,
-  type FinancialStatus,
   type FinancialType,
 } from '../../../database/entities/index.js';
 
@@ -24,10 +22,6 @@ export class QueryFinanceDto {
   @IsOptional()
   @IsEnum(FINANCIAL_TYPES)
   type?: FinancialType;
-  @ApiPropertyOptional({ enum: FINANCIAL_STATUSES })
-  @IsOptional()
-  @IsEnum(FINANCIAL_STATUSES)
-  status?: FinancialStatus;
   @ApiPropertyOptional() @IsOptional() @IsString() category?: string;
   @ApiPropertyOptional()
   @IsOptional()

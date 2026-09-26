@@ -13,6 +13,7 @@ const money = new Intl.NumberFormat("id-ID", {
   notation: "compact",
   maximumFractionDigits: 1,
 })
+const amount = new Intl.NumberFormat("id-ID")
 
 export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
   const { t } = useI18n()
@@ -34,6 +35,24 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
           },
         ]
       : summary.categories
+  const allSources = [...(summary.sources ?? [])]
+    .filter((row) => row.income > 0 || row.expense > 0)
+    .sort((a, b) => b.expense + b.income - (a.expense + a.income))
+  const sourceRows =
+    allSources.length > 7
+      ? [
+          ...allSources.slice(0, 6),
+          {
+            source: t("Sumber lainnya", "Other sources"),
+            income: allSources.slice(6).reduce((sum, row) => sum + row.income, 0),
+            expense: allSources.slice(6).reduce((sum, row) => sum + row.expense, 0),
+            count: allSources.slice(6).reduce((sum, row) => sum + row.count, 0),
+          },
+        ]
+      : allSources
+  const sourceLabels = sourceRows.map(
+    (row) => row.source || t("Belum diisi", "Not specified")
+  )
   const categories = summary.timeline.map((item) => item.bucket)
   const chartOptions: ApexOptions = {
     chart: {
@@ -45,9 +64,9 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
       background: "transparent",
     },
     theme: { mode: resolvedTheme === "dark" ? "dark" : "light" },
-    colors: ["#2e9e6b", "#e26a6a"],
+    colors: ["#2e9e6b", "#e26a6a", "#5d7082"],
     dataLabels: { enabled: false },
-    stroke: { curve: "smooth", width: 3 },
+    stroke: { curve: "smooth", width: [3, 3, 2] },
     fill: {
       type: "gradient",
       gradient: { opacityFrom: 0.24, opacityTo: 0.02 },
@@ -61,8 +80,7 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
     yaxis: { labels: { formatter: (value) => `Rp ${money.format(value)}` } },
     tooltip: {
       y: {
-        formatter: (value) =>
-          `Rp ${new Intl.NumberFormat("id-ID").format(value)}`,
+        formatter: (value) => `Rp ${amount.format(value)}`,
       },
     },
     legend: { position: "top", horizontalAlign: "left" },
@@ -82,10 +100,34 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
     stroke: { width: 3, colors: ["var(--card)"] },
     tooltip: {
       y: {
-        formatter: (value) =>
-          `Rp ${new Intl.NumberFormat("id-ID").format(value)}`,
+        formatter: (value) => `Rp ${amount.format(value)}`,
       },
     },
+  }
+  const sourceOptions: ApexOptions = {
+    chart: {
+      toolbar: { show: false },
+      fontFamily: "inherit",
+      animations: { enabled: !reducedMotion },
+      foreColor: "var(--muted-foreground)",
+      background: "transparent",
+    },
+    theme: { mode: resolvedTheme === "dark" ? "dark" : "light" },
+    colors: ["#e26a6a", "#2e9e6b"],
+    plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "60%" } },
+    dataLabels: { enabled: false },
+    grid: { borderColor: "var(--border)", strokeDashArray: 4 },
+    xaxis: {
+      categories: sourceLabels,
+      labels: { formatter: (value) => `Rp ${money.format(Number(value))}` },
+    },
+    yaxis: { labels: { maxWidth: 170 } },
+    tooltip: {
+      y: {
+        formatter: (value) => `Rp ${amount.format(value)}`,
+      },
+    },
+    legend: { position: "top", horizontalAlign: "left" },
   }
 
   return (
@@ -98,25 +140,32 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
             </h2>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Pemasukan dan pengeluaran terkonfirmasi per periode.",
-                "Confirmed income and expenses by period."
+                "Pemasukan, pengeluaran, dan selisihnya per periode.",
+                "Income, expenses, and their difference by period."
               )}
             </p>
           </div>
         </div>
         {summary.timeline.length ? (
           <Chart
-            type="area"
+            type="line"
             height={310}
             options={chartOptions}
             series={[
               {
-                name: "Pemasukan",
+                name: t("Pemasukan", "Income"),
+                type: "area",
                 data: summary.timeline.map((item) => item.income),
               },
               {
-                name: "Pengeluaran",
+                name: t("Pengeluaran", "Expenses"),
+                type: "area",
                 data: summary.timeline.map((item) => item.expense),
+              },
+              {
+                name: t("Selisih masuk–keluar", "Income minus expenses"),
+                type: "line",
+                data: summary.timeline.map((item) => item.income - item.expense),
               },
             ]}
           />
@@ -130,8 +179,8 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
         </h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Seluruh pengeluaran terkonfirmasi pada periode aktif.",
-            "All confirmed spending in this period."
+            "Seluruh pengeluaran pada periode aktif.",
+            "All spending in this period."
           )}
         </p>
         {categoryRows.length ? (
@@ -141,6 +190,51 @@ export function FinanceReportCharts({ summary }: { summary: FinanceSummary }) {
             options={donutOptions}
             series={categoryRows.map((item) => item.amount)}
           />
+        ) : (
+          <ChartEmpty />
+        )}
+      </div>
+      <div className="min-w-0 border-t border-border pt-6 xl:col-span-2">
+        <h2 className="text-h2">
+          {t("Per sumber pembayaran", "By payment source")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Pemasukan dan pengeluaran menurut sumber pada periode aktif.",
+            "Income and spending by source in the selected period."
+          )}
+        </p>
+        {sourceRows.length ? (
+          <>
+            <Chart
+              type="bar"
+              height={Math.max(270, sourceRows.length * 55 + 100)}
+              options={sourceOptions}
+              series={[
+                {
+                  name: t("Pengeluaran", "Expenses"),
+                  data: sourceRows.map((row) => row.expense),
+                },
+                {
+                  name: t("Pemasukan", "Income"),
+                  data: sourceRows.map((row) => row.income),
+                },
+              ]}
+            />
+            <div className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
+              {sourceRows.map((row, index) => (
+                <div key={sourceLabels[index]} className="min-w-0 border-b border-border py-2">
+                  <p className="truncate font-medium" title={sourceLabels[index]}>
+                    {sourceLabels[index]}
+                    <span className="ml-1 font-normal text-muted-foreground">({row.count} {t("transaksi", "transactions")})</span>
+                  </p>
+                  <p className="tabular-nums text-muted-foreground">
+                    {t("Keluar", "Out")}: Rp{amount.format(row.expense)} · {t("Masuk", "In")}: Rp{amount.format(row.income)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </>
         ) : (
           <ChartEmpty />
         )}

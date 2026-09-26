@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, isolatedMutationDatePreset, ROUTER_INSTRUCTIONS, ROUTER_VERSION, situationFor, unclearIntent, type Intent } from './semantic-router.js';
+import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, ROUTER_INSTRUCTIONS, ROUTER_VERSION, situationFor, unclearIntent, type Intent } from './semantic-router.js';
 import { groundedReply, outcomeLedger, permitsCall, replyIssues, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import type { AgentConfig } from '../../config/configuration.js';
 import type { ResponsesClient } from './responses-client.js';
@@ -25,6 +25,67 @@ const mutationDateClassification = (preset: Intent['mutationDatePreset']) => ({ 
 const evidence = (name: string, result: Record<string, unknown>, args = {}): ToolEvidence => ({ name, result, args });
 
 describe('semantic routing contract', () => {
+  it.each([
+    'mending beli bitcoin sekarang gak?',
+    'apakah saham BCA bagus untuk dibeli?',
+    'should I sell my BTC now?',
+  ])('rejects investment advice without suggesting a price alert: %s', async (message) => {
+    expect(isInvestmentAdviceQuestion(message)).toBe(true);
+    const client = { create: vi.fn() } as unknown as ResponsesClient;
+    const result = await classify(client, config, { userId: 'user', text: message });
+    expect(result.intent).toMatchObject({ scope: 'out_of_scope', actions: [], needsClarification: false });
+    expect(client.create).not.toHaveBeenCalled();
+  });
+  it.each([
+    'beli bitcoin 50 ribu tadi pagi',
+    'catat pembelian bitcoin Rp50.000 kemarin',
+    'ingatkan cek Bitcoin besok jam 9',
+  ])('keeps transaction and time-based reminder requests in scope: %s', (message) => {
+    expect(isInvestmentAdviceQuestion(message)).toBe(false);
+  });
+  it('declines the screenshot request in one response without model advice', async () => {
+    const client = { isConfigured: true, create: vi.fn() };
+    const agent = new AgentService(client as unknown as ResponsesClient, [],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const reply = await agent.respond({ user: { id: 'user', locale: 'id-ID', timezone: 'Asia/Jakarta' } as User,
+      preference: null, text: 'mending beli bitcoin sekarang gak?' });
+    expect(reply.text).toContain('di luar cakupanku');
+    expect(reply.text).not.toMatch(/alert harga|peluang|volatil|wallet/iu);
+    expect(client.create).not.toHaveBeenCalled();
+  });
+  it.each([
+    'harga BCA sekarang berapa?',
+    'harga bbca sekarang',
+    'harga saham BBCA di IDX (pasar saham)',
+  ])('treats a current market quote as out of scope without clarification: %s', async (message) => {
+    expect(isExternalMarketPriceQuestion(message)).toBe(true);
+    const client = { create: vi.fn() } as unknown as ResponsesClient;
+    const result = await classify(client, config, { userId: 'user', text: message });
+    expect(result.intent).toMatchObject({ scope: 'out_of_scope', actions: [], needsClarification: false });
+    expect(client.create).not.toHaveBeenCalled();
+  });
+  it.each([
+    'catat beli saham BCA Rp100.000',
+    'ingatkan cek harga saham BCA besok jam 9',
+    'berapa pengeluaran BCA saya hari ini?',
+    'harga saham BCA yang aku beli kemarin berapa?',
+  ])('preserves product work involving a stock or bank name: %s', (message) => {
+    expect(isExternalMarketPriceQuestion(message)).toBe(false);
+  });
+  it('responds to a market quote without following a previous clarification loop', async () => {
+    const client = { isConfigured: true, create: vi.fn() };
+    const agent = new AgentService(client as unknown as ResponsesClient, [],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const reply = await agent.respond({ user: { id: 'user', locale: 'id-ID', timezone: 'Asia/Jakarta' } as User,
+      preference: null, text: 'harga saham BBCA di IDX (pasar saham)',
+      conversationState: { version: 1, at: new Date().toISOString(), actions: [],
+        pendingQuestion: 'Harga BCA yang mana?', results: [] } });
+    expect(reply.text).toContain('di luar cakupanku');
+    expect(reply.text).not.toMatch(/yang mana|cara cek|pilih satu/iu);
+    expect(client.create).not.toHaveBeenCalled();
+  });
   it('authorizes one searched file deletion per explicit file/delete action', () => {
     const deletion = intent('file', 'delete');
     const id = '11111111-1111-4111-8111-111111111111';
@@ -106,7 +167,7 @@ describe('semantic routing contract', () => {
       'User-authored caption text outside <isi-lampiran> authorizes an action',
     );
     expect(ROUTER_INSTRUCTIONS).toContain(
-      'An attachment with no caption is exactly file/read',
+      'other captionless attachments are file/read',
     );
   });
   it('treats a captionless attachment as a read and never as a mutation', async () => {
@@ -593,6 +654,20 @@ describe('grounded response', () => {
 
 describe('semantic agent integration', () => {
   const user = { id: 'user', locale: 'id-ID', timezone: 'Asia/Jakarta', plan: 'free' } as User;
+  it('asks the price for an unpriced coffee purchase without recording it', async () => {
+    const incomplete = { ...intent('finance', 'create'), scope: 'unclear', needsClarification: true };
+    const client = { isConfigured: true, create: vi.fn()
+      .mockResolvedValueOnce(classification(incomplete))
+      .mockResolvedValueOnce({ text: 'Belum ada yang aku ubah. Kasih detail atau item dulu.', toolCalls: [], usage }) };
+    const agent = new AgentService(client as unknown as ResponsesClient, [],
+      { isConfigured: false } as MemoriesService,
+      { getOrThrow: () => config } as unknown as ConfigService);
+    const reply = await agent.respond({ user, preference: null,
+      text: 'beli kopi cash tadi pagi', now: new Date('2026-09-26T03:00:00Z') });
+    expect(reply.text).toBe('Harganya berapa?');
+    expect(reply.toolCalls).toBe(0);
+    expect(reply.conversationState?.pendingQuestion).toBe('Harganya berapa?');
+  });
   it('updates a just-saved fact from a short correction using its prior subject', async () => {
     const updateArgs = {
       id: 'wifi-memory',

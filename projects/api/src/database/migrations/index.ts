@@ -17,6 +17,8 @@ import { PdfTools1760800000000 } from './1760800000000-PdfTools.js';
 import { ItemSourceIdempotency1760900000000 } from './1760900000000-ItemSourceIdempotency.js';
 import { MemoryTitleSearch1761000000000 } from './1761000000000-MemoryTitleSearch.js';
 import { AttachmentMetadata1761100000000 } from './1761100000000-AttachmentMetadata.js';
+import { ConfirmFinancialTransactions1761200000000 } from './1761200000000-ConfirmFinancialTransactions.js';
+import { FinanceDailyBudgetCadence1790380800000 } from './1790380800000-FinanceDailyBudgetCadence.js';
 import { RemoveContacts1760500000000 } from './1760500000000-RemoveContacts.js';
 import { FileFolders1759700000000 } from './1759700000000-FileFolders.js';
 import { RemoveDocumentVault1758800000000 } from './1758800000000-RemoveDocumentVault.js';
@@ -86,4 +88,6 @@ export const migrations = [
   ItemSourceIdempotency1760900000000,
   MemoryTitleSearch1761000000000,
   AttachmentMetadata1761100000000,
+  ConfirmFinancialTransactions1761200000000,
+  FinanceDailyBudgetCadence1790380800000,
 ];

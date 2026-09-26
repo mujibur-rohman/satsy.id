@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
-  CheckIcon,
   DownloadIcon,
   FileAudioIcon,
   FileTextIcon,
@@ -31,7 +30,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/ui/finance-input"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -42,12 +41,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  CompoundTabs,
-  CompoundTabsContent,
-  CompoundTabsList,
-  CompoundTabsTrigger,
-} from "@/components/ui/compound-tabs"
 import {
   CompoundAlert,
   CompoundAlertDescription,
@@ -80,6 +73,7 @@ import {
   FinanceTransactionDialog,
   FinanceBudgetDialog,
 } from "./finance-forms"
+import { DatePicker } from "./date-picker"
 
 export function FinanceView() {
   const { user, isError } = useSession()
@@ -89,11 +83,30 @@ export function FinanceView() {
 }
 
 function FinanceWorkspace({ timezone }: { timezone: string }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const budgetDate = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  })
   const [range, setRange] = useState(() => financeRange("month", timezone))
   const [draftRange, setDraftRange] = useState(range)
   const [preset, setPreset] = useState<FinancePreset>("month")
-  const [tab, setTab] = useState("overview")
+  useEffect(() => {
+    if (preset === "custom") return
+    const refreshPeriod = () => {
+      const next = financeRange(preset, timezone)
+      setRange((current) =>
+        current.from === next.from && current.to === next.to ? current : next
+      )
+      setDraftRange((current) =>
+        current.from === next.from && current.to === next.to ? current : next
+      )
+    }
+    const interval = window.setInterval(refreshPeriod, 30_000)
+    return () => window.clearInterval(interval)
+  }, [preset, timezone])
   const [filters, setFilters] = useState<FinanceFilters>({})
   const [search, setSearch] = useState("")
   const [transactionEditor, setTransactionEditor] = useState<
@@ -124,6 +137,13 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
   const overspent = budgets.filter(
     (budget) => (budget.spentIdr ?? 0) > budget.limitIdr
   )
+  const showSection = (id: "finance-transactions" | "finance-budgets") =>
+    document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    })
 
   function selectPeriod(value: string) {
     setPreset(value as FinancePreset)
@@ -173,8 +193,8 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <div className="mx-auto flex w-full max-w-[1400px] min-w-0 flex-col gap-5 pb-8 sm:gap-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
           <h1 className="text-h1">{t("Keuangan", "Finance")}</h1>
           <p className="text-muted-foreground">
@@ -184,305 +204,246 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
             )}
           </p>
         </div>
-        <Button onClick={() => setTransactionEditor("new")}>
+        <Button
+          className="w-full sm:w-auto"
+          onClick={() => setTransactionEditor("new")}
+        >
           <PlusIcon data-icon="inline-start" />
           {t("Catat transaksi", "Add transaction")}
         </Button>
       </header>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <FinanceSelect
-          label={t("Periode laporan", "Report period")}
-          value={preset}
-          onChange={selectPeriod}
-          options={[
-            ["week", t("Minggu ini", "This week")],
-            ["month", t("Bulan ini", "This month")],
-            ["quarter", t("3 bulan", "3 months")],
-            ["custom", t("Pilih tanggal", "Custom dates")],
-          ]}
-        />
-        {preset === "custom" && (
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              try {
-                financeBounds(draftRange.from, draftRange.to, timezone)
-                setRange(draftRange)
-                changeFilter({})
-              } catch (error) {
-                toast.error((error as Error).message)
-              }
-            }}
-          >
-            <Field className="w-auto">
-              <FieldLabel htmlFor="finance-from">
-                {t("Dari", "From")}
-              </FieldLabel>
-              <Input
-                id="finance-from"
-                type="date"
-                required
-                value={draftRange.from}
-                onChange={(event) =>
-                  setDraftRange({ ...draftRange, from: event.target.value })
-                }
-              />
-            </Field>
-            <Field className="w-auto">
-              <FieldLabel htmlFor="finance-to">{t("Sampai", "To")}</FieldLabel>
-              <Input
-                id="finance-to"
-                type="date"
-                required
-                value={draftRange.to}
-                min={draftRange.from}
-                onChange={(event) =>
-                  setDraftRange({ ...draftRange, to: event.target.value })
-                }
-              />
-            </Field>
-            <Button variant="outlined" type="submit">
-              {t("Terapkan", "Apply")}
-            </Button>
-          </form>
-        )}
-        <p className="pb-2 text-xs text-muted-foreground">
-          {range.from} – {range.to} · {timezone}
-        </p>
-      </div>
-
-      {finance.summary.isError && (
-        <FinanceError onRetry={() => void finance.summary.refetch()} />
-      )}
-      {finance.budgets.isError && (
-        <FinanceError onRetry={() => void finance.budgets.refetch()} />
-      )}
-      {finance.summary.isPending || finance.budgets.isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : (
-        summary && (
-          <div className="grid gap-6 border-y border-border py-6 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="flex flex-col gap-2">
-              <p className="text-sm text-muted-foreground">
-                {t("Sisa budget total aktif", "Active total budget remaining")}
-              </p>
-              <p
-                className={cn(
-                  "text-3xl font-semibold tabular-nums",
-                  totalBudget &&
-                    totalBudget.limitIdr < (totalBudget.spentIdr ?? 0) &&
-                    "text-destructive"
-                )}
-              >
-                {totalBudget
-                  ? money.format(
-                      totalBudget.limitIdr - (totalBudget.spentIdr ?? 0)
-                    )
-                  : "—"}
-              </p>
-              {totalBudget ? (
-                <p className="text-xs text-muted-foreground">
-                  {totalBudget.periodStart} – {totalBudget.periodEnd}
-                </p>
-              ) : (
-                <Button
-                  variant="text"
-                  size="sm"
-                  className="w-fit"
-                  onClick={() =>
-                    totals.length ? setTab("budgets") : setBudgetEditor("new")
-                  }
-                >
-                  {totals.length
-                    ? t("Lihat budget per siklus", "View budgets by cycle")
-                    : t("Tetapkan budget", "Set a budget")}
-                </Button>
-              )}
-            </div>
-            <FinanceMetric
-              title={t("Pengeluaran tercatat", "Recorded spending")}
-              amount={summary.expense}
-              icon={<ArrowUpRightIcon />}
-            />
-            <FinanceMetric
-              title={t("Pemasukan tercatat", "Recorded income")}
-              amount={summary.income}
-              icon={<ArrowDownLeftIcon />}
-            />
-            <FinanceMetric
-              title={t("Selisih masuk–keluar", "Income minus expenses")}
-              amount={summary.income - summary.expense}
-              caption={t("Bukan saldo rekening", "Not your bank balance")}
-            />
-          </div>
-        )
-      )}
-
-      <CompoundTabs value={tab} onValueChange={setTab}>
-        <CompoundTabsList className="max-w-full overflow-x-auto">
-          <CompoundTabsTrigger value="overview">
-            {t("Ringkasan", "Overview")}
-          </CompoundTabsTrigger>
-          <CompoundTabsTrigger value="transactions">
-            {t("Transaksi", "Transactions")}
-            {!!summary?.needsReview && (
-              <Badge variant="light">{summary.needsReview}</Badge>
+      <Card id="finance-report" className="min-w-0 bg-card">
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-h2">{t("Ringkasan", "Overview")}</h2>
+          </CardTitle>
+          <CardDescription>
+            {t(
+              "Laporan dari transaksi yang tercatat.",
+              "A report of your transactions."
             )}
-          </CompoundTabsTrigger>
-          <CompoundTabsTrigger value="budgets">
-            {t("Budget", "Budgets")}
-          </CompoundTabsTrigger>
-        </CompoundTabsList>
-        <CompoundTabsContent
-          value="overview"
-          className="flex flex-col gap-6 pt-4"
-        >
-          {summary && summary.transactionCount === 0 && (
-            <FinanceEmpty
-              title={t(
-                "Mulai dari satu transaksi",
-                "Start with one transaction"
-              )}
-              description={t(
-                "Catat di sini atau lewat chat: “makan siang 35rb pakai GoPay”.",
-                "Add one here or in chat: “lunch 35k using GoPay”."
-              )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex min-w-0 flex-col gap-6">
+          <div className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:flex-wrap sm:items-end">
+            <FinanceSelect
+              className="w-full sm:w-48"
+              label={t("Periode laporan", "Report period")}
+              value={preset}
+              onChange={selectPeriod}
+              options={[
+                ["day", t("Hari ini", "Today")],
+                ["week", t("Minggu ini", "This week")],
+                ["month", t("Bulan ini", "This month")],
+                ["quarter", t("3 bulan", "3 months")],
+                ["custom", t("Pilih tanggal", "Custom dates")],
+              ]}
             />
+            {preset === "custom" && (
+              <form
+                className="grid w-full grid-cols-1 items-end gap-3 sm:flex sm:w-auto sm:flex-wrap"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  try {
+                    financeBounds(draftRange.from, draftRange.to, timezone)
+                    setRange(draftRange)
+                    changeFilter({})
+                  } catch (error) {
+                    toast.error((error as Error).message)
+                  }
+                }}
+              >
+                <Field className="min-w-0 sm:w-52">
+                  <FieldLabel htmlFor="finance-from">
+                    {t("Dari", "From")}
+                  </FieldLabel>
+                  <DatePicker
+                    id="finance-from"
+                    value={draftRange.from}
+                    startYear={1970}
+                    onChange={(from) =>
+                      setDraftRange((current) => ({
+                        from,
+                        to: current.to < from ? from : current.to,
+                      }))
+                    }
+                  />
+                </Field>
+                <Field className="min-w-0 sm:w-52">
+                  <FieldLabel htmlFor="finance-to">
+                    {t("Sampai", "To")}
+                  </FieldLabel>
+                  <DatePicker
+                    id="finance-to"
+                    value={draftRange.to}
+                    min={draftRange.from}
+                    startYear={1970}
+                    onChange={(to) =>
+                      setDraftRange((current) => ({ ...current, to }))
+                    }
+                  />
+                </Field>
+                <Button
+                  variant="outlined"
+                  type="submit"
+                  className="w-full sm:w-auto"
+                >
+                  {t("Terapkan", "Apply")}
+                </Button>
+              </form>
+            )}
+            <p className="text-xs break-words text-muted-foreground sm:pb-2">
+              {range.from} - {range.to} · {timezone}
+            </p>
+          </div>
+
+          {finance.summary.isError && (
+            <FinanceError onRetry={() => void finance.summary.refetch()} />
           )}
-          {summary && summary.transactionCount > 0 && (
-            <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-              <Card>
-                <CardHeader>
-                  <CardTitle>
-                    {t("Yang perlu diperhatikan", "Needs your attention")}
-                  </CardTitle>
-                  <CardDescription>
-                    {t(
-                      "Angka laporan hanya menghitung transaksi terkonfirmasi.",
-                      "Reports include confirmed transactions only."
-                    )}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
-                  {summary.needsReview > 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p>
-                        {t(
-                          `${summary.needsReview} transaksi perlu dicek`,
-                          `${summary.needsReview} transactions need review`
-                        )}
-                      </p>
-                      <Button
-                        variant="outlined"
-                        onClick={() => {
-                          changeFilter({
-                            status: "needs_review",
-                            search: undefined,
-                            category: undefined,
-                            type: undefined,
-                          })
-                          setSearch("")
-                          setTab("transactions")
-                        }}
-                      >
-                        {t("Periksa", "Review")}
-                      </Button>
-                    </div>
-                  ) : (
-                    <p className="flex items-center gap-2 text-sm">
-                      <CheckIcon className="size-4 text-success-text" />
+          {finance.summary.isPending || finance.budgets.isPending ? (
+            <Skeleton className="h-40 w-full" />
+          ) : (
+            summary && (
+              <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
+                <FinanceMetric
+                  title={t("Pengeluaran tercatat", "Recorded spending")}
+                  amount={summary.expense}
+                  icon={<ArrowUpRightIcon />}
+                />
+                <FinanceMetric
+                  title={t("Pemasukan tercatat", "Recorded income")}
+                  amount={summary.income}
+                  icon={<ArrowDownLeftIcon />}
+                />
+                <FinanceMetric
+                  title={t("Selisih masuk–keluar", "Income minus expenses")}
+                  amount={summary.income - summary.expense}
+                  caption={t("Bukan saldo rekening", "Not your bank balance")}
+                />
+              </div>
+            )
+          )}
+
+          <div className="flex min-w-0 flex-col gap-6 border-t border-border pt-6">
+            {summary && summary.transactionCount === 0 && (
+              <FinanceEmpty
+                title={t(
+                  "Mulai dari satu transaksi",
+                  "Start with one transaction"
+                )}
+                description={t(
+                  "Catat di sini atau lewat chat: “makan siang 35rb pakai GoPay”.",
+                  "Add one here or in chat: “lunch 35k using GoPay”."
+                )}
+              />
+            )}
+            {summary && summary.transactionCount > 0 && (
+              <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+                <div className="min-w-0">
+                  <div className="mb-4">
+                    <h2 className="font-heading text-base font-medium">
+                      {t("Yang perlu diperhatikan", "Needs your attention")}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
                       {t(
-                        "Semua transaksi periode ini sudah dikonfirmasi.",
-                        "All transactions in this period are confirmed."
+                        "Semua transaksi langsung masuk laporan.",
+                        "All transactions immediately count toward reports."
                       )}
                     </p>
-                  )}
-                  {overspent.length > 0 && (
-                    <Button
-                      variant="text"
-                      className="w-fit"
-                      onClick={() => setTab("budgets")}
-                    >
-                      {t(
-                        `${overspent.length} budget melewati batas`,
-                        `${overspent.length} budgets exceeded`
-                      )}
-                    </Button>
-                  )}
-                  {!budgets.length && (
-                    <Button
-                      variant="outlined"
-                      className="w-fit"
-                      onClick={() => setBudgetEditor("new")}
-                    >
-                      {t("Buat budget pertama", "Create your first budget")}
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>
-                    {t("Pengeluaran terbesar", "Largest spending category")}
-                  </CardTitle>
-                  <CardDescription>
-                    {t(
-                      "Berdasarkan catatan pada periode aktif.",
-                      "Based on records in this period."
-                    )}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                  {summary.categories[0] ? (
-                    <>
-                      <p className="text-xl font-semibold capitalize">
-                        {summary.categories[0].category}
-                      </p>
-                      <p className="text-2xl tabular-nums">
-                        {money.format(summary.categories[0].amount)}
-                      </p>
+                  </div>
+                  <div className="flex flex-col gap-4">
+                    {overspent.length > 0 && (
                       <Button
                         variant="text"
                         className="w-fit"
-                        onClick={() => {
-                          setFilters({
-                            category: summary.categories[0].category,
-                            type: "expense",
-                            status: "confirmed",
-                          })
-                          setSearch("")
-                          setTab("transactions")
-                        }}
+                        onClick={() => showSection("finance-budgets")}
                       >
-                        {t("Lihat transaksinya", "View transactions")}
+                        {t(
+                          `${overspent.length} budget melewati batas`,
+                          `${overspent.length} budgets exceeded`
+                        )}
                       </Button>
-                    </>
-                  ) : (
+                    )}
+                    {!budgets.length && (
+                      <Button
+                        variant="outlined"
+                        className="w-fit"
+                        onClick={() => setBudgetEditor("new")}
+                      >
+                        {t("Buat budget pertama", "Create your first budget")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="min-w-0 border-t border-border pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+                  <div className="mb-4">
+                    <h2 className="font-heading text-base font-medium">
+                      {t("Pengeluaran terbesar", "Largest spending category")}
+                    </h2>
                     <p className="text-sm text-muted-foreground">
                       {t(
-                        "Belum ada pengeluaran terkonfirmasi.",
-                        "No confirmed expenses yet."
+                        "Berdasarkan catatan pada periode aktif.",
+                        "Based on records in this period."
                       )}
                     </p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          )}
-          {summary && summary.transactionCount > 0 && (
-            <FinanceReportCharts summary={summary} />
-          )}
-        </CompoundTabsContent>
+                  </div>
+                  <div className="flex flex-col gap-3">
+                    {summary.categories[0] ? (
+                      <>
+                        <p className="text-xl font-semibold capitalize">
+                          {summary.categories[0].category}
+                        </p>
+                        <p className="text-2xl tabular-nums">
+                          {money.format(summary.categories[0].amount)}
+                        </p>
+                        <Button
+                          variant="text"
+                          className="w-fit"
+                          onClick={() => {
+                            setFilters({
+                              category: summary.categories[0].category,
+                              type: "expense",
+                            })
+                            setSearch("")
+                            showSection("finance-transactions")
+                          }}
+                        >
+                          {t("Lihat transaksinya", "View transactions")}
+                        </Button>
+                      </>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {t("Belum ada pengeluaran.", "No expenses yet.")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+            {summary && summary.transactionCount > 0 && (
+              <FinanceReportCharts summary={summary} />
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
-        <CompoundTabsContent
-          value="transactions"
-          className="flex flex-col gap-5 pt-4"
-        >
-          <div className="flex flex-wrap items-end gap-3">
+      <Card id="finance-transactions" className="min-w-0 scroll-mt-20 bg-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <h2 className="text-h2">{t("Transaksi", "Transactions")}</h2>
+          </CardTitle>
+          <CardDescription>
+            {t(
+              "Cari dan kelola catatan keuanganmu.",
+              "Find and manage your records."
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex min-w-0 flex-col gap-5">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <form
-              className="flex items-end gap-2"
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:col-span-2"
               onSubmit={(event) => {
                 event.preventDefault()
                 changeFilter({ search: search.trim() || undefined })
@@ -525,23 +486,6 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
               ]}
             />
             <FinanceSelect
-              label="Status"
-              value={filters.status ?? "all"}
-              onChange={(value) =>
-                changeFilter({
-                  status:
-                    value === "all"
-                      ? undefined
-                      : (value as FinanceFilters["status"]),
-                })
-              }
-              options={[
-                ["all", t("Semua status", "All statuses")],
-                ["confirmed", t("Terkonfirmasi", "Confirmed")],
-                ["needs_review", t("Perlu dicek", "Needs review")],
-              ]}
-            />
-            <FinanceSelect
               label={t("Kategori", "Category")}
               value={filters.category ?? "all"}
               onChange={(value) =>
@@ -551,31 +495,33 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                 ["all", t("Semua kategori", "All categories")],
                 ...categories.map((category): [string, string] => [
                   category,
-                  category,
+                  category.toUpperCase(),
                 ]),
               ]}
             />
-            <Button
-              variant="text"
-              onClick={() => {
-                setFilters({})
-                setSearch("")
-              }}
-            >
-              {t("Reset filter", "Reset filters")}
-            </Button>
-            <Button
-              variant="outlined"
-              disabled={
-                exporting || !page?.total || finance.transactions.isFetching
-              }
-              onClick={() => void exportTransactions()}
-            >
-              <DownloadIcon data-icon="inline-start" />
-              {exporting
-                ? t("Mengekspor…", "Exporting…")
-                : t("Ekspor hasil filter", "Export filtered results")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3">
+              <Button
+                variant="text"
+                onClick={() => {
+                  setFilters({})
+                  setSearch("")
+                }}
+              >
+                {t("Reset filter", "Reset filters")}
+              </Button>
+              <Button
+                variant="outlined"
+                disabled={
+                  exporting || !page?.total || finance.transactions.isFetching
+                }
+                onClick={() => void exportTransactions()}
+              >
+                <DownloadIcon data-icon="inline-start" />
+                {exporting
+                  ? t("Mengekspor…", "Exporting…")
+                  : t("Ekspor hasil filter", "Export filtered results")}
+              </Button>
+            </div>
           </div>
           {finance.transactions.isError ? (
             <FinanceError onRetry={() => void finance.transactions.refetch()} />
@@ -591,11 +537,11 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
             />
           ) : (
             <>
-              <div className="flex flex-col">
+              <div className="flex flex-col divide-y divide-border">
                 {page.items.map((transaction) => (
                   <div
                     key={transaction.id}
-                    className="flex flex-wrap items-center gap-3 border-b border-border py-4"
+                    className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center"
                   >
                     <div
                       className={cn(
@@ -617,43 +563,26 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                           transaction.description ||
                           transaction.category}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs break-words text-muted-foreground">
                         {localInput(
                           new Date(transaction.occurredAt),
                           timezone
-                        ).slice(0, 10)}{" "}
+                        ).replace("T", " ")}{" "}
                         · {transaction.category} ·{" "}
                         {transaction.paymentSource ||
                           t("Tanpa sumber", "No source")}
                       </p>
-                      {transaction.status === "needs_review" && (
-                        <Badge variant="light">
-                          {t(
-                            "Perlu dicek · belum masuk laporan",
-                            "Needs review · excluded from reports"
-                          )}
-                        </Badge>
-                      )}
                       {transaction.attachment && (
                         <FinanceAttachment
                           attachment={transaction.attachment}
                         />
                       )}
                     </div>
-                    <p className="font-semibold tabular-nums">
+                    <p className="col-start-2 font-semibold tabular-nums sm:col-auto">
                       {transaction.type === "income" ? "+" : "−"}
                       {money.format(transaction.amountIdr)}
                     </p>
-                    <div className="flex w-full justify-end gap-1 sm:w-auto">
-                      {transaction.status === "needs_review" && (
-                        <Button
-                          size="sm"
-                          variant="outlined"
-                          onClick={() => setTransactionEditor(transaction)}
-                        >
-                          {t("Periksa", "Review")}
-                        </Button>
-                      )}
+                    <div className="col-start-2 flex flex-wrap justify-start gap-1 sm:col-auto sm:justify-end">
                       <Button
                         size="sm"
                         variant="text"
@@ -685,12 +614,12 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                   </div>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p aria-live="polite" className="text-sm text-muted-foreground">
                   {page.offset + 1}–{page.offset + page.items.length} /{" "}
                   {page.total} {t("transaksi", "transactions")}
                 </p>
-                <div className="flex gap-2">
+                <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
                   <Button
                     variant="outlined"
                     disabled={!page.offset}
@@ -716,20 +645,28 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
               </div>
             </>
           )}
-        </CompoundTabsContent>
+        </CardContent>
+      </Card>
 
-        <CompoundTabsContent
-          value="budgets"
-          className="flex flex-col gap-5 pt-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {t(
-                "Budget aktif minggu dan bulan ini. Pemakaian otomatis reset saat siklus baru, terpisah dari filter laporan.",
-                "Active budgets for this week and month. Usage resets each cycle, independently of the report filter."
-              )}
-            </p>
-            <Button variant="outlined" onClick={() => setBudgetEditor("new")}>
+      <Card id="finance-budgets" className="min-w-0 scroll-mt-20 bg-card">
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-h2">{t("Budget", "Budgets")}</h2>
+          </CardTitle>
+          <CardDescription>
+            {t(
+              "Budget aktif hari, minggu, dan bulan ini. Pemakaian otomatis reset saat siklus baru, terpisah dari filter laporan.",
+              "Active budgets for today, this week, and this month. Usage resets each cycle, independently of the report filter."
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex min-w-0 flex-col gap-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+            <Button
+              variant="outlined"
+              className="w-full sm:w-auto"
+              onClick={() => setBudgetEditor("new")}
+            >
               <PlusIcon data-icon="inline-start" />
               {t("Buat budget", "Create budget")}
             </Button>
@@ -750,27 +687,38 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
               )}
             />
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-2">
               {budgets.map((budget) => {
                 const spent = budget.spentIdr ?? 0
                 const remaining = budget.limitIdr - spent
                 const percent = Math.round((spent / budget.limitIdr) * 100)
                 return (
-                  <Card key={budget.id + budget.periodStart}>
-                    <CardHeader>
+                  <div
+                    key={budget.id + budget.periodStart}
+                    className="min-w-0 rounded-lg border border-border p-4"
+                  >
+                    <div>
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex flex-col gap-2">
-                          <CardTitle>
+                        <div className="flex min-w-0 flex-col gap-2">
+                          <h3 className="font-heading text-base font-medium">
                             {budget.category ||
                               t("Total pengeluaran", "Total spending")}
-                          </CardTitle>
-                          <CardDescription>
-                            {budget.periodStart} – {budget.periodEnd} ·{" "}
+                          </h3>
+                          <p className="text-sm break-words text-muted-foreground">
+                            {budgetDate.format(new Date(`${budget.periodStart}T12:00:00Z`))}
+                            {budget.periodStart !== budget.periodEnd && (
+                              <> – {budgetDate.format(new Date(`${budget.periodEnd}T12:00:00Z`))}</>
+                            )} ·{" "}
                             {budget.periodTimezone}
-                          </CardDescription>
+                          </p>
                           {budget.cadence && (
                             <Badge variant="light" className="w-fit">
-                              {budget.cadence === "weekly"
+                              {budget.cadence === "daily"
+                                ? t(
+                                    "Harian · reset setiap hari",
+                                    "Daily · resets every day"
+                                  )
+                                : budget.cadence === "weekly"
                                 ? t(
                                     "Mingguan · reset setiap Senin",
                                     "Weekly · resets Mondays"
@@ -812,8 +760,8 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                           </Button>
                         </div>
                       </div>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-3">
+                    </div>
+                    <div className="mt-4 flex flex-col gap-3">
                       <p
                         className={cn(
                           "text-2xl font-semibold tabular-nums",
@@ -837,14 +785,14 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
                         {money.format(spent)} / {money.format(budget.limitIdr)}{" "}
                         · {percent}%
                       </p>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </div>
                 )
               })}
             </div>
           )}
-        </CompoundTabsContent>
-      </CompoundTabs>
+        </CardContent>
+      </Card>
 
       {transactionEditor && (
         <FinanceTransactionDialog
@@ -1084,7 +1032,7 @@ function FinanceMetric({
         {icon}
         {title}
       </p>
-      <p className="text-2xl font-semibold tabular-nums">
+      <p className="min-w-0 text-2xl font-semibold break-words tabular-nums">
         {money.format(amount)}
       </p>
       {caption && <p className="text-xs text-muted-foreground">{caption}</p>}

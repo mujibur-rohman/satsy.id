@@ -80,12 +80,27 @@ export class FinanceService {
     ).map(toTransactionView);
   }
 
+  async largestExpense(userId: string, from?: string, to?: string) {
+    validateRange(from, to);
+    const occurredAt = from || to
+      ? And(
+          ...(from ? [MoreThanOrEqual(new Date(from))] : []),
+          ...(to ? [LessThan(new Date(to))] : []),
+        )
+      : undefined;
+    const [row] = await this.transactions.find(userId, {
+      where: { type: 'expense', ...(occurredAt ? { occurredAt } : {}) },
+      order: { amountIdr: 'DESC', occurredAt: 'DESC', id: 'DESC' },
+      take: 1,
+    });
+    return row ? toTransactionView(row) : null;
+  }
+
   private listOptions(query: QueryFinanceDto) {
     validateDto(QueryFinanceDto, query);
     validateRange(query.from, query.to);
     const where: Record<string, unknown> = {};
     if (query.type) where.type = query.type;
-    if (query.status) where.status = query.status;
     if (query.category) where.category = query.category;
     if (query.from || query.to)
       where.occurredAt = And(
@@ -138,7 +153,7 @@ export class FinanceService {
           description: dto.description?.trim() || null,
           category,
           paymentSource: dto.paymentSource?.trim() || null,
-          status: dto.status ?? 'confirmed',
+          status: 'confirmed',
           confidence: null,
           provenanceSnapshot: {},
           sourceMessageId: sourceMessageId ?? null,
@@ -156,7 +171,7 @@ export class FinanceService {
       { id },
       { relations: { sourceAttachment: true } },
     );
-    for (const key of ['type', 'amountIdr', 'status'] as const) {
+    for (const key of ['type', 'amountIdr'] as const) {
       if (dto[key] !== undefined)
         Object.assign(transaction, { [key]: dto[key] });
     }
@@ -195,6 +210,21 @@ export class FinanceService {
     const occurrences = budgets.flatMap((budget) =>
       budgetPeriods(budget, from, to).map((period) => ({ budget, period })),
     );
+    const dailySpending = await Promise.all(
+      budgets.filter((budget) => budget.cadence === 'daily').map(async (budget) => {
+        const periods = occurrences.filter((entry) => entry.budget.id === budget.id);
+        if (!periods.length) return [budget.id, new Map<string, number>()] as const;
+        const spent = await this.transactions.budgetSpentByDay(
+          userId,
+          periods[0].period.start,
+          addDay(periods[periods.length - 1].period.end),
+          budget.periodTimezone,
+          budget.category,
+        );
+        return [budget.id, spent] as const;
+      }),
+    );
+    const dailySpendingByBudget = new Map(dailySpending);
     const budgetViews = await Promise.all(
       occurrences.map(async ({ budget, period }) => ({
         ...toBudgetView(budget),
@@ -202,13 +232,15 @@ export class FinanceService {
         periodEnd: period.end,
         templateStart: budget.periodStart,
         templateEnd: budget.periodEnd,
-        spentIdr: await this.transactions.budgetSpent(
-          userId,
-          period.start,
-          addDay(period.end),
-          budget.periodTimezone,
-          budget.category,
-        ),
+        spentIdr: budget.cadence === 'daily'
+          ? (dailySpendingByBudget.get(budget.id)?.get(period.start) ?? 0)
+          : await this.transactions.budgetSpent(
+              userId,
+              period.start,
+              addDay(period.end),
+              budget.periodTimezone,
+              budget.category,
+            ),
       })),
     );
     return {
@@ -345,7 +377,6 @@ function toTransactionView(
     description: transaction.description,
     category: transaction.category,
     paymentSource: transaction.paymentSource,
-    status: transaction.status,
     attachment: attachment ? toFinanceAttachmentView(attachment) : null,
     createdAt: transaction.createdAt,
   };

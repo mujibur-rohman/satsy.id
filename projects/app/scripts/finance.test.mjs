@@ -10,6 +10,7 @@ const source = (await readFile(new URL("../lib/finance.ts", import.meta.url), "u
 const { financeBounds, financeRange, parseFinanceAmount, financeCsv } = await import(moduleUrl(source))
 
 test("month presets use account timezone even when UTC is still the previous month", () => {
+  assert.deepEqual(financeRange("day", "Asia/Jakarta", new Date("2026-08-31T18:00:00Z")), { from: "2026-09-01", to: "2026-09-01" })
   assert.deepEqual(financeRange("month", "Asia/Jakarta", new Date("2026-08-31T18:00:00Z")), { from: "2026-09-01", to: "2026-09-30" })
   assert.deepEqual(financeRange("week", "Asia/Jakarta", new Date("2026-09-20T16:00:00Z")), { from: "2026-09-14", to: "2026-09-20" })
 })
@@ -27,11 +28,15 @@ test("amount parsing does not turn negative or fractional values into valid expe
   for (const invalid of ["-35000", "35,5", "35.5", "1e6", "0", "", "2147483648", "Rp35000"]) assert.equal(parseFinanceAmount(invalid), null)
 })
 
-test("CSV escapes quotes, line breaks, and spreadsheet formulas and reports local dates", () => {
-  const row = { occurredAt: "2026-08-31T18:00:00Z", type: "expense", amountIdr: 35000, merchant: '=HYPERLINK("bad")', category: "makanan", paymentSource: "cash, wallet\nline", status: "confirmed" }
+test("CSV escapes formulas and shows a readable local date and time without timezone", () => {
+  const row = { occurredAt: "2026-08-31T18:00:00Z", type: "expense", amountIdr: 35000, merchant: '=HYPERLINK("bad")', category: "makanan", paymentSource: "cash, wallet\nline" }
   const csv = financeCsv([row], "Asia/Jakarta")
   assert.ok(csv.startsWith("\uFEFF"))
-  assert.ok(csv.includes('"2026-09-01T01:00"'))
+  assert.ok(csv.includes('"1 September 2026 pukul 01.00"'))
+  assert.ok(csv.includes('"Tanggal dan jam"'))
+  assert.ok(!csv.includes("zona_waktu"))
+  assert.ok(!csv.includes("Asia/Jakarta"))
+  assert.ok(csv.includes('"Pengeluaran"'))
   assert.ok(csv.includes('"\'=HYPERLINK(""bad"")"'))
   assert.ok(csv.includes('"cash, wallet\nline"'))
   assert.ok(csv.includes('"35000"'))

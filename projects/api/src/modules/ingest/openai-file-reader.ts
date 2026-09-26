@@ -27,11 +27,13 @@ const INSTRUCTION = [
   '',
   'Aturan:',
   '- Salin semua teks yang terbaca apa adanya, termasuk angka, tanggal, dan nominal.',
+  '- Pada struk, perhatikan nominal yang benar-benar dibayar pada label Total/Grand Total; salin label dan angkanya bersama bila terbaca. Jangan memakai harga item, subtotal, atau diskon sebagai total.',
   '- Jangan menebak yang tidak terbaca. Tulis "(tidak terbaca)" untuk bagian itu.',
   '- Jangan menyimpulkan, mengklasifikasi, atau menyarankan tindakan.',
   '- Kalau isinya panjang, tetap salin seluruhnya secara berurutan.',
   '- Kalau tidak ada teks sama sekali, tulis satu kalimat deskripsi singkat isinya.',
   '- description harus satu kalimat faktual maksimal 240 karakter untuk daftar file.',
+  '- suggested_filename adalah nama singkat sesuai isi berkas, 2-6 kata huruf kecil dipisah tanda hubung, tanpa ekstensi. Jangan masukkan nomor identitas, alamat, atau data pribadi sensitif.',
   '- detected_type hanya menggolongkan isi, bukan menentukan tindakan pengguna.',
 ].join('\n');
 
@@ -93,7 +95,7 @@ export class OpenAiFileReader extends FileReader {
                   filename: request.fileName,
                   file_data: data,
                 }
-              : { type: 'input_image', image_url: data, detail: 'auto' },
+              : { type: 'input_image', image_url: data, detail: 'high' },
           ],
         },
       ],
@@ -105,11 +107,12 @@ export class OpenAiFileReader extends FileReader {
           schema: {
             type: 'object',
             additionalProperties: false,
-            required: ['extracted_text', 'description', 'detected_type'],
+            required: ['extracted_text', 'description', 'detected_type', 'suggested_filename'],
             properties: {
               extracted_text: { type: 'string' },
               description: { type: ['string', 'null'] },
               detected_type: { type: 'string', enum: DETECTED_TYPES },
+              suggested_filename: { type: ['string', 'null'] },
             },
           },
         },
@@ -128,6 +131,7 @@ export class OpenAiFileReader extends FileReader {
       extracted_text: unknown;
       description: unknown;
       detected_type: unknown;
+      suggested_filename: unknown;
     };
     const detectedType = DETECTED_TYPES.includes(
       parsed.detected_type as (typeof DETECTED_TYPES)[number],
@@ -143,12 +147,17 @@ export class OpenAiFileReader extends FileReader {
       typeof parsed.extracted_text === 'string'
         ? parsed.extracted_text.trim()
         : '';
+    const suggestedFilename =
+      typeof parsed.suggested_filename === 'string' && parsed.suggested_filename.trim()
+        ? parsed.suggested_filename.trim()
+        : null;
 
     return {
       // A photo with no writing is still readable: its visual description is
       // the searchable content and keeps ingestion from treating it as empty.
       extractedText: extractedText || description || '',
       description,
+      suggestedFilename,
       detectedType,
     };
   }

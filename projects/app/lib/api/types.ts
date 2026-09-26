@@ -103,7 +103,6 @@ export interface ItemNavigationCounts {
 }
 
 export type FinancialType = "income" | "expense"
-export type FinancialStatus = "confirmed" | "needs_review"
 export interface FinancialAttachment {
   id: string
   kind: "audio" | "image" | "pdf"
@@ -121,7 +120,6 @@ export interface FinancialTransaction {
   description: string | null
   category: string
   paymentSource: string | null
-  status: FinancialStatus
   attachment: FinancialAttachment | null
   createdAt: string
 }
@@ -135,7 +133,7 @@ export interface FinancialBudget {
   active: boolean
   spentIdr?: number
   repeatMonthly: boolean
-  cadence: "weekly" | "monthly" | null
+  cadence: "daily" | "weekly" | "monthly" | null
   templateStart?: string
   templateEnd?: string
 }
@@ -144,9 +142,9 @@ export interface FinanceSummary {
   to: string
   income: number
   expense: number
-  needsReview: number
   transactionCount: number
   categories: { category: string; amount: number }[]
+  sources: { source: string | null; income: number; expense: number; count: number }[]
   budgets: FinancialBudget[]
   timeline: { bucket: string; income: number; expense: number }[]
   comparison: { from: string; to: string; income: number; expense: number }

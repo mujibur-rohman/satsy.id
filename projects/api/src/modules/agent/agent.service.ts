@@ -43,11 +43,12 @@ import {
   type ResponseUsage,
   type ToolDefinition,
 } from './responses-client.js';
-import { classify, cohort, allowedTools, divergenceOf, isolatedMutationDatePreset, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
-import { permitsCall, decodeResult, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
+import { classify, cohort, allowedTools, divergenceOf, financeRecentCorrection, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
+import { permitsCall, decodeResult, financialBudgetReceipt, financialCreateReceipt, financialUpdateReceipt, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
-import { currentWeekendRange, nextCalendarWeekday } from './local-time.js';
-import { storedAttachmentReply } from './attachment-reply.js';
+import { currentWeekendRange, nextCalendarWeekday, offsetMinutes, toOffsetIso } from './local-time.js';
+import { addDay, dayStart } from '../finance/finance-period.js';
+import { attachmentOnlyBlock, receiptAmount, receiptAnswerAmount, storedAttachmentReply } from './attachment-reply.js';
 import { matchesRequestedFile, requestedFileName } from './file-request.js';
 import { requestedFileRename } from './file-rename.js';
 import { requestedFileMove } from './file-move.js';
@@ -55,12 +56,19 @@ import { requestedFileDelete, type FileDeleteRequest } from './file-delete.js';
 import { followUpImageCaption } from './file-caption.js';
 import { onlyLink } from '../ingest/links.js';
 import { withoutIngestedBlocks } from '../ingest/media.js';
+import { collapseFinanceAmountCorrections, correctedFinanceAmount } from './financial-amount-correction.js';
+import { largestExpenseDays, largestExpensePeriod, resolveYearlessFinanceDate, transactionDayListing } from './finance-read-intent.js';
 
 /**
  * 04-desain-ai-agent.md §5: a runaway loop is the fastest way to spend one
  * user's entire AI budget on a single message.
  */
 export const MAX_TOOL_TURNS = 6;
+
+function receiptPaymentSource(text: string): string | undefined {
+  const match = text.match(/\b(?:GoPay|OVO|DANA|ShopeePay|QRIS|cash|tunai|BCA|Mandiri|BNI|BRI)\b/iu);
+  return match?.[0];
+}
 
 const FALLBACK_REPLIES = {
   'id-ID': {
@@ -144,14 +152,50 @@ export class AgentService {
   private async respondRaw(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
     const locale = supportedLocale(request.user.locale);
+    if (isExternalMarketPriceQuestion(request.text)) {
+      return { text: locale === 'en-US'
+        ? 'Current market prices are outside what I handle. I can help track your transactions and budgets.'
+        : 'Harga pasar saat ini di luar cakupanku. Aku bisa bantu mencatat transaksi dan mengelola budgetmu.',
+      model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
+    }
+    if (isInvestmentAdviceQuestion(request.text)) {
+      return { text: locale === 'en-US'
+        ? 'Investment buy or sell advice is outside what I handle. I can help track your transactions and budgets.'
+        : 'Saran membeli atau menjual investasi di luar cakupanku. Aku bisa bantu mencatat transaksi dan mengelola budgetmu.',
+      model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
+    }
     const asked = request.history?.at(-1);
     const freshState = request.conversationState && request.conversationState.version === 1 &&
       now.getTime() - new Date(request.conversationState.at).getTime() < 30 * 60_000
       ? request.conversationState : undefined;
     const pending = freshState?.pendingQuestion ?? pendingQuestion(request.history);
-    const routedText = pending
-      ? normalizeClockShorthand(request.text)
-      : request.text;
+    const collapsedText = resolveYearlessFinanceDate(
+      collapseFinanceAmountCorrections(request.text), now, request.user.timezone,
+    );
+    const pendingAmountCorrection = pending && freshState?.actions.some((action) =>
+      action.entity === 'finance' && action.operation === 'create')
+      ? correctedFinanceAmount(collapsedText) : undefined;
+    const routedText = pendingAmountCorrection !== undefined
+      ? String(pendingAmountCorrection)
+      : pending ? normalizeClockShorthand(collapsedText) : collapsedText;
+
+    if (freshState?.pendingReceipt) {
+      const answer = withoutIngestedBlocks(request.text).trim();
+      if (/^(?:batal|cancel|ga jadi|gak jadi|nggak jadi|tidak jadi)[.!]?$/iu.test(answer)) {
+        return { text: locale === 'en-US' ? 'Okay, the receipt was not recorded as an expense.' : 'Oke, struknya tidak aku catat sebagai pengeluaran.', model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
+      }
+      const amount = receiptAnswerAmount(answer);
+      if (amount) {
+        const saved = await this.recordReceiptExpense(request, amount, freshState.pendingReceipt.description, now, freshState.pendingReceipt.messageId, freshState.pendingReceipt.paymentSource, freshState.pendingReceipt.occurredAt);
+        if (saved) return saved;
+      }
+      if (/^(?:ya|iya|yes|oke|ok)(?:\s+sebagai\s+pengeluaran)?[.!]?$/iu.test(answer) ||
+          /^(?:total(?:nya)?|jumlah(?:nya)?|bayar(?:nya)?|nominal(?:nya)?|rp\.?|\d|sekitar|kurang\s+lebih)/iu.test(answer)) {
+        const reply = locale === 'en-US' ? 'What is the total paid on this receipt? Please write the amount in digits.' : 'Berapa total yang dibayar di struk ini? Tulis angkanya, misalnya 40rb.';
+        return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
+          conversationState: { ...freshState, at: now.toISOString(), pendingQuestion: reply } };
+      }
+    }
 
     const authoredText = withoutIngestedBlocks(request.text).trim();
     const [firstLine, ...otherLines] = authoredText.split(/\n/u);
@@ -195,6 +239,28 @@ export class AgentService {
       }
     }
 
+    const correctedFinance = await this.correctRecentFinanceTime(request, freshState, now, locale);
+    if (correctedFinance) return correctedFinance;
+    const correctedAmount = await this.correctRecentFinanceAmount(request, freshState, now, locale);
+    if (correctedAmount) return correctedAmount;
+    if (correctedFinanceAmount(request.text) !== undefined && !pending) {
+      return { text: locale === 'en-US'
+        ? 'Which transaction amount should I correct?'
+        : 'Nominal transaksi yang mana yang perlu aku koreksi?',
+      model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
+    }
+
+    const namedDay = transactionDayListing(routedText, now, request.user.timezone);
+    if (namedDay) {
+      const answer = await this.readTransactionsOnDay(request, namedDay, now, locale);
+      if (answer) return answer;
+    }
+    const largestPeriod = largestExpensePeriod(routedText);
+    if (largestPeriod) {
+      const answer = await this.readLargestExpense(request, largestPeriod, now, locale);
+      if (answer) return answer;
+    }
+
     const imageCaption = followUpImageCaption(routedText, request.history, freshState?.at, now);
     if (imageCaption) {
       const direct = await this.captionRecentImage(request, imageCaption, now);
@@ -229,6 +295,19 @@ export class AgentService {
     // A caption that only says "save this" describes that completed ingest;
     // answer from the labelled attachment instead of asking a model to infer
     // success from an empty agent mutation ledger.
+    const receiptBlock = attachmentOnlyBlock(routedText);
+    if (receiptBlock?.detectedType === 'receipt' &&
+        this.tools.some((entry) => entry.definition.name === 'create_financial_transaction')) {
+      const amount = receiptAmount(receiptBlock.text) ?? receiptAmount(receiptBlock.description ?? '');
+      if (amount) {
+        const saved = await this.recordReceiptExpense(request, amount, receiptBlock.description ?? 'Struk belanja', now, request.messageId, receiptPaymentSource(receiptBlock.text));
+        if (saved) return saved;
+      }
+      const reply = locale === 'en-US' ? 'I can record this receipt as an expense. What is the total paid?' : 'Struknya bisa aku catat sebagai pengeluaran. Berapa total yang dibayar?';
+      return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
+        conversationState: { version: 1, at: now.toISOString(), actions: [{ entity: 'finance', operation: 'create', explicitMutation: true }],
+          pendingQuestion: reply, pendingReceipt: { messageId: request.messageId, description: receiptBlock.description ?? 'Struk belanja', paymentSource: receiptPaymentSource(receiptBlock.text), occurredAt: now.toISOString() }, successfulMutations: [], results: [] } };
+    }
     const storedFileReply = storedAttachmentReply(
       routedText,
       request.user.locale,
@@ -383,6 +462,20 @@ export class AgentService {
     if (intent?.timePreset === 'this_weekend') {
       intent = { ...intent, ...currentWeekendRange(now, request.user.timezone) };
     }
+    const pluralFinance = /\b(?:keduanya|dua-duanya|dua duanya|semuanya|seluruhnya|both|all)\b/iu.test(routedText);
+    if (intent && pluralFinance && freshState?.recentTransactions?.length &&
+      intent.actions.some((action) => action.entity === 'finance' && action.operation === 'update')) {
+      const count = freshState.recentTransactions.length;
+      if (!/\b(?:keduanya|dua-duanya|dua duanya|both)\b/iu.test(routedText) || count === 2) {
+        intent = {
+          ...intent,
+          actions: [
+            ...intent.actions.filter((action) => action.entity !== 'finance' || action.operation !== 'update'),
+            ...Array.from({ length: count }, () => ({ entity: 'finance' as const, operation: 'update' as const, explicitMutation: true })),
+          ],
+        };
+      }
+    }
     // Ingestion is the authority for a captionless upload: by the time this
     // labelled block reaches the agent, the file and its extracted metadata
     // are already stored. A deterministic acknowledgement prevents a read-only
@@ -454,7 +547,7 @@ export class AgentService {
       developerInstructions(locale),
       userProfile(request.user, request.preference),
       ...(intent ? [{ role: 'developer' as const, content:
-        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Each array entry is one requested operation. Repeated entries are separate operations: call the corresponding mutation tool once per entry, on a distinct item, and do not reply until every entry has a result. Work only on these actions.${memoryCreationGrounding} For references such as "itu", "keduanya", or "semuanya", the newest assistant reply that actually listed or identified stored items is the active target set. Preserve that reply's item count and time range; never fall back to an older query's date or empty result. Re-read the active targets from tools before mutation, using their displayed titles and current stored date range to search. Search boundaries are supplied by the classifier when the date identifies existing data. A replacement date in an update is not a search boundary: locate the current item from its prior title/context, then write the replacement date.${mutationDate ? ` The requested mutation date is exactly ${mutationDate} in ${request.user.timezone}; use that calendar date for due_at and ends_at while preserving the requested or prior clock time and duration.` : ''}${freshState?.pendingConfirmation?.type === 'event_conflict' && intent.actions.some((action) => action.entity === 'event' && action.operation === 'create') ? ' The prior event creation is pending because of a conflict and does not exist yet. If the latest message revises one detail, call create_item with the original title/date/time/duration plus only that revision; a location fragment belongs in the event body/location and is never a new title or update_item call.' : ''} Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
+        `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Each array entry is one requested operation. Repeated entries are separate operations: call the corresponding mutation tool once per entry, on a distinct item, and do not reply until every entry has a result. Work only on these actions.${memoryCreationGrounding} For references such as "itu", "keduanya", or "semuanya", the newest assistant reply that actually listed or identified stored items is the active target set. Preserve that reply's item count and time range; never fall back to an older query's date or empty result. Re-read the active targets from tools before mutation, using their displayed titles and current stored date range to search. Search boundaries are supplied by the classifier when the date identifies existing data. A replacement date in an update is not a search boundary: locate the current item from its prior title/context, then write the replacement date.${mutationDate ? ` The requested mutation date is exactly ${mutationDate} in ${request.user.timezone}; use that calendar date for due_at and ends_at while preserving the requested or prior clock time and duration.` : ''}${freshState?.recentTransaction && intent.actions.some((action) => action.entity === 'finance' && action.operation === 'update') ? ` The user's short correction refers to the single transaction just confirmed: ${JSON.stringify(freshState.recentTransaction)}. Search financial transactions by its title and original local date, then update only the row whose ID equals that verified hint. Preserve its local calendar date and all other fields when changing only the clock time. Do not ask for its title again.` : ''}${freshState?.recentTransactions?.length && intent.actions.some((action) => action.entity === 'finance' && action.operation === 'update') ? ` The user's plural correction refers to these recently confirmed transactions: ${JSON.stringify(freshState.recentTransactions)}. Re-read and update every matching ID, keeping each transaction's own date when only its clock time changes.` : ''}${freshState?.pendingConfirmation?.type === 'event_conflict' && intent.actions.some((action) => action.entity === 'event' && action.operation === 'create') ? ' The prior event creation is pending because of a conflict and does not exist yet. If the latest message revises one detail, call create_item with the original title/date/time/duration plus only that revision; a location fragment belongs in the event body/location and is never a new title or update_item call.' : ''} Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
       ...(request.history ?? []),
       turnMessage({
         now,
@@ -481,7 +574,10 @@ export class AgentService {
           total,
         );
       }
-      const text = draft && !unverifiedSuccess(draft, [])
+      const financeAmountQuestion = !routerFailed && intent.actions.some((action) => action.entity === 'finance' && action.operation === 'create') && intent.scope === 'unclear' && !/\d/u.test(routedText);
+      const text = financeAmountQuestion
+        ? routerReply(intent, locale === 'en-US', routerFailed)
+        : draft && !unverifiedSuccess(draft, [])
         ? draft
         : routerReply(intent, locale === 'en-US', routerFailed);
       return { text, model: route.model, usage: total, toolCalls: 0,
@@ -502,6 +598,13 @@ export class AgentService {
           ? 'Nothing has been saved yet. Please confirm the item and its date and time.'
           : 'Belum ada yang tersimpan. Pastikan dulu item, tanggal, dan jam yang dimaksud, ya.'
         : proposed) };
+      const financeReceipt = financialCreateReceipt(evidence, locale === 'en-US', request.user.timezone)
+        ?? financialUpdateReceipt(evidence, locale === 'en-US', request.user.timezone)
+        ?? financialBudgetReceipt(evidence, locale === 'en-US');
+      if (financeReceipt) return {
+        text: financeReceipt,
+        conversationState: stateFromEvidence(intent, evidence, financeReceipt, now),
+      };
       // Existing-item writes are especially vulnerable to context bleed: the
       // model may accurately name today's change and then append an older
       // task/status from history. Build these confirmations exclusively from
@@ -729,6 +832,271 @@ export class AgentService {
       toolCalls,
       ...(attachmentIds.length ? { attachmentIds } : {}),
     };
+  }
+
+  private async recordReceiptExpense(
+    request: AgentRequest, amount: number, description: string, now: Date,
+    sourceMessageId?: string, paymentSource?: string, occurredAt?: string,
+  ): Promise<AgentReply | undefined> {
+    const tool = this.tools.find((entry) => entry.definition.name === 'create_financial_transaction');
+    if (!tool) return undefined;
+    const category = /makan|makanan|minuman|food|drink|restoran|cafe|kopi|pizza|donat|bread|bakery/iu.test(description)
+      ? 'makanan' : null;
+    const args = {
+      type: 'expense', amount_idr: amount, occurred_at: occurredAt ?? now.toISOString(),
+      merchant: null, description: category ? 'Makan dan minum' : 'Belanja dari struk',
+      category, payment_source: paymentSource ?? null,
+    };
+    const result = decodeResult(await tool.run(args, { user: request.user, now, messageId: sourceMessageId }));
+    if (result.ok !== true) {
+      return { text: supportedLocale(request.user.locale) === 'en-US'
+        ? 'I could not record the receipt yet. Please try again.'
+        : 'Struknya belum berhasil dicatat. Coba lagi ya.',
+      model: 'deterministic', usage: emptyUsage(), toolCalls: 1 };
+    }
+    const intent: Intent = { scope: 'in_scope', confidence: 1,
+      actions: [{ entity: 'finance', operation: 'create', explicitMutation: true }],
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none' };
+    const evidence: ToolEvidence[] = [{ name: tool.definition.name, args, result }];
+    const text = financialCreateReceipt(evidence, supportedLocale(request.user.locale) === 'en-US', request.user.timezone);
+    return { text: text ?? (supportedLocale(request.user.locale) === 'en-US' ? 'Expense recorded.' : 'Pengeluaran tercatat.'),
+      model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
+      conversationState: stateFromEvidence(intent, evidence, text ?? '', now) };
+  }
+
+  private async correctRecentFinanceTime(
+    request: AgentRequest,
+    state: ConversationState | undefined,
+    now: Date,
+    locale: 'id-ID' | 'en-US',
+  ): Promise<AgentReply | undefined> {
+    const correction = financeRecentCorrection(request.text, state, now, request.user.timezone);
+    if (!correction) return undefined;
+    const plural = /\b(?:keduanya|dua-duanya|dua duanya|semuanya|seluruhnya|both|all)\b/iu.test(request.text);
+    const targets = plural ? state?.recentTransactions : state?.recentTransaction ? [state.recentTransaction] : undefined;
+    if (!targets?.length || new Set(targets.map((target) => target.id)).size !== targets.length) return undefined;
+    const search = this.tools.find((tool) => tool.definition.name === 'search_financial_transactions');
+    const update = this.tools.find((tool) => tool.definition.name === 'update_financial_transaction');
+    if (!search || !update) return undefined;
+    const timezone = request.user.timezone;
+    const context = { user: request.user, now, messageId: request.messageId };
+    const evidence: ToolEvidence[] = [];
+    const planned: { id: string; instant: string }[] = [];
+    // Verify every stored ID before making any changes. A matching title alone
+    // can refer to an older transaction on the same day.
+    for (const target of targets) {
+      if (!Number.isFinite(Date.parse(target.occurredAt))) return undefined;
+      const targetCorrection = financeRecentCorrection(request.text, { ...state!, recentTransaction: target }, now, timezone);
+      if (!targetCorrection) return undefined;
+      const localTarget = `${targetCorrection.day}T${String(targetCorrection.hour).padStart(2, '0')}:${String(targetCorrection.minute).padStart(2, '0')}`;
+      const wallTime = Date.parse(`${localTarget}:00Z`);
+      let instant = new Date(wallTime);
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        instant = new Date(wallTime - offsetMinutes(instant, timezone) * 60_000);
+      }
+      if (toOffsetIso(instant, timezone).slice(0, 16) !== localTarget || instant.getTime() > now.getTime()) return undefined;
+      const originalDay = toOffsetIso(new Date(target.occurredAt), timezone).slice(0, 10);
+      const searchArgs = {
+        search: target.title, from: dayStart(originalDay, timezone),
+        to: dayStart(addDay(originalDay), timezone), offset: 0,
+      };
+      const found = decodeResult(await search.run(searchArgs, context));
+      evidence.push({ name: 'search_financial_transactions', args: searchArgs, result: found });
+      if (found.ok !== true || !rows(found).some((row) => row.id === target.id)) {
+        if (!plural) return undefined;
+        const text = locale === 'en-US'
+          ? 'I could not verify both transactions. Neither was changed.'
+          : 'Aku belum bisa memastikan kedua transaksi itu. Keduanya belum diubah.';
+        return { text, model: 'deterministic', usage: emptyUsage(), toolCalls: evidence.length,
+          conversationState: state };
+      }
+      planned.push({ id: target.id, instant: instant.toISOString() });
+    }
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: targets.map(() => ({ entity: 'finance', operation: 'update', explicitMutation: true })),
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    for (const target of planned) {
+      const updateArgs = {
+        id: target.id, type: null, amount_idr: null, occurred_at: target.instant,
+        merchant: null, description: null, category: null, payment_source: null,
+      };
+      const changed = decodeResult(await update.run(updateArgs, context));
+      evidence.push({ name: 'update_financial_transaction', args: updateArgs, result: changed });
+      if (changed.ok !== true) break;
+    }
+    const changedCount = evidence.filter((entry) => entry.name === 'update_financial_transaction' && entry.result.ok === true).length;
+    const verifiedReceipt = financialUpdateReceipt(evidence.filter((entry) => entry.result.ok === true), locale === 'en-US', timezone);
+    const text = changedCount === targets.length
+      ? verifiedReceipt ?? (locale === 'en-US'
+        ? 'The transactions were updated, but I could not verify their saved times. Check the transaction list.'
+        : 'Transaksinya sudah diubah, tapi jam yang tersimpan belum bisa aku pastikan. Cek daftar transaksi, ya.')
+      : `${verifiedReceipt ? `${verifiedReceipt} ` : ''}${locale === 'en-US'
+        ? `${targets.length - changedCount} transaction(s) could not be updated.`
+        : `${targets.length - changedCount} transaksi belum berhasil diubah.`}`;
+    return { text, model: 'deterministic', usage: emptyUsage(), toolCalls: evidence.length,
+      conversationState: stateFromEvidence(intent, evidence, text, now) };
+  }
+
+  private async correctRecentFinanceAmount(
+    request: AgentRequest,
+    state: ConversationState | undefined,
+    now: Date,
+    locale: 'id-ID' | 'en-US',
+  ): Promise<AgentReply | undefined> {
+    const amount = correctedFinanceAmount(request.text);
+    const recent = state?.recentTransaction;
+    if (amount === undefined || !recent || !state?.successfulMutations?.some((name) =>
+      ['create_financial_transaction', 'update_financial_transaction'].includes(name))) return undefined;
+    const search = this.tools.find((tool) => tool.definition.name === 'search_financial_transactions');
+    const update = this.tools.find((tool) => tool.definition.name === 'update_financial_transaction');
+    if (!search || !update) return undefined;
+    const timezone = request.user.timezone;
+    const originalDay = toOffsetIso(new Date(recent.occurredAt), timezone).slice(0, 10);
+    const context = { user: request.user, now, messageId: request.messageId };
+    const searchArgs = {
+      search: recent.title, from: dayStart(originalDay, timezone),
+      to: dayStart(addDay(originalDay), timezone), offset: 0,
+    };
+    const found = decodeResult(await search.run(searchArgs, context));
+    if (found.ok !== true || !rows(found).some((row) => row.id === recent.id)) {
+      return { text: locale === 'en-US'
+        ? 'I could not verify the transaction, so its amount was not changed.'
+        : 'Aku belum bisa memastikan transaksinya, jadi nominalnya belum diubah.',
+      model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
+      conversationState: state };
+    }
+    const updateArgs = {
+      id: recent.id, type: null, amount_idr: amount, occurred_at: null,
+      merchant: null, description: null, category: null, payment_source: null,
+    };
+    const changed = decodeResult(await update.run(updateArgs, context));
+    if (changed.ok !== true) {
+      return { text: locale === 'en-US'
+        ? 'I could not update the amount. No new transaction was created.'
+        : 'Nominalnya belum berhasil diubah. Tidak ada transaksi baru yang dibuat.',
+      model: 'deterministic', usage: emptyUsage(), toolCalls: 2,
+      conversationState: state };
+    }
+    const title = typeof changed.title === 'string' ? changed.title : recent.title;
+    const savedAmount = Number(changed.amountIdr);
+    const text = Number.isSafeInteger(savedAmount) && savedAmount > 0
+      ? locale === 'en-US'
+        ? `${title} is now Rp${new Intl.NumberFormat('id-ID').format(savedAmount)}.`
+        : `Nominal ${title} sekarang Rp${new Intl.NumberFormat('id-ID').format(savedAmount)}.`
+      : locale === 'en-US'
+        ? 'The transaction was updated, but I could not verify its saved amount.'
+        : 'Transaksinya sudah diubah, tapi nominal yang tersimpan belum bisa aku pastikan.';
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: [{ entity: 'finance', operation: 'update', explicitMutation: true }],
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    const evidence: ToolEvidence[] = [
+      { name: 'search_financial_transactions', args: searchArgs, result: found },
+      { name: 'update_financial_transaction', args: updateArgs, result: changed },
+    ];
+    return { text, model: 'deterministic', usage: emptyUsage(), toolCalls: evidence.length,
+      conversationState: stateFromEvidence(intent, evidence, text, now) };
+  }
+
+  private async readTransactionsOnDay(
+    request: AgentRequest,
+    day: string,
+    now: Date,
+    locale: 'id-ID' | 'en-US',
+  ): Promise<AgentReply | undefined> {
+    const tool = this.tools.find((entry) => entry.definition.name === 'search_financial_transactions');
+    if (!tool) return undefined;
+    const timezone = request.user.timezone;
+    const args = { search: null, from: dayStart(day, timezone), to: dayStart(addDay(day), timezone), offset: 0 };
+    const result = decodeResult(await tool.run(args, { user: request.user, now, messageId: request.messageId }));
+    if (result.ok !== true) return undefined;
+    const date = new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, {
+      timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric',
+    });
+    const transactions = rows(result);
+    const lines = transactions.map((row) => {
+      const amount = Number(row.amountIdr);
+      const value = Number.isSafeInteger(amount) ? `Rp${new Intl.NumberFormat('id-ID').format(amount)}` : '';
+      const title = [row.merchant, row.description, row.category].find((part) => typeof part === 'string' && part.trim()) ??
+        (locale === 'en-US' ? 'Untitled transaction' : 'Transaksi tanpa judul');
+      const time = typeof row.occurredAt === 'string' && Number.isFinite(Date.parse(row.occurredAt))
+        ? toOffsetIso(new Date(row.occurredAt), timezone).slice(11, 16).replace(':', '.') : '';
+      const kind = row.type === 'income' ? (locale === 'en-US' ? 'Income' : 'Pemasukan')
+        : (locale === 'en-US' ? 'Expense' : 'Pengeluaran');
+      return `• ${kind} ${value} — ${title}${time ? `, ${time}` : ''}`;
+    });
+    const total = typeof result.total === 'number' ? result.total : lines.length;
+    const text = !lines.length
+      ? locale === 'en-US' ? `No transactions recorded on ${date}.` : `Belum ada transaksi pada ${date}.`
+      : `${locale === 'en-US' ? 'Transactions on' : 'Transaksi pada'} ${date}:\n${lines.join('\n')}${total > lines.length
+        ? locale === 'en-US' ? `\nShowing ${lines.length} of ${total}.` : `\nMenampilkan ${lines.length} dari ${total} transaksi.` : ''}`;
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: [{ entity: 'finance', operation: 'read', explicitMutation: false }],
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'list', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    const evidence: ToolEvidence[] = [{ name: 'search_financial_transactions', args, result }];
+    return { text, model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
+      conversationState: stateFromEvidence(intent, evidence, text, now) };
+  }
+
+  private async readLargestExpense(
+    request: AgentRequest,
+    period: 'today' | 'week' | 'month' | 'all',
+    now: Date,
+    locale: 'id-ID' | 'en-US',
+  ): Promise<AgentReply | undefined> {
+    const tool = this.tools.find((entry) => entry.definition.name === 'get_largest_financial_expense');
+    if (!tool) return undefined;
+    const timezone = request.user.timezone;
+    const days = period === 'all' ? null : largestExpenseDays(period, now, timezone);
+    const args = { from: days ? dayStart(days.start, timezone) : null,
+      to: days ? dayStart(addDay(days.end), timezone) : null };
+    const result = decodeResult(await tool.run(args, { user: request.user, now, messageId: request.messageId }));
+    if (result.ok !== true) return undefined;
+    const row = rows(result)[0];
+    const periodName = period === 'today' ? (locale === 'en-US' ? 'today' : 'hari ini')
+      : period === 'week' ? (locale === 'en-US' ? 'this week' : 'minggu ini')
+      : period === 'month' ? (locale === 'en-US' ? 'this month' : 'bulan ini')
+      : (locale === 'en-US' ? 'of all time' : 'sepanjang waktu');
+    let text: string;
+    if (!row) {
+      text = locale === 'en-US' ? `No expenses recorded ${periodName}.`
+        : `Belum ada pengeluaran tercatat ${periodName}.`;
+    } else {
+      const amount = Number(row.amountIdr);
+      const title = [row.merchant, row.description].find((value) => typeof value === 'string' && value.trim()) ??
+        (locale === 'en-US' ? 'untitled transaction' : 'transaksi tanpa judul');
+      const date = typeof row.occurredAt === 'string' && Number.isFinite(Date.parse(row.occurredAt))
+        ? new Date(row.occurredAt).toLocaleString(locale, {
+            timeZone: timezone, day: 'numeric', month: 'long', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', hour12: false,
+          }) : undefined;
+      text = locale === 'en-US'
+        ? `Largest expense ${periodName}: ${title} — Rp${new Intl.NumberFormat('id-ID').format(amount)}${date ? `, ${date}` : ''}.`
+        : `Pengeluaran terbesar ${periodName}: ${title} — Rp${new Intl.NumberFormat('id-ID').format(amount)}${date ? `, ${date}` : ''}.`;
+    }
+    const intent: Intent = {
+      scope: 'in_scope', confidence: 1,
+      actions: [{ entity: 'finance', operation: 'read', explicitMutation: false }],
+      needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+      hasOutOfScopePart: false, allResults: false, readMode: 'detail', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+    };
+    const evidence: ToolEvidence[] = [{ name: 'get_largest_financial_expense', args, result }];
+    return { text, model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
+      conversationState: stateFromEvidence(intent, evidence, text, now) };
   }
 
   private async saveDescribedLink(

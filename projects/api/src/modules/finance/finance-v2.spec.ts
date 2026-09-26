@@ -79,11 +79,12 @@ function setup() {
       income: 0,
       expense: 35000,
       categories: [],
-      needsReview: 0,
+      sources: [{ source: 'GoPay', income: 0, expense: 35000, count: 1 }],
       transactionCount: 1,
     }),
     timeline: vi.fn().mockResolvedValue([]),
     budgetSpent: vi.fn().mockResolvedValue(125000),
+    budgetSpentByDay: vi.fn().mockResolvedValue(new Map()),
   };
   const budgets = {
     find: vi.fn().mockResolvedValue([budget]),
@@ -189,12 +190,48 @@ describe('finance accuracy', () => {
     );
     expect(summary.budgets[0].spentIdr).toBe(125000);
     expect(summary.expense).toBe(35000);
+    expect(summary.sources).toEqual([{ source: 'GoPay', income: 0, expense: 35000, count: 1 }]);
+  });
+  it('finds the largest individual expense within the requested time range', async () => {
+    const { service, transactions } = setup();
+    transactions.find.mockResolvedValueOnce([{ ...transaction, amountIdr: 1250500, merchant: 'Laptop' }]);
+    const result = await service.largestExpense(
+      owner.id, '2026-09-20T17:00:00.000Z', '2026-09-27T17:00:00.000Z',
+    );
+    expect(result).toMatchObject({ amountIdr: 1250500, merchant: 'Laptop' });
+    expect(transactions.find).toHaveBeenCalledWith(owner.id, expect.objectContaining({
+      where: expect.objectContaining({ type: 'expense' }),
+      order: { amountIdr: 'DESC', occurredAt: 'DESC', id: 'DESC' },
+      take: 1,
+    }));
+  });
+  it('groups daily budget spending by local date for a report', async () => {
+    const { service, transactions, budgets } = setup();
+    budgets.find.mockResolvedValue([{ ...budget, cadence: 'daily', periodStart: '2026-09-20', periodEnd: '2026-09-20' }]);
+    transactions.budgetSpentByDay.mockResolvedValue(new Map([
+      ['2026-09-20', 12000],
+      ['2026-09-21', 45000],
+    ]));
+    const summary = await service.summary(
+      owner.id,
+      dayStart('2026-09-20', owner.timezone),
+      dayStart('2026-09-23', owner.timezone),
+      owner.timezone,
+    );
+    expect(transactions.budgetSpentByDay).toHaveBeenCalledWith(
+      owner.id, '2026-09-20', '2026-09-23', owner.timezone, null,
+    );
+    expect(transactions.budgetSpent).not.toHaveBeenCalled();
+    expect(summary.budgets.map(({ periodStart, spentIdr }) => ({ periodStart, spentIdr }))).toEqual([
+      { periodStart: '2026-09-20', spentIdr: 12000 },
+      { periodStart: '2026-09-21', spentIdr: 45000 },
+      { periodStart: '2026-09-22', spentIdr: 0 },
+    ]);
   });
   it('paginates listing but exports all matches using the same filters', async () => {
     const { service, transactions } = setup();
     const query = {
       search: 'Lunch',
-      status: 'confirmed' as const,
       from: '2026-09-01T00:00:00Z',
       to: '2026-10-01T00:00:00Z',
       offset: 30,
@@ -215,20 +252,16 @@ describe('finance accuracy', () => {
       },
     ]);
   });
-  it('persists review status and does not invent confidence', async () => {
+  it('automatically confirms new transactions and does not invent confidence', async () => {
     const { service, transactions } = setup();
-    const result = await service.create(owner, {
-      ...input,
-      status: 'needs_review',
-    });
-    expect(result.status).toBe('needs_review');
+    await service.create(owner, input);
+    expect(transactions.create.mock.calls[0][1].status).toBe('confirmed');
     expect(transactions.create.mock.calls[0][1].confidence).toBeNull();
   });
   it('updates the original transaction and clears optional fields', async () => {
     const { service, transactions } = setup();
     const result = await service.update(owner.id, transaction.id, {
       amountIdr: 30000,
-      status: 'confirmed',
       merchant: '',
     });
     expect(result).toMatchObject({
@@ -249,6 +282,7 @@ describe('finance accuracy', () => {
     { amountIdr: 2147483648 },
     { amountIdr: null },
     { status: null },
+    { status: 'needs_review' },
     { occurredAt: '2026-09-17' },
     { occurredAt: 'bad' },
     { userId: 'other' },
@@ -267,9 +301,47 @@ describe('finance accuracy', () => {
         periodStart: '2026-09-02',
         periodEnd: '2026-09-30',
         limitIdr: 1000,
-        cadence: 'daily',
+        cadence: 'yearly',
       } as never),
     ).toThrow();
+  });
+  it('derives daily periods and resets at local midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const { service, transactions, budgets } = setup();
+      vi.setSystemTime(new Date('2026-09-20T16:59:59Z'));
+      const created = await service.createBudget(owner, {
+        limitIdr: 50000,
+        cadence: 'daily',
+      });
+      expect(created).toMatchObject({
+        periodStart: '2026-09-20',
+        periodEnd: '2026-09-20',
+        cadence: 'daily',
+      });
+      budgets.find.mockResolvedValue([{ ...budget, ...created, userId: owner.id }]);
+      await service.budgetsList(owner.id);
+      expect(transactions.budgetSpent).toHaveBeenLastCalledWith(
+        owner.id, '2026-09-20', '2026-09-21', owner.timezone, null,
+      );
+      vi.setSystemTime(new Date('2026-09-20T17:00:00Z'));
+      transactions.budgetSpent.mockResolvedValue(0);
+      const next = await service.budgetsList(owner.id);
+      expect(next[0]).toMatchObject({
+        periodStart: '2026-09-21', periodEnd: '2026-09-21', spentIdr: 0,
+      });
+      expect(transactions.budgetSpent).toHaveBeenLastCalledWith(
+        owner.id, '2026-09-21', '2026-09-22', owner.timezone, null,
+      );
+      expect(budgetPeriods({ ...budget, cadence: 'daily', periodStart: '2026-09-20' },
+        dayStart('2026-09-20', owner.timezone), dayStart('2026-09-22', owner.timezone),
+      )).toEqual([
+        { start: '2026-09-20', end: '2026-09-20' },
+        { start: '2026-09-21', end: '2026-09-21' },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('derives the weekly period in account timezone and resets at Monday midnight', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -385,7 +457,6 @@ describe('finance chat authorization', () => {
           amount_idr: 35000,
           occurred_at: input.occurredAt,
           merchant: 'Lunch',
-          status: 'confirmed',
         },
         { user: owner, now: new Date(), messageId: 'trusted-message' },
       ),
@@ -444,5 +515,9 @@ describe('finance chat authorization', () => {
       merchant: 'Lunch',
       amountIdr: 30000,
     });
+    expect(decodeResult(await tool.run(
+      { id: transaction.id, occurred_at: '2099-01-01T12:00:00Z' },
+      { user: owner, now: new Date('2026-09-26T14:00:00Z') },
+    )).ok).toBe(false);
   });
 });

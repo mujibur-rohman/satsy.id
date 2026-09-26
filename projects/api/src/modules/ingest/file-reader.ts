@@ -10,6 +10,8 @@ export interface FileReadResult {
   extractedText: string;
   /** One short sentence suitable for a file list or acknowledgement. */
   description: string | null;
+  /** A short content-based filename stem for generic image uploads. */
+  suggestedFilename?: string | null;
   /** A content hint only; intent still comes exclusively from the user. */
   detectedType:
     | 'receipt'

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input } from "@/components/ui/finance-input"
 import {
   Field,
   FieldDescription,
@@ -36,24 +36,27 @@ import type {
 import type {
   FinancialBudget,
   FinancialTransaction,
-  FinancialStatus,
   FinancialType,
 } from "@/lib/api/types"
+import { cn } from "@/lib/utils"
+import { DateTimePicker } from "./date-time-picker"
 
 export function FinanceSelect({
   label,
   value,
   options,
   onChange,
+  className,
 }: {
   label: string
   value: string
   options: [string, string][]
   onChange: (value: string) => void
+  className?: string
 }) {
   const id = useId()
   return (
-    <Field className="w-auto min-w-36">
+    <Field className={cn("min-w-0", className)}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select
         items={options.map(([value, label]) => ({ value, label }))}
@@ -62,7 +65,7 @@ export function FinanceSelect({
           if (next !== null) onChange(next)
         }}
       >
-        <SelectTrigger id={id}>
+        <SelectTrigger id={id} className="w-full min-w-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -101,31 +104,28 @@ export function FinanceTransactionDialog({
   const [amount, setAmount] = useState(
     transaction ? String(transaction.amountIdr) : ""
   )
-  const originalDay = localInput(
+  const originalDateTime = localInput(
     transaction ? new Date(transaction.occurredAt) : new Date(),
     timezone
-  ).slice(0, 10)
-  const [day, setDay] = useState(originalDay)
+  )
+  const [dateTime, setDateTime] = useState(originalDateTime)
   const [merchant, setMerchant] = useState(transaction?.merchant ?? "")
   const [description, setDescription] = useState(transaction?.description ?? "")
   const [category, setCategory] = useState(transaction?.category ?? "lainnya")
   const [source, setSource] = useState(transaction?.paymentSource ?? "")
-  const [status, setStatus] = useState<FinancialStatus>(
-    transaction?.status ?? "confirmed"
-  )
   const [error, setError] = useState("")
   const categoryOptions = [...new Set([category, ...categories])].map(
-    (value): [string, string] => [value, value]
+    (value): [string, string] => [value, value.toLocaleUpperCase()]
   )
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     const amountIdr = parseFinanceAmount(amount)
-    if (!amountIdr || !day)
+    if (!amountIdr || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dateTime))
       return setError(
         t(
-          "Isi tanggal dan nominal rupiah bulat yang valid (1–2.147.483.647).",
-          "Enter a date and a valid whole rupiah amount (1–2,147,483,647)."
+          "Isi tanggal, jam, dan nominal rupiah bulat yang valid (1–2.147.483.647).",
+          "Enter a date, time, and valid whole rupiah amount (1–2,147,483,647)."
         )
       )
     setError("")
@@ -134,14 +134,13 @@ export function FinanceTransactionDialog({
         type,
         amountIdr,
         occurredAt:
-          transaction && day === originalDay
+          transaction && dateTime === originalDateTime
             ? transaction.occurredAt
-            : inputToUtc(`${day}T12:00`, timezone),
+            : inputToUtc(dateTime, timezone),
         merchant,
         description,
         category,
         paymentSource: source,
-        status,
       })
     } catch (error) {
       setError(messageForUser(error))
@@ -158,16 +157,14 @@ export function FinanceTransactionDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {transaction?.status === "needs_review"
-              ? t("Periksa transaksi", "Review transaction")
-              : transaction
-                ? t("Edit transaksi", "Edit transaction")
-                : t("Catat transaksi", "Add transaction")}
+            {transaction
+              ? t("Edit transaksi", "Edit transaction")
+              : t("Catat transaksi", "Add transaction")}
           </DialogTitle>
           <DialogDescription>
             {t(
-              "Periksa nominal, tanggal, dan kategori sebelum mengonfirmasi. Transfer antar akun sendiri tidak perlu dicatat sebagai pengeluaran.",
-              "Check the amount, date and category before confirming. Transfers between your own accounts are not expenses."
+              "Transaksi langsung masuk laporan dan budget. Transfer antar akun sendiri tidak perlu dicatat sebagai pengeluaran.",
+              "Transactions immediately count toward reports and budgets. Transfers between your own accounts are not expenses."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -199,15 +196,17 @@ export function FinanceTransactionDialog({
             </Field>
             <Field>
               <FieldLabel htmlFor="finance-day">
-                {t("Tanggal", "Date")} · {timezone}
+                {t("Tanggal dan jam", "Date and time")}
               </FieldLabel>
-              <Input
+              <DateTimePicker
                 id="finance-day"
-                type="date"
-                required
-                value={day}
-                onChange={(event) => setDay(event.target.value)}
+                value={dateTime}
+                onChange={setDateTime}
+                startYear={1970}
               />
+              <FieldDescription>
+                {t("Zona waktu", "Timezone")}: {timezone}
+              </FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="finance-merchant">
@@ -250,21 +249,6 @@ export function FinanceTransactionDialog({
                 placeholder="GoPay, BCA, tunai"
               />
             </Field>
-            <FinanceSelect
-              label="Status"
-              value={status}
-              onChange={(value) => setStatus(value as FinancialStatus)}
-              options={[
-                ["confirmed", t("Terkonfirmasi", "Confirmed")],
-                ["needs_review", t("Perlu dicek", "Needs review")],
-              ]}
-            />
-            <FieldDescription>
-              {t(
-                "Hanya transaksi terkonfirmasi yang dihitung dalam laporan dan budget.",
-                "Only confirmed transactions count toward reports and budgets."
-              )}
-            </FieldDescription>
           </FieldGroup>
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -310,7 +294,7 @@ export function FinanceBudgetDialog({
   const { t } = useI18n()
   const [amount, setAmount] = useState(budget ? String(budget.limitIdr) : "")
   const [category, setCategory] = useState(budget?.category ?? "all")
-  const [cadence, setCadence] = useState<"weekly" | "monthly">(
+  const [cadence, setCadence] = useState<"daily" | "weekly" | "monthly">(
     budget?.cadence ?? "monthly"
   )
   const [error, setError] = useState("")
@@ -386,20 +370,29 @@ export function FinanceBudgetDialog({
                     ...categories,
                     ...(category !== "all" ? [category] : []),
                   ]),
-                ].map((value): [string, string] => [value, value]),
+                ].map((value): [string, string] => [
+                  value,
+                  value.toUpperCase(),
+                ]),
               ]}
             />
             <FinanceSelect
               label={t("Siklus budget", "Budget cycle")}
               value={cadence}
-              onChange={(value) => setCadence(value as "weekly" | "monthly")}
+              onChange={(value) => setCadence(value as "daily" | "weekly" | "monthly")}
               options={[
+                ["daily", t("Harian", "Daily")],
                 ["weekly", t("Mingguan", "Weekly")],
                 ["monthly", t("Bulanan", "Monthly")],
               ]}
             />
             <FieldDescription>
-              {cadence === "weekly"
+              {cadence === "daily"
+                ? t(
+                    "Pemakaian otomatis kembali ke nol setiap hari pukul 00.00. Riwayat transaksi tetap tersimpan.",
+                    "Usage resets every day at midnight. Transaction history is preserved."
+                  )
+                : cadence === "weekly"
                 ? t(
                     "Senin–Minggu. Pemakaian otomatis kembali ke nol setiap Senin pukul 00.00. Riwayat transaksi tetap tersimpan.",
                     "Monday–Sunday. Usage resets every Monday at midnight. Transaction history is preserved."

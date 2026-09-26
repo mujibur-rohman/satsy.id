@@ -102,6 +102,7 @@ export function DateTimePicker({
   value,
   onChange,
   clearable = false,
+  startYear,
   placeholder,
   className,
 }: {
@@ -109,6 +110,7 @@ export function DateTimePicker({
   value: string
   onChange: (value: string) => void
   clearable?: boolean
+  startYear?: number
   placeholder?: string
   className?: string
 }) {
@@ -120,6 +122,7 @@ export function DateTimePicker({
       <DatePicker
         id={id}
         value={day}
+        startYear={startYear}
         onChange={(next) => onChange(next ? `${next}T${time}` : "")}
         clearable={clearable}
         placeholder={placeholder}

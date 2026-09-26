@@ -93,7 +93,8 @@ export function validateRange(from?: string, to?: string) {
   }
 }
 
-export function budgetCycle(day: string, cadence: 'weekly' | 'monthly') {
+export function budgetCycle(day: string, cadence: 'daily' | 'weekly' | 'monthly') {
+  if (cadence === 'daily') return { start: day, end: day };
   if (cadence === 'monthly') return monthRange(day);
   const start = addDay(
     day,
@@ -109,7 +110,7 @@ export function budgetPeriods(
     periodEnd: string;
     periodTimezone: string;
     repeatMonthly?: boolean;
-    cadence?: 'weekly' | 'monthly' | null;
+    cadence?: 'daily' | 'weekly' | 'monthly' | null;
   },
   from: string,
   to: string,

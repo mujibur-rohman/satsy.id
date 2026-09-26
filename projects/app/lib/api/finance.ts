@@ -4,7 +4,6 @@ import type {
   FinancialBudget,
   FinancialTransaction,
   FinancialType,
-  FinancialStatus,
 } from "./types"
 
 export interface CreateFinancialTransactionInput {
@@ -15,11 +14,10 @@ export interface CreateFinancialTransactionInput {
   description?: string
   category?: string
   paymentSource?: string
-  status?: FinancialStatus
 }
 
 export interface CreateFinancialBudgetInput {
-  cadence: "weekly" | "monthly"
+  cadence: "daily" | "weekly" | "monthly"
   limitIdr: number
   category?: string
 }
@@ -27,7 +25,6 @@ export interface CreateFinancialBudgetInput {
 export interface FinanceFilters {
   search?: string
   type?: FinancialType
-  status?: FinancialStatus
   category?: string
   offset?: number
 }

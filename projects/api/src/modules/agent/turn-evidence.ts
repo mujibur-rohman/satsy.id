@@ -5,7 +5,7 @@ export interface ToolEvidence {
   args: Record<string, unknown>;
   result: Record<string, unknown>;
 }
-const readTools = new Set(['search_items', 'get_agenda', 'search_memory', 'search_files', 'search_financial_transactions']);
+const readTools = new Set(['search_items', 'get_agenda', 'search_memory', 'search_files', 'search_financial_transactions', 'search_financial_transactions_by_time', 'get_financial_report', 'get_largest_financial_expense', 'list_financial_budgets']);
 export function decodeResult(raw: string): Record<string, unknown> {
   try {
     const result: unknown = JSON.parse(raw);
@@ -14,12 +14,33 @@ export function decodeResult(raw: string): Record<string, unknown> {
   return { ok: false };
 }
 export function rows(result: Record<string, unknown>): Record<string, unknown>[] {
-  return ['items', 'scheduled', 'open_tasks', 'memories', 'files', 'transactions'].flatMap((key) =>
+  return ['items', 'scheduled', 'open_tasks', 'memories', 'files', 'transactions', 'budgets'].flatMap((key) =>
     Array.isArray(result[key]) ? (result[key] as unknown[]).filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r)) : []);
 }
 
 export function permitsCall(intent: Intent, name: string, args: Record<string, unknown>, evidence: ToolEvidence[]): boolean {
   if (!allowedTools(intent).has(name)) return false;
+  if (name === 'create_financial_transaction' || name === 'create_financial_budget') {
+    const requested = intent.actions.filter((action) => action.entity === (name === 'create_financial_budget' ? 'budget' : 'finance') && action.operation === 'create' && action.explicitMutation).length;
+    const done = evidence.filter((entry) => entry.result.ok === true &&
+      (name === 'create_financial_budget' ? entry.name === name : ['create_financial_transaction', 'create_financial_transactions'].includes(entry.name))).length;
+    return done < requested;
+  }
+  if (name === 'create_financial_transactions') {
+    return Array.isArray(args.transactions) && args.transactions.length >= 2 &&
+      !evidence.some((entry) => ['create_financial_transaction', 'create_financial_transactions'].includes(entry.name) && entry.result.ok === true);
+  }
+  if (name === 'delete_financial_transactions') {
+    const ids = args.ids;
+    const searches = evidence.filter((entry) => ['search_financial_transactions', 'search_financial_transactions_by_time'].includes(entry.name) && entry.result.ok === true);
+    const found = new Set(searches
+      .flatMap((entry) => rows(entry.result).map((row) => row.id)));
+    const alreadyDeleted = new Set(evidence.filter((entry) => entry.name === name && entry.result.ok === true)
+      .flatMap((entry) => Array.isArray(entry.args.ids) ? entry.args.ids : []));
+    if (intent.allResults && searches.some((entry) => Number(entry.result.total) > found.size)) return false;
+    return Array.isArray(ids) && ids.length >= 2 && ids.length <= 30 && new Set(ids).size === ids.length &&
+      ids.every((id) => found.has(id) && !alreadyDeleted.has(id));
+  }
   if (name === 'create_item') {
     const requested = intent.actions.filter((a) =>
       a.entity === args.kind && a.operation === 'create' && a.explicitMutation).length;
@@ -28,7 +49,7 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
       (entry.result.kind ?? entry.args.kind) === args.kind).length;
     return completed < requested;
   }
-  if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file', 'rename_file', 'move_file', 'caption_file', 'delete_file', 'update_financial_transaction', 'delete_financial_transaction', 'create_document_job'].includes(name)) {
+  if (['update_item', 'delete_item', 'complete_item', 'snooze_item', 'update_memory', 'delete_memory', 'download_file', 'rename_file', 'move_file', 'caption_file', 'delete_file', 'update_financial_transaction', 'delete_financial_transaction', 'update_financial_budget', 'delete_financial_budget', 'create_document_job'].includes(name)) {
     // Re-read each turn. Persisted IDs are hints, never fresh authorization.
     const candidates = evidence.filter((e) => e.result.ok === true && readTools.has(e.name))
       .flatMap((e) => rows(e.result).map((row) => ({ row, tool: e.name })));
@@ -38,7 +59,7 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
     }
     const target = candidates.find(({ row }) => row.id === args.id);
     if (!target) return false;
-    const entity = target.tool === 'search_financial_transactions' ? 'finance' : target.tool === 'search_memory' ? 'memory' : target.tool === 'search_files' ? 'file' : target.row.kind;
+    const entity = ['search_financial_transactions', 'search_financial_transactions_by_time'].includes(target.tool) ? 'finance' : target.tool === 'list_financial_budgets' ? 'budget' : target.tool === 'search_memory' ? 'memory' : target.tool === 'search_files' ? 'file' : target.row.kind;
     if (!intent.actions.some((a) => a.entity === entity && toolsForAction(a).includes(name))) return false;
     const targetOperation = {
       update_item: 'update',
@@ -53,6 +74,8 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
       delete_file: 'delete',
       update_financial_transaction: 'update',
       delete_financial_transaction: 'delete',
+      update_financial_budget: 'update',
+      delete_financial_budget: 'delete',
     }[name];
     if (targetOperation) {
       if (args.kind && args.kind !== entity) return false;
@@ -62,8 +85,10 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
         entry.result.ok === true && candidates.some(({ row, tool }) =>
           row.id === entry.args.id && (tool === 'search_memory'
             ? entity === 'memory'
-            : tool === 'search_financial_transactions'
+            : ['search_financial_transactions', 'search_financial_transactions_by_time'].includes(tool)
               ? entity === 'finance'
+              : tool === 'list_financial_budgets'
+                ? entity === 'budget'
               : tool === 'search_files'
                 ? entity === 'file'
               : row.kind === entity)));
@@ -78,6 +103,14 @@ export function stateFromEvidence(intent: Intent, evidence: ToolEvidence[], text
     entry.name === 'create_item' &&
     entry.result.code === 'event_conflict_confirmation_required');
   const waitsForClarification = intent.needsClarification || intent.scope === 'unclear';
+  const financialWrites = evidence.filter((entry) => entry.result.ok === true &&
+    ['create_financial_transaction', 'create_financial_transactions', 'update_financial_transaction'].includes(entry.name))
+    .flatMap((entry) => entry.name === 'create_financial_transactions' ? rows(entry.result) : [entry.result]);
+  const recentTransactions = financialWrites.length <= 20 && financialWrites.every((row) =>
+    typeof row.id === 'string' && typeof row.occurredAt === 'string' && typeof row.title === 'string')
+    ? financialWrites.map((row) => ({ id: row.id as string, title: row.title as string, occurredAt: row.occurredAt as string }))
+    : [];
+  const recentTransaction = recentTransactions.length === 1 ? recentTransactions[0] : undefined;
   return {
     version: 1, at: now.toISOString(), actions: intent.actions,
     pendingQuestion: text.trim() && (waitsForClarification || text.includes('?'))
@@ -87,6 +120,8 @@ export function stateFromEvidence(intent: Intent, evidence: ToolEvidence[], text
       ? { pendingConfirmation: { type: 'event_conflict' as const, tool: 'create_item' as const } }
       : {}),
     successfulMutations: successfulMutations(evidence),
+    ...(recentTransaction ? { recentTransaction } : {}),
+    ...(recentTransactions.length > 1 ? { recentTransactions } : {}),
     results: evidence.filter((e) => e.result.ok === true && readTools.has(e.name)).slice(-8).map((e) => ({
       tool: e.name,
       ids: rows(e.result).flatMap((row) => typeof row.id === 'string' ? [row.id] : []).slice(0, 100),
@@ -103,6 +138,72 @@ const changesOf = (evidence: ToolEvidence[]) =>
 
 export function successfulMutations(evidence: ToolEvidence[]): string[] {
   return changesOf(evidence).map((entry) => entry.name);
+}
+
+/** Confirm the amount and context returned by storage, not the model's guess. */
+export function financialCreateReceipt(evidence: ToolEvidence[], english: boolean, timezone: string): string | undefined {
+  const created = evidence.filter((entry) => entry.result.ok === true &&
+    ['create_financial_transaction', 'create_financial_transactions'].includes(entry.name))
+    .flatMap((entry) => entry.name === 'create_financial_transactions'
+      ? rows(entry.result)
+      : [entry.result]);
+  if (!created.length || evidence.some((entry) => entry.result.ok !== true)) return undefined;
+  const currency = new Intl.NumberFormat(english ? 'en-US' : 'id-ID');
+  const lines = created.map((row) => {
+    const amount = Number(row.amountIdr);
+    if (!Number.isSafeInteger(amount) || amount < 1) return undefined;
+    const kind = row.type === 'income' ? (english ? 'Income' : 'Pemasukan') : (english ? 'Expense' : 'Pengeluaran');
+    const subject = [row.merchant, row.description, row.category].find((value) => typeof value === 'string' && value.trim()) as string | undefined;
+    const when = typeof row.occurredAt === 'string' && Number.isFinite(Date.parse(row.occurredAt))
+      ? new Date(row.occurredAt).toLocaleString(english ? 'en-US' : 'id-ID', {
+          timeZone: timezone, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+        })
+      : undefined;
+    const details = [subject, when, typeof row.paymentSource === 'string' ? row.paymentSource : undefined].filter(Boolean);
+    return `${kind} Rp${currency.format(amount)}${details.length ? ` — ${details.join(' · ')}` : ''}`;
+  });
+  if (lines.some((line) => !line)) return undefined;
+  return `${english ? 'Recorded:' : 'Tercatat:'} ${lines.join('; ')}.`;
+}
+
+export function financialUpdateReceipt(evidence: ToolEvidence[], english: boolean, timezone: string): string | undefined {
+  const updated = evidence.filter((entry) => entry.name === 'update_financial_transaction' && entry.result.ok === true);
+  if (!updated.length || evidence.some((entry) => entry.result.ok !== true)) return undefined;
+  const lines = updated.map(({ result }) => {
+    if (typeof result.title !== 'string' || typeof result.occurredAt !== 'string' ||
+      !Number.isFinite(Date.parse(result.occurredAt))) return undefined;
+    const amount = Number(result.amountIdr);
+    const value = Number.isSafeInteger(amount) && amount > 0
+      ? ` (Rp${new Intl.NumberFormat(english ? 'en-US' : 'id-ID').format(amount)})` : '';
+    const when = new Date(result.occurredAt).toLocaleString(english ? 'en-US' : 'id-ID', {
+      timeZone: timezone, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+    });
+    return english
+      ? `${result.title}${value} is now recorded on ${when}`
+      : `Transaksi ${result.title}${value} sekarang tercatat pada ${when}`;
+  });
+  return lines.some((line) => !line) ? undefined : `${lines.join('; ')}.`;
+}
+
+export function financialBudgetReceipt(evidence: ToolEvidence[], english: boolean): string | undefined {
+  const changed = evidence.filter((entry) => entry.result.ok === true &&
+    ['create_financial_budget', 'update_financial_budget'].includes(entry.name));
+  if (!changed.length || evidence.some((entry) => entry.result.ok !== true)) return undefined;
+  const lines = changed.map(({ name, result }) => {
+    const amount = Number(result.limitIdr);
+    if (!Number.isSafeInteger(amount) || amount < 1 ||
+      !['daily', 'weekly', 'monthly'].includes(String(result.cadence))) return undefined;
+    const category = typeof result.category === 'string' && result.category.trim()
+      ? result.category.trim() : english ? 'all expenses' : 'semua pengeluaran';
+    const cadence = english
+      ? ({ daily: 'day', weekly: 'week', monthly: 'month' } as Record<string, string>)[String(result.cadence)]
+      : ({ daily: 'hari', weekly: 'minggu', monthly: 'bulan' } as Record<string, string>)[String(result.cadence)];
+    const limit = `Rp${new Intl.NumberFormat(english ? 'en-US' : 'id-ID').format(amount)}`;
+    return english
+      ? `Budget for ${category}: ${limit} per ${cadence} ${name === 'create_financial_budget' ? 'created' : 'updated'}`
+      : `Budget ${category} ${limit} per ${cadence} ${name === 'create_financial_budget' ? 'tercatat' : 'diperbarui'}`;
+  });
+  return lines.some((line) => !line) ? undefined : `${lines.join('; ')}.`;
 }
 
 /** Reject explicit success claims when this turn has no successful write. */

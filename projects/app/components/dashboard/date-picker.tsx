@@ -36,6 +36,7 @@ export function DatePicker({
   value,
   onChange,
   min,
+  startYear,
   placeholder,
   clearable = false,
   className,
@@ -46,6 +47,8 @@ export function DatePicker({
   onChange: (day: string) => void
   /** Earliest selectable day, as `YYYY-MM-DD`. */
   min?: string
+  /** First year available in the month/year dropdown. */
+  startYear?: number
   placeholder?: string
   clearable?: boolean
   className?: string
@@ -79,8 +82,9 @@ export function DatePicker({
               id={id}
               aria-label={ariaLabel}
               variant="outlined"
+              color="default-gray"
               className={cn(
-                "min-h-11 w-full min-w-0 flex-1 justify-between font-normal",
+                "min-h-11 w-full min-w-0 flex-1 justify-between border-input bg-transparent font-normal text-foreground shadow-none hover:border-ring hover:bg-transparent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
                 !selected && "text-muted-foreground"
               )}
             />
@@ -91,19 +95,20 @@ export function DatePicker({
               ? format.format(selected)
               : (placeholder ?? t("Pilih tanggal", "Pick a date"))}
           </span>
-          <CalendarIcon data-icon="inline-end" />
+          <CalendarIcon data-icon="inline-end" className="text-muted-foreground" />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0">
           <Calendar
-            /* 28px cells miss the 44px touch target the design rules ask for,
-               and a date is a thing people tap on a phone. */
-            className="[--cell-size:--spacing(11)]"
+            /* Keep the calendar inside a 320px viewport while using larger
+               targets when the phone has enough horizontal room. */
+            className="[--cell-size:--spacing(10)] min-[360px]:[--cell-size:--spacing(11)]"
+            key={value || min || "empty"}
             mode="single"
             required
             autoFocus
             captionLayout="dropdown"
             locale={locale === "en-US" ? enUS : indonesian}
-            startMonth={new Date(thisYear - 1, 0)}
+            startMonth={new Date(startYear ?? thisYear - 1, 0)}
             endMonth={new Date(thisYear + 5, 11)}
             selected={selected}
             defaultMonth={selected ?? before}

@@ -9,13 +9,10 @@ import {
   MaxLength,
   Min,
   Matches,
-  ValidateIf,
 } from 'class-validator';
 import {
   FINANCIAL_TYPES,
-  FINANCIAL_STATUSES,
   type FinancialType,
-  type FinancialStatus,
 } from '../../../database/entities/index.js';
 
 export class CreateTransactionDto {
@@ -51,8 +48,4 @@ export class CreateTransactionDto {
   @IsString()
   @MaxLength(80)
   paymentSource?: string;
-  @ApiPropertyOptional({ enum: FINANCIAL_STATUSES })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsEnum(FINANCIAL_STATUSES)
-  status?: FinancialStatus;
 }
