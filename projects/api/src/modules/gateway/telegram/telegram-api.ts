@@ -32,7 +32,13 @@ export interface TelegramMessage {
   audio?: TelegramFile;
   video?: TelegramFile;
   document?: TelegramFile;
-  reply_to_message?: { message_id: number };
+  reply_to_message?: { message_id: number; from?: TelegramUser };
+  entities?: { type: string; offset: number; length: number; user?: TelegramUser }[];
+  caption_entities?: { type: string; offset: number; length: number; user?: TelegramUser }[];
+  new_chat_members?: TelegramUser[];
+  left_chat_member?: TelegramUser;
+  migrate_to_chat_id?: number;
+  migrate_from_chat_id?: number;
 }
 
 export interface TelegramUpdate {
@@ -44,6 +50,13 @@ export interface TelegramUpdate {
     from: TelegramUser;
     message?: TelegramMessage;
     data?: string;
+  };
+  my_chat_member?: {
+    chat: { id: number; type: string };
+    from: TelegramUser;
+    date: number;
+    old_chat_member: { status: string; user: TelegramUser };
+    new_chat_member: { status: string; user: TelegramUser };
   };
 }
 
@@ -66,6 +79,18 @@ export class TelegramApi {
     return this.call<TelegramUser>('getMe', {}, signal);
   }
 
+  getChatAdministrators(chatId: string): Promise<{ status: string; user: TelegramUser }[]> {
+    return this.call('getChatAdministrators', { chat_id: chatId });
+  }
+
+  getChat(chatId: string): Promise<{ title?: string }> {
+    return this.call('getChat', { chat_id: chatId });
+  }
+
+  leaveChat(chatId: string): Promise<boolean> {
+    return this.call('leaveChat', { chat_id: chatId });
+  }
+
   /**
    * Long polling. `timeout` is seconds Telegram holds the request open when
    * there is nothing to send — the connection stays idle rather than the
@@ -81,7 +106,7 @@ export class TelegramApi {
       {
         offset,
         timeout: timeoutSeconds,
-        allowed_updates: ['message', 'callback_query'],
+        allowed_updates: ['message', 'callback_query', 'my_chat_member'],
       },
       signal,
     );

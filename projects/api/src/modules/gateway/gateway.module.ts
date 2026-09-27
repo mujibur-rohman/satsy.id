@@ -15,6 +15,7 @@ import { ChannelRegistry } from './channel-registry.js';
 import { GatewayService } from './gateway.service.js';
 import { TelegramApi } from './telegram/telegram-api.js';
 import { TelegramAdapter } from './telegram/telegram.adapter.js';
+import { GroupsModule } from '../groups/groups.module.js';
 
 /**
  * The channel gateway. It is a module of this same codebase but a different
@@ -36,6 +37,7 @@ import { TelegramAdapter } from './telegram/telegram.adapter.js';
     ItemsModule,
     ConversationsModule,
     IngestModule,
+    GroupsModule,
   ],
   providers: [
     ChannelRegistry,

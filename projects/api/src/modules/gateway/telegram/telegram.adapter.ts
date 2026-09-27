@@ -81,6 +81,23 @@ export function telegramTextChunks(text: string): string[] {
   return chunks;
 }
 
+export function groupMessageAddressesBot(
+  message: TelegramMessage,
+  botId?: number,
+  botUsername?: string,
+): boolean {
+  if (botId && message.reply_to_message?.from?.id === botId) return true;
+  if (!botUsername) return false;
+  const text = message.text ?? message.caption ?? '';
+  const entities = message.text ? message.entities : message.caption_entities;
+  return (entities ?? []).some(
+    (entity) =>
+      entity.type === 'mention' &&
+      text.slice(entity.offset, entity.offset + entity.length).toLowerCase() ===
+        `@${botUsername.toLowerCase()}`,
+  );
+}
+
 /**
  * Telegram over long polling. `start()` opens the connection itself, unlike
  * the WhatsApp adapter where it registers a webhook — the asymmetry
@@ -99,6 +116,8 @@ export class TelegramAdapter implements ChannelAdapter {
   private controller: AbortController | null = null;
   private offset = 0;
   private running = false;
+  private botId?: number;
+  private botUsername?: string;
 
   constructor(private readonly api: TelegramApi) {}
 
@@ -118,9 +137,11 @@ export class TelegramAdapter implements ChannelAdapter {
     // this process alive but permanently idle until the next restart.
     void this.api
       .getMe(controller.signal)
-      .then((me) =>
-        this.logger.log(`Polling as @${me.username ?? me.first_name}`),
-      )
+      .then((me) => {
+        this.botId = me.id;
+        this.botUsername = me.username;
+        this.logger.log(`Polling as @${me.username ?? me.first_name}`);
+      })
       .catch((error) => {
         if (this.running) {
           this.logger.warn(
@@ -268,6 +289,28 @@ export class TelegramAdapter implements ChannelAdapter {
 
   /** Returns null for updates satsy has nothing to do with. */
   normalise(update: TelegramUpdate): InboundMessage | null {
+    if (update.my_chat_member) {
+      const event = update.my_chat_member;
+      if (event.chat.type !== 'group' && event.chat.type !== 'supergroup')
+        return null;
+      const active = (status: string) =>
+        status === 'member' || status === 'administrator';
+      const wasActive = active(event.old_chat_member.status);
+      const isActive = active(event.new_chat_member.status);
+      const promoted = event.new_chat_member.status === 'administrator';
+      if (wasActive === isActive && !promoted) return null;
+      return {
+        channel: 'telegram',
+        channelUserId: String(event.chat.id),
+        chatType: event.chat.type,
+        senderId: String(event.from.id),
+        senderName: event.from.first_name,
+        channelMessageId: `member:${update.update_id}`,
+        receivedAt: new Date(event.date * 1000),
+        botMembership: promoted ? 'promoted' : isActive ? 'joined' : 'left',
+        raw: null,
+      };
+    }
     if (update.callback_query) {
       const query = update.callback_query;
       void this.api.answerCallbackQuery(query.id).catch(() => undefined);
@@ -275,10 +318,18 @@ export class TelegramAdapter implements ChannelAdapter {
       if (!query.message || !query.data) {
         return null;
       }
+      if (!['private', 'group', 'supergroup'].includes(query.message.chat.type))
+        return null;
 
       return {
         channel: 'telegram',
         channelUserId: String(query.message.chat.id),
+        chatType:
+          query.message.chat.type === 'group' ||
+          query.message.chat.type === 'supergroup'
+            ? query.message.chat.type
+            : 'private',
+        senderId: String(query.from.id),
         ...(query.from.username && { channelUsername: query.from.username }),
         channelMessageId: `cb:${query.id}`,
         receivedAt: new Date(),
@@ -293,6 +344,22 @@ export class TelegramAdapter implements ChannelAdapter {
     if (!message || message.from?.is_bot) {
       return null;
     }
+    if (!['private', 'group', 'supergroup'].includes(message.chat.type))
+      return null;
+
+    if (message.migrate_to_chat_id || message.migrate_from_chat_id) {
+      const from = message.migrate_from_chat_id ?? message.chat.id;
+      const to = message.migrate_to_chat_id ?? message.chat.id;
+      return {
+        channel: 'telegram',
+        channelUserId: String(message.chat.id),
+        chatType: message.chat.type === 'supergroup' ? 'supergroup' : 'group',
+        channelMessageId: String(message.message_id),
+        receivedAt: new Date(message.date * 1000),
+        groupMigration: { from: String(from), to: String(to) },
+        raw: null,
+      };
+    }
 
     const media = this.mediaFrom(message);
 
@@ -303,6 +370,19 @@ export class TelegramAdapter implements ChannelAdapter {
     return {
       channel: 'telegram',
       channelUserId: String(message.chat.id),
+      chatType:
+        message.chat.type === 'group' || message.chat.type === 'supergroup'
+          ? message.chat.type
+          : 'private',
+      ...(message.from && { senderId: String(message.from.id) }),
+      ...(message.from && { senderName: message.from.first_name }),
+      ...(message.chat.type !== 'private' && {
+        addressedToBot: groupMessageAddressesBot(
+          message,
+          this.botId,
+          this.botUsername,
+        ),
+      }),
       ...(message.from?.username && {
         channelUsername: message.from.username,
       }),

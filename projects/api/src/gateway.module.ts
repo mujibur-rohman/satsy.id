@@ -8,6 +8,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { GatewayModule } from './modules/gateway/gateway.module.js';
 import { GatewayRunner } from './modules/gateway/gateway.runner.js';
 import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
+import { GroupsModule } from './modules/groups/groups.module.js';
 
 /** Root module of the gateway process. The API's AppModule is its sibling, not its parent. */
 @Module({
@@ -21,6 +22,7 @@ import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
     }),
     DatabaseModule,
     GatewayModule,
+    GroupsModule,
     QueueModule,
     HeartbeatModule.forProcess('gateway'),
   ],

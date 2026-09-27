@@ -35,6 +35,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       [ROUTES.settingsPreferences]: t("Preferensi Satsy", "Satsy preferences"),
       [ROUTES.settingsConnections]: t("Koneksi", "Connections"),
       [ROUTES.settingsEnergy]: "Energy",
+      [ROUTES.settingsGroups]: t("Grup", "Groups"),
       [ROUTES.subscription]: t("Langganan", "Subscription"),
       [ROUTES.privacy]: t("Data & Privasi", "Data & Privacy"),
     }

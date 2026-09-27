@@ -109,6 +109,7 @@ const ACCOUNT: NavItem[] = [
         href: ROUTES.settingsConnections,
       },
       { label: ["Energy", "Energy"], href: ROUTES.settingsEnergy },
+      { label: ["Grup", "Groups"], href: ROUTES.settingsGroups },
       { label: ["Data & privasi", "Data & privacy"], href: ROUTES.privacy },
     ],
   },

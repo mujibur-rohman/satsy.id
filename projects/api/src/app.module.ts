@@ -20,6 +20,7 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
 import { FinanceModule } from './modules/finance/finance.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
+import { GroupsModule } from './modules/groups/groups.module.js';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { DocumentsModule } from './modules/documents/documents.module.js';
     AdminModule,
     FinanceModule,
     DocumentsModule,
+    GroupsModule,
     HeartbeatModule.forProcess('api'),
 
     NotFoundModule,

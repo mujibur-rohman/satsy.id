@@ -36,6 +36,7 @@ Terakhir diperbarui: 2026-09-15
 | F11 | Langganan & Pembayaran | 1 | [F11](features/F11-langganan-dan-pembayaran.md) · tiga tingkat: Gratis, Pro Rp29.000, Max Rp49.000 |
 | F12 | Kanal WhatsApp (WAHA) & Ketahanannya | 1 | [F12](features/F12-ketahanan-kanal-whatsapp.md) |
 | F13 | Grup & Paket Bareng | 2 | [F13](features/F13-grup-dan-paket-bareng.md) · **ditunda** — kemampuan grup pindah ke paket Max ([F11](features/F11-langganan-dan-pembayaran.md#2-paket)); rancangan privasi grupnya tetap dipakai |
+| F13a | Grup untuk Max | 2 | [F13a](features/F13a-grup-max.md) · **implementasi awal Telegram dan WhatsApp di kode, belum dirilis** — anggota non-Max boleh memakai grup milik pelanggan Max |
 | F14 | PDF Tools lewat Chat | 2–3 | [F14](features/F14-pdf-tools.md) · PDF01–PDF12: operasi halaman, konversi gambar, kompresi, OCR, tabel, dan Word; tersedia lewat chat dan dashboard riwayat |
 | F15 | Keuangan Personal / Ledger Ringan | 3 | [Desain F15](superpowers/specs/2026-09-17-keuangan-personal-design.md) · [Implementasi v2](superpowers/specs/2026-09-17-keuangan-v2-implementation.md): transaksi, review, laporan, ekspor, budget mingguan/bulanan dengan reset otomatis, dan tool chat; tagihan dan otomatisasi lanjutan belum diimplementasikan |
 

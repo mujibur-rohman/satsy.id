@@ -85,6 +85,14 @@ export const envSchema = z
     // From @BotFather. Without it the gateway starts and stays idle rather
     // than crash-looping.
     TELEGRAM_BOT_TOKEN: z.string().optional(),
+    TELEGRAM_GROUP_PRIVACY_CONFIRMED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    WHATSAPP_GROUPS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
 
     // Holds the delayed reminder jobs. A lost job is a reminder that never
     // fires, so this is not a cache.

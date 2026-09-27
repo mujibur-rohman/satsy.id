@@ -13,6 +13,7 @@ import { UserPreferencesController } from './user-preferences.controller.js';
 import { UserPreferencesService } from './user-preferences.service.js';
 import { UserAccountController } from './user-account.controller.js';
 import { UserAccountService } from './user-account.service.js';
+import { GroupsModule } from '../groups/groups.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { UserAccountService } from './user-account.service.js';
     AttachmentsModule,
     MailModule,
     RemindersModule,
+    GroupsModule,
   ],
   controllers: [
     UserAccountController,

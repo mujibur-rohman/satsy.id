@@ -40,6 +40,8 @@ export interface ChannelsConfig {
   gatewayHost?: string;
   telegramBotUsername?: string;
   telegramBotToken?: string;
+  telegramGroupPrivacyConfirmed: boolean;
+  whatsappGroupsEnabled: boolean;
   whatsappPoolNumber?: string;
   /** Jeda antar pesan keluar WhatsApp, diserialkan per nomor (F12 §6). */
   whatsappPaceMinMs?: number;
@@ -179,6 +181,8 @@ export const configuration = (): Configuration => {
     channels: {
       telegramBotUsername: env.TELEGRAM_BOT_USERNAME,
       telegramBotToken: env.TELEGRAM_BOT_TOKEN,
+      telegramGroupPrivacyConfirmed: env.TELEGRAM_GROUP_PRIVACY_CONFIRMED,
+      whatsappGroupsEnabled: env.WHATSAPP_GROUPS_ENABLED,
       whatsappPoolNumber: env.WHATSAPP_POOL_NUMBER,
       wahaUrl: env.WAHA_URL,
       wahaApiKey: env.WAHA_API_KEY,

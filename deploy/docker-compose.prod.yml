@@ -193,7 +193,7 @@ services:
       # Gateway dipanggil lewat jaringan internal. Endpoint yang membawa isi
       # pesan pengguna tidak punya alasan untuk bisa dijangkau dari internet.
       WHATSAPP_HOOK_URL: http://gateway:3101/webhooks/waha
-      WHATSAPP_HOOK_EVENTS: message
+      WHATSAPP_HOOK_EVENTS: message,group.v2.join,group.v2.leave
       WAHA_LOG_FORMAT: JSON
       TZ: Asia/Jakarta
       # WHATSAPP_SESSIONS_POSTGRESQL_URL sengaja TIDAK ditaruh di sini. Ia

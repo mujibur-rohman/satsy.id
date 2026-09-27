@@ -25,6 +25,15 @@ export interface InboundMessage {
   channel: Channel;
   /** Telegram chat id, or WhatsApp JID. */
   channelUserId: string;
+  /** Telegram group identities must never be redeemed as private accounts. */
+  chatType?: 'private' | 'group' | 'supergroup';
+  senderId?: string;
+  senderName?: string;
+  /** True for service events where the bot itself was added or removed. */
+  botMembership?: 'joined' | 'left' | 'promoted';
+  groupMigration?: { from: string; to: string };
+  /** The bot was explicitly mentioned, or the sender replied to its message. */
+  addressedToBot?: boolean;
   /** Public handle supplied by a channel, currently the Telegram username. */
   channelUsername?: string;
   channelMessageId: string;

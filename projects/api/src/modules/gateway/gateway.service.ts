@@ -3,7 +3,12 @@ import { ConversationsRepository } from '../conversations/conversations.reposito
 import { ConversationQueue } from '../conversations/conversation-queue.service.js';
 import { IngestQueue } from '../ingest/ingest-queue.service.js';
 import { IngestService } from '../ingest/ingest.service.js';
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import type { Channel } from '../../common/types/channel.type.js';
 import type { User } from '../../database/entities/index.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
@@ -12,6 +17,7 @@ import { UserPreferencesRepository } from '../users/user-preferences.repository.
 import type { InboundMessage } from './channel-adapter.js';
 import { ChannelRegistry } from './channel-registry.js';
 import { GATEWAY_COPY, gatewayCopy } from './gateway.copy.js';
+import { GroupsService } from '../groups/groups.service.js';
 
 /** F01 §7: an unknown account gets one reply an hour, and nothing else. */
 const GATE_REPLY_INTERVAL_MS = 60 * 60 * 1000;
@@ -39,9 +45,16 @@ export class GatewayService {
     private readonly queue: ConversationQueue,
     private readonly ingest: IngestQueue,
     private readonly channels: ChannelRegistry,
+    @Optional() private readonly groups?: GroupsService,
   ) {}
 
   async handle(inbound: InboundMessage): Promise<void> {
+    // A group chat ID is not a person's Telegram identity. In particular,
+    // never redeem a private /start code from a group message.
+    if (inbound.chatType !== undefined && inbound.chatType !== 'private') {
+      await this.groups?.handle(inbound);
+      return;
+    }
     const startToken = this.startToken(inbound.text);
 
     if (startToken) {

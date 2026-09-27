@@ -19,7 +19,7 @@ Tiga tingkat, tanpa trial. Satu-satunya batas yang dihitung adalah **energy**; s
 | Penyimpanan file | 50 MB | 15 GB | 35 GB |
 | Kanal | Telegram | Telegram + WhatsApp | Telegram + WhatsApp |
 | Sinkron Google Calendar | ✓ | ✓ | ✓ |
-| Diundang ke grup WhatsApp/Telegram | — | — | segera |
+| Diundang ke grup | — | — | Telegram segera; WhatsApp menunggu pengujian |
 | Pengingat, tugas, acara, catatan | tanpa batas | tanpa batas | tanpa batas |
 
 | Paket khusus | Harga | Isi |
@@ -45,7 +45,7 @@ Tidak memakai energy: pengingat yang berbunyi, tombol selesai/tunda di chat, tau
 | Turun ke Gratis | Tanggal siklus tetap berjalan seperti sebelumnya; yang turun hanya jatahnya, jadi 20 |
 | Routing model | Gratis tetap memakai routing hemat ([05 §6](../05-unit-economics.md#6-biaya-pengguna-gratis)); energy menyamakan hitungan, bukan biaya melayaninya |
 
-**Grup hanya di Max.** Grup adalah tempat biaya AI paling sulit diramalkan. Fiturnya belum dibangun; di halaman harga tertulis "segera".
+**Grup hanya di Max.** Grup adalah tempat biaya AI paling sulit diramalkan. Implementasi awal Telegram dan WhatsApp sudah ada di kode, tetapi belum dirilis; di halaman harga tertulis "segera". Rancangan dan aturan anggota non-Max ada di [F13a](F13a-grup-max.md).
 
 > **Belum diverifikasi: energy terhadap biaya.** Anggaran lama (Pro 400 dan Max 700 giliran AI/bulan) ditaruh tepat di bawah titik impas ~402 dan ~715 giliran ([05](../05-unit-economics.md#titik-impas)). Jatah baru — Pro 500 dan Max 1.500 energy, dengan voice note dan file kini ikut di dalam 1 energy — melewati kedua titik itu. Hitung ulang [05](../05-unit-economics.md) sebelum angka ini dipakai untuk menjual.
 
@@ -71,7 +71,7 @@ satsy: Dua pilihan.
        Max — Rp49.000/bulan
        • Semuanya tanpa batas
        • File 35 GB
-       • satsy bisa dimasukkan ke grup WhatsApp/Telegram
+       • satsy di grup Telegram (segera); WhatsApp setelah pengujian
 
        [ Pro ]  [ Max ]
 
@@ -234,14 +234,15 @@ Skenario: Pengguna gratis mengirim file yang tidak tersedia di paketnya
   Maka satsy menolak sebelum file diunduh
   Dan energy tidak berkurang
 
-Skenario: Max bisa dimasukkan ke grup, Pro tidak
-  Diberikan pengguna paket Pro menambahkan satsy ke grup WhatsApp
-  Ketika satsy bergabung
-  Maka satsy menjelaskan bahwa grup hanya ada di Max lalu keluar
-  Dan pengguna paket Max yang melakukan hal sama tetap dilayani
+Skenario: Max bisa mengaktifkan grup Telegram, Pro tidak
+  Diberikan admin paket Pro menambahkan satsy ke grup Telegram
+  Ketika admin mencoba mengaktifkan grup
+  Maka satsy menjelaskan bahwa aktivasi grup memerlukan Max
+  Dan satsy keluar jika tidak ada aktivasi sah dalam 10 menit
+  Dan admin paket Max yang mengaktifkan grup tetap dilayani
 ```
 
-> **Belum dibangun: dukungan grup.** Skenario terakhir menggambarkan tujuannya, bukan keadaan sekarang. Kanal belum mengenali percakapan grup sama sekali — pesan dari grup datang dengan id obrolan yang tidak cocok dengan akun mana pun, lalu diabaikan. Sampai itu dibangun, **"satsy bisa masuk grup" tidak boleh dipakai untuk menjual Max**; barisnya di tabel paket ditandai "segera".
+> **Belum dirilis: dukungan grup.** Skenario terakhir sudah diimplementasikan untuk Telegram dan WhatsApp di kode, tetapi masih menunggu verifikasi privacy mode Telegram dan uji langsung kedua kanal. Sampai gerbang rilis [F13a](F13a-grup-max.md) selesai, **"satsy bisa masuk grup" tidak boleh dipakai untuk menjual Max sebagai fitur tersedia**; barisnya di tabel paket ditandai "segera".
 
 ## 6. Data
 

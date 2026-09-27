@@ -1,5 +1,9 @@
 import type { TelegramApi, TelegramUpdate } from './telegram-api.js';
-import { TelegramAdapter, telegramTextChunks } from './telegram.adapter.js';
+import {
+  TelegramAdapter,
+  groupMessageAddressesBot,
+  telegramTextChunks,
+} from './telegram.adapter.js';
 
 const sent: { chatId: string; payload: Record<string, unknown> }[] = [];
 
@@ -58,6 +62,98 @@ describe('TelegramAdapter', () => {
       update.message!.from!.is_bot = true;
 
       expect(adapter.normalise(update)).toBeNull();
+    });
+    it('keeps group and sender identities separate', () => {
+      const update = textUpdate('/start SATSY-7K2M');
+      update.message!.chat = { id: -100123, type: 'supergroup' };
+      expect(adapter.normalise(update)).toMatchObject({
+        channelUserId: '-100123',
+        chatType: 'supergroup',
+        senderId: '99',
+      });
+    });
+
+    it('normalizes the bot joining a group without treating it as an account message', () => {
+      const inbound = adapter.normalise({
+        update_id: 88,
+        my_chat_member: {
+          chat: { id: -100123, type: 'supergroup' },
+          from: { id: 99, is_bot: false, first_name: 'Rina' },
+          date: 1_788_000_000,
+          old_chat_member: {
+            status: 'left',
+            user: { id: 1, is_bot: true, first_name: 'Satsy' },
+          },
+          new_chat_member: {
+            status: 'member',
+            user: { id: 1, is_bot: true, first_name: 'Satsy' },
+          },
+        },
+      });
+      expect(inbound).toMatchObject({
+        chatType: 'supergroup',
+        channelUserId: '-100123',
+        senderId: '99',
+        botMembership: 'joined',
+      });
+      expect(inbound?.text).toBeUndefined();
+    });
+
+    it('reports a bot promotion so the group can be closed', () => {
+      const inbound = adapter.normalise({
+        update_id: 89,
+        my_chat_member: {
+          chat: { id: -100123, type: 'supergroup' },
+          from: { id: 99, is_bot: false, first_name: 'Rina' },
+          date: 1_788_000_000,
+          old_chat_member: {
+            status: 'member',
+            user: { id: 1, is_bot: true, first_name: 'Satsy' },
+          },
+          new_chat_member: {
+            status: 'administrator',
+            user: { id: 1, is_bot: true, first_name: 'Satsy' },
+          },
+        },
+      });
+      expect(inbound).toMatchObject({
+        channelUserId: '-100123',
+        botMembership: 'promoted',
+      });
+    });
+
+    it('tracks Telegram group migration without entering the private gate', () => {
+      const update = textUpdate('');
+      update.message!.chat = { id: -123, type: 'group' };
+      update.message!.migrate_to_chat_id = -100123;
+      expect(adapter.normalise(update)).toMatchObject({
+        groupMigration: { from: '-123', to: '-100123' },
+        chatType: 'group',
+      });
+    });
+
+    it('does not classify a channel update as a private account', () => {
+      const update = textUpdate('/start SATSY-7K2M');
+      update.message!.chat.type = 'channel';
+      expect(adapter.normalise(update)).toBeNull();
+    });
+
+    it('accepts only an exact mention entity or a reply to this bot', () => {
+      const message = textUpdate('@satsy bantu').message!;
+      message.chat = { id: -100123, type: 'supergroup' };
+      expect(groupMessageAddressesBot(message, 1, 'satsy')).toBe(false);
+      message.entities = [{ type: 'mention', offset: 0, length: 6 }];
+      expect(groupMessageAddressesBot(message, 1, 'satsy')).toBe(true);
+      message.text = '@satsyfake bantu';
+      message.entities = [{ type: 'mention', offset: 0, length: 10 }];
+      expect(groupMessageAddressesBot(message, 1, 'satsy')).toBe(false);
+      message.text = 'bantu';
+      message.entities = [];
+      message.reply_to_message = {
+        message_id: 3,
+        from: { id: 1, is_bot: true, first_name: 'Satsy' },
+      };
+      expect(groupMessageAddressesBot(message, 1, 'satsy')).toBe(true);
     });
 
     it('ignores an update carrying neither text nor media', () => {

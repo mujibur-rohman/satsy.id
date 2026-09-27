@@ -19,6 +19,8 @@ import { MemoryTitleSearch1761000000000 } from './1761000000000-MemoryTitleSearc
 import { AttachmentMetadata1761100000000 } from './1761100000000-AttachmentMetadata.js';
 import { ConfirmFinancialTransactions1761200000000 } from './1761200000000-ConfirmFinancialTransactions.js';
 import { FinanceDailyBudgetCadence1790380800000 } from './1790380800000-FinanceDailyBudgetCadence.js';
+import { MaxGroups1790467200000 } from './1790467200000-MaxGroups.js';
+import { WhatsAppGroups1790467200001 } from './1790467200001-WhatsAppGroups.js';
 import { RemoveContacts1760500000000 } from './1760500000000-RemoveContacts.js';
 import { FileFolders1759700000000 } from './1759700000000-FileFolders.js';
 import { RemoveDocumentVault1758800000000 } from './1758800000000-RemoveDocumentVault.js';
@@ -90,4 +92,6 @@ export const migrations = [
   AttachmentMetadata1761100000000,
   ConfirmFinancialTransactions1761200000000,
   FinanceDailyBudgetCadence1790380800000,
+  MaxGroups1790467200000,
+  WhatsAppGroups1790467200001,
 ];

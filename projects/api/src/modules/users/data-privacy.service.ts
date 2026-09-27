@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import type { SessionConfig } from '../../config/configuration.js';
@@ -32,6 +32,7 @@ import {
 } from '../mail/templates/satsy-emails.js';
 import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
 import type { ExportFormat } from './dto/data-privacy.dto.js';
+import { GroupsService } from '../groups/groups.service.js';
 
 export interface DataExportFile {
   body: Buffer;
@@ -51,6 +52,7 @@ export class DataPrivacyService {
     private readonly audit: AuditLogService,
     private readonly mail: MailQueue,
     config: ConfigService,
+    @Optional() private readonly groups?: GroupsService,
   ) {
     this.webAppUrl = config.getOrThrow<SessionConfig>('session').webAppUrl;
   }
@@ -61,7 +63,7 @@ export class DataPrivacyService {
     const file =
       format === 'csv'
         ? {
-            body: Buffer.from(itemsCsv(data.items), 'utf8'),
+            body: Buffer.from(itemsCsv(data.items, data.groupItems), 'utf8'),
             contentType: 'text/csv; charset=utf-8',
             filename: `satsy-items-${stamp}.csv`,
           }
@@ -78,6 +80,7 @@ export class DataPrivacyService {
       target: format,
       metadata: {
         itemCount: data.items.length,
+        groupItemCount: data.groupItems.length,
         memoryCount: data.memories.length,
         attachmentCount: data.attachments.length,
         folderCount: data.folders.length,
@@ -112,6 +115,8 @@ export class DataPrivacyService {
         apiErrors(user.locale).accountDeleteConfirmation,
       );
     }
+
+    await this.groups?.prepareOwnerDeletion(user.id);
 
     const attachments = await this.source.getRepository(Attachment).find({
       where: { userId: user.id },
@@ -216,6 +221,8 @@ export class DataPrivacyService {
       financialTransactions,
       financialBudgets,
       financialBudgetNotifications,
+      groups,
+      groupItems,
     ] = await Promise.all([
       this.source.getRepository(UserPreference).findOneBy({ userId: user.id }),
       this.source
@@ -257,6 +264,17 @@ export class DataPrivacyService {
       this.source.getRepository(FinancialTransaction).find({ where: { userId: user.id }, withDeleted: true, order: { createdAt: 'ASC' } }),
       this.source.getRepository(FinancialBudget).find({ where: { userId: user.id }, withDeleted: true, order: { createdAt: 'ASC' } }),
       this.source.getRepository(FinancialBudgetNotification).find({ where: { userId: user.id } }),
+      this.source.query(
+        `SELECT id, channel, title, status, joined_at AS "joinedAt", activated_at AS "activatedAt", left_at AS "leftAt"
+         FROM groups WHERE owner_user_id = $1 ORDER BY joined_at ASC`, [user.id],
+      ),
+      this.source.query(
+        `SELECT i.id, i.group_id AS "groupId", i.kind, i.title, i.body,
+                i.due_at AS "dueAt", i.status, i.creator_name AS "creatorName",
+                i.created_at AS "createdAt"
+         FROM group_items i JOIN groups g ON g.id = i.group_id
+         WHERE g.owner_user_id = $1 ORDER BY i.created_at ASC`, [user.id],
+      ),
     ]);
 
     return {
@@ -277,6 +295,8 @@ export class DataPrivacyService {
         identity: channelUserId,
       })),
       items,
+      groups,
+      groupItems,
       memories: memories.map(({ embedding: _embedding, ...memory }) => memory),
       messages,
       // The object key and the share token are infrastructure secrets, not
@@ -298,6 +318,7 @@ export class DataPrivacyService {
 
 const ITEM_CSV_COLUMNS = [
   'id',
+  'groupId',
   'kind',
   'status',
   'title',
@@ -310,10 +331,15 @@ const ITEM_CSV_COLUMNS = [
   'createdAt',
   'updatedAt',
   'deletedAt',
+  'creatorName',
 ] as const;
 
-export function itemsCsv(items: Item[]): string {
-  const rows = items.map((item) =>
+export function itemsCsv(items: Item[], groupItems: Record<string, unknown>[] = []): string {
+  const records: Record<string, unknown>[] = [
+    ...items.map((item) => ({ ...item, groupId: null, creatorName: null })),
+    ...groupItems,
+  ];
+  const rows = records.map((item) =>
     ITEM_CSV_COLUMNS.map((column) => {
       const value = item[column];
       return csvCell(Array.isArray(value) ? value.join(',') : value);

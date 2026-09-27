@@ -54,7 +54,7 @@ export const MAX_PLAN: PlanCopy = {
   features: [
     "1.500 energy per bulan",
     "Penyimpanan file 35 GB",
-    "Satsy bisa diundang ke grup WhatsApp dan Telegram (segera)",
+    "Satsy di grup Telegram (segera); WhatsApp menyusul setelah pengujian",
     "Semua yang ada di Pro",
   ],
 }
@@ -106,7 +106,7 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
     features: [
       "1,500 energy a month",
       "35 GB of file storage",
-      "Invite Satsy to your WhatsApp and Telegram groups (soon)",
+      "Invite Satsy to Telegram groups (soon); WhatsApp after testing",
       "Everything in Pro",
     ],
   },

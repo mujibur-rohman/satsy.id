@@ -32,6 +32,7 @@ export const ROUTES = {
   settingsPreferences: "/pengaturan/preferensi",
   settingsConnections: "/pengaturan/koneksi",
   settingsEnergy: "/pengaturan/energy",
+  settingsGroups: "/pengaturan/grup",
   privacy: "/data-privasi",
   /** Paket dan pemakaian bulan ini terhadap batas wajar (F11). */
   subscription: "/langganan",

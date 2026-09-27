@@ -9,6 +9,7 @@ import type { ChannelsConfig } from '../../config/configuration.js';
 import type { ChannelAdapter } from './channel-adapter.js';
 import { ChannelRegistry } from './channel-registry.js';
 import { GatewayService } from './gateway.service.js';
+import { GroupsService } from '../groups/groups.service.js';
 
 /**
  * Owns the lifecycle of every adapter: registers them with the gateway, starts
@@ -22,10 +23,12 @@ export class GatewayRunner
   private readonly logger = new Logger(GatewayRunner.name);
   private readonly started: ChannelAdapter[] = [];
   private readonly config: ChannelsConfig;
+  private groupSweepTimer?: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly gateway: GatewayService,
     private readonly channels: ChannelRegistry,
+    private readonly groups: GroupsService,
     config: ConfigService,
   ) {
     this.config = config.getOrThrow<ChannelsConfig>('channels');
@@ -33,13 +36,25 @@ export class GatewayRunner
 
   async onApplicationBootstrap(): Promise<void> {
     for (const adapter of this.channels.all()) {
-      if (adapter.channel === 'telegram' && !this.config.telegramBotToken) continue;
+      if (adapter.channel === 'telegram' && !this.config.telegramBotToken)
+        continue;
       if (adapter.channel === 'whatsapp' && !this.config.wahaApiKey) continue;
       await this.startAdapter(adapter);
+    }
+    if (this.config.telegramBotToken || this.config.wahaApiKey) {
+      void this.groups
+        .sweep()
+        .catch((error) => this.logger.error('Group sweep failed', error));
+      this.groupSweepTimer = setInterval(() => {
+        void this.groups
+          .sweep()
+          .catch((error) => this.logger.error('Group sweep failed', error));
+      }, 30_000);
     }
   }
 
   async onApplicationShutdown(): Promise<void> {
+    if (this.groupSweepTimer) clearInterval(this.groupSweepTimer);
     await Promise.all(this.started.map((adapter) => adapter.stop()));
   }
 

@@ -2,6 +2,7 @@ import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 import { notFound } from "next/navigation"
 
 import { SettingsEnergyView } from "@/components/dashboard/settings-energy-view"
+import { SettingsGroupsView } from "@/components/dashboard/settings-groups-view"
 import {
   SettingsView,
   type SettingsGroup,
@@ -47,6 +48,14 @@ const GROUPS = {
     description: [
       "Pantau sisa energy dan jadwal isi ulang akunmu.",
       "Track your remaining energy and refill schedule.",
+    ],
+  },
+  grup: {
+    group: "groups",
+    title: ["Grup", "Groups"],
+    description: [
+      "Hubungkan Satsy ke grup Telegram dan lihat item milik grupmu.",
+      "Connect Satsy to Telegram groups and review their shared items.",
     ],
   },
 } as const
@@ -109,6 +118,8 @@ export default async function Page({
 
       {config.group === "energy" ? (
         <SettingsEnergyView />
+      ) : config.group === "groups" ? (
+        <SettingsGroupsView />
       ) : (
         <SettingsView group={config.group satisfies SettingsGroup} />
       )}
