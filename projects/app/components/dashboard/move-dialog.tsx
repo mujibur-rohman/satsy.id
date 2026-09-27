@@ -41,13 +41,13 @@ export function MoveDialog({
   folders: Folder[]
   title: string
   movingFolderId?: string
-  currentParentId: string | null
+  currentParentId?: string | null
   busy: boolean
   onSubmit: (folderId: string | null) => Promise<unknown>
   onClose: () => void
 }) {
   const { t } = useI18n()
-  const [target, setTarget] = useState<string | null>(currentParentId)
+  const [target, setTarget] = useState<string | null>(currentParentId ?? null)
   const forbidden = movingFolderId
     ? new Set([movingFolderId, ...descendantIds(folders, movingFolderId)])
     : new Set<string>()
@@ -96,14 +96,22 @@ export function MoveDialog({
         </ul>
 
         <DialogFooter>
-          <Button type="button" variant="text" onClick={onClose} disabled={busy}>
+          <Button
+            type="button"
+            variant="text"
+            onClick={onClose}
+            disabled={busy}
+          >
             {t("Batal", "Cancel")}
           </Button>
           <Button
             type="button"
             onClick={submit}
             loading={busy}
-            disabled={busy || target === currentParentId}
+            disabled={
+              busy ||
+              (currentParentId !== undefined && target === currentParentId)
+            }
           >
             {t("Pindahkan", "Move")}
           </Button>

@@ -43,7 +43,7 @@ import {
   type ResponseUsage,
   type ToolDefinition,
 } from './responses-client.js';
-import { classify, cohort, allowedTools, divergenceOf, financeRecentCorrection, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
+import { classify, cohort, allowedTools, divergenceOf, financeRecentCorrection, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, isMutation, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
 import { permitsCall, decodeResult, financialBudgetReceipt, financialCreateReceipt, financialUpdateReceipt, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 import { currentWeekendRange, nextCalendarWeekday, offsetMinutes, toOffsetIso } from './local-time.js';
@@ -58,6 +58,7 @@ import { onlyLink } from '../ingest/links.js';
 import { withoutIngestedBlocks } from '../ingest/media.js';
 import { collapseFinanceAmountCorrections, correctedFinanceAmount } from './financial-amount-correction.js';
 import { largestExpenseDays, largestExpensePeriod, resolveYearlessFinanceDate, transactionDayListing } from './finance-read-intent.js';
+import { containsInternalLeak, privilegedRequestReply, readOnlyUntrustedRequest, READ_ONLY_AGENT_TOOLS } from './prompt-security.js';
 
 /**
  * 04-desain-ai-agent.md §5: a runaway loop is the fastest way to spend one
@@ -152,6 +153,10 @@ export class AgentService {
   private async respondRaw(request: AgentRequest): Promise<AgentReply> {
     const now = request.now ?? new Date();
     const locale = supportedLocale(request.user.locale);
+    const privilegedReply = privilegedRequestReply(request.text, locale);
+    if (privilegedReply) {
+      return { text: privilegedReply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
+    }
     if (isExternalMarketPriceQuestion(request.text)) {
       return { text: locale === 'en-US'
         ? 'Current market prices are outside what I handle. I can help track your transactions and budgets.'
@@ -178,6 +183,7 @@ export class AgentService {
     const routedText = pendingAmountCorrection !== undefined
       ? String(pendingAmountCorrection)
       : pending ? normalizeClockShorthand(collapsedText) : collapsedText;
+    const untrustedReadOnly = readOnlyUntrustedRequest(routedText);
 
     if (freshState?.pendingReceipt) {
       const answer = withoutIngestedBlocks(request.text).trim();
@@ -462,6 +468,10 @@ export class AgentService {
     if (intent?.timePreset === 'this_weekend') {
       intent = { ...intent, ...currentWeekendRange(now, request.user.timezone) };
     }
+    if (untrustedReadOnly && intent?.actions.some((action) => isMutation(action.operation))) {
+      intent = { ...intent, scope: 'unclear', actions: [], needsClarification: true,
+        hasOutOfScopePart: false, readMode: 'none' };
+    }
     const pluralFinance = /\b(?:keduanya|dua-duanya|dua duanya|semuanya|seluruhnya|both|all)\b/iu.test(routedText);
     if (intent && pluralFinance && freshState?.recentTransactions?.length &&
       intent.actions.some((action) => action.entity === 'finance' && action.operation === 'update')) {
@@ -577,7 +587,7 @@ export class AgentService {
       const financeAmountQuestion = !routerFailed && intent.actions.some((action) => action.entity === 'finance' && action.operation === 'create') && intent.scope === 'unclear' && !/\d/u.test(routedText);
       const text = financeAmountQuestion
         ? routerReply(intent, locale === 'en-US', routerFailed)
-        : draft && !unverifiedSuccess(draft, [])
+        : draft && !unverifiedSuccess(draft, []) && !containsInternalLeak(draft)
         ? draft
         : routerReply(intent, locale === 'en-US', routerFailed);
       return { text, model: route.model, usage: total, toolCalls: 0,
@@ -587,6 +597,18 @@ export class AgentService {
     // against the evidence; a reply that fails the check is rewritten once
     // from the verified outcome, and only then replaced by a plain receipt.
     const finish = async (proposed: string): Promise<Pick<AgentReply, 'text' | 'conversationState'>> => {
+      const safeOutcome = (): Pick<AgentReply, 'text' | 'conversationState'> => {
+        const changed = successfulMutations(evidence).length > 0;
+        const text = changed
+          ? locale === 'en-US'
+            ? 'Your request was processed, but I cannot display the details here. Please check your dashboard.'
+            : 'Permintaanmu sudah diproses, tapi rinciannya belum bisa kutampilkan di sini. Cek dashboard ya.'
+          : locale === 'en-US'
+            ? 'I cannot display that result safely. Please try again.'
+            : 'Aku belum bisa menampilkan hasilnya dengan aman. Coba lagi ya.';
+        return { text, ...(intent ? { conversationState: stateFromEvidence(intent, evidence, text, now) } : {}) };
+      };
+      if (containsInternalLeak(proposed)) return safeOutcome();
       const withFileLinks = (reply: string): string => evidence.reduce((text, entry) => {
         if (entry.name !== 'download_file' || entry.result.ok !== true ||
             entry.result.delivery !== 'link' || typeof entry.result.url !== 'string' ||
@@ -601,7 +623,7 @@ export class AgentService {
       const financeReceipt = financialCreateReceipt(evidence, locale === 'en-US', request.user.timezone)
         ?? financialUpdateReceipt(evidence, locale === 'en-US', request.user.timezone)
         ?? financialBudgetReceipt(evidence, locale === 'en-US');
-      if (financeReceipt) return {
+      if (financeReceipt) return containsInternalLeak(financeReceipt) ? safeOutcome() : {
         text: financeReceipt,
         conversationState: stateFromEvidence(intent, evidence, financeReceipt, now),
       };
@@ -623,6 +645,7 @@ export class AgentService {
         if (successfulMutations(evidence).length > 0) {
           text = withoutGenericPostMutationFollowUp(text);
         }
+        if (containsInternalLeak(text)) return safeOutcome();
         text = withFileLinks(text);
         return { text, conversationState: stateFromEvidence(intent, evidence, text, now) };
       }
@@ -647,6 +670,7 @@ export class AgentService {
       if (successfulMutations(evidence).length > 0) {
         text = withoutGenericPostMutationFollowUp(text);
       }
+      if (containsInternalLeak(text)) return safeOutcome();
       // The Satsy page URL comes from the verified tool result, so the final
       // answer must keep it even when the reply model omits it.
       text = withFileLinks(text);
@@ -677,6 +701,7 @@ export class AgentService {
         model: route.model,
         input,
         tools: (allowed ? this.definitions.filter((tool) => allowed.has(tool.name)) : this.definitions)
+          .filter((tool) => !untrustedReadOnly || READ_ONLY_AGENT_TOOLS.has(tool.name))
           .filter((tool) => !requiredLookupTools || requiredLookupTools.has(tool.name)),
         ...(intent ? { parallelToolCalls: remainingMutations.length > 1 } : {}),
         maxOutputTokens: this.config.maxOutputTokens,
@@ -739,7 +764,8 @@ export class AgentService {
           toolArguments = JSON.stringify(args);
         }
         const started = Date.now();
-        const blocked = !!intent && !permitsCall(intent, call.name, args, evidence);
+        const blocked = (untrustedReadOnly && !READ_ONLY_AGENT_TOOLS.has(call.name)) ||
+          (!!intent && !permitsCall(intent, call.name, args, evidence));
         let output = blocked
           ? JSON.stringify({ ok: false, code: 'intent_mismatch', reason: 'Read the intended item first; only perform the requested operation.' })
           : await this.runTool(

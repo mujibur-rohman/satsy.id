@@ -6,6 +6,7 @@ import {
   DownloadIcon,
   Share2Icon,
   FolderInputIcon,
+  FolderOpenIcon,
   Link2Icon,
   Link2OffIcon,
   MoreVerticalIcon,
@@ -26,8 +27,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useDownloadAttachment } from "@/hooks/use-attachments"
-import { copyToClipboard } from "@/hooks/use-attachments"
-import { toast } from "sonner"
 import type { Attachment } from "@/lib/api/types"
 import { extensionOf } from "@/lib/file-icons"
 import { formatBytes, formatDate, formatDuration } from "@/lib/format"
@@ -40,18 +39,21 @@ export interface FileActions {
   onShare: (file: Attachment) => void
   onUnshare: (file: Attachment) => void
   onTrash: (file: Attachment) => void
+  onOpenFolder: (file: Attachment) => void
 }
 
 export function FileRow({
   file,
   view,
   selected,
+  location,
   onSelect,
   actions,
 }: {
   file: Attachment
   view: FileViewMode
   selected: boolean
+  location: string | null
   onSelect: (id: string, selected: boolean) => void
   actions: FileActions
 }) {
@@ -112,14 +114,18 @@ export function FileRow({
             {formatDate(file.createdAt, undefined, locale)} ·{" "}
             {formatBytes(file.sizeBytes)}
           </p>
-          {file.description || file.excerpt ? (
-            <p className="mt-2 line-clamp-2 min-h-9 text-xs text-foreground">
-              {file.description || file.excerpt}
-              {!file.description && file.truncated ? "…" : ""}
+          {location ? (
+            <p
+              className="mt-2 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+              title={location}
+            >
+              <FolderOpenIcon
+                className="size-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="truncate">{location}</span>
             </p>
-          ) : (
-            <div className="min-h-9" />
-          )}
+          ) : null}
           {wasRefused(file) && (
             <p className="mt-2 line-clamp-2 text-xs text-destructive-text">
               {REFUSAL_REASONS[locale === "en-US" ? "en-US" : "id-ID"][
@@ -132,17 +138,14 @@ export function FileRow({
             </p>
           )}
           <div className="mt-auto flex min-h-8 flex-wrap items-end gap-1 pt-2">
-            {file.detectedType && (
-              <Badge variant="light" className="capitalize">
-                {file.detectedType.replaceAll("_", " ")}
-              </Badge>
-            )}
             {file.shareUrl && (
-              <Badge variant="light">{t("Dibagikan", "Shared")}</Badge>
+              <Badge variant="light" color="info">
+                {t("Dibagikan", "Shared")}
+              </Badge>
             )}
           </div>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-2 border-t border-border pt-2">
+        <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-2">
           <Button
             variant="outlined"
             size="sm"
@@ -167,27 +170,6 @@ export function FileRow({
             aria-label={t(`Bagikan ${file.filename}`, `Share ${file.filename}`)}
           >
             <Share2Icon />
-          </Button>
-          <Button
-            variant="outlined"
-            size="sm"
-            iconOnly
-            className="w-full"
-            disabled={!file.downloadable}
-            onClick={() => {
-              if (!file.shareUrl) return actions.onShare(file)
-              void copyToClipboard(file.shareUrl)
-                .then(() => toast.success(t("Tautan disalin", "Link copied")))
-                .catch(() =>
-                  toast.error(t("Tautan gagal disalin", "Could not copy link"))
-                )
-            }}
-            aria-label={t(
-              `Salin tautan ${file.filename}`,
-              `Copy link to ${file.filename}`
-            )}
-          >
-            <Link2Icon />
           </Button>
         </div>
       </li>
@@ -231,6 +213,15 @@ export function FileRow({
               {file.filename}
             </p>
             <p className="text-caption text-muted-foreground">{meta}</p>
+            {location ? (
+              <p className="flex min-w-0 items-center gap-1 truncate text-caption text-muted-foreground">
+                <FolderOpenIcon
+                  className="size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{location}</span>
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -274,12 +265,16 @@ export function FileRow({
                 <FolderInputIcon />
                 {t("Pindahkan", "Move")}
               </DropdownMenuItem>
+              {file.folderId ? (
+                <DropdownMenuItem onClick={() => actions.onOpenFolder(file)}>
+                  <FolderOpenIcon />
+                  {t("Buka folder", "Open folder")}
+                </DropdownMenuItem>
+              ) : null}
               {file.downloadable ? (
                 <DropdownMenuItem onClick={() => actions.onShare(file)}>
-                  <Link2Icon />
-                  {file.shareUrl
-                    ? t("Salin tautan lagi", "Copy link again")
-                    : t("Salin tautan", "Copy link")}
+                  <Share2Icon />
+                  {t("Bagikan", "Share")}
                 </DropdownMenuItem>
               ) : null}
               {file.shareUrl ? (
@@ -300,21 +295,6 @@ export function FileRow({
           </DropdownMenu>
         </div>
       </div>
-
-      {file.description ? (
-        <p className="text-body text-pretty text-foreground">
-          {file.description}
-        </p>
-      ) : null}
-
-      {file.excerpt ? (
-        // Bagian yang bikin ini bukan sekadar daftar berkas: yang tersimpan
-        // bukan filenya, tapi apa yang Satsy dengar dan baca di dalamnya.
-        <blockquote className="border-l-2 border-border-strong pl-3 text-body text-pretty text-muted-foreground">
-          {file.excerpt}
-          {file.truncated ? "…" : ""}
-        </blockquote>
-      ) : null}
 
       {wasRefused(file) ? (
         <p className="text-caption text-destructive-text">
@@ -374,6 +354,12 @@ function FileActionMenu({
         <MoreVerticalIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
+        {file.folderId ? (
+          <DropdownMenuItem onClick={() => actions.onOpenFolder(file)}>
+            <FolderOpenIcon />
+            {t("Buka folder", "Open folder")}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onClick={() => actions.onRename(file)}>
           <PencilIcon />
           {t("Ganti nama", "Rename")}
@@ -384,10 +370,8 @@ function FileActionMenu({
         </DropdownMenuItem>
         {file.downloadable ? (
           <DropdownMenuItem onClick={() => actions.onShare(file)}>
-            <Link2Icon />
-            {file.shareUrl
-              ? t("Salin tautan lagi", "Copy link again")
-              : t("Salin tautan", "Copy link")}
+            <Share2Icon />
+            {t("Bagikan", "Share")}
           </DropdownMenuItem>
         ) : null}
         {file.shareUrl ? (

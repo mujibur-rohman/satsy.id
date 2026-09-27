@@ -27,12 +27,14 @@ export function DragGhost({
   folders,
   files,
   count,
+  selectedFiles,
   view,
 }: {
   dragging: Dragging
   folders: Folder[]
   files: Attachment[]
   count: number
+  selectedFiles: Attachment[]
   view: FileViewMode
 }) {
   const { locale } = useI18n()
@@ -44,6 +46,43 @@ export function DragGhost({
       ? FOLDER_ICONS[folderIconKey(folder)]
       : FOLDER_ICONS.plain
   const label = file?.filename ?? (folder ? folderName(folder, locale) : "")
+
+  if (dragging.type === "file" && count > 1) {
+    return (
+      <div className="rounded-card w-64 max-w-[calc(100vw-2rem)] border border-primary bg-card p-3 shadow-modal">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-label text-foreground">
+            {locale === "en-US" ? `${count} files` : `${count} file`}
+          </span>
+          <Badge variant="light" color="primary">
+            {count}
+          </Badge>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          {selectedFiles.slice(0, 3).map((entry) => {
+            const FileIcon = FILE_ICONS[iconKeyFor(entry)]
+            return (
+              <div
+                key={entry.id}
+                className="flex min-w-0 items-center gap-2 rounded-lg bg-secondary px-2 py-1.5"
+              >
+                <FileIcon
+                  className="size-4 shrink-0 text-primary-text"
+                  aria-hidden="true"
+                />
+                <span className="truncate text-caption text-foreground">
+                  {entry.filename}
+                </span>
+              </div>
+            )
+          })}
+          {count > 3 ? (
+            <p className="text-caption text-muted-foreground">+{count - 3}</p>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
 
   if (view === "grid" && file) {
     return (

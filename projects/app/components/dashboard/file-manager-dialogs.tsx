@@ -21,6 +21,7 @@ export type FileDialog =
   | { kind: "move-folder"; folder: Folder }
   | { kind: "rename-file"; file: Attachment }
   | { kind: "move-file"; file: Attachment }
+  | { kind: "move-files"; ids: string[]; currentParentId?: string | null }
 
 /**
  * Semua dialog manajer file dalam satu tempat.
@@ -33,11 +34,13 @@ export function FileManagerDialogs({
   folders,
   folderId,
   onClose,
+  onMoved,
 }: {
   dialog: FileDialog
   folders: Folder[]
   folderId: string | null
   onClose: () => void
+  onMoved: () => void
 }) {
   const { locale, t } = useI18n()
   const createFolder = useCreateFolder()
@@ -56,7 +59,10 @@ export function FileManagerDialogs({
             "The folder is created where you are right now."
           )}
           label={t("Nama folder", "Folder name")}
-          placeholder={t("Misalnya, Kontrak 2026", "For example, Contracts 2026")}
+          placeholder={t(
+            "Misalnya, Kontrak 2026",
+            "For example, Contracts 2026"
+          )}
           submitLabel={t("Buat folder", "Create folder")}
           busy={createFolder.isPending}
           onClose={onClose}
@@ -119,6 +125,24 @@ export function FileManagerDialogs({
           onSubmit={(filename) =>
             renameFile.mutateAsync({ id: dialog.file.id, filename })
           }
+        />
+      )
+
+    case "move-files":
+      return (
+        <MoveDialog
+          folders={folders}
+          title={t(
+            `Pindahkan ${dialog.ids.length} file`,
+            `Move ${dialog.ids.length} files`
+          )}
+          currentParentId={dialog.currentParentId}
+          busy={moveFiles.isPending}
+          onClose={onClose}
+          onSubmit={async (target) => {
+            await moveFiles.mutateAsync({ ids: dialog.ids, folderId: target })
+            onMoved()
+          }}
         />
       )
 

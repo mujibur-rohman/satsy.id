@@ -77,6 +77,33 @@ export function useTrashAttachment() {
   ])
 }
 
+export function useTrashAttachments() {
+  const { t } = useI18n()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const results = await Promise.allSettled(ids.map(attachmentsApi.trash))
+      const failed = results.filter((result) => result.status === "rejected")
+
+      if (failed.length)
+        throw new Error(
+          t(
+            `${failed.length} file gagal dipindahkan ke sampah`,
+            `${failed.length} file${failed.length === 1 ? "" : "s"} could not be moved to trash`
+          )
+        )
+    },
+    onSuccess: () =>
+      toast.success(t("File masuk sampah", "Files moved to trash")),
+    onError: (error) => toast.error(error.message),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.attachments.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.folders.all })
+    },
+  })
+}
+
 export function useRestoreAttachment() {
   return useFileMutation(attachmentsApi.restore, [
     "File dipulihkan",

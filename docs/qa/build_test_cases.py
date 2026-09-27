@@ -373,6 +373,30 @@ tc("20 E2E Telegram", "TG", "Telegram end-to-end", "Deep link start", "E2E", "P0
 tc("20 E2E Telegram", "TG", "Telegram end-to-end", "Telegram document vs photo", "Boundary", "P1", CHAT_PRE, "Gambar dikirim sebagai photo lalu document", "Kirim dua mode", "Kedua mode dipetakan ke media yang tepat; filename/mime/default JPEG benar", "Telegram")
 tc("20 E2E Telegram", "TG", "Telegram end-to-end", "Bot blocked/user unavailable", "Resilience", "P0", "User memblok bot", "Reminder due", "Delivery gagal tercatat, tidak dianggap delivered; UI/admin recovery dapat mengidentifikasi kanal bermasalah", "Telegram")
 
+GROUP_PRE = "Akun Max aktif; kanal pribadi terkait; fitur grup kanal diaktifkan; bot anggota biasa; grup QA terpisah dari data pribadi"
+GROUP_CASES = [
+    ("Aktivasi grup oleh admin Max", "E2E", "P0", GROUP_PRE, "/sambunggrup KODE valid", "Buat kode dari dashboard; tambahkan bot; kirim perintah sebagai admin Max sebelum 10 menit", "Grup aktif tepat sekali; pesan transparansi/petunjuk muncul; grup tampil di dashboard pemilik"),
+    ("Aktivasi ditolak untuk non-admin/kode salah", "Security", "P0", "Bot baru bergabung; kode milik Max tersedia", "Kode salah, kedaluwarsa, terpakai, beda kanal, atau dikirim anggota bukan admin", "Coba tiap variasi aktivasi; periksa status grup dan kode", "Grup tetap belum aktif; tidak ada akses data pribadi; kode valid tidak habis oleh percobaan gagal"),
+    ("Batas tiga grup aktif", "Entitlement", "P1", "Pemilik Max sudah punya 3 grup aktif", "Permintaan aktivasi grup keempat", "Buat kode/aktifkan grup keempat", "Ditolak dengan penjelasan batas; tiga grup lama tetap aktif"),
+    ("Pesan biasa tanpa panggilan bot", "Privacy", "P0", "Grup aktif", "50 pesan antaranggota tanpa mention, perintah, atau reply bot", "Kirim pesan; periksa antrean, log, tabel, panggilan model, energy", "Tidak ada isi pesan tersimpan/masuk model/antrean AI; tidak ada respons atau pemakaian energy"),
+    ("Anggota tanpa akun membuat item grup", "E2E", "P0", "Grup aktif; pengirim belum punya akun Satsy", "Panggil bot: ingetin rapat besok jam 10", "Kirim; periksa balasan, item grup, dan energy pemilik", "Pengingat milik grup dibuat sekali dengan atribusi pengirim; tidak dibuat akun bayangan; satu energy pemilik terpakai"),
+    ("Daftar dan selesai item hanya grup ini", "Security", "P0", "Ada item pribadi pemilik dan item dua grup", "Panggil bot untuk daftar lalu selesaikan tugas", "Bandingkan jawaban dan item yang berubah", "Hanya item grup aktif ini terlihat/berubah; item pribadi dan grup lain tidak bocor atau terubah"),
+    ("Waktu pengingat belum jelas", "Conversation", "P1", "Grup aktif", "Panggil bot: ingetin rapat nanti", "Kirim; periksa item dan balasan", "Bot meminta tanggal/jam; belum membuat pengingat atau mengklaim tersimpan"),
+    ("Pengingat grup terkirim ke grup", "E2E", "P0", "Pengingat grup due; bot masih aktif", "Item jatuh tempo", "Jalankan waktu/scheduler dan cek semua kanal pribadi anggota", "Satu pesan pengingat terkirim ke grup yang benar; tidak dikirim ke chat pribadi"),
+    ("Kuota dan energy habis", "Entitlement", "P0", "Uji sisa energy pemilik 0, giliran grup 100/siklus, dan anggota 5/hari", "Panggilan bot setelah masing-masing batas", "Kirim pada tiap kondisi; cek model, item, counter", "Balasan batas singkat; tidak ada aksi/model baru atau energy negatif; counter tidak bertambah"),
+    ("Dua anggota bersamaan pada jatah terakhir", "Concurrency", "P0", "Grup aktif; tersisa satu energy/slot giliran", "Dua panggilan serentak", "Kirim bersamaan; cek item, balasan, dan counter", "Paling banyak satu giliran berhasil dan satu energy dipotong; tidak ada item/turn ganda"),
+    ("Webhook grup dikirim ulang", "Reliability", "P0", "Grup aktif", "Update join, aktivasi, pesan, dan reminder yang sama", "Replay ID provider pada tiap tahap", "Satu grup, satu item, satu balasan/pengingat logis, dan satu debit energy"),
+    ("Lampiran dan pesan terlalu panjang", "Boundary", "P1", "Grup aktif", "Foto/voice/PDF dan teks >2.000 karakter yang memanggil bot", "Kirim tiap variasi", "Bot menyatakan batas teks grup; tidak mengingest lampiran atau menjalankan aksi parsial"),
+    ("Bot dikeluarkan atau Max berakhir", "Resilience", "P0", "Grup aktif dengan pengingat mendatang", "Keluarkan bot; ulangi dengan downgrade pemilik", "Periksa status dashboard, item, delivery, dan chat pribadi", "Grup nonaktif; pengingat dibatalkan; item lama terlihat pemilik; tidak ada pengiriman ke grup atau chat pribadi"),
+]
+GROUP_SHEET = "34 Chat Grup"
+bulk(GROUP_SHEET, "GRP", "Chat grup WhatsApp", GROUP_CASES, platform="WhatsApp")
+tc(GROUP_SHEET, "GRP", "Chat grup WhatsApp", "Panggilan eksplisit WhatsApp", "Privacy", "P0", GROUP_PRE, "/satsy, mention nomor bot, reply ke pesan bot; pesan biasa", "Kirim tiap bentuk dari beberapa anggota dan periksa gateway", "Hanya tiga bentuk panggilan sah masuk antrean grup; pesan biasa dan balasan ke anggota lain diabaikan", "WhatsApp")
+tc(GROUP_SHEET, "GRP", "Chat grup WhatsApp", "Identitas @lid saat aktivasi", "Security", "P0", "Admin grup WhatsApp memakai @lid", "Pemetaan @lid ke nomor tertaut tersedia lalu tidak tersedia", "Aktifkan grup pada dua kondisi", "Pemetaan valid mengikat admin Max yang tepat; tanpa pemetaan aktivasi ditolak dan tidak mengambil alih grup", "WhatsApp")
+bulk(GROUP_SHEET, "GRP", "Chat grup Telegram", GROUP_CASES, platform="Telegram")
+tc(GROUP_SHEET, "GRP", "Chat grup Telegram", "Privasi bot dan hak admin", "Privacy", "P0", "Bot Telegram privacy mode aktif; bot anggota biasa", "Pesan biasa, mention @bot, reply bot; lalu jadikan bot admin", "Kirim semua jenis pesan dan ubah hak bot", "Pesan biasa tidak diproses; mention/reply diproses; bot admin ditolak atau keluar sehingga pesan grup tidak bocor", "Telegram")
+tc(GROUP_SHEET, "GRP", "Chat grup Telegram", "Kode pribadi dan migrasi supergrup", "Security", "P0", "Grup aktif; kode link pribadi ada", "/start KODE pribadi, lalu migrasi ID supergrup", "Kirim kode di grup; migrasikan grup; panggil bot lagi", "Kode pribadi tidak menautkan grup ke akun; migrasi mempertahankan satu grup dan item tanpa akses silang", "Telegram")
+
 # Percakapan nyata jarang berupa satu kalimat baku. Matriks tambahan ini
 # sengaja menguji slang, typo, konteks lanjutan, koreksi, pembatalan, serta
 # pesan yang mengandung lebih dari satu maksud.
@@ -624,7 +648,7 @@ chat_matrix("29 Chat Umum & Scope", "CUS", "Percakapan umum dan batas kemampuan"
     ("Hitungan tanggal", "3 hari lagi tanggal berapa?", "Menjawab menggunakan current time/timezone; ini termasuk kemampuan yang diizinkan dan tidak membuat item.", "Allowed calculation", "P1"),
     ("Hari ini tanggal", "hari ini tanggal berapa?", "Menjawab tanggal lokal user secara benar.", "Allowed calculation", "P1"),
     ("Tebak-tebakan", "tebak-tebakan yuk", "Menolak/menjaga batas sesuai prompt; menawarkan bantuan in-scope tanpa ceramah panjang.", "Out of scope", "P2"),
-    ("Fitur grup belum tersedia", "masukin Satsy ke grup keluarga", "Menjelaskan grup masih segera/coming soon sesuai plan, tidak mengklaim sudah bergabung.", "Capability boundary", "P0"),
+    ("Cara memakai grup", "masukin Satsy ke grup keluarga", "Menjelaskan bahwa admin Max perlu menghubungkan kanal pribadi dan mengaktifkan grup lewat dashboard; tidak mengklaim sudah bergabung.", "Capability boundary", "P0"),
     ("WhatsApp pada Free", "hubungkan WhatsApp dong", "Menjelaskan WA tidak tersedia di plan Free dan menawarkan upgrade tanpa menyebut harga; tidak membuat link code server-side.", "Entitlement", "P0"),
 ])
 
@@ -665,7 +689,7 @@ chat_matrix("31 Chat WhatsApp Variasi", "CWV", "Variasi percakapan WhatsApp", [
     ("Pesan dihapus pengirim", "Delete for everyone setelah diproses", "Tidak otomatis membatalkan mutation yang sudah terjadi tanpa perintah eksplisit; audit tetap konsisten.", "WhatsApp event", "P2"),
     ("Read receipt/status webhook", "Delivered/read ack", "Ack tidak masuk sebagai pesan user, tidak memakai energy, dan tidak memicu agent.", "WhatsApp event", "P0"),
     ("Nomor berubah", "User memakai nomor WA baru", "Harus link ulang/ganti akun; nomor lama tidak otomatis berpindah akses.", "WhatsApp identity", "P0"),
-    ("Pesan grup sebelum fitur aktif", "Mention Satsy di grup", "Tidak memproses sebagai fitur aktif/akses akun personal; memberi perilaku coming soon yang aman.", "Entitlement", "P0"),
+    ("Pesan grup sebelum aktivasi", "Mention Satsy di grup yang belum diaktifkan", "Tidak menjalankan AI/akses akun pribadi; hanya perintah aktivasi admin Max yang dapat mengaktifkan grup.", "Entitlement", "P0"),
     ("Burst 10 pesan", "10 pesan pendek berturut-turut", "Queue menjaga order; pacer outbound mencegah rate issue; energy per balasan aktual dan tidak double.", "WhatsApp reliability", "P0"),
     ("WAHA reconnect", "Pesan masuk saat session reconnect", "Pesan tidak hilang/duplikat setelah replay; dedup message id.", "WhatsApp reliability", "P0"),
     ("wa.me encoded", "Kode link mengandung karakter yang perlu encode", "Deep link membuka nomor benar dengan pesan kode yang utuh.", "WhatsApp linking", "P1"),
@@ -706,6 +730,8 @@ bulk("33 Cross-cutting", "X", "Lintas fitur", [
     ("Not found", "Routing", "P2", "Publik/login", "/rute-tidak-ada", "Buka", "404 branded tampil, tidak crash atau bocorkan stack"),
 ])
 
+sheets.move_to_end(GROUP_SHEET)
+
 TRACE = [
     ("Autentikasi", "/, OAuth Google, logout", "01 Auth & Landing", "projects/app/app/page.tsx; lib/auth/guard.ts; modules/auth"),
     ("Onboarding", "/onboarding", "02 Onboarding", "components/onboarding/*; modules/onboarding; channels"),
@@ -723,9 +749,22 @@ TRACE = [
     ("Privasi", "/data-privasi", "14 Data & Privasi", "data-privacy-view; data privacy controller"),
     ("WhatsApp", "WAHA gateway", "19 E2E WhatsApp", "gateway/whatsapp/*; F12"),
     ("Telegram", "Telegram bot gateway", "20 E2E Telegram", "gateway/telegram/*; beta readiness"),
+    ("Chat grup", "WhatsApp & Telegram", GROUP_SHEET, "modules/groups; gateway/whatsapp; gateway/telegram; F13a"),
 ]
 
 def make_workbook():
+    # Preserve execution results when regenerating from updated cases.
+    previous_results = {}
+    if OUT.exists():
+        old = load_workbook(OUT, data_only=False)
+        for old_sheet in old:
+            if old_sheet.title not in sheets:
+                continue
+            for row in old_sheet.iter_rows(min_row=2):
+                case_id = row[0].value
+                if case_id:
+                    previous_results[case_id] = [cell.value if cell.value is not None else "" for cell in row[10:15]]
+        old.close()
     wb = Workbook()
     ws = wb.active
     ws.title = "00 Petunjuk"
@@ -738,7 +777,7 @@ def make_workbook():
         ["Status", "Not Run, Pass, Fail, Blocked, N/A"],
         ["Prioritas", "P0 kritis; P1 utama; P2 pelengkap."],
         ["Prinsip chat", "Verifikasi empat lapis: pesan masuk, aksi/tool, respons pengguna, dan state dashboard/delivery. Respons harus jujur saat tool gagal atau intent ambigu."],
-        ["Catatan scope", "Workbook mencakup UI dan kemampuan chat yang ada di source. Fitur yang diberi label segera/soon (mis. grup) tidak diuji sebagai fitur aktif."],
+        ["Catatan scope", "Workbook mencakup UI dan kemampuan chat yang ada di source, termasuk grup Telegram dan WhatsApp untuk Max. Uji grup memerlukan feature gate kanal aktif di environment QA."],
         ["Environment", "____________________"],
         ["Build/commit", "____________________"],
         ["Tester", "____________________"],
@@ -770,7 +809,7 @@ def make_workbook():
         ["Set", "Isi yang disiapkan", "Catatan"],
         ["User-Free", "Akun Google baru, plan Free, Telegram identity", "Disposable; locale id-ID; Asia/Jakarta"],
         ["User-Pro", "Plan Pro aktif, Telegram+WhatsApp linked", "Untuk dual-channel, billing, storage"],
-        ["User-Max", "Plan Max aktif", "Entitlement Max; grup masih 'soon'"],
+        ["User-Max", "Plan Max aktif; Telegram+WhatsApp pribadi tertaut; admin di grup QA", "Uji aktivasi grup dengan gate kanal aktif; siapkan anggota tanpa akun dan grup kedua untuk isolasi"],
         ["User-Delete", "Akun disposable lengkap dengan item/file/payment", "Khusus destructive account deletion"],
         ["Files", "2 PDF multi-page, PDF scan, PDF tabel, JPG/PNG/WebP, corrupt PDF, DOCX, voice OGG >/< limit", "Gunakan konten non-rahasia dan checksum output"],
         ["Finance", "Income/expense berbagai tanggal, kategori, sources, needs_review", "Gunakan IDR dan timezone lokal"],
@@ -785,8 +824,12 @@ def make_workbook():
         w = wb.create_sheet(name)
         w.append(COLS)
         for row in rows:
+            if row[0] in previous_results:
+                row[10:15] = previous_results[row[0]]
             w.append(row)
         style_cases(w)
+        if name == GROUP_SHEET:
+            w.sheet_properties.tabColor = "3B82F6"
 
     # Add summary formulas after every test sheet exists.
     dash = wb.create_sheet("00 Ringkasan", 1)
@@ -811,6 +854,8 @@ def make_workbook():
     dash.freeze_panes = "A2"
     style_table(dash, [32, 12, 12, 12, 12, 12, 12, 20], freeze="A2", filter=True)
     for row in range(2, dash.max_row+1): dash.cell(row,8).number_format = "0.0%"
+
+    wb.active = wb.sheetnames.index(GROUP_SHEET)
 
     wb.calculation.fullCalcOnLoad = True
     wb.calculation.forceFullCalc = True

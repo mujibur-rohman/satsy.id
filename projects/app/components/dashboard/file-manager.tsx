@@ -33,6 +33,7 @@ import {
   useMoveAttachments,
   useShareAttachment,
   useTrashAttachment,
+  useTrashAttachments,
   useUnshareAttachment,
   useUploadAttachment,
 } from "@/hooks/use-attachments"
@@ -94,6 +95,11 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   const [dialog, setDialog] = useState<FileDialog | null>(null)
   const [dragging, setDragging] = useState<Dragging | null>(null)
   const [dropping, setDropping] = useState(false)
+  const [dropCount, setDropCount] = useState(0)
+  const [pendingUploads, setPendingUploads] = useState<
+    { id: number; name: string }[]
+  >([])
+  const uploadSequence = useRef(0)
   const picker = useRef<HTMLInputElement>(null)
 
   const folders = useFolders()
@@ -108,6 +114,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   const moveFolder = useMoveFolder()
   const trashFolder = useTrashFolder()
   const trashFile = useTrashAttachment()
+  const trashFiles = useTrashAttachments()
   const share = useShareAttachment()
   const unshare = useUnshareAttachment()
   const upload = useUploadAttachment()
@@ -174,8 +181,23 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
 
   function send(list: FileList | null) {
     for (const file of Array.from(list ?? [])) {
-      upload.mutate({ file, folderId })
+      const id = ++uploadSequence.current
+      setPendingUploads((current) => [...current, { id, name: file.name }])
+      void upload
+        .mutateAsync({ file, folderId })
+        .catch(() => undefined)
+        .finally(() =>
+          setPendingUploads((current) =>
+            current.filter((item) => item.id !== id)
+          )
+        )
     }
+  }
+
+  function trashSelection() {
+    const ids = [...picked]
+    if (!ids.length) return
+    trashFiles.mutate(ids, { onSuccess: () => setSelected(new Set()) })
   }
 
   function changeView(next: FileViewMode) {
@@ -242,15 +264,22 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
           if (!canUpload || !event.dataTransfer.types.includes("Files")) return
           event.preventDefault()
           setDropping(true)
+          setDropCount(
+            Array.from(event.dataTransfer.items).filter(
+              (item) => item.kind === "file"
+            ).length
+          )
         }}
         onDragLeave={(event) => {
           if (event.currentTarget.contains(event.relatedTarget as Node)) return
           setDropping(false)
+          setDropCount(0)
         }}
         onDrop={(event) => {
           if (!canUpload) return
           event.preventDefault()
           setDropping(false)
+          setDropCount(0)
           send(event.dataTransfer.files)
         }}
       >
@@ -269,9 +298,25 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
 
         <FileManagerStatus
           dropping={dropping}
-          uploading={upload.isPending}
+          dropCount={dropCount}
+          pendingUploads={pendingUploads}
           selectedCount={picked.size}
+          deleting={trashFiles.isPending}
           onClearSelection={() => setSelected(new Set())}
+          onMoveSelection={() => {
+            const chosen = list.filter((file) => picked.has(file.id))
+            const firstFolder = chosen[0]?.folderId
+            setDialog({
+              kind: "move-files",
+              ids: [...picked],
+              currentParentId: chosen.every(
+                (file) => file.folderId === firstFolder
+              )
+                ? firstFolder
+                : undefined,
+            })
+          }}
+          onTrashSelection={trashSelection}
         />
 
         {subfolders.length > 0 ? (
@@ -333,6 +378,19 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
           <FileEmpty searching={term.length > 0} />
         ) : (
           <>
+            {!folderId ? (
+              <div className="flex flex-col gap-0.5">
+                <h2 className="text-label text-foreground">
+                  {t("Semua file", "All files")}
+                </h2>
+                <p className="text-caption text-muted-foreground">
+                  {t(
+                    "Termasuk file dari folder lain, sesuai urutan dan filter di atas. Lokasinya tertera di tiap file.",
+                    "Includes files from other folders, using the sort and filter above. Each file shows its location."
+                  )}
+                </p>
+              </div>
+            ) : null}
             <ul
               className={cn(
                 "grid gap-3",
@@ -347,6 +405,13 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
                   file={file}
                   view={view}
                   selected={picked.has(file.id)}
+                  location={
+                    file.folderId && file.folderId !== folderId
+                      ? pathTo(all, file.folderId)
+                          .map((part) => folderName(part, locale))
+                          .join(" / ") || t("Folder lain", "Another folder")
+                      : null
+                  }
                   onSelect={select}
                   actions={{
                     onRename: (next) =>
@@ -356,6 +421,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
                     onShare: (next) => share.mutate(next.id),
                     onUnshare: (next) => unshare.mutate(next.id),
                     onTrash: (next) => trashFile.mutate(next.id),
+                    onOpenFolder: (next) => open(next.folderId),
                   }}
                 />
               ))}
@@ -387,6 +453,11 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
                 ? picked.size
                 : 1
             }
+            selectedFiles={
+              dragging.type === "file" && picked.has(dragging.id)
+                ? list.filter((file) => picked.has(file.id))
+                : []
+            }
           />
         ) : null}
       </DragOverlay>
@@ -397,6 +468,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
           folders={all}
           folderId={folderId}
           onClose={() => setDialog(null)}
+          onMoved={() => setSelected(new Set())}
         />
       ) : null}
     </DndContext>

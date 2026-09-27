@@ -28,7 +28,6 @@ import {
   SelectGroup,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select"
 import type { AttachmentKind, AttachmentSort, Folder } from "@/lib/api/types"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -39,6 +38,13 @@ const SORTS: { value: AttachmentSort; label: [string, string] }[] = [
   { value: "oldest", label: ["Terlama", "Oldest"] },
   { value: "name", label: ["Nama", "Name"] },
   { value: "largest", label: ["Terbesar", "Largest"] },
+]
+const KINDS: { value: AttachmentKind | "all"; label: [string, string] }[] = [
+  { value: "all", label: ["Semua", "All"] },
+  { value: "image", label: ["Foto", "Photos"] },
+  { value: "document", label: ["Dokumen", "Documents"] },
+  { value: "audio", label: ["Audio", "Audio"] },
+  { value: "link", label: ["Tautan", "Links"] },
 ]
 
 export function FileToolbar({
@@ -144,7 +150,9 @@ export function FileToolbar({
                 aria-label={t("Urutkan", "Sort")}
               >
                 <ArrowDownUpIcon data-icon="inline-start" />
-                <SelectValue />
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {t(...SORTS.find((option) => option.value === sort)!.label)}
+                </span>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -167,17 +175,17 @@ export function FileToolbar({
                 aria-label={t("Filter jenis file", "Filter file type")}
               >
                 <FilterIcon data-icon="inline-start" />
-                <SelectValue />
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {t(...KINDS.find((option) => option.value === kind)!.label)}
+                </span>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="all">{t("Semua", "All")}</SelectItem>
-                  <SelectItem value="image">{t("Foto", "Photos")}</SelectItem>
-                  <SelectItem value="document">
-                    {t("Dokumen", "Documents")}
-                  </SelectItem>
-                  <SelectItem value="audio">Audio</SelectItem>
-                  <SelectItem value="link">{t("Tautan", "Links")}</SelectItem>
+                  {KINDS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {t(...option.label)}
+                    </SelectItem>
+                  ))}
                 </SelectGroup>
               </SelectContent>
             </Select>
