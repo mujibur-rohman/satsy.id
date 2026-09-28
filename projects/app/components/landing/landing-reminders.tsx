@@ -1,7 +1,7 @@
 import {
   BellRingIcon,
-  CalendarDaysIcon,
-  NotebookPenIcon,
+  Repeat2Icon,
+  AlarmClockIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -14,26 +14,26 @@ export function LandingReminders({ locale }: { locale: SupportedLocale }) {
   const items: { icon: LucideIcon; title: string; body: string }[] = [
     {
       icon: BellRingIcon,
-      title: t("Pengingat", "Reminders"),
+      title: t("Tepat waktu", "On time"),
       body: t(
-        "Sekali, berulang, atau ditunda pas lagi sibuk.",
-        "One-time, recurring, or snoozed when you're busy."
+        "Sebutkan apa dan kapan. Satsy mengingatkan lewat chat.",
+        "Say what and when. Satsy reminds you in chat."
       ),
     },
     {
-      icon: CalendarDaysIcon,
-      title: t("Jadwal", "Schedule"),
+      icon: Repeat2Icon,
+      title: t("Bisa berulang", "Recurring reminders"),
       body: t(
-        "Simpan acara dan cek agenda harian dari chat.",
-        "Save events and check your day from chat."
+        "Untuk rutinitas harian, mingguan, atau bulanan.",
+        "For daily, weekly, or monthly routines."
       ),
     },
     {
-      icon: NotebookPenIcon,
-      title: t("Catatan", "Notes"),
+      icon: AlarmClockIcon,
+      title: t("Tunda saat sibuk", "Snooze when busy"),
       body: t(
-        "Dicari lagi pakai bahasa kamu sendiri.",
-        "Found again in your own words."
+        "Geser waktu pengingat saat rencanamu berubah.",
+        "Move a reminder when your plans change."
       ),
     },
   ]
@@ -48,7 +48,7 @@ export function LandingReminders({ locale }: { locale: SupportedLocale }) {
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-3">
             <p className="text-label text-primary-text">
-              {t("Pengingat & jadwal", "Reminders & schedule")}
+              {t("01 / Pengingat", "01 / Reminders")}
             </p>
             <h2
               id="pengingat-judul"
@@ -58,8 +58,8 @@ export function LandingReminders({ locale }: { locale: SupportedLocale }) {
             </h2>
             <p className="max-w-[50ch] text-body-lg text-pretty text-muted-foreground">
               {t(
-                "Bilang apa dan kapan. Satsy mencatatnya jadi pengingat, tugas, atau acara, lalu mengabari kamu di chat yang sama.",
-                "Say what and when. Satsy turns it into a reminder, task, or event, then follows up in the same chat."
+                "Tagihan bulanan, follow-up klien, sampai hal kecil yang sering lupa. Titip lewat chat, lalu Satsy mengingatkan pada waktu yang kamu tentukan.",
+                "Monthly bills, client follow-ups, and the little things you forget. Hand them over in chat, and Satsy reminds you at the time you choose."
               )}
             </p>
           </div>

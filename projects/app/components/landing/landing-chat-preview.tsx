@@ -1,89 +1,43 @@
-import { CalendarDaysIcon } from "lucide-react"
+import { BellRingIcon, Repeat2Icon } from "lucide-react"
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
-/**
- * Contoh percakapan, bukan tangkapan layar produk. Ditulis sebagai markup biasa
- * supaya ikut tema gelap, ikut bahasa halaman, dan terbaca screen reader.
- */
 export function LandingChatPreview({ locale }: { locale: SupportedLocale }) {
   const t = (id: string, en: string) => translate(locale, id, en)
 
   return (
-    <figure className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
-      <figcaption className="sr-only">
-        {t(
-          "Contoh percakapan dengan Satsy di chat",
-          "Example conversation with Satsy in chat"
-        )}
+    <figure className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-8">
+      <figcaption className="text-caption text-muted-foreground">
+        {t("Contoh pengingat berulang", "Example recurring reminder")}
       </figcaption>
-
-      <Bubble from="user" time="09.41" locale={locale}>
+      <p className="ml-auto max-w-[90%] rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-body text-primary-foreground">
+        <span className="sr-only">{t("Kamu: ", "You: ")}</span>
         {t(
-          "besok jam 3 meeting sama klien di zoom, ingetin ya",
-          "remind me about tomorrow's 3pm client meeting on Zoom"
+          "Ingetin bayar internet setiap tanggal 5 jam 9 pagi",
+          "Remind me to pay for internet on the 5th of each month at 9 AM"
         )}
-      </Bubble>
-
-      <Bubble from="satsy" time="09.41" locale={locale}>
+      </p>
+      <p className="mr-auto max-w-[90%] rounded-2xl rounded-bl-sm bg-secondary px-4 py-3 text-body text-secondary-foreground">
+        <span className="sr-only">Satsy: </span>
         {t(
-          "Oke. Acara besok 15.00, “Meeting klien (Zoom)”. Aku ingetin 30 menit sebelumnya.",
-          "Got it. “Client meeting (Zoom)” tomorrow at 3:00 PM. I'll remind you 30 minutes beforehand."
+          "Aku ingatkan setiap tanggal 5 pukul 09.00 untuk bayar internet.",
+          "I'll remind you to pay for internet on the 5th of each month at 9 AM."
         )}
-      </Bubble>
-
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
-        <CalendarDaysIcon
-          className="size-4 shrink-0 text-mint"
-          aria-hidden="true"
-        />
-        <span className="text-caption text-muted-foreground">
-          {t(
-            "Acara · Meeting klien (Zoom) · besok 15.00",
-            "Event · Client meeting (Zoom) · tomorrow at 3:00 PM"
-          )}
+      </p>
+      <div className="mt-3 flex items-start gap-4 border-t border-border pt-6">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-success-tint text-success-text">
+          <BellRingIcon className="size-6" aria-hidden="true" />
         </span>
+        <div className="min-w-0">
+          <p className="text-label font-semibold text-foreground">
+            {t("Bayar internet", "Pay for internet")}
+          </p>
+          <p className="mt-1 flex items-center gap-2 text-caption text-muted-foreground">
+            <Repeat2Icon className="size-4 shrink-0" aria-hidden="true" />
+            {t("Setiap tanggal 5 · 09.00", "Every month on the 5th · 9 AM")}
+          </p>
+        </div>
       </div>
     </figure>
-  )
-}
-
-function Bubble({
-  from,
-  time,
-  locale,
-  children,
-}: {
-  from: "user" | "satsy"
-  time: string
-  locale: SupportedLocale
-  children: React.ReactNode
-}) {
-  const mine = from === "user"
-
-  return (
-    <div
-      className={
-        mine
-          ? "flex flex-col items-end gap-1"
-          : "flex flex-col items-start gap-1"
-      }
-    >
-      <p
-        className={
-          mine
-            ? "max-w-[85%] rounded-2xl bg-primary px-4 py-2.5 text-body text-primary-foreground"
-            : "max-w-[85%] rounded-2xl bg-secondary px-4 py-2.5 text-body text-secondary-foreground"
-        }
-      >
-        <span className="sr-only">
-          {mine ? translate(locale, "Kamu: ", "You: ") : "Satsy: "}
-        </span>
-        {children}
-      </p>
-      <span className="text-caption text-muted-foreground" data-numeric>
-        {time}
-      </span>
-    </div>
   )
 }

@@ -22,8 +22,8 @@ export function LandingCta({ locale }: { locale: SupportedLocale }) {
               <p className="max-w-[52ch] text-body-lg text-pretty text-muted-foreground">
                 {translate(
                   locale,
-                  "Masuk pakai Google, tautkan WhatsApp atau Telegram, lalu kirim satu pengingat atau file. Sisanya urusan Satsy.",
-                  "Sign in with Google, connect WhatsApp or Telegram, then send one reminder or file. Satsy will handle the rest."
+                  "Masuk dengan Google, hubungkan Telegram, lalu titip satu pengingat atau file. WhatsApp tersedia sesuai paketmu.",
+                  "Sign in with Google, connect Telegram, then hand over a reminder or file. WhatsApp is available with eligible plans."
                 )}
               </p>
             </div>

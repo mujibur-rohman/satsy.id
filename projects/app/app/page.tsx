@@ -10,8 +10,11 @@ import { LandingHero } from "@/components/landing/landing-hero"
 import { LandingHowItWorks } from "@/components/landing/landing-how-it-works"
 import { LandingPricing } from "@/components/landing/landing-pricing"
 import { LandingReminders } from "@/components/landing/landing-reminders"
+import { LandingEvents } from "@/components/landing/landing-events"
 import { LandingTasks } from "@/components/landing/landing-tasks"
-import { LandingFileTools } from "@/components/landing/landing-file-tools"
+import { LandingFiles } from "@/components/landing/landing-files"
+import { LandingNotes } from "@/components/landing/landing-notes"
+import { LandingFinance } from "@/components/landing/landing-finance"
 import { LandingSecurity } from "@/components/landing/landing-security"
 import { LandingFaq } from "@/components/landing/landing-faq"
 import { LandingStructuredData } from "@/components/landing/landing-structured-data"
@@ -68,8 +71,11 @@ export default async function Page({
           <LandingHero locale={locale} />
           <LandingHowItWorks locale={locale} />
           <LandingReminders locale={locale} />
+          <LandingFinance locale={locale} />
+          <LandingEvents locale={locale} />
           <LandingTasks locale={locale} />
-          <LandingFileTools />
+          <LandingFiles locale={locale} />
+          <LandingNotes locale={locale} />
           <LandingPricing locale={locale} />
           <LandingSecurity locale={locale} />
           <LandingFaq locale={locale} />

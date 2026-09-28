@@ -7,8 +7,8 @@ export function LandingFaq({ locale }: { locale: SupportedLocale }) {
     [
       t("Satsy itu apa?", "What is Satsy?"),
       t(
-        "Satsy adalah asisten pribadi lewat WhatsApp dan Telegram. Kamu bisa menitipkan pengingat, tugas, jadwal, catatan, dan dokumen lewat percakapan sehari-hari.",
-        "Satsy is a personal assistant on WhatsApp and Telegram. Save reminders, tasks, events, notes, and documents through everyday conversation."
+        "Satsy adalah asisten AI personal lewat WhatsApp dan Telegram. Kamu bisa mengatur pengingat, keuangan, acara, tugas, file, dan catatan lewat percakapan sehari-hari.",
+        "Satsy is a personal AI assistant on WhatsApp and Telegram. Manage reminders, finances, events, tasks, files, and notes through everyday conversation."
       ),
     ],
     [
@@ -30,12 +30,26 @@ export function LandingFaq({ locale }: { locale: SupportedLocale }) {
     ],
     [
       t(
-        "PDF tools sudah bisa dipakai?",
-        "Are PDF tools available?"
+        "Bisa sinkron dengan Google Calendar?",
+        "Can I sync with Google Calendar?"
       ),
       t(
-        "Sudah. PDF01–PDF12 bisa dipakai lewat chat, dari operasi halaman sampai OCR, tabel, dan Word. Hasilnya tersimpan di folder Tools dan tetap memakai kapasitas penyimpananmu. Downloader media masih terpisah dan belum aktif.",
-        "Yes. PDF01–PDF12 are available through chat, from page operations to OCR, tables, and Word. Results are stored in the Tools folder and count toward your storage. Media downloaders remain separate and are not active yet."
+        "Bisa. Hubungkan akun Google Calendar dari pengaturan untuk menyinkronkan agenda. Untuk membuat dan mengubah acara di Google Calendar lewat Satsy, aktifkan izin mengelola acara saat menghubungkan akun.",
+        "Yes. Connect Google Calendar in settings to sync your agenda. To create and edit Google Calendar events through Satsy, enable event management permission when connecting your account."
+      ),
+    ],
+    [
+      t("Apa yang bisa dicatat di keuangan?", "What can I track in finances?"),
+      t(
+        "Catat pemasukan dan pengeluaran beserta kategori lewat chat atau dashboard. Kamu juga bisa mengatur anggaran, melihat laporan, dan mengekspor riwayat transaksi.",
+        "Record income and expenses with categories through chat or the dashboard. You can also set budgets, view reports, and export your transaction history."
+      ),
+    ],
+    [
+      t("Bagaimana mencari catatan lama?", "How do I find an old note?"),
+      t(
+        "Tanyakan ke Satsy berdasarkan isi atau konteks catatan, misalnya ide promosi kedai kopi yang pernah kamu simpan. Catatan juga bisa dicari, dikelompokkan dengan tag, dan diedit dari dashboard.",
+        "Ask Satsy using the content or context of the note, such as coffee shop promotion ideas you saved. You can also search, organize with tags, and edit notes in the dashboard."
       ),
     ],
     [

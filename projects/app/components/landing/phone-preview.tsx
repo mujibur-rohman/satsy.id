@@ -9,8 +9,6 @@ import { cn } from "@/lib/utils"
 const PHONES = {
   files: { width: 715, height: 1421 },
   photos: { width: 737, height: 1444 },
-  pdf: { width: 739, height: 1447 },
-  downloader: { width: 693, height: 1387 },
 } as const
 
 export type PhoneMockup = keyof typeof PHONES

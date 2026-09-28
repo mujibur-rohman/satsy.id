@@ -24,8 +24,8 @@ export function siteTitle(locale: SupportedLocale): string {
 export function siteDescription(locale: SupportedLocale): string {
   return translate(
     locale,
-    "Atur pengingat, tugas, jadwal, catatan, dan file lewat chat WhatsApp atau Telegram. Satsy yang ingat dan mengabari kamu. Gratis buat mulai.",
-    "Manage reminders, tasks, schedules, notes, and files by chatting on WhatsApp or Telegram. Satsy remembers and follows up. Free to start."
+    "Satsy, asisten AI untuk pengingat, keuangan, acara, tugas, file, dan catatan lewat chat. Sinkron Google Calendar. Mulai gratis di Telegram.",
+    "Satsy, your AI assistant for reminders, finances, events, tasks, files, and notes in chat. Sync Google Calendar. Start free on Telegram."
   )
 }
 

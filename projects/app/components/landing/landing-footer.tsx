@@ -27,8 +27,8 @@ export function LandingFooter({ locale }: { locale: SupportedLocale }) {
           <p className="max-w-[60ch] text-caption text-muted-foreground">
             {translate(
               locale,
-              "Asisten pribadi yang mengurus pengingat, tugas, jadwal, catatan, dan dokumen kamu lewat WhatsApp dan Telegram.",
-              "A personal assistant that handles your reminders, tasks, schedule, notes, and documents through WhatsApp and Telegram."
+              "Asisten AI personal di chat yang membantu mengingat, mengatur, dan menemukan kembali hal penting.",
+              "A personal AI assistant in chat that helps you remember, organize, and find what matters."
             )}
           </p>
           <p className="text-caption text-muted-foreground" data-numeric>

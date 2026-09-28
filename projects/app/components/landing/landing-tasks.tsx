@@ -57,7 +57,7 @@ export function LandingTasks({ locale }: { locale: SupportedLocale }) {
         <div className="flex flex-col gap-8">
           <div className="flex max-w-2xl flex-col gap-3">
             <p className="text-label text-primary-text">
-              {t("Manajemen tugas", "Task management")}
+              {t("04 / Manajemen tugas", "04 / Task management")}
             </p>
             <h2
               id="tugas-judul"

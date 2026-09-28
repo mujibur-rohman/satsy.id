@@ -4,24 +4,24 @@ export function LandingHowItWorks({ locale }: { locale: SupportedLocale }) {
   const t = (id: string, en: string) => translate(locale, id, en)
   const steps = [
     {
-      title: t("Sambungkan kanal", "Connect a channel"),
+      title: t("Pilih tempat chat", "Choose where to chat"),
       body: t(
-        "Masuk pakai Google, lalu tautkan WhatsApp atau Telegram.",
-        "Sign in with Google, then connect WhatsApp or Telegram."
+        "Masuk dengan Google, lalu hubungkan Telegram. WhatsApp tersedia sesuai paketmu.",
+        "Sign in with Google, then connect Telegram. WhatsApp is available with eligible plans."
       ),
     },
     {
-      title: t("Kirim apa adanya", "Say it naturally"),
+      title: t("Ceritakan apa adanya", "Say it naturally"),
       body: t(
-        "Ketik seperti ngobrol ke teman. Nggak ada perintah yang perlu dihafal.",
-        "Type the way you talk to a friend. No commands to memorize."
+        "Tulis permintaan seperti ngobrol biasa. Satsy memahami maksud dan konteksnya.",
+        "Write as you normally chat. Satsy understands your request and its context."
       ),
     },
     {
-      title: t("Satsy yang urus", "Satsy takes it from there"),
+      title: t("Satsy kerjakan", "Satsy takes care of it"),
       body: t(
-        "Pengingat datang tepat waktu. File dan catatan siap saat diminta.",
-        "Reminders arrive on time. Files and notes are ready when you ask."
+        "Pengingat dijadwalkan. Acara, tugas, file, transaksi, dan catatanmu tersimpan untuk dikelola lagi.",
+        "Reminders get scheduled. Your events, tasks, files, transactions, and notes are saved for you to manage."
       ),
     },
   ]
@@ -34,7 +34,7 @@ export function LandingHowItWorks({ locale }: { locale: SupportedLocale }) {
     >
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12">
         <h2 id="cara-kerja-judul" className="text-h2 text-foreground">
-          {t("Mulai dalam semenit", "Up and running in a minute")}
+          {t("Dari satu pesan jadi tindakan", "From one message to action")}
         </h2>
 
         <ol className="grid gap-6 sm:grid-cols-3 sm:gap-8">

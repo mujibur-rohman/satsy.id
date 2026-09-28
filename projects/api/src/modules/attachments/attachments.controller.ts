@@ -150,7 +150,7 @@ export class AttachmentsController {
     },
   })
   @ApiOperation({
-    summary: 'Legacy multipart upload (web app uses presigned PUT)',
+    summary: 'Legacy API-proxied multipart upload',
   })
   @ApiOkResponse({ type: AttachmentDto })
   async upload(

@@ -1,12 +1,13 @@
 "use client"
 
-import { useRef, useState, useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { useParams, usePathname, useRouter } from "next/navigation"
 import { cn } from "cn"
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   useSensor,
   useSensors,
@@ -17,8 +18,7 @@ import { useI18n } from "@/components/locale-provider"
 import { DragGhost, type Dragging } from "@/components/dashboard/drag-ghost"
 import { FileEmpty } from "@/components/dashboard/file-empty"
 import { FileManagerStatus } from "@/components/dashboard/file-manager-status"
-import { FileUploadPanel } from "@/components/dashboard/file-upload-panel"
-import { useFileUploads } from "@/components/dashboard/use-file-uploads"
+import { useFileUploadActions } from "@/components/dashboard/file-upload-provider"
 import { FileRow } from "@/components/dashboard/file-row"
 import { FileToolbar } from "@/components/dashboard/file-toolbar"
 import { FileTrash } from "@/components/dashboard/file-trash"
@@ -96,8 +96,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   const [dragging, setDragging] = useState<Dragging | null>(null)
   const [dropping, setDropping] = useState(false)
   const [dropCount, setDropCount] = useState(0)
-  const picker = useRef<HTMLInputElement>(null)
-  const uploads = useFileUploads()
+  const uploads = useFileUploadActions()
 
   const folders = useFolders()
   const files = useAttachments({
@@ -133,7 +132,10 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   const picked = new Set([...selected].filter((id) => visible.has(id)))
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 700, tolerance: 8 },
+    })
   )
 
   function open(id: string | null) {
@@ -212,7 +214,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
       }}
       onViewChange={changeView}
       onNewFolder={() => setDialog({ kind: "new-folder" })}
-      onUpload={() => picker.current?.click()}
+      onUpload={() => uploads.openPicker(folderId)}
       onToggleTrash={() =>
         router.push(inTrash ? ROUTES.files : ROUTES.filesTrash)
       }
@@ -224,24 +226,6 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
       <div className="flex flex-col gap-6">
         {toolbar}
         <FileTrash view={view} />
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            send(event.target.files)
-            event.target.value = ""
-          }}
-        />
-        <FileUploadPanel
-          uploads={uploads.uploads}
-          onAdd={() => picker.current?.click()}
-          onPause={uploads.pause}
-          onResume={uploads.resume}
-          onCancel={uploads.cancel}
-          onClearFinished={uploads.clearFinished}
-        />
       </div>
     )
   }
@@ -284,17 +268,6 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
         }}
       >
         {toolbar}
-
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            send(event.target.files)
-            event.target.value = ""
-          }}
-        />
 
         <FileManagerStatus
           dropping={dropping}
@@ -439,15 +412,6 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
           </>
         )}
       </div>
-
-      <FileUploadPanel
-        uploads={uploads.uploads}
-        onAdd={() => picker.current?.click()}
-        onPause={uploads.pause}
-        onResume={uploads.resume}
-        onCancel={uploads.cancel}
-        onClearFinished={uploads.clearFinished}
-      />
 
       <DragOverlay dropAnimation={null}>
         {dragging ? (

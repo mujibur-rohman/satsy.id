@@ -71,8 +71,8 @@ export function AboutView({ locale }: { locale: SupportedLocale }) {
             <p className="max-w-[56ch] text-body-lg text-pretty text-muted-foreground">
               {translate(
                 locale,
-                "Satsy adalah asisten pribadi di WhatsApp dan Telegram. Kamu cerita, Satsy merapikannya jadi pengingat, tugas, jadwal, dan catatan — lalu menegurmu tepat waktu.",
-                "Satsy is a personal assistant on WhatsApp and Telegram. You tell it things, and Satsy organizes them into reminders, tasks, events, and notes — then nudges you at the right time."
+                "Satsy adalah asisten AI personal di chat. Kamu bercerita seperti biasa; Satsy membantu mengubahnya jadi pengingat, tugas, jadwal, dan catatan yang bisa kamu cari lagi.",
+                "Satsy is a personal AI assistant in chat. Tell it things as usual; Satsy helps turn them into reminders, tasks, events, and notes you can find again."
               )}
             </p>
           </div>

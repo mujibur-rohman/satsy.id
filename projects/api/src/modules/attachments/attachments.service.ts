@@ -39,9 +39,10 @@ const DOWNLOAD_TTL_SECONDS = 300;
 const UPLOAD_TTL_SECONDS = 15 * 60;
 const UPLOAD_COMPLETE_TTL_SECONDS = 24 * 60 * 60;
 const UPLOAD_PART_BYTES = 16 * 1024 * 1024;
+/** Limit only for the older single-request upload endpoint. */
 export const MAX_WEB_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-/** Compatibility limit for the older multipart API; the web app uses presigned PUT. */
+/** Compatibility limit for the older API-proxied multipart/form-data endpoint. */
 export const MAX_MULTIPART_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 interface PendingUpload {
