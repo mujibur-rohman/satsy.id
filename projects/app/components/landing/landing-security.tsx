@@ -3,6 +3,7 @@ import {
   ArrowUpRightIcon,
   DownloadIcon,
   KeyRoundIcon,
+  ShieldCheckIcon,
   UserRoundCheckIcon,
 } from "lucide-react"
 
@@ -22,6 +23,14 @@ export function LandingSecurity({ locale }: { locale: SupportedLocale }) {
       ),
     },
     {
+      icon: ShieldCheckIcon,
+      title: t("Enkripsi untuk data tersimpan", "Encryption for stored data"),
+      body: t(
+        "Koneksi dilindungi TLS. Database dan lampiran juga dienkripsi saat tersimpan.",
+        "Connections use TLS. The database and attachments are also encrypted at rest."
+      ),
+    },
+    {
       icon: UserRoundCheckIcon,
       title: t("Data bukan untuk dijual", "Your data is not for sale"),
       body: t(
@@ -33,8 +42,8 @@ export function LandingSecurity({ locale }: { locale: SupportedLocale }) {
       icon: DownloadIcon,
       title: t("Kendali tetap di kamu", "You stay in control"),
       body: t(
-        "Unduh salinan data dan kelola penghapusan akun dari menu Data & privasi di dashboard.",
-        "Download a copy of your data and manage account deletion from Data & privacy in the dashboard."
+        "Kebijakan kami mengacu pada UU Pelindungan Data Pribadi. Unduh salinan data atau hapus akun lewat dashboard.",
+        "Our policy refers to Indonesia's Personal Data Protection Law. Download your data or delete your account from the dashboard."
       ),
     },
   ]

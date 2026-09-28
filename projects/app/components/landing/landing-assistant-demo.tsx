@@ -2,7 +2,13 @@
 
 import { useState } from "react"
 import { motion, useReducedMotion } from "framer-motion"
-import { BellRingIcon, CheckIcon, RotateCcwIcon } from "lucide-react"
+import {
+  BellRingIcon,
+  CalendarDaysIcon,
+  ListTodoIcon,
+  RotateCcwIcon,
+  WalletIcon,
+} from "lucide-react"
 
 import { Mascot } from "@/components/mascot"
 import { translate, type SupportedLocale } from "@/lib/i18n"
@@ -50,8 +56,8 @@ export function LandingAssistantDemo({ locale }: { locale: SupportedLocale }) {
           >
             <span className="sr-only">{t("Kamu: ", "You: ")}</span>
             {t(
-              "Besok jam 9 pagi ingetin kirim invoice ke klien ya",
-              "Remind me to send the client invoice tomorrow at 9 AM"
+              "Satsy, hari ini aku perlu ngapain aja?",
+              "Satsy, what do I have on today?"
             )}
           </motion.p>
           <motion.p
@@ -60,47 +66,62 @@ export function LandingAssistantDemo({ locale }: { locale: SupportedLocale }) {
           >
             <span className="sr-only">Satsy: </span>
             {t(
-              "Siap, aku ingatkan besok pukul 09.00 untuk kirim invoice ke klien.",
-              "Got it. I'll remind you to send the client invoice tomorrow at 9 AM."
+              "Ini yang ada di agendamu hari ini. Aku bantu ingatkan yang penting.",
+              "Here’s what’s on your schedule today. I’ll help you keep track."
             )}
           </motion.p>
           <motion.div
             {...enter(2)}
-            className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-4"
+            className="rounded-xl border border-border bg-background px-4 py-4"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-success-tint text-success-text">
-              <BellRingIcon className="size-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-label text-foreground">
-                {t("Kirim invoice ke klien", "Send the client invoice")}
-              </p>
-              <p className="text-caption text-muted-foreground">
-                {t("Besok, 09.00", "Tomorrow, 9 AM")}
-              </p>
-            </div>
-            <CheckIcon
-              className="size-4 shrink-0 text-success-text"
-              aria-hidden="true"
-            />
+            <p className="mb-3 text-caption font-semibold text-foreground">
+              {t("Hari ini", "Today")}
+            </p>
+            <ul className="divide-y divide-border">
+              {[
+                {
+                  icon: CalendarDaysIcon,
+                  title: t("Meeting tim", "Team meeting"),
+                  detail: t("10.00 · Acara", "10 AM · Event"),
+                },
+                {
+                  icon: ListTodoIcon,
+                  title: t("Review desain", "Review design"),
+                  detail: t("Sebelum 17.00 · Tugas", "Before 5 PM · Task"),
+                },
+                {
+                  icon: BellRingIcon,
+                  title: t("Bayar internet", "Pay for internet"),
+                  detail: t("16.00 · Pengingat", "4 PM · Reminder"),
+                },
+                {
+                  icon: WalletIcon,
+                  title: t("Pengeluaran hari ini", "Today's spending"),
+                  detail: t("Rp35.000 · Keuangan", "Rp35,000 · Finance"),
+                },
+              ].map(({ icon: Icon, title, detail }) => (
+                <li
+                  key={title}
+                  className="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
+                >
+                  <Icon
+                    className="size-4 shrink-0 text-primary-text"
+                    aria-hidden="true"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <span className="text-label text-foreground">{title}</span>
+                    <span className="text-caption text-muted-foreground">
+                      {detail}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </motion.div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-2">
-          <figcaption className="text-caption text-muted-foreground">
-            {t("Contoh percakapan", "Example conversation")}
-          </figcaption>
-          <button
-            type="button"
-            onClick={() => setReplay((value) => value + 1)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-caption text-primary-text hover:bg-secondary"
-          >
-            <RotateCcwIcon className="size-4" aria-hidden="true" />
-            {t("Putar contoh", "Replay example")}
-          </button>
         </div>
       </figure>
       <div
-        className="pointer-events-none absolute -bottom-2 -left-5 hidden sm:block lg:-left-8"
+        className="pointer-events-none absolute -bottom-2 hidden sm:-left-14 sm:block lg:-left-28"
         aria-hidden="true"
       >
         <Mascot

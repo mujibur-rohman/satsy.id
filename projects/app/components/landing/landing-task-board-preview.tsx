@@ -2,6 +2,8 @@ import { CalendarClockIcon } from "lucide-react"
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+import { LandingChatExample } from "@/components/landing/landing-chat-example"
+import { LandingDashboardFrame } from "@/components/landing/landing-dashboard-frame"
 
 type PreviewTask = {
   title: string
@@ -67,45 +69,60 @@ export function LandingTaskBoardPreview({
   ]
 
   return (
-    <figure className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-card sm:p-5">
-      <figcaption className="sr-only">
-        {t(
-          "Contoh: tugas yang dikirim lewat chat masuk ke papan tugas.",
-          "Example: a task sent in chat lands on the task board."
+    <div>
+      <LandingChatExample
+        locale={locale}
+        message={t(
+          "Tugas baru: revisi logo klien, deadline Jumat jam 5",
+          "New task: revise client logo, due Friday at 5"
         )}
-      </figcaption>
-
-      <p className="self-end rounded-2xl bg-primary px-4 py-2.5 text-body text-primary-foreground">
-        <span className="sr-only">{t("Kamu: ", "You: ")}</span>
-        {t(
-          "tugas baru: revisi logo klien, deadline Jumat jam 5",
-          "new task: revise client logo, due Friday at 5"
+        reply={t(
+          "Siap, aku tambahkan ke tugas dengan tenggat Jumat pukul 17.00.",
+          "Added to your tasks with a Friday 5 PM deadline."
         )}
-      </p>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        {columns.map((column) => (
-          <section
-            key={column.title}
-            aria-label={column.title}
-            className="flex flex-col gap-2 rounded-xl bg-secondary/30 p-2"
-          >
-            <header className="flex items-center justify-between px-1 py-1">
-              <h3 className="text-label text-foreground">{column.title}</h3>
-              <span
-                data-numeric
-                className="rounded-4xl bg-secondary px-2 text-caption text-muted-foreground"
-              >
-                {column.tasks.length}
-              </span>
-            </header>
-            {column.tasks.map((task) => (
-              <TaskPreview key={task.title} task={task} locale={locale} />
-            ))}
-          </section>
-        ))}
-      </div>
-    </figure>
+        outcome={t("Tugas muncul di papan", "Task appears on the board")}
+        followUp={{
+          label: t("Saat mengecek pekerjaan", "When checking your work"),
+          message: t("Deadline terdekat apa?", "What's due next?"),
+          reply: t(
+            "Proposal proyek Q4 besok pukul 10.00, lalu revisi logo klien Jumat pukul 17.00.",
+            "The Q4 project proposal is due tomorrow at 10 AM, then the client logo revision Friday at 5 PM."
+          ),
+        }}
+      />
+      <LandingDashboardFrame locale={locale} feature="tasks">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-h3 text-foreground">
+            {t("Papan tugas", "Task board")}
+          </h3>
+          <span className="text-caption text-muted-foreground">
+            {t("4 tugas · 1 selesai", "4 tasks · 1 done")}
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {columns.map((column) => (
+            <section
+              key={column.title}
+              aria-label={column.title}
+              className="flex flex-col gap-2 rounded-xl bg-secondary/30 p-2"
+            >
+              <header className="flex items-center justify-between px-1 py-1">
+                <h3 className="text-label text-foreground">{column.title}</h3>
+                <span
+                  data-numeric
+                  className="rounded-4xl bg-secondary px-2 text-caption text-muted-foreground"
+                >
+                  {column.tasks.length}
+                </span>
+              </header>
+              {column.tasks.map((task) => (
+                <TaskPreview key={task.title} task={task} locale={locale} />
+              ))}
+            </section>
+          ))}
+        </div>
+      </LandingDashboardFrame>
+    </div>
   )
 }
 

@@ -1,6 +1,8 @@
 import { CalendarDaysIcon, CheckIcon, RefreshCwIcon } from "lucide-react"
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
+import { LandingChatExample } from "@/components/landing/landing-chat-example"
+import { LandingDashboardFrame } from "@/components/landing/landing-dashboard-frame"
 
 export function LandingEvents({ locale }: { locale: SupportedLocale }) {
   const t = (id: string, en: string) => translate(locale, id, en)
@@ -77,59 +79,87 @@ export function LandingEvents({ locale }: { locale: SupportedLocale }) {
             ))}
           </ul>
         </div>
-        <figure className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-8 md:order-1">
-          <figcaption className="mb-6 flex items-center gap-3 text-label text-foreground">
-            <CalendarDaysIcon
-              className="size-5 text-primary-text"
-              aria-hidden="true"
-            />
-            {t("Contoh agenda hari Kamis", "Example Thursday agenda")}
-          </figcaption>
-          <div className="grid grid-cols-7 gap-1 border-b border-border pb-6">
-            {days.map((day, index) => (
-              <div
-                key={day}
-                className={`rounded-lg py-3 text-center text-caption ${index === 3 ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground"}`}
-              >
-                {day}
-                <span
-                  className="mx-auto mt-2 block size-1 rounded-full bg-current"
-                  aria-hidden="true"
-                />
-              </div>
-            ))}
-          </div>
-          <ol className="mt-6 flex flex-col gap-4">
-            {agenda.map((event, index) => (
-              <li
-                key={event.time}
-                className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-3"
-              >
-                <span
-                  data-numeric
-                  className="pt-3 text-caption text-muted-foreground"
-                >
-                  {event.time}
-                </span>
-                <div
-                  className={`rounded-xl px-4 py-3 ${index === 1 ? "bg-secondary" : "bg-background"}`}
-                >
-                  <p className="text-label text-foreground">{event.title}</p>
-                  <p className="mt-1 text-caption text-muted-foreground">
-                    {event.detail}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-caption text-success-text">
-            <RefreshCwIcon className="size-4 shrink-0" aria-hidden="true" />
-            {t(
-              "Terhubung dengan Google Calendar",
-              "Connected to Google Calendar"
+        <div className="min-w-0 md:order-1">
+          <LandingChatExample
+            locale={locale}
+            message={t(
+              "Jadwalkan meeting klien Kamis jam 3 sore, satu jam",
+              "Schedule a client meeting Thursday at 3 PM for an hour"
             )}
-          </p>
-        </figure>
+            reply={t(
+              "Oke, meeting klien masuk agenda Kamis pukul 15.00.",
+              "Done. Client meeting is on Thursday at 3 PM."
+            )}
+            outcome={t(
+              "Acara muncul di kalender",
+              "Event appears on your calendar"
+            )}
+            followUp={{
+              label: t("Saat mengecek agenda", "When checking your schedule"),
+              message: t(
+                "Kamis ada acara apa aja?",
+                "What do I have on Thursday?"
+              ),
+              reply: t(
+                "Kamis ada review desain pukul 10.00, meeting klien pukul 15.00, dan waktu fokus pukul 16.30.",
+                "Thursday: design review at 10 AM, client meeting at 3 PM, and focus time at 4:30 PM."
+              ),
+            }}
+          />
+          <LandingDashboardFrame locale={locale} feature="events">
+            <div className="mb-6 flex items-center gap-3 text-label text-foreground">
+              <CalendarDaysIcon
+                className="size-5 text-primary-text"
+                aria-hidden="true"
+              />
+              {t("Agenda hari Kamis", "Thursday agenda")}
+            </div>
+            <div className="grid grid-cols-7 gap-1 border-b border-border pb-6">
+              {days.map((day, index) => (
+                <div
+                  key={day}
+                  className={`rounded-lg py-3 text-center text-caption ${index === 3 ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground"}`}
+                >
+                  {day}
+                  <span
+                    className="mx-auto mt-2 block size-1 rounded-full bg-current"
+                    aria-hidden="true"
+                  />
+                </div>
+              ))}
+            </div>
+            <ol className="mt-6 flex flex-col gap-4">
+              {agenda.map((event, index) => (
+                <li
+                  key={event.time}
+                  className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-3"
+                >
+                  <span
+                    data-numeric
+                    className="pt-3 text-caption text-muted-foreground"
+                  >
+                    {event.time}
+                  </span>
+                  <div
+                    className={`rounded-xl px-4 py-3 ${index === 1 ? "bg-secondary" : "bg-background"}`}
+                  >
+                    <p className="text-label text-foreground">{event.title}</p>
+                    <p className="mt-1 text-caption text-muted-foreground">
+                      {event.detail}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-caption text-success-text">
+              <RefreshCwIcon className="size-4 shrink-0" aria-hidden="true" />
+              {t(
+                "Terhubung dengan Google Calendar",
+                "Connected to Google Calendar"
+              )}
+            </p>
+          </LandingDashboardFrame>
+        </div>
       </div>
     </section>
   )

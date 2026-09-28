@@ -12,14 +12,6 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
       label: translate(locale, "Cara kerja", "How it works"),
     },
     {
-      href: `${ROUTES.landing}#pengingat`,
-      label: translate(locale, "Kemampuan", "Capabilities"),
-    },
-    {
-      href: `${ROUTES.landing}#keuangan`,
-      label: translate(locale, "Keuangan", "Finances"),
-    },
-    {
       href: `${ROUTES.landing}#paket`,
       label: translate(locale, "Paket", "Plans"),
     },

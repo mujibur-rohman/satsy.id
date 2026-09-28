@@ -46,7 +46,7 @@ export function LandingFinanceReport({ locale }: { locale: SupportedLocale }) {
   return (
     <figure
       aria-labelledby="keuangan-laporan-judul"
-      className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-card"
+      className="min-w-0 overflow-hidden rounded-xl border border-border bg-card"
     >
       <figcaption className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-5 sm:px-8">
         <div className="flex items-center gap-3">

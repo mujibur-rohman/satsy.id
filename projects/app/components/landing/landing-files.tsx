@@ -1,6 +1,6 @@
 import { FolderOpenIcon, SearchIcon, ImageIcon } from "lucide-react"
 
-import { PhonePreview } from "@/components/landing/phone-preview"
+import { LandingFileManagerPreview } from "@/components/landing/landing-file-manager-preview"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 export function LandingFiles({ locale }: { locale: SupportedLocale }) {
@@ -38,7 +38,7 @@ export function LandingFiles({ locale }: { locale: SupportedLocale }) {
       aria-labelledby="file-judul"
       className="scroll-mt-24 border-t border-border bg-secondary/20"
     >
-      <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-12 px-6 py-16 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-16">
+      <div className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-16">
         <div className="min-w-0">
           <p className="text-label text-primary-text">
             {t("05 / File & foto", "05 / Files & photos")}
@@ -58,7 +58,7 @@ export function LandingFiles({ locale }: { locale: SupportedLocale }) {
               "Send files and photos to Satsy, then ask for them in your own words. Give important documents a home without digging through old chats."
             )}
           </p>
-          <ul className="mt-8 flex flex-col gap-6">
+          <ul className="mt-8 grid gap-6 sm:grid-cols-3">
             {benefits.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex gap-4">
                 <Icon
@@ -75,18 +75,7 @@ export function LandingFiles({ locale }: { locale: SupportedLocale }) {
             ))}
           </ul>
         </div>
-        <PhonePreview
-          mockup="files"
-          alt={t(
-            "Contoh chat: Satsy menemukan dan mengirim file proposal yang disimpan sebelumnya.",
-            "Example chat in Indonesian: Satsy finds and sends a previously saved proposal file."
-          )}
-          caption={t(
-            "Ilustrasi pencarian file lewat chat",
-            "Illustrative file search, shown in Indonesian"
-          )}
-          className="mx-auto w-full max-w-64 md:max-w-72"
-        />
+        <LandingFileManagerPreview locale={locale} />
       </div>
     </section>
   )

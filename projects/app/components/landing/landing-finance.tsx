@@ -6,6 +6,8 @@ import {
 } from "lucide-react"
 
 import { LandingFinanceReport } from "@/components/landing/landing-finance-report"
+import { LandingChatExample } from "@/components/landing/landing-chat-example"
+import { LandingDashboardFrame } from "@/components/landing/landing-dashboard-frame"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 export function LandingFinance({ locale }: { locale: SupportedLocale }) {
@@ -73,28 +75,68 @@ export function LandingFinance({ locale }: { locale: SupportedLocale }) {
               )}
             </p>
           </div>
-          <figure className="min-w-0 border-l border-border pl-6">
-            <figcaption className="mb-4 text-caption text-muted-foreground">
-              {t(
-                "Mulai dari percakapan sehari-hari",
-                "Start with an everyday conversation"
-              )}
-            </figcaption>
-            <blockquote className="font-heading text-h2 text-foreground">
-              {t(
-                "“Catat makan siang 35 ribu, bayar pakai GoPay.”",
-                "“Record lunch for 35 thousand rupiah, paid with GoPay.”"
-              )}
-            </blockquote>
-            <p className="mt-4 text-body text-primary-text">
-              {t(
-                "Satsy mencatat pengeluaran, kategori makanan, dan sumber pembayarannya.",
-                "Satsy records the expense, food category, and payment source."
-              )}
-            </p>
-          </figure>
+          <LandingChatExample
+            locale={locale}
+            message={t(
+              "Catat makan siang 35 ribu, bayar pakai GoPay",
+              "Record lunch for Rp35,000, paid with GoPay"
+            )}
+            reply={t(
+              "Tercatat: makan siang Rp35.000 · Makanan · GoPay.",
+              "Recorded: lunch Rp35,000 · Food · GoPay."
+            )}
+            outcome={t(
+              "Transaksi masuk ke laporan",
+              "Transaction appears in your report"
+            )}
+            followUp={{
+              label: t("Saat ingin cek keuangan", "When you want an update"),
+              message: t(
+                "Pengeluaranku bulan ini berapa?",
+                "How much have I spent this month?"
+              ),
+              reply: t(
+                "Bulan ini Rp3.250.000 dari anggaran Rp4.000.000, sekitar 81% terpakai.",
+                "Rp3,250,000 this month out of your Rp4,000,000 budget, about 81% used."
+              ),
+            }}
+          />
         </div>
-        <LandingFinanceReport locale={locale} />
+        <LandingDashboardFrame locale={locale} feature="finance">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-h3 text-foreground">
+                {t("Keuangan", "Finance")}
+              </h3>
+              <p className="mt-1 text-caption text-muted-foreground">
+                {t(
+                  "Ringkasan, laporan, dan anggaran",
+                  "Overview, reports, and budgets"
+                )}
+              </p>
+            </div>
+            <span className="rounded-full bg-secondary px-3 py-1 text-caption text-foreground">
+              {t("September", "September")}
+            </span>
+          </div>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
+            <div>
+              <p className="text-caption text-muted-foreground">
+                {t(
+                  "Transaksi terbaru · dari chat",
+                  "Latest transaction · from chat"
+                )}
+              </p>
+              <p className="mt-1 text-label text-foreground">
+                {t("Makan siang · Makanan · GoPay", "Lunch · Food · GoPay")}
+              </p>
+            </div>
+            <strong className="text-label text-primary-text" data-numeric>
+              −Rp35.000
+            </strong>
+          </div>
+          <LandingFinanceReport locale={locale} />
+        </LandingDashboardFrame>
         <ul className="grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
           {features.map(({ icon: Icon, title, body }) => (
             <li key={title}>

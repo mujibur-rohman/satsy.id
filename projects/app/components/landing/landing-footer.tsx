@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
+import { LEGAL_CONTACT } from "@/lib/legal/contact"
 import { ROUTES } from "@/lib/routes"
 
 export function LandingFooter({ locale }: { locale: SupportedLocale }) {
@@ -31,6 +32,12 @@ export function LandingFooter({ locale }: { locale: SupportedLocale }) {
               "A personal AI assistant in chat that helps you remember, organize, and find what matters."
             )}
           </p>
+          <address className="max-w-[52ch] text-caption leading-relaxed text-muted-foreground not-italic">
+            <span className="block font-semibold text-foreground">
+              {LEGAL_CONTACT.operator}
+            </span>
+            {LEGAL_CONTACT.address}
+          </address>
           <p className="text-caption text-muted-foreground" data-numeric>
             © 2026 Satsy
           </p>

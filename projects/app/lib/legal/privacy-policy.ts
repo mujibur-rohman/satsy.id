@@ -1,4 +1,5 @@
 import type { LegalDocument } from "@/lib/legal/types"
+import { LEGAL_CONTACT } from "@/lib/legal/contact"
 
 /**
  * Kebijakan privasi. Sumber faktanya `docs/06-privasi-keamanan-pdp.md` dan
@@ -11,7 +12,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     "Satsy menyimpan hal-hal yang penting buat kamu: jadwal, catatan, sampai dokumen. Kebijakan ini menjelaskan data apa yang kami kumpulkan, untuk apa, siapa saja yang ikut memprosesnya, dan bagaimana kamu mengendalikannya. Kebijakan ini disusun dengan mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.",
     "Satsy holds things that matter to you: schedules, notes, and documents. This policy explains what data we collect, why, who else processes it, and how you stay in control. It is written with reference to Indonesian Law No. 27 of 2022 on Personal Data Protection.",
   ],
-  effectiveDate: "2026-09-14",
+  effectiveDate: "2026-09-28",
   highlights: [
     [
       "Datamu dipakai untuk menjalankan fitur yang kamu minta, bukan untuk iklan.",
@@ -38,8 +39,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: "p",
           text: [
-            "Kebijakan ini berlaku untuk seluruh layanan Satsy: situs satsy.id, dashboard web, asisten Satsy di Telegram dan WhatsApp, serta integrasi yang kamu sambungkan, seperti Google Calendar. Dalam kebijakan ini, “kami” berarti Satsy sebagai pengelola layanan, dan “kamu” berarti pengguna.",
-            "This policy covers all Satsy services: the satsy.id website, the web dashboard, the Satsy assistant on Telegram and WhatsApp, and integrations you connect, such as Google Calendar. In this policy, “we” means Satsy as the service operator, and “you” means the user.",
+            `Kebijakan ini berlaku untuk seluruh layanan Satsy: situs satsy.id, dashboard web, asisten Satsy di Telegram dan WhatsApp, serta integrasi yang kamu sambungkan, seperti Google Calendar. Layanan ini dikelola oleh ${LEGAL_CONTACT.operator}. Dalam kebijakan ini, “kami” berarti ${LEGAL_CONTACT.operator}, dan “kamu” berarti pengguna.`,
+            `This policy covers all Satsy services: the satsy.id website, the web dashboard, the Satsy assistant on Telegram and WhatsApp, and integrations you connect, such as Google Calendar. The service is operated by ${LEGAL_CONTACT.operator}. In this policy, “we” means ${LEGAL_CONTACT.operator}, and “you” means the user.`,
           ],
         },
       ],
@@ -84,8 +85,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "Calendar data: events from Google Calendar, only if you connect it.",
             ],
             [
-              "Data transaksi: paket, nominal, metode, dan status pembayaran. Detail kartu atau rekening tidak pernah masuk ke sistem Satsy.",
-              "Transaction data: plan, amount, method, and payment status. Card or bank details never enter Satsy's systems.",
+              "Data pembayaran langganan: paket, nominal, metode, dan status pembayaran. Satsy tidak meminta detail kartu atau rekening untuk pembayaran langganan. Nomor rekening yang sengaja kamu simpan sebagai catatan tetap menjadi bagian dari kontenmu.",
+              "Subscription payment data: plan, amount, method, and payment status. Satsy does not ask for card or bank details to pay for a subscription. Bank account numbers you deliberately save as notes remain part of your content.",
             ],
             [
               "Data teknis: log keamanan, catatan aktivitas akun, dan hitungan pemakaian untuk batas paket.",
@@ -304,6 +305,13 @@ export const PRIVACY_POLICY: LegalDocument = {
           text: [
             "Isi data tidak terenkripsi ujung ke ujung. Asisten AI perlu membaca isi pesan untuk bekerja, jadi klaim enkripsi ujung ke ujung akan menyesatkan. Yang kami jamin adalah enkripsi saat transit dan saat tersimpan, kontrol akses yang ketat, dan tidak ada pelatihan model dengan datamu.",
             "Content is not end-to-end encrypted. An AI assistant has to read message content to work, so claiming end-to-end encryption would be misleading. What we guarantee is encryption in transit and at rest, strict access controls, and no model training on your data.",
+          ],
+        },
+        {
+          kind: "p",
+          text: [
+            "Lampiran disimpan di Amazon S3. AWS mencakup Amazon S3 dalam program audit ISO/IEC 27001 dan SOC 2. Sertifikasi serta laporan tersebut berlaku untuk AWS sebagai penyedia infrastruktur, bukan sertifikasi untuk Satsy.",
+            "Attachments are stored in Amazon S3. AWS includes Amazon S3 in its ISO/IEC 27001 and SOC 2 audit programs. These certifications and reports apply to AWS as the infrastructure provider; they are not certifications of Satsy.",
           ],
         },
         {

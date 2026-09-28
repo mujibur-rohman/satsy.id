@@ -4,8 +4,10 @@
  * yang berbeda.
  */
 export const LEGAL_CONTACT = {
-  /** Nama layanan yang bertindak sebagai pengendali data. */
-  operator: "Satsy",
+  /** Badan hukum yang mengelola layanan Satsy. */
+  operator: "PT Alunika Merdeka Digital",
+  address:
+    "Karang Tengah, RT.03/10, Pusaka Rakyat, Tarumajaya, Kab. Bekasi, Jawa Barat 17214",
   email: "halo@satsy.id",
   website: "https://satsy.id",
 } as const

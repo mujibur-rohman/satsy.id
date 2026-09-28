@@ -1,4 +1,4 @@
-import { GlobeIcon, MailIcon } from "lucide-react"
+import { GlobeIcon, MailIcon, MapPinIcon } from "lucide-react"
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
 import { LEGAL_CONTACT } from "@/lib/legal/contact"
@@ -22,6 +22,23 @@ export function LegalContact({ locale }: { locale: SupportedLocale }) {
 
   return (
     <dl className="flex flex-col gap-3 rounded-2xl border border-border bg-card px-5 py-4 shadow-card">
+      <div className="flex items-start gap-3 py-2">
+        <MapPinIcon
+          aria-hidden="true"
+          className="mt-1 size-4 shrink-0 text-muted-foreground"
+        />
+        <div>
+          <dt className="text-caption text-muted-foreground">
+            {translate(locale, "Pengelola layanan", "Service operator")}
+          </dt>
+          <dd className="mt-1 text-label font-semibold text-foreground">
+            {LEGAL_CONTACT.operator}
+          </dd>
+          <dd className="mt-1 text-body text-muted-foreground">
+            {LEGAL_CONTACT.address}
+          </dd>
+        </div>
+      </div>
       {rows.map((row) => (
         <div key={row.label} className="flex items-center gap-3">
           <row.icon
