@@ -1,11 +1,10 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 
-import { PaymentHistory } from "@/components/dashboard/payment-history"
 import { SubscriptionSummary } from "@/components/dashboard/subscription-summary"
 import { Localized } from "@/components/localized"
 import { loadSession } from "@/lib/auth/guard"
 import { getQueryClient } from "@/lib/query/client"
-import { billingQuery, paymentsQuery } from "@/lib/query/options"
+import { billingQuery } from "@/lib/query/options"
 import { localizedAccountMetadata } from "@/lib/metadata"
 
 export const generateMetadata = () =>
@@ -13,16 +12,13 @@ export const generateMetadata = () =>
 
 /**
  * F10 §5. Paket dan pemakaian bulan ini terhadap batas wajar — satu permintaan
- * ke `/billing`, yang sudah membawa keduanya — lalu riwayat transaksinya.
+ * ke `/billing`, yang sudah membawa keduanya.
  */
 export default async function Page() {
   const queryClient = getQueryClient()
 
   await loadSession(queryClient)
-  await Promise.all([
-    queryClient.prefetchQuery(billingQuery()),
-    queryClient.prefetchQuery(paymentsQuery()),
-  ])
+  await queryClient.prefetchQuery(billingQuery())
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -39,7 +35,6 @@ export default async function Page() {
       </header>
 
       <SubscriptionSummary />
-      <PaymentHistory />
     </HydrationBoundary>
   )
 }

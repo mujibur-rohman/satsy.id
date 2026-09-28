@@ -10,7 +10,7 @@ import { useCheckPayment } from "@/hooks/use-checkout"
 import type { Payment } from "@/lib/api/types"
 import { periodOfPlan, planLabel, tierOfPlan } from "@/lib/checkout"
 import { formatRupiah } from "@/lib/format"
-import { checkoutRoute } from "@/lib/routes"
+import { ROUTES, checkoutRoute } from "@/lib/routes"
 import { PayTarget } from "./pay-target"
 import { PaymentCountdown } from "./payment-countdown"
 import { PaymentInstructions } from "./payment-instructions"
@@ -54,7 +54,10 @@ export function PaymentPending({
           {amount}
         </p>
         <p className="text-body text-muted-foreground">
-          Satsy {planLabel(payment.plan, locale, payment.kind)} · {method}
+          {payment.kind === "energy"
+            ? `${payment.energyUnits} energy`
+            : `Satsy ${planLabel(payment.plan, locale, payment.kind)}`}{" "}
+          · {method}
         </p>
         <PaymentCountdown expiresAt={payment.expiresAt} timeZone={timeZone} />
       </div>
@@ -76,10 +79,14 @@ export function PaymentPending({
           {t("Aku sudah bayar, cek status", "I've paid, check status")}
         </Button>
         <Link
-          href={checkoutRoute(
-            tierOfPlan(payment.plan),
-            periodOfPlan(payment.plan)
-          )}
+          href={
+            payment.kind === "energy"
+              ? ROUTES.settingsEnergy
+              : checkoutRoute(
+                  tierOfPlan(payment.plan),
+                  periodOfPlan(payment.plan)
+                )
+          }
           className={buttonVariants({ variant: "text", className: "min-h-11" })}
         >
           {t("Ganti metode bayar", "Change payment method")}

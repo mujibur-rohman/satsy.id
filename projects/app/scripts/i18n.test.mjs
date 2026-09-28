@@ -52,8 +52,10 @@ const localizedRoutes = {
   "app/(app)/file/page.tsx": ["File", "Files"],
   "app/(app)/keuangan/page.tsx": ["Keuangan", "Finance"],
   "app/(app)/langganan/page.tsx": ["Langganan", "Subscription"],
+  "app/(app)/pdf-tools/page.tsx": ["PDF Tools", "PDF Tools"],
   "app/(app)/pencarian/page.tsx": ["Pencarian", "Search"],
-  "app/(app)/pengaturan/page.tsx": ["Pengaturan", "Settings"],
+  "app/(app)/riwayat/page.tsx": ["Riwayat", "History"],
+  "app/(app)/pengaturan/page.tsx": null,
   "app/(app)/pengingat/page.tsx": ["Pengingat", "Reminders"],
   "app/(app)/tugas/page.tsx": ["Manajemen Tugas", "Tasks"],
 }
@@ -70,6 +72,10 @@ assert.deepEqual(discoveredRoutes, Object.keys(localizedRoutes).sort())
 
 for (const [relativePath, titles] of Object.entries(localizedRoutes)) {
   const page = source(relativePath)
+  if (titles === null) {
+    assert.match(page, /redirect\(ROUTES\.settings\)/)
+    continue
+  }
   assert.match(page, /localizedAccountMetadata/)
   assert.doesNotMatch(page, /export const metadata\b/)
   for (const title of titles) assert.ok(page.includes(JSON.stringify(title)))

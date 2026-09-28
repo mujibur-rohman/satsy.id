@@ -43,14 +43,14 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     groups: false,
   },
   pro: {
-    energyPerMonth: 500,
+    energyPerMonth: 300,
     storageBytes: 15 * GIGABYTE,
     whatsapp: true,
     calendarSync: true,
     groups: false,
   },
   max: {
-    energyPerMonth: 1500,
+    energyPerMonth: 1000,
     storageBytes: 35 * GIGABYTE,
     whatsapp: true,
     calendarSync: true,

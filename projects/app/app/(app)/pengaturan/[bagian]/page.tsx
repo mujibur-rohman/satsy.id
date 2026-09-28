@@ -1,5 +1,5 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 
 import { SettingsEnergyView } from "@/components/dashboard/settings-energy-view"
 import { SettingsGroupsView } from "@/components/dashboard/settings-groups-view"
@@ -10,6 +10,7 @@ import {
 import { Localized } from "@/components/localized"
 import { localizedAccountMetadata } from "@/lib/metadata"
 import { getQueryClient } from "@/lib/query/client"
+import { ROUTES } from "@/lib/routes"
 import {
   calendarConnectionQuery,
   channelsQuery,
@@ -36,10 +37,10 @@ const GROUPS = {
   },
   koneksi: {
     group: "connections",
-    title: ["Koneksi", "Connections"],
+    title: ["Koneksi & Grup", "Connections & Groups"],
     description: [
-      "Kelola kanal chat dan layanan yang terhubung ke akunmu.",
-      "Manage chat channels and services connected to your account.",
+      "Kelola kanal chat, layanan, dan grup yang terhubung ke akunmu.",
+      "Manage chat channels, services, and groups connected to your account.",
     ],
   },
   energy: {
@@ -87,6 +88,7 @@ export default async function Page({
 }) {
   const { bagian } = await params
   if (!isSettingsSlug(bagian)) notFound()
+  if (bagian === "grup") redirect(ROUTES.settingsConnections)
 
   const config = GROUPS[bagian]
   const queryClient = getQueryClient()
@@ -118,8 +120,11 @@ export default async function Page({
 
       {config.group === "energy" ? (
         <SettingsEnergyView />
-      ) : config.group === "groups" ? (
-        <SettingsGroupsView />
+      ) : config.group === "connections" ? (
+        <div className="flex flex-col gap-8">
+          <SettingsView group="connections" />
+          <SettingsGroupsView />
+        </div>
       ) : (
         <SettingsView group={config.group satisfies SettingsGroup} />
       )}

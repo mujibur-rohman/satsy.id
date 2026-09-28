@@ -1,6 +1,6 @@
 # F14 — PDF Tools lewat Chat
 
-Fase 2–3 · Versi 1.0 · 2026-09-18 · Status: diimplementasikan untuk PDF01–PDF12
+Fase 2–3 · Versi 1.0 · 2026-09-18 · Status: kode disimpan untuk versi 2; fitur sementara tidak aktif di API, agent, dan UI
 
 > Hasil PDF tools disimpan sebagai lampiran privat di folder bawaan `Tools` dan dihitung terhadap kapasitas penyimpanan paket pengguna.
 

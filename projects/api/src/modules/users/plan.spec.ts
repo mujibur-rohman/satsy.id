@@ -47,11 +47,11 @@ describe('plan rules', () => {
     expect(planTier({ plan: 'pro', planExpiresAt: null }, now)).toBe('pro');
   });
 
-  it('gives 20, 500 and 1500 energy a month', () => {
+  it('gives 20, 300 and 1000 energy a month', () => {
     expect(energyLimit({ plan: 'free', planExpiresAt: null }, now)).toBe(20);
-    expect(energyLimit({ plan: 'pro', planExpiresAt: null }, now)).toBe(500);
+    expect(energyLimit({ plan: 'pro', planExpiresAt: null }, now)).toBe(300);
     expect(energyLimit({ plan: 'max', planExpiresAt: inAWeek }, now)).toBe(
-      1500,
+      1000,
     );
   });
 

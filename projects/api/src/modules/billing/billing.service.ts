@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, MoreThan } from 'typeorm';
 import type { SessionConfig } from '../../config/configuration.js';
 import {
+  EnergyUsage,
   Payment,
   Subscription,
   tierOfBillingPlan,
@@ -25,7 +26,7 @@ import {
   paymentReceivedEmail,
   planCanceledEmail,
 } from '../mail/templates/satsy-emails.js';
-import { EnergyService } from '../energy/energy.service.js';
+import { EnergyService, energyCycle } from '../energy/energy.service.js';
 import { PlanAccountService } from '../energy/plan-account.service.js';
 import { planTier, storageLimitBytes } from '../users/plan.js';
 import {
@@ -95,6 +96,7 @@ export function paymentView(payment: Payment, now = new Date()) {
     id: payment.id,
     plan: payment.plan,
     kind: payment.kind,
+    energyUnits: payment.energyUnits,
     amountIdr: payment.amountIdr,
     // The row is only rewritten when someone touches it; a code that ran out
     // unseen still reads as expired.
@@ -307,6 +309,121 @@ export class BillingService {
         key,
       ]);
       return await this.checkoutLocked(user, plan, channel, requestKey);
+    } finally {
+      try {
+        await runner.query(
+          'SELECT pg_advisory_unlock(hashtextextended($1,0))',
+          [key],
+        );
+      } finally {
+        await runner.release();
+      }
+    }
+  }
+
+  /** A top-up belongs to the energy cycle in which checkout began. */
+  async checkoutEnergy(
+    user: User,
+    units: number,
+    method: string,
+    requestKey: string,
+  ) {
+    if (!Number.isSafeInteger(units) || units < 100 || units > 100000)
+      throw new BadRequestException('Minimal pembelian 100 energy (Rp10.000).');
+    if (!this.gateway.configured)
+      throw new ServiceUnavailableException('Pembayaran belum dikonfigurasi.');
+    const channel = (await this.gateway.channels()).find(
+      (candidate) => candidate.code === method,
+    );
+    if (!channel)
+      throw new BadRequestException('Metode pembayaran tidak tersedia.');
+    const amountIdr = units * 100;
+    if (
+      (channel.minAmount && amountIdr < channel.minAmount) ||
+      (channel.maxAmount && amountIdr > channel.maxAmount)
+    )
+      throw new BadRequestException(
+        `${channel.name} tidak bisa dipakai untuk nominal ini.`,
+      );
+
+    const runner = this.source.createQueryRunner();
+    await runner.connect();
+    const key = `billing:${user.id}`;
+    try {
+      await runner.query('SELECT pg_advisory_lock(hashtextextended($1,0))', [
+        key,
+      ]);
+      const payment = await this.accounts.withUser(
+        user.id,
+        async (current, manager) => {
+          const repo = manager.getRepository(Payment);
+          const previous = await repo.findOneBy({
+            userId: current.id,
+            requestKey,
+          });
+          if (previous) {
+            if (
+              previous.kind !== 'energy' ||
+              previous.energyUnits !== units ||
+              previous.method !== method.toLowerCase()
+            )
+              throw new ConflictException(
+                'Kunci checkout sudah dipakai untuk pembelian lain.',
+              );
+            return previous;
+          }
+          const period = energyCycle(current).period;
+          const open = await repo.findOne({
+            where: {
+              userId: current.id,
+              kind: 'energy',
+              energyUnits: units,
+              energyPeriod: period,
+              amountIdr,
+              method: method.toLowerCase(),
+              status: 'pending',
+              expiresAt: MoreThan(new Date(Date.now() + REUSE_MARGIN_MS)),
+            },
+            order: { createdAt: 'DESC' },
+          });
+          if (open) return open;
+          const plan: BillingPlan =
+            planTier(current) === 'max' ? 'max_monthly' : 'pro_monthly';
+          return repo.save(
+            repo.create({
+              userId: current.id,
+              requestKey,
+              plan,
+              kind: 'energy',
+              energyUnits: units,
+              energyPeriod: period,
+              amountIdr,
+              method: method.toLowerCase(),
+              paymentName: channel.name,
+              gatewayOrderId: 'satsy-' + randomUUID(),
+              expiresAt: new Date(Date.now() + PAYABLE_FOR_MS[channel.group]),
+            }),
+          );
+        },
+      );
+      if (payment.status !== 'pending' || payment.gatewayReference)
+        return payment;
+      const status = await this.gateway.charge({
+        merchantRef: payment.gatewayOrderId,
+        amount: payment.amountIdr,
+        method: channel.code,
+        item: { sku: `SATSY-ENERGY-${units}`, name: `${units} energy satsy` },
+        customer: {
+          name: user.displayName?.trim() || 'Pengguna satsy',
+          email: user.email,
+        },
+        expiresAt: payment.expiresAt,
+        returnUrl: new URL(
+          `/checkout/${payment.id}`,
+          this.webAppUrl,
+        ).toString(),
+      });
+      return this.apply(payment, status);
     } finally {
       try {
         await runner.query(
@@ -532,7 +649,8 @@ export class BillingService {
       returnUrl: new URL(`/checkout/${payment.id}`, this.webAppUrl).toString(),
     });
     const saved = await this.apply(payment, status);
-    if (EMAILED_WHILE_PENDING.has(channel.group)) await this.sendPending(user, saved);
+    if (EMAILED_WHILE_PENDING.has(channel.group))
+      await this.sendPending(user, saved);
     return saved;
   }
 
@@ -620,7 +738,22 @@ export class BillingService {
         current.payCode = status.payCode ?? current.payCode;
         current.checkoutUrl = status.checkoutUrl ?? current.checkoutUrl;
         current.instructions = status.instructions ?? current.instructions;
-        if (status.status === 'PAID' && current.kind === 'upgrade') {
+        if (status.status === 'PAID' && current.kind === 'energy') {
+          if (!current.energyUnits || !current.energyPeriod)
+            throw new BadRequestException(
+              'Detail pembelian energy tidak lengkap.',
+            );
+          // The unique payment row and user lock make webhook retries idempotent.
+          await manager.query(
+            `INSERT INTO energy_usage(user_id, period, spent, purchased)
+             VALUES($1, $2, 0, $3)
+             ON CONFLICT(user_id, period) DO UPDATE
+             SET purchased = energy_usage.purchased + EXCLUDED.purchased`,
+            [user.id, energyCycle(user).period, current.energyUnits],
+          );
+          current.status = 'paid';
+          current.paidAt = new Date();
+        } else if (status.status === 'PAID' && current.kind === 'upgrade') {
           const subscriptions = manager.getRepository(Subscription);
           const old = await subscriptions.findOneBy({ userId: user.id });
           const now = new Date();
@@ -754,7 +887,10 @@ export class BillingService {
       method: payment.paymentName ?? payment.method.toUpperCase(),
       payCode: payment.payCode,
       expiresAt: payment.expiresAt,
-      checkoutUrl: new URL(`/checkout/${payment.id}`, this.webAppUrl).toString(),
+      checkoutUrl: new URL(
+        `/checkout/${payment.id}`,
+        this.webAppUrl,
+      ).toString(),
     });
     await this.queueQuietly(
       () =>

@@ -2,10 +2,13 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
 import { useI18n } from "@/components/locale-provider"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useCheckout } from "@/hooks/use-checkout"
+import { billingApi } from "@/lib/api/billing"
+import { messageForUser } from "@/lib/api/error"
 import { useSession } from "@/hooks/use-session"
 import type { Payment } from "@/lib/api/types"
 import { periodOfPlan, tierOfPlan } from "@/lib/checkout"
@@ -24,6 +27,17 @@ export function PaymentClosed({ payment }: { payment: Payment }) {
 
   // F11 §5: kode baru dengan satu ketukan, paket dan metodenya sama.
   function retry() {
+    if (payment.kind === "energy") {
+      void billingApi
+        .checkoutEnergy(
+          payment.energyUnits ?? 100,
+          payment.method.toUpperCase(),
+          crypto.randomUUID()
+        )
+        .then((next) => router.replace(paymentRoute(next.id)))
+        .catch((error) => toast.error(messageForUser(error)))
+      return
+    }
     checkout.mutate(
       {
         plan: payment.plan,
@@ -38,15 +52,23 @@ export function PaymentClosed({ payment }: { payment: Payment }) {
     expired: {
       title: t("Kode bayarnya sudah kedaluwarsa", "This payment code expired"),
       body: t(
-        "Tidak ada uang yang ditarik. Buat kode baru untuk lanjut berlangganan.",
-        "No money was taken. Make a new code to keep subscribing."
+        payment.kind === "energy"
+          ? "Tidak ada uang yang ditarik. Buat kode baru untuk membeli energy."
+          : "Tidak ada uang yang ditarik. Buat kode baru untuk lanjut berlangganan.",
+        payment.kind === "energy"
+          ? "No money was taken. Make a new code to buy energy."
+          : "No money was taken. Make a new code to keep subscribing."
       ),
     },
     failed: {
       title: t("Pembayarannya gagal", "The payment failed"),
       body: t(
-        "Paketnya belum diaktifkan. Coba lagi, atau pakai metode bayar lain.",
-        "Your plan wasn't activated. Try again, or use another payment method."
+        payment.kind === "energy"
+          ? "Energy belum ditambahkan. Coba lagi atau pilih metode bayar lain."
+          : "Paketnya belum diaktifkan. Coba lagi, atau pakai metode bayar lain.",
+        payment.kind === "energy"
+          ? "Energy was not added. Try again or choose another payment method."
+          : "Your plan wasn't activated. Try again, or use another payment method."
       ),
     },
     refunded: {
@@ -102,7 +124,11 @@ export function PaymentClosed({ payment }: { payment: Payment }) {
             {t("Buat kode bayar baru", "Make a new payment code")}
           </Button>
           <Link
-            href={checkoutRoute(tier, period)}
+            href={
+              payment.kind === "energy"
+                ? ROUTES.settingsEnergy
+                : checkoutRoute(tier, period)
+            }
             className={buttonVariants({
               variant: "outlined",
               className: "min-h-12",

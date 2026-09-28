@@ -347,6 +347,47 @@ describe('Energy and billing (e2e)', () => {
     expect(mail.sent).toEqual([`payment-paid:${first.id}`]);
   });
 
+  it('credits a paid energy purchase once and allows spending the extra balance', async () => {
+    await expect(billing.checkoutEnergy(user, 99, 'QRIS2', randomUUID())).rejects.toThrow('Minimal');
+    const requestKey = randomUUID();
+    const payment = await billing.checkoutEnergy(
+      user,
+      100,
+      'QRIS2',
+      requestKey,
+    );
+    const duplicate = await billing.checkoutEnergy(
+      user,
+      100,
+      'QRIS2',
+      requestKey,
+    );
+    expect(duplicate.id).toBe(payment.id);
+    expect(payment.amountIdr).toBe(10000);
+    expect(gateway.lastOrder?.item.sku).toBe('SATSY-ENERGY-100');
+    gateway.current = { ...gateway.current, status: 'PAID' };
+    await billing.refresh(user.id, payment.id);
+    await billing.refresh(user.id, payment.id);
+    expect(await energy.summary(user)).toMatchObject({
+      limit: 120,
+      purchased: 100,
+      remaining: 120,
+    });
+    await source
+      .getRepository(EnergyUsage)
+      .update({ userId: user.id, period: cycleOf(user) }, { spent: 20 });
+    expect(await energy.spend(user)).toMatchObject({
+      allowed: true,
+      remaining: 99,
+    });
+    const nextCycle = new Date(`${energyCycle(user).refillsOn}T12:00:00Z`);
+    expect(await energy.summary(user, nextCycle)).toMatchObject({
+      limit: 20,
+      purchased: 0,
+      remaining: 20,
+    });
+  });
+
   it('hands back the open code instead of charging again', async () => {
     const first = await billing.checkout(
       user,
@@ -468,7 +509,7 @@ describe('Energy and billing (e2e)', () => {
       plan: 'max_monthly',
       amountIdr: 10_000,
     });
-    expect(summary.energy).toMatchObject({ tier: 'pro', limit: 500 });
+    expect(summary.energy).toMatchObject({ tier: 'pro', limit: 300 });
     expect(summary.storage).toEqual({
       usedBytes: 0,
       limitBytes: PLAN_LIMITS.pro.storageBytes,

@@ -23,6 +23,8 @@ export const billingApi = {
    */
   checkout: (plan: BillingPlan, method: string, requestKey: string) =>
     api.post<Payment>("/billing/checkout", { plan, method, requestKey }),
+  checkoutEnergy: (units: number, method: string, requestKey: string) =>
+    api.post<Payment>("/billing/energy/checkout", { units, method, requestKey }),
   /** Tanpa refund: paket tetap jalan sampai tanggal berakhirnya. */
   cancel: () => api.post<PlanCancellation>("/billing/cancel"),
   resume: () => api.post<PlanCancellation>("/billing/resume"),

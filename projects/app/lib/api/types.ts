@@ -497,6 +497,7 @@ export interface EnergySummary {
   /** Tanggal energy penuh lagi, format YYYY-MM-DD di zona waktu pengguna. */
   refillsOn: string
   limit: number
+  purchased: number
   spent: number
   remaining: number
 }
@@ -599,7 +600,8 @@ export interface Payment {
   id: string
   plan: BillingPlan
   /** `upgrade` membeli Max untuk sisa periode Pro, bukan periode baru. */
-  kind: "purchase" | "upgrade"
+  kind: "purchase" | "upgrade" | "energy"
+  energyUnits: number | null
   amountIdr: number
   status: PaymentStatus
   /** Kode channel, huruf kecil: `qris2`, `briva`. */

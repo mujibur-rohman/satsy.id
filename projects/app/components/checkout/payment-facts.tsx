@@ -19,7 +19,9 @@ export function PaymentFacts({
   const rows = [
     [
       t("Paket", "Plan"),
-      `Satsy ${planLabel(payment.plan, locale, payment.kind)}`,
+      payment.kind === "energy"
+        ? `${payment.energyUnits} energy`
+        : `Satsy ${planLabel(payment.plan, locale, payment.kind)}`,
     ],
     [t("Total", "Total"), formatRupiah(payment.amountIdr, locale)],
     [

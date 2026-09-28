@@ -19,7 +19,6 @@ import { UsersModule } from './modules/users/users.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { HeartbeatModule } from './services/heartbeat/heartbeat.module.js';
 import { FinanceModule } from './modules/finance/finance.module.js';
-import { DocumentsModule } from './modules/documents/documents.module.js';
 import { GroupsModule } from './modules/groups/groups.module.js';
 
 @Module({
@@ -46,7 +45,6 @@ import { GroupsModule } from './modules/groups/groups.module.js';
     MemoriesModule,
     AdminModule,
     FinanceModule,
-    DocumentsModule,
     GroupsModule,
     HeartbeatModule.forProcess('api'),
 

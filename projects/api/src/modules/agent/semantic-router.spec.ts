@@ -366,11 +366,11 @@ describe('semantic routing contract', () => {
       ...intent('task', 'create').actions,
     ] }, 'create_item', { kind: 'task' }, created)).toBe(true);
   });
-  it('routes document transformations through file lookup and the PDF job tool', () => {
+  it('does not expose the postponed PDF transformation tool', () => {
     const pdfIntent = intent('document', 'transform');
-    expect([...allowedTools(pdfIntent)]).toEqual(['search_files', 'create_document_job']);
+    expect([...allowedTools(pdfIntent)]).toEqual([]);
     const found = [evidence('search_files', { ok: true, files: [{ id: 'file-1' }, { id: 'file-2' }] })];
-    expect(permitsCall(pdfIntent, 'create_document_job', { input_ids: ['file-1', 'file-2'] }, found)).toBe(true);
+    expect(permitsCall(pdfIntent, 'create_document_job', { input_ids: ['file-1', 'file-2'] }, found)).toBe(false);
     expect(permitsCall(pdfIntent, 'create_document_job', { input_ids: ['file-1', 'other-user-file'] }, found)).toBe(false);
   });
   it('keeps entity-specific lists out of the mixed agenda tool', () => {

@@ -18,6 +18,7 @@ export class EnergyUsage {
   @PrimaryColumn({ type: 'date' }) period: string;
 
   @Column({ type: 'integer', default: 0 }) spent: number;
+  @Column({ type: 'integer', default: 0 }) purchased: number;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({

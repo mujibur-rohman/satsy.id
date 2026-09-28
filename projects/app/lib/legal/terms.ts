@@ -209,8 +209,8 @@ export const TERMS: LegalDocument = {
               "Every plan gets a monthly energy allowance. It refills once a month on the day your plan period started — for Free, the day you signed up — measured in your timezone. Paying for a new period starts a new energy cycle. One energy is used for each message the AI answers, whether typed, a voice note, or a file. Unused energy does not carry over to the next cycle.",
             ],
             [
-              "Saat energy habis, Satsy berhenti membalas sampai energy terisi lagi atau paket dinaikkan. Pesanmu tetap tersimpan, dan pengingat tetap dikirim.",
-              "When energy runs out, Satsy stops replying until it refills or you upgrade. Your messages are still saved, and reminders are still sent.",
+              "Saat energy habis, Satsy berhenti membalas sampai energy terisi lagi, kamu membeli energy tambahan, atau paket dinaikkan. Energy tambahan seharga Rp100 per unit dengan minimal pembelian Rp10.000 berlaku sampai isi ulang berikutnya dan tidak dibawa ke siklus berikutnya. Pesanmu tetap tersimpan, dan pengingat tetap dikirim.",
+              "When energy runs out, Satsy stops replying until it refills, you buy extra energy, or you upgrade. Extra energy costs Rp100 per unit with a Rp10,000 minimum purchase, lasts until the next refill, and does not carry into the next cycle. Your messages are still saved, and reminders are still sent.",
             ],
             [
               "Setiap paket juga punya batas penyimpanan file: 50 MB di Gratis, 15 GB di Pro, dan 35 GB di Max.",

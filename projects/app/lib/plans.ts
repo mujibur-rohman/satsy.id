@@ -38,7 +38,7 @@ export const PRO_PLAN: PlanCopy = {
   priceNote: "per bulan",
   yearly: "Rp249.000 per tahun — hemat 28%",
   features: [
-    "500 energy per bulan",
+    "300 energy per bulan",
     "Penyimpanan file 15 GB",
     "WhatsApp dan Telegram",
     "Sinkron Google Calendar",
@@ -52,7 +52,7 @@ export const MAX_PLAN: PlanCopy = {
   priceNote: "per bulan",
   yearly: "Rp419.000 per tahun — hemat 29%",
   features: [
-    "1.500 energy per bulan",
+    "1.000 energy per bulan",
     "Penyimpanan file 35 GB",
     "Satsy di grup Telegram (segera); WhatsApp menyusul setelah pengujian",
     "Semua yang ada di Pro",
@@ -91,7 +91,7 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
     priceNote: "per month",
     yearly: "Rp249,000 a year — save 28%",
     features: [
-      "500 energy a month",
+      "300 energy a month",
       "15 GB of file storage",
       "WhatsApp and Telegram",
       "Google Calendar sync",
@@ -104,7 +104,7 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
     priceNote: "per month",
     yearly: "Rp419,000 a year — save 29%",
     features: [
-      "1,500 energy a month",
+      "1,000 energy a month",
       "35 GB of file storage",
       "Invite Satsy to Telegram groups (soon); WhatsApp after testing",
       "Everything in Pro",

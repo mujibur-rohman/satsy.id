@@ -30,13 +30,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       [ROUTES.events]: t("Acara", "Events"),
       [ROUTES.finance]: t("Keuangan", "Finance"),
       [ROUTES.files]: t("File", "Files"),
-      [ROUTES.pdfTools]: "PDF Tools",
       [ROUTES.settings]: t("Pengaturan", "Settings"),
       [ROUTES.settingsPreferences]: t("Preferensi Satsy", "Satsy preferences"),
-      [ROUTES.settingsConnections]: t("Koneksi", "Connections"),
+      [ROUTES.settingsConnections]: t("Koneksi & Grup", "Connections & Groups"),
       [ROUTES.settingsEnergy]: "Energy",
       [ROUTES.settingsGroups]: t("Grup", "Groups"),
       [ROUTES.subscription]: t("Langganan", "Subscription"),
+      [ROUTES.history]: t("Riwayat", "History"),
       [ROUTES.privacy]: t("Data & Privasi", "Data & Privacy"),
     }
     document.title = `${titles[pathname] ?? "Satsy"} · Satsy`

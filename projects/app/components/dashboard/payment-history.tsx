@@ -44,8 +44,8 @@ export function PaymentHistory() {
         </CardTitle>
         <CardDescription>
           {t(
-            "Semua tagihan langganan dari akun ini. Bukti bayar yang lunas juga dikirim ke email.",
-            "Every subscription bill on this account. Paid ones also have a receipt in your email."
+            "Semua tagihan langganan dan pembelian energy dari akun ini. Bukti bayar yang lunas juga dikirim ke email.",
+            "Every subscription and energy purchase bill on this account. Paid ones also have a receipt in your email."
           )}
         </CardDescription>
       </CardHeader>
@@ -74,8 +74,8 @@ export function PaymentHistory() {
               </EmptyTitle>
               <EmptyDescription>
                 {t(
-                  "Tagihan muncul di sini begitu kamu membayar langganan.",
-                  "Bills show up here once you pay for a subscription."
+                  "Tagihan muncul di sini saat kamu membeli langganan atau energy.",
+                  "Bills show up here when you purchase a subscription or energy."
                 )}
               </EmptyDescription>
             </EmptyHeader>
@@ -104,7 +104,9 @@ function PaymentRow({ payment }: { payment: Payment }) {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <p className="text-label font-semibold text-foreground">
-          Satsy {planLabel(payment.plan, locale, payment.kind)}
+          {payment.kind === "energy"
+            ? `${payment.energyUnits} energy`
+            : `Satsy ${planLabel(payment.plan, locale, payment.kind)}`}
         </p>
         <p className="text-caption text-muted-foreground">
           {formatDateTime(
@@ -152,8 +154,8 @@ function PaymentRow({ payment }: { payment: Payment }) {
       href={paymentRoute(payment.id)}
       className="-mx-2 block rounded-xl px-2 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       aria-label={t(
-        `Lanjutkan bayar Satsy ${planLabel(payment.plan, locale, payment.kind)}, ${formatRupiah(payment.amountIdr, locale)}`,
-        `Continue paying for Satsy ${planLabel(payment.plan, locale, payment.kind)}, ${formatRupiah(payment.amountIdr, locale)}`
+        `Lanjutkan bayar ${payment.kind === "energy" ? `${payment.energyUnits} energy` : `Satsy ${planLabel(payment.plan, locale, payment.kind)}`}, ${formatRupiah(payment.amountIdr, locale)}`,
+        `Continue paying for ${payment.kind === "energy" ? `${payment.energyUnits} energy` : `Satsy ${planLabel(payment.plan, locale, payment.kind)}`}, ${formatRupiah(payment.amountIdr, locale)}`
       )}
     >
       {body}

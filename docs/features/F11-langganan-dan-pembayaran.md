@@ -15,7 +15,7 @@ Tiga tingkat, tanpa trial. Satu-satunya batas yang dihitung adalah **energy**; s
 | | **Gratis** | **Pro** | **Max** |
 |---|---|---|---|
 | Harga | Rp0 | **Rp29.000/bln** · Rp249.000/thn | **Rp49.000/bln** · Rp419.000/thn |
-| Energy | 20/bulan | 500/bulan | 1.500/bulan |
+| Energy | 20/bulan | 300/bulan | 1.000/bulan |
 | Penyimpanan file | 50 MB | 15 GB | 35 GB |
 | Kanal | Telegram | Telegram + WhatsApp | Telegram + WhatsApp |
 | Sinkron Google Calendar | ✓ | ✓ | ✓ |
@@ -40,14 +40,15 @@ Tidak memakai energy: pengingat yang berbunyi, tombol selesai/tunda di chat, tau
 | Membayar | Periode berbayar baru memulai siklus energy baru seketika — bayar, energy penuh lagi. Perpanjangan lebih awal memakai tanggal berakhirnya periode berjalan sebagai awal siklus baru, jadi tidak ada dua jatah sekaligus. Paket tahunan tetap terisi tiap bulan di tanggal yang sama |
 | Saat habis | **Semua paket berhenti sama**: pesan tetap disimpan, satsy membalas bahwa energy habis dan kapan terisi lagi. Tidak ada fallback ke model hemat. Pengingat tetap jalan |
 | Voice note/file saat energy habis | Ditolak sebelum diunduh, dengan balasan yang sama |
-| Peringatan | Sekali saat sisa menyentuh 10% jatah (2 · 50 · 150), sekali lagi saat energy terakhir terpakai |
-| Naik paket di tengah periode | Pro → Max tidak menggeser tanggal berakhir ([§8](#8-edge-case)), jadi siklus energinya juga tidak bergeser: yang berubah hanya jatahnya, dan sisa = 1.500 − yang sudah terpakai di siklus itu |
+| Peringatan | Sekali saat sisa menyentuh 10% jatah (2 · 30 · 100), sekali lagi saat energy terakhir terpakai |
+| Naik paket di tengah periode | Pro → Max tidak menggeser tanggal berakhir ([§8](#8-edge-case)), jadi siklus energinya juga tidak bergeser: yang berubah hanya jatahnya, dan sisa = 1.000 − yang sudah terpakai di siklus itu |
+| Beli energy | Rp100 per energy, minimum 100 energy (Rp10.000). Saldo ditambahkan setelah pembayaran terverifikasi, berlaku sampai isi ulang berikutnya dan tidak dibawa ke siklus baru |
 | Turun ke Gratis | Tanggal siklus tetap berjalan seperti sebelumnya; yang turun hanya jatahnya, jadi 20 |
 | Routing model | Gratis tetap memakai routing hemat ([05 §6](../05-unit-economics.md#6-biaya-pengguna-gratis)); energy menyamakan hitungan, bukan biaya melayaninya |
 
 **Grup hanya di Max.** Grup adalah tempat biaya AI paling sulit diramalkan. Implementasi awal Telegram dan WhatsApp sudah ada di kode, tetapi belum dirilis; di halaman harga tertulis "segera". Rancangan dan aturan anggota non-Max ada di [F13a](F13a-grup-max.md).
 
-> **Belum diverifikasi: energy terhadap biaya.** Anggaran lama (Pro 400 dan Max 700 giliran AI/bulan) ditaruh tepat di bawah titik impas ~402 dan ~715 giliran ([05](../05-unit-economics.md#titik-impas)). Jatah baru — Pro 500 dan Max 1.500 energy, dengan voice note dan file kini ikut di dalam 1 energy — melewati kedua titik itu. Hitung ulang [05](../05-unit-economics.md) sebelum angka ini dipakai untuk menjual.
+> **Belum diverifikasi: energy terhadap biaya.** Jatah kini Pro 300 dan Max 1.000 energy; voice note dan file ikut dihitung dalam 1 energy. Hitung ulang [05](../05-unit-economics.md) dengan pola penggunaan nyata.
 
 ### Turun ke Gratis dan file
 
@@ -192,7 +193,7 @@ Skenario: Satu voice note memakai satu energy
   Maka energy berkurang tepat 1
 
 Skenario: Energy habis menghentikan semua paket
-  Diberikan pengguna Pro sudah memakai 500 energy bulan ini
+  Diberikan pengguna Pro sudah memakai 300 energy bulan ini
   Ketika dia mengirim pesan berikutnya
   Maka pesannya tetap tersimpan di riwayat percakapan
   Dan satsy membalas bahwa energy habis dan kapan terisi lagi, tanpa memanggil model

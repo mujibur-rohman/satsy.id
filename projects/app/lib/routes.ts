@@ -36,6 +36,7 @@ export const ROUTES = {
   privacy: "/data-privasi",
   /** Paket dan pemakaian bulan ini terhadap batas wajar (F11). */
   subscription: "/langganan",
+  history: "/riwayat",
   /** Pilih periode dan cara bayar sebelum paket berbayar aktif (F11). */
   checkout: "/checkout",
 } as const

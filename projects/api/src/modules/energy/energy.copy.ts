@@ -17,27 +17,27 @@ export interface EnergyCopy {
 export const ENERGY_COPY: EnergyCopy = {
   empty: (tier, refillsOn) =>
     tier === 'max'
-      ? `Energy kamu sudah habis. Pesanmu tetap aku simpan, dan energy terisi lagi ${refillsOn}. Pengingat tetap jalan seperti biasa.`
-      : `Energy kamu sudah habis. Pesanmu tetap aku simpan. Energy terisi lagi ${refillsOn}, atau upgrade paket biar bisa lanjut sekarang. Pengingat tetap jalan seperti biasa.`,
+      ? `Energy kamu sudah habis. Pesanmu tetap aku simpan. Beli energy tambahan di Pengaturan Energy atau tunggu isi ulang ${refillsOn}. Pengingat tetap jalan seperti biasa.`
+      : `Energy kamu sudah habis. Pesanmu tetap aku simpan. Beli energy tambahan di Pengaturan Energy, upgrade paket, atau tunggu isi ulang ${refillsOn}. Pengingat tetap jalan seperti biasa.`,
   low: (remaining, refillsOn) =>
     `⚡ Energy kamu tinggal ${remaining} sampai ${refillsOn}.`,
   last: (tier, refillsOn) =>
     tier === 'max'
-      ? `⚡ Itu energy terakhirmu di periode ini. Terisi lagi ${refillsOn}.`
-      : `⚡ Itu energy terakhirmu di periode ini. Terisi lagi ${refillsOn}, atau upgrade paket buat nambah.`,
+      ? `⚡ Itu energy terakhirmu di periode ini. Beli tambahan di Pengaturan Energy atau tunggu ${refillsOn}.`
+      : `⚡ Itu energy terakhirmu di periode ini. Beli tambahan, upgrade paket, atau tunggu ${refillsOn}.`,
 };
 
 export const ENERGY_COPY_EN: EnergyCopy = {
   empty: (tier, refillsOn) =>
     tier === 'max'
-      ? `You're out of energy. I saved your message, and your energy refills on ${refillsOn}. Reminders keep running as usual.`
-      : `You're out of energy. I saved your message. Your energy refills on ${refillsOn}, or upgrade your plan to keep going now. Reminders keep running as usual.`,
+      ? `You're out of energy. I saved your message. Buy more in Energy settings or wait for the ${refillsOn} refill. Reminders keep running as usual.`
+      : `You're out of energy. I saved your message. Buy more in Energy settings, upgrade your plan, or wait for the ${refillsOn} refill. Reminders keep running as usual.`,
   low: (remaining, refillsOn) =>
     `⚡ You have ${remaining} energy left until ${refillsOn}.`,
   last: (tier, refillsOn) =>
     tier === 'max'
-      ? `⚡ That was your last energy this cycle. It refills on ${refillsOn}.`
-      : `⚡ That was your last energy this cycle. It refills on ${refillsOn}, or upgrade your plan for more.`,
+      ? `⚡ That was your last energy this cycle. Buy more in Energy settings or wait until ${refillsOn}.`
+      : `⚡ That was your last energy this cycle. Buy more, upgrade your plan, or wait until ${refillsOn}.`,
 };
 
 export function energyCopy(locale: string | undefined): EnergyCopy {

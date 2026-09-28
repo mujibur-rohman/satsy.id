@@ -1,6 +1,7 @@
 "use client"
 
 import { EnergyMeter } from "@/components/dashboard/energy-meter"
+import { EnergyPurchase } from "@/components/dashboard/energy-purchase"
 import { useI18n } from "@/components/locale-provider"
 import {
   Card,
@@ -32,19 +33,22 @@ export function SettingsEnergyView() {
   }
 
   return (
-    <Card className="max-w-3xl">
-      <CardHeader>
-        <CardTitle className="text-h3">Energy</CardTitle>
-        <CardDescription>
-          {t(
-            "Lihat sisa energy bulan ini, kapan terisi lagi, dan aktivitas apa yang memakainya.",
-            "See this month's energy balance, its refill date, and which activities use it."
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <EnergyMeter energy={energy.data} />
-      </CardContent>
-    </Card>
+    <div className="flex max-w-3xl flex-col gap-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-h3">Energy</CardTitle>
+          <CardDescription>
+            {t(
+              "Lihat sisa energy bulan ini, kapan terisi lagi, dan aktivitas apa yang memakainya.",
+              "See this month's energy balance, its refill date, and which activities use it."
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <EnergyMeter energy={energy.data} />
+        </CardContent>
+      </Card>
+      <EnergyPurchase />
+    </div>
   )
 }

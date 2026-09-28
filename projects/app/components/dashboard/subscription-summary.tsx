@@ -111,13 +111,13 @@ export function SubscriptionSummary() {
                 )
               : plan === "free"
                 ? t(
-                    `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: 500 energy, WhatsApp, dan file 15 GB. Max ${formatRupiah(billing.prices.max_monthly)}: 1.500 energy dan file 35 GB.`,
-                    `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} a month: 500 energy, WhatsApp, and 15 GB of files. Max ${formatRupiah(billing.prices.max_monthly, locale)}: 1,500 energy and 35 GB of files.`
+                    `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: 300 energy, WhatsApp, dan file 15 GB. Max ${formatRupiah(billing.prices.max_monthly)}: 1.300 energy dan file 35 GB.`,
+                    `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} a month: 300 energy, WhatsApp, and 15 GB of files. Max ${formatRupiah(billing.prices.max_monthly, locale)}: 1,300 energy and 35 GB of files.`
                   )
                 : plan === "pro"
                   ? t(
-                      `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} memberi 1.500 energy sebulan dan file 35 GB.`,
-                      `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} gives 1,500 energy a month and 35 GB of files.`
+                      `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} memberi 1.300 energy sebulan dan file 35 GB.`,
+                      `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} gives 1,300 energy a month and 35 GB of files.`
                     )
                   : until
                     ? t(

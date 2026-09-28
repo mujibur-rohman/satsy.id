@@ -25,7 +25,10 @@ export class Payment {
   @Column({ type: 'text' }) plan: BillingPlan;
   @Column({ type: 'integer' }) amountIdr: number;
   /** `upgrade` buys Max for the days left on Pro; it starts no new period. */
-  @Column({ type: 'text', default: 'purchase' }) kind: 'purchase' | 'upgrade';
+  @Column({ type: 'text', default: 'purchase' }) kind: 'purchase' | 'upgrade' | 'energy';
+  /** Energy credited to the cycle recorded at checkout, once payment clears. */
+  @Column({ type: 'integer', nullable: true }) energyUnits: number | null;
+  @Column({ type: 'date', nullable: true }) energyPeriod: string | null;
   @Column({ type: 'text', default: 'pending' }) status:
     'pending' | 'paid' | 'failed' | 'expired' | 'refunded';
   /** The gateway's channel code, lowercased: `qris2`, `briva`, `dana`. */

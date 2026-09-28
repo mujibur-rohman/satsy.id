@@ -21,6 +21,7 @@ export default function robots(): MetadataRoute.Robots {
     ROUTES.settings,
     ROUTES.privacy,
     ROUTES.subscription,
+    ROUTES.history,
     ROUTES.checkout,
     "/f/",
   ]

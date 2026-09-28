@@ -6,12 +6,13 @@ import { usePathname } from "next/navigation"
 import {
   CalendarCheckIcon,
   CreditCardIcon,
+  ReceiptTextIcon,
+  ZapIcon,
   ListTodoIcon,
   BellIcon,
   CalendarDaysIcon,
   NotebookPenIcon,
   PaperclipIcon,
-  FileCogIcon,
   SettingsIcon,
   WalletCardsIcon,
   ChevronRightIcon,
@@ -86,14 +87,25 @@ const WORK: NavItem[] = [
     icon: PaperclipIcon,
     href: ROUTES.files,
   },
-  {
-    label: ["Alat PDF", "PDF Tools"],
-    icon: FileCogIcon,
-    href: ROUTES.pdfTools,
-  },
 ]
 
 const ACCOUNT: NavItem[] = [
+  {
+    label: ["Energy", "Energy"],
+    icon: ZapIcon,
+    href: ROUTES.settingsEnergy,
+  },
+  {
+    label: ["Riwayat", "History"],
+    icon: ReceiptTextIcon,
+    href: ROUTES.history,
+  },
+  {
+    label: ["Langganan", "Subscription"],
+    icon: CreditCardIcon,
+    href: ROUTES.subscription,
+    badge: "plan",
+  },
   {
     label: ["Pengaturan", "Settings"],
     icon: SettingsIcon,
@@ -105,19 +117,11 @@ const ACCOUNT: NavItem[] = [
         href: ROUTES.settingsPreferences,
       },
       {
-        label: ["Koneksi", "Connections"],
+        label: ["Koneksi & Grup", "Connections & Groups"],
         href: ROUTES.settingsConnections,
       },
-      { label: ["Energy", "Energy"], href: ROUTES.settingsEnergy },
-      { label: ["Grup", "Groups"], href: ROUTES.settingsGroups },
       { label: ["Data & privasi", "Data & privacy"], href: ROUTES.privacy },
     ],
-  },
-  {
-    label: ["Langganan", "Subscription"],
-    icon: CreditCardIcon,
-    href: ROUTES.subscription,
-    badge: "plan",
   },
 ]
 

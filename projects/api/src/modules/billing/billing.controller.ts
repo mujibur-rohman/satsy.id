@@ -12,7 +12,15 @@ import {
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { ApiCookieAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsUUID,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import {
   BILLING_PLANS,
   type BillingPlan,
@@ -41,6 +49,21 @@ class TestPlanDto {
   @IsIn(['monthly', 'yearly'])
   period?: 'monthly' | 'yearly';
 }
+class EnergyCheckoutDto {
+  @ApiProperty({
+    minimum: 100,
+    maximum: 100000,
+    description: 'Rp100 per energy; minimum Rp10.000',
+  })
+  @IsInt()
+  @Min(100)
+  @Max(100000)
+  units: number;
+  @ApiProperty({ example: 'QRIS2' })
+  @Matches(/^[A-Z0-9_]{2,32}$/)
+  method: string;
+  @ApiProperty({ format: 'uuid' }) @IsUUID() requestKey: string;
+}
 @ApiTags('billing')
 @ApiCookieAuth('session')
 @Controller('billing')
@@ -60,6 +83,19 @@ export class BillingController {
       await this.billing.checkout(
         user,
         body.plan,
+        body.method,
+        body.requestKey,
+      ),
+    );
+  }
+  @Post('energy/checkout') async energyCheckout(
+    @CurrentUser() user: User,
+    @Body() body: EnergyCheckoutDto,
+  ) {
+    return paymentView(
+      await this.billing.checkoutEnergy(
+        user,
+        body.units,
         body.method,
         body.requestKey,
       ),

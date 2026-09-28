@@ -37,12 +37,12 @@ export function PlanOptions({
         description:
           value === "pro"
             ? t(
-                "500 energy sebulan, WhatsApp, dan file 15 GB.",
-                "500 energy a month, WhatsApp, and 15 GB of files."
+                "300 energy sebulan, WhatsApp, dan file 15 GB.",
+                "300 energy a month, WhatsApp, and 15 GB of files."
               )
             : t(
-                "1.500 energy sebulan, file 35 GB, dan grup (segera).",
-                "1,500 energy a month, 35 GB of files, and groups (soon)."
+                "1.000 energy sebulan, file 35 GB, dan grup (segera).",
+                "1,000 energy a month, 35 GB of files, and groups (soon)."
               ),
         aside: (
           <span

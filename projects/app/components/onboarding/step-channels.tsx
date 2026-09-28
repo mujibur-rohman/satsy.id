@@ -139,8 +139,8 @@ function LockedWhatsApp() {
           </p>
           <p className="text-body text-muted-foreground">
             {t(
-              "Tersedia di Pro dan Max, lengkap dengan 500 energy sebulan.",
-              "Available on Pro and Max, with 500 energy a month."
+              "Tersedia di Pro dan Max, dengan 300 atau 1.000 energy sebulan.",
+              "Available on Pro and Max, with 300 or 1,000 energy a month."
             )}
           </p>
         </div>

@@ -25,6 +25,7 @@ export interface EnergySummary {
   /** The date energy is full again, in the user's timezone. */
   refillsOn: string;
   limit: number;
+  purchased: number;
   spent: number;
   remaining: number;
 }
@@ -160,7 +161,8 @@ export class EnergyService {
       .getRepository(EnergyUsage)
       .findOneBy({ userId: user.id, period });
     const tier = planTier(user, now);
-    const limit = PLAN_LIMITS[tier].energyPerMonth;
+    const purchased = row?.purchased ?? 0;
+    const limit = PLAN_LIMITS[tier].energyPerMonth + purchased;
     const spent = row?.spent ?? 0;
 
     return {
@@ -168,6 +170,7 @@ export class EnergyService {
       period,
       refillsOn,
       limit,
+      purchased,
       spent,
       remaining: Math.max(0, limit - spent),
     };

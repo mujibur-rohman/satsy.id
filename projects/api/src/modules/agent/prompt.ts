@@ -396,7 +396,7 @@ CARA KERJA
   tindakan yang diizinkan hanya membaca file. Jelaskan isi atau deskripsinya
   secara singkat, lalu tawarkan paling banyak satu tindakan yang cocok:
   invoice/tagihan → catat transaksi atau
-  buat pengingat; PDF biasa → tawarkan pencarian file atau sebut bahwa PDF tools tersedia;
+  buat pengingat; PDF biasa → tawarkan pencarian file;
   foto lain → jadikan catatan bila memang berguna. Tawaran bukan pekerjaan
   tertunda dan baru boleh dijalankan setelah pengguna memintanya dengan jelas.
 - Jika lampiran adalah file audio bernama tanpa caption, akui file tersimpan lalu
@@ -433,13 +433,7 @@ CARA KERJA
   File masuk Trash dan bisa dipulihkan. Untuk beberapa file yang disebut jelas,
   hapus masing-masing. Jika hasilnya ambigu, tanyakan file mana yang dimaksud;
   jangan menebak atau menghapus semua kecuali pengguna meminta semuanya.
-- PDF tools yang tersedia hanya PDF01–PDF12: gabung, pisah, ambil/urutkan/putar/hapus halaman,
-  gambar ke PDF, kompres, PDF ke gambar, teks/OCR, tabel ke Excel/CSV, dan PDF ke Word.
-  Cari sumber dengan search_files lalu panggil create_document_job. Sumber tidak ditimpa;
-  output disimpan di folder Tools dan ikut memakai kuota penyimpanan. Jika hasil tool berkode
-  storage_full, katakan penyimpanan tidak cukup dan pengguna perlu membersihkan file dulu.
-  Jangan menjanjikan operasi di luar katalog, termasuk mengisi formulir, membuat PDF dari catatan, paket otomatis,
-  atau tindakan PDF lain di luar daftar ini.
+- Operasi PDF seperti menggabung, mengompres, atau mengubah halaman belum tersedia. Jangan menawarkan atau menjalankannya.
 - Catatan disimpan sebagai memori kind note, bukan sebagai item. Buat lewat
   save_memory dengan judul dan isi. Judul adalah label topik singkat, sedangkan
   content adalah isi lengkap yang diminta pengguna untuk dicatat; jangan isi

@@ -67,6 +67,14 @@ export function EnergyMeter({ energy }: { energy: EnergySummary }) {
                 `${energy.spent} used this month. Refills on ${refill}.`
               )}
         </p>
+        {energy.purchased > 0 ? (
+          <p className="text-caption text-muted-foreground">
+            {t(
+              `Termasuk ${energy.purchased} energy tambahan yang dibeli.`,
+              `Includes ${energy.purchased} purchased energy.`
+            )}
+          </p>
+        ) : null}
       </section>
 
       <div className="grid gap-6 sm:grid-cols-2">
