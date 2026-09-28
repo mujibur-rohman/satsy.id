@@ -11,7 +11,7 @@ Dokumen ini merinci kemampuan grup milik satu pelanggan Max. Paket Bareng dan ke
 - Anggota grup lain boleh berpaket Gratis, Pro, Max, atau belum punya akun. Mereka dapat memanggil satsy di dalam grup tanpa upgrade. Mereka tidak memperoleh hak Max di chat pribadi.
 - Semua pekerjaan AI di grup memotong energy **pemilik**, tepat sekali per giliran yang dijawab. Giliran grup tidak memotong energy anggota. Batas awal terpisah untuk menjaga biaya: **100 giliran grup per pemilik per siklus energy**, dan **5 giliran per anggota per hari per grup**. Kedua angka ini usulan uji coba, **belum boleh dijanjikan di halaman harga sebelum biaya diuji**. Saat salah satu batas habis, tolak sebelum pemanggilan model dan jangan mengurangi energy.
 - Hanya permintaan yang menyebut bot atau membalas pesan bot yang dilayani. Pesan lain tidak disimpan, tidak dikirim ke model, dan tidak dipakai untuk memori atau personalisasi. Untuk Telegram, privacy mode bot harus tetap aktif **dan bot harus menjadi anggota biasa, bukan admin**; admin bot menerima semua pesan grup walau privacy mode aktif. Aktivasi dikunci oleh `TELEGRAM_GROUP_PRIVACY_CONFIRMED=false` sampai operator memeriksa pengaturan @BotFather, lalu mengubahnya ke `true`. Klaim ini harus diuji terhadap semua jenis update sebelum dirilis.
-- Seluruh item yang dibuat di grup bersifat **milik grup**. Satsy hanya membaca item grup itu saat menjawab di grup; tidak pernah membaca item, file, memori, kalender, atau percakapan pribadi pemilik maupun anggota. Di chat pribadi, item grup tidak otomatis muncul. Pemilik dapat melihat dan mengelola item grupnya dari dashboard melalui tampilan grup yang jelas terpisah.
+- Seluruh data yang dibuat di grup bersifat **milik grup**. Jalur grup menggunakan `AgentService`, prompt, persona, dan registry tool yang sama dengan chat pribadi, tetapi setiap tool menerima identitas ruang kerja grup (`workspace_user_id`). Item, memori, file, transaksi, dan riwayat grup tidak dapat dibaca dari chat pribadi atau grup lain. Kalender grup saat ini hanya menyimpan acara internal, tanpa sinkronisasi Google Calendar. Pemilik dapat melihat item grup dari tampilan grup di dashboard dan seluruh data grup dalam ekspor akun.
 - Pengingat dari item grup dikirim ke grup. Jika bot sudah tidak aktif di grup, pengingat grup yang tersisa dibatalkan; tidak dialihkan ke chat pribadi.
 
 ## 2. Menghubungkan grup Telegram
@@ -42,7 +42,7 @@ Permintaan yang masuk bersamaan diproses dengan kunci pemilik/grup sehingga bata
 
 ## 4. Kepemilikan, akses, dan privasi
 
-- Kunci otorisasi item grup adalah `group_id`. Setiap pembacaan, perubahan, penghapusan, hasil pencarian, dan pengingat wajib membatasi data ke **satu grup aktif**. Filter ini diterapkan di repository/service, bukan hanya di prompt.
+- Kunci otorisasi data grup adalah `workspace_user_id` yang terikat ke satu `groups.id`. Tool memakai repository yang membatasi data berdasarkan identitas ruang kerja tersebut; pemilik dan anggota tidak pernah memakai `user_id` akun pribadi sebagai identitas tool di grup. Status grup dan hak Max diperiksa sebelum giliran AI, pengiriman balasan, serta pengingat.
 - Item grup boleh mencatat ID kanal pengirim dan nama tampilan saat membuat item untuk atribusi. Jangan menyimpan profil atau membuat `users` untuk anggota yang belum mendaftar. Sediakan cara menghapus atribusi itu bila diminta.
 - Anggota grup mengetahui item yang dibuat di grup dapat dilihat semua anggota grup. Pesan transparansi dikirim saat aktivasi. Klaim “pesan lain tidak dibaca” berarti kontennya tidak boleh masuk log, queue AI, tabel percakapan, analitik isi, atau telemetry.
 - Keluaran di grup tidak boleh mencantumkan item pribadi, saldo, email, nomor telepon, atau detail langganan pemilik. Identitas pengirim perintah diteruskan terpisah dari ID grup; jangan menyamakan keduanya.
@@ -59,7 +59,7 @@ Saat hak Max berakhir, tandai grup nonaktif, batalkan pengingat grup yang tersis
 - `groups`: `id`, `owner_user_id`, `channel`, `channel_group_id`, `title`, `status` (`pending`, `active`, `left`, `suspended`), `joined_at`, `activated_at`, `left_at`, dan kunci unik `(channel, channel_group_id)`.
 - `group_activation_requests`: hash kode, pemilik, kanal, waktu kedaluwarsa/pakai. Kode mentah tidak masuk log. Batasi percobaan per grup dan pengirim.
 - `group_usage`: pemilik, siklus energy, jumlah giliran grup, serta counter harian per `(group_id, sender_channel_id)`; update atomik bersama pencatatan energy.
-- `group_items` terpisah dari `items` pribadi untuk memastikan query akun pribadi tidak pernah mengambil item grup secara tidak sengaja. Atribusi pengirim grup disimpan terpisah dari kepemilikan akun.
+- Setiap grup memiliki baris `users` internal berjenis `group` yang tidak bisa login. Tabel `items`, `memories`, `attachments`, dan data fitur lain memakai `user_id` ruang kerja ini agar tool pribadi bisa dipakai ulang dengan cakupan data grup. `group_items` adalah tabel lama; migrasi menyalin isinya ke `items` ruang kerja dan membatalkan pengingat lama supaya tidak terkirim dua kali. Identitas pengirim dan riwayat pesan grup tetap dicatat terpisah dari pemilik Max.
 - `InboundMessage` perlu memisahkan `chatId`, `chatType`, `senderId`, mention/reply target, dan event keanggotaan. Jangan memaksa ID grup ke `channelUserId` yang saat ini berarti identitas tautan pribadi.
 - Adapter Telegram perlu menerima update keanggotaan, memeriksa admin, dan mendukung `leaveChat`. Gateway memisahkan router `private` dan `group` **sebelum** pembacaan kode `/start`, ingest, dan antrean AI.
 - Antrean balasan dan pengingat membawa `groupId`/tujuan grup secara eksplisit. Idempotency key memuat kanal, grup, dan ID pesan/occurrence agar retry tidak menggandakan balasan.
@@ -69,7 +69,7 @@ Saat hak Max berakhir, tandai grup nonaktif, batalkan pengingat grup yang tersis
 1. Admin Pro/Gratis menambahkan bot: tidak ada giliran AI, tidak ada item, tidak ada energy terpakai; grup mendapat petunjuk umum dan bot keluar setelah jendela aktivasi.
 2. Admin Max mengaktifkan grup: bot menyampaikan transparansi sekali; anggota tanpa akun dapat membuat pengingat grup; energy pemilik berkurang sekali.
 3. Anggota bertukar pesan biasa tanpa memanggil bot: tidak ada isi pesan di database, antrean AI, log, atau permintaan model.
-4. Anggota meminta daftar tugas di grup: hanya tugas `group_id` itu yang tampil, meski pemilik punya tugas pribadi atau tugas di grup lain.
+4. Anggota meminta daftar tugas di grup: hanya tugas ruang kerja grup itu yang tampil, meski pemilik punya tugas pribadi atau tugas di grup lain.
 5. Kode `/start` pribadi di grup tidak menautkan akun ke grup; kode aktivasi grup tidak bisa dipakai oleh anggota yang bukan admin/pemilik.
 6. Dua panggilan serentak pada sisa energy/batas grup terakhir menghasilkan paling banyak satu giliran berbayar.
 7. Paket Max berakhir atau bot dikeluarkan: tidak ada pengingat grup yang terkirim; item tetap dapat dilihat pemilik di dashboard dengan status dibatalkan.

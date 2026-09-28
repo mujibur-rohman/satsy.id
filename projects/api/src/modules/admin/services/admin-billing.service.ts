@@ -78,6 +78,7 @@ export class AdminBillingService {
         this.source.query<{ count: string }[]>(`
           SELECT count(*)::text AS count FROM users
            WHERE plan_canceled_at > date_trunc('month', now())
+             AND account_kind = 'personal'
         `),
         this.source.query<{ signups: string; converted: string }[]>(`
           SELECT count(*)::text AS signups,
@@ -89,6 +90,7 @@ export class AdminBillingService {
                  )::text AS converted
             FROM users u
            WHERE u.deleted_at IS NULL
+             AND u.account_kind = 'personal'
              AND u.created_at > now() - interval '90 days'
         `),
       ]);

@@ -21,6 +21,10 @@ import {
   type ToolDefinition,
 } from '../agent/responses-client.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
+import { ConversationsRepository } from '../conversations/conversations.repository.js';
+import { ConversationQueue } from '../conversations/conversation-queue.service.js';
+import { IngestQueue } from '../ingest/ingest-queue.service.js';
+import { IngestService } from '../ingest/ingest.service.js';
 import { EnergyService, energyCycle } from '../energy/energy.service.js';
 import type { InboundMessage } from '../gateway/channel-adapter.js';
 import { TelegramApi } from '../gateway/telegram/telegram-api.js';
@@ -31,12 +35,13 @@ import { GROUPS_QUEUE } from '../queue/queue.module.js';
 
 const ACTIVATION_MS = 10 * 60_000;
 const GROUP_LIMIT = 3;
-const GROUP_TURNS_PER_CYCLE = 100;
-const MEMBER_TURNS_PER_DAY = 5;
+export const GROUP_TURNS_PER_CYCLE = 100;
+export const MEMBER_TURNS_PER_DAY = 5;
 const ACTIVATE = /^\/sambunggrup(?:@\w+)?\s+([A-F0-9]{12})$/i;
 
 type GroupRow = {
   id: string;
+  workspace_user_id: string | null;
   channel: 'telegram' | 'whatsapp';
   owner_user_id: string | null;
   channel_group_id: string;
@@ -105,7 +110,7 @@ const ACTION_TOOL: ToolDefinition = {
   },
 };
 
-/** Group data has its own tables and model prompt; private agent tools are never exposed here. */
+/** Group activation, routing, and lifecycle. Active turns use the shared agent. */
 @Injectable()
 export class GroupsService {
   private readonly logger = new Logger(GroupsService.name);
@@ -123,6 +128,9 @@ export class GroupsService {
     config: ConfigService,
     private readonly waha: WahaApi,
     private readonly wahaAdapter: WahaAdapter,
+    private readonly conversations: ConversationsRepository,
+    private readonly conversationQueue: ConversationQueue,
+    private readonly ingestQueue: IngestQueue,
   ) {
     this.ai = config.getOrThrow<AgentConfig>('agent');
     const channels = config.getOrThrow<ChannelsConfig>('channels');
@@ -198,9 +206,23 @@ export class GroupsService {
     const group = await this.ownedGroup(ownerId, groupId);
     return this.source.query(
       `SELECT id, kind, title, body, due_at AS "dueAt", status,
-              creator_name AS "creatorName", created_at AS "createdAt"
-         FROM group_items WHERE group_id = $1 ORDER BY created_at DESC LIMIT 100`,
-      [group.id],
+              "creatorName", created_at AS "createdAt"
+       FROM (
+         SELECT i.id, i.kind::text, i.title, i.body, i.due_at, i.status::text,
+                gt.sender_name AS "creatorName", i.created_at
+         FROM items i
+         LEFT JOIN messages m ON m.id = i.source_message_id AND m.user_id = $1
+         LEFT JOIN group_turns gt ON gt.group_id = $2
+           AND gt.channel_message_id = m.channel_message_id
+         WHERE i.user_id = $1 AND i.deleted_at IS NULL
+           AND i.kind IN ('reminder', 'task', 'event')
+         UNION ALL
+         SELECT gi.id, gi.kind, gi.title, gi.body, gi.due_at, gi.status,
+                gi.creator_name, gi.created_at
+         FROM group_items gi WHERE gi.group_id = $2
+           AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = gi.id)
+       ) entries ORDER BY created_at DESC LIMIT 100`,
+      [group.workspace_user_id, group.id],
     );
   }
 
@@ -286,6 +308,13 @@ export class GroupsService {
           `UPDATE groups SET channel_group_id = $1 WHERE channel = 'telegram' AND channel_group_id = $2`,
           [inbound.groupMigration!.to, inbound.groupMigration!.from],
         );
+        await manager.query(
+          `UPDATE channel_links SET channel_user_id = $1
+           WHERE channel = 'telegram' AND channel_user_id = $2
+             AND user_id IN (SELECT workspace_user_id FROM groups
+                             WHERE channel = 'telegram' AND channel_group_id = $1)`,
+          [inbound.groupMigration!.to, inbound.groupMigration!.from],
+        );
       });
       return;
     }
@@ -296,11 +325,21 @@ export class GroupsService {
           `UPDATE groups SET status = 'left', left_at = now() WHERE channel = $1 AND channel_group_id = $2 RETURNING *`,
           [inbound.channel, inbound.channelUserId],
         );
-        if (rows[0])
+        if (rows[0]) {
           await manager.query(
             `UPDATE group_items SET status = 'cancelled' WHERE group_id = $1 AND kind IN ('reminder', 'event') AND status = 'active'`,
             [rows[0].id],
           );
+          await manager.query(
+            `UPDATE items SET status = 'cancelled' WHERE user_id = $1
+             AND kind IN ('reminder', 'event') AND status = 'active'`,
+            [rows[0].workspace_user_id],
+          );
+          await manager.query(
+            `UPDATE channel_links SET is_active = false WHERE user_id = $1`,
+            [rows[0].workspace_user_id],
+          );
+        }
       });
       return;
     }
@@ -313,15 +352,31 @@ export class GroupsService {
     )
       return;
     if (!inbound.addressedToBot || !inbound.senderId) return;
-    await this.jobs.add(
-      'group.turn',
-      { ...inbound, raw: null },
-      {
-        jobId: `group-${hash(`${inbound.channel}:${inbound.channelUserId}:${inbound.channelMessageId}`)}`,
-        attempts: 3,
-        removeOnComplete: { age: 86400 },
-      },
+    const group = await this.groupByChat(inbound.channel, inbound.channelUserId);
+    if (!group || group.status !== 'active' || !group.workspace_user_id) return;
+    const turn = await this.conversations.accept(group.workspace_user_id, {
+      ...inbound,
+      text: inbound.text?.replace(/^(?:@\w+|\/satsy)\s*/iu, '').trim(),
+      raw: null,
+    });
+    await this.source.query(
+      `INSERT INTO group_turns(group_id, channel_message_id, sender_channel_id,
+        sender_name, content)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT(group_id, channel_message_id) DO NOTHING`,
+      [
+        group.id,
+        inbound.channelMessageId,
+        inbound.senderId ?? '',
+        inbound.senderName ?? null,
+        inbound.text ?? '',
+      ],
     );
+    if (IngestService.needsIngest({
+      mediaRefs: inbound.media ?? null,
+      content: inbound.text ?? null,
+    })) await this.ingestQueue.enqueue(group.workspace_user_id, turn.inboundMessageId);
+    await this.conversationQueue.enqueue(turn);
   }
 
   private async join(inbound: InboundMessage): Promise<void> {
@@ -350,6 +405,18 @@ export class GroupsService {
           `UPDATE groups SET channel_group_id = $1, status = 'left', left_at = now() WHERE id = $2`,
           [`archived:${existing.id}`, existing.id],
         );
+        if (existing.workspace_user_id) {
+          await manager.query(
+            `UPDATE channel_links SET channel_user_id = $1, is_active = false
+             WHERE user_id = $2 AND channel = $3 AND channel_user_id = $4`,
+            [
+              `archived:${existing.id}`,
+              existing.workspace_user_id,
+              inbound.channel,
+              inbound.channelUserId,
+            ],
+          );
+        }
       }
       await manager.query(
         `INSERT INTO groups(channel, channel_group_id, status, pending_expires_at)
@@ -363,8 +430,8 @@ export class GroupsService {
       inbound.channel,
       inbound.channelUserId,
       inbound.channel === 'whatsapp'
-        ? 'Hai, aku satsy. Di grup WhatsApp, hanya /satsy, mention nomor bot, atau balasan ke pesanku yang diproses. Item grup terlihat oleh anggota. Admin Max dapat mengaktifkanku dengan /sambunggrup KODE dalam 10 menit.'
-        : 'Hai, aku satsy. Aku hanya memproses pesan yang memanggilku atau membalas pesanku. Item yang dibuat di sini terlihat oleh anggota grup. Admin berpaket Max dapat mengaktifkanku dengan /sambunggrup KODE dalam 10 menit.',
+        ? 'Hai, aku satsy. Di grup WhatsApp, hanya /satsy, mention nomor bot, atau balasan ke pesanku yang diproses. Data yang disimpan di grup terlihat oleh anggota. Admin Max dapat mengaktifkanku dengan /sambunggrup KODE dalam 10 menit.'
+        : 'Hai, aku satsy. Aku hanya memproses pesan yang memanggilku atau membalas pesanku. Data yang disimpan di sini terlihat oleh anggota grup. Admin berpaket Max dapat mengaktifkanku dengan /sambunggrup KODE dalam 10 menit.',
       `join:${inbound.channel}:${inbound.channelUserId}:${expiresAt.toISOString()}`,
     );
   }
@@ -499,9 +566,37 @@ export class GroupsService {
         [request.id],
       );
       if (!spent.length) return false;
+      const workspace = await manager.query<{ id: string }[]>(
+        `INSERT INTO users(google_sub, email, display_name, timezone, locale,
+                           plan, primary_channel, account_kind)
+         VALUES ($1, $2, $3, $4, $5, 'max', $6, 'group') RETURNING id`,
+        [
+          `group:${group.id}`,
+          `group-${group.id}@internal.invalid`,
+          chatTitle ?? 'Grup Satsy',
+          user.timezone,
+          user.locale,
+          group.channel,
+        ],
+      );
+      const workspaceId = workspace[0].id;
+      const preference = await manager.query<{ persona: string }[]>(
+        `SELECT persona FROM user_preferences WHERE user_id = $1`,
+        [user.id],
+      );
       await manager.query(
-        `UPDATE groups SET owner_user_id = $1, title = $2, status = 'active', activated_at = now(), pending_expires_at = NULL WHERE id = $3`,
-        [user.id, chatTitle, group.id],
+        `INSERT INTO user_preferences(user_id, persona) VALUES ($1, $2)`,
+        [workspaceId, preference[0]?.persona ?? 'ramah'],
+      );
+      await manager.query(
+        `INSERT INTO channel_links(user_id, channel, channel_user_id, verified_at, is_active)
+         VALUES ($1, $2, $3, now(), true)`,
+        [workspaceId, group.channel, group.channel_group_id],
+      );
+      await manager.query(
+        `UPDATE groups SET owner_user_id = $1, title = $2, status = 'active',
+         workspace_user_id = $3, activated_at = now(), pending_expires_at = NULL WHERE id = $4`,
+        [user.id, chatTitle, workspaceId, group.id],
       );
       return true;
     });
@@ -510,8 +605,8 @@ export class GroupsService {
       inbound.channelUserId,
       result
         ? inbound.channel === 'whatsapp'
-          ? 'Satsy aktif di grup ini. Gunakan /satsy, mention nomor bot, atau balas pesanku. Item grup ini terpisah dari data pribadi.'
-          : 'Satsy aktif di grup ini. Panggil aku dengan @satsy atau balas pesanku. Aku hanya memakai item grup ini; data pribadi siapa pun tidak kubuka di sini.'
+          ? 'Satsy aktif di grup ini. Gunakan /satsy, mention nomor bot, atau balas pesanku. Data grup ini terpisah dari data pribadi.'
+          : 'Satsy aktif di grup ini. Panggil aku dengan @satsy atau balas pesanku. Aku hanya memakai data grup ini; data pribadi siapa pun tidak kubuka di sini.'
         : 'Grup belum bisa diaktifkan. Periksa kode, batas grup, dan waktu aktivasi.',
       `activate:${inbound.channelMessageId}`,
     );
@@ -1048,6 +1143,17 @@ export class GroupsService {
         `UPDATE group_items SET status = 'cancelled' WHERE group_id = $1 AND kind IN ('reminder', 'event') AND status = 'active'`,
         [group.id],
       );
+      if (group.workspace_user_id) {
+        await manager.query(
+          `UPDATE items SET status = 'cancelled' WHERE user_id = $1
+           AND kind IN ('reminder', 'event') AND status = 'active'`,
+          [group.workspace_user_id],
+        );
+        await manager.query(
+          `UPDATE channel_links SET is_active = false WHERE user_id = $1`,
+          [group.workspace_user_id],
+        );
+      }
     });
     try {
       await this.say(

@@ -47,13 +47,21 @@ export function DashboardSelect({
           if (next !== null) onChange(next)
         }}
       >
-        <SelectTrigger id={id} className="w-full min-w-0">
+        <SelectTrigger id={id} className="min-h-11 w-full min-w-0">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent
+          alignItemWithTrigger={false}
+          align="start"
+          className="max-h-60 min-w-0"
+        >
           <SelectGroup>
             {options.map(([optionValue, optionLabel]) => (
-              <SelectItem key={optionValue} value={optionValue}>
+              <SelectItem
+                key={optionValue}
+                value={optionValue}
+                className="min-h-11"
+              >
                 {optionLabel}
               </SelectItem>
             ))}

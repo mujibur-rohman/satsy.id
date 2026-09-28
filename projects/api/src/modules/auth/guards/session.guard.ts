@@ -46,7 +46,7 @@ export class SessionGuard implements CanActivate {
 
     const user = await this.users.findById(this.sessions.readUserId(token));
 
-    if (!user) {
+    if (!user || user.accountKind === 'group') {
       // Valid signature, account gone. Same answer as no cookie at all.
       throw new UnauthorizedException(API_ERRORS.signInRequired);
     }

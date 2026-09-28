@@ -42,6 +42,7 @@ export class InactivityPolicy {
    * expected to send the farewell and then call {@link pause}.
    */
   async gate(user: User, now = new Date()): Promise<ReminderGate> {
+    if (user.accountKind === 'group') return 'send';
     if (user.remindersPausedAt) return 'already-paused';
     if (user.primaryChannel !== 'whatsapp') return 'send';
 

@@ -10,11 +10,13 @@ import { WahaAdapter } from '../gateway/whatsapp/waha.adapter.js';
 import { WhatsAppPacer } from '../gateway/whatsapp/whatsapp-pacer.service.js';
 import { OpenAiResponsesClient } from '../agent/openai-responses.client.js';
 import { ResponsesClient } from '../agent/responses-client.js';
+import { ConversationsModule } from '../conversations/conversations.module.js';
+import { IngestModule } from '../ingest/ingest.module.js';
 import { GroupsController } from './groups.controller.js';
 import { GroupsService } from './groups.service.js';
 
 @Module({
-  imports: [ChannelsModule, EnergyModule, QueueModule],
+  imports: [ChannelsModule, EnergyModule, QueueModule, ConversationsModule, IngestModule],
   controllers: [GroupsController],
   providers: [
     GroupsService,

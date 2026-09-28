@@ -148,6 +148,7 @@ const setup = (
     stored.set(key, body);
   });
   const hasEnergy = vi.fn().mockResolvedValue(true);
+  const groupQuery = vi.fn().mockResolvedValue([{ owner_user_id: 'owner-1' }]);
   const transcribe = vi.fn(over.transcribe ?? (async () => TRANSCRIPT));
   const read = vi.fn(over.read ?? (async () => fileRead(EXTRACTED)));
   const save = vi.fn().mockResolvedValue(undefined);
@@ -155,7 +156,7 @@ const setup = (
   const worker = new IngestWorker(
     messages as unknown as MessagesRepository,
     attachments as unknown as AttachmentsRepository,
-    { findById: async () => account } as unknown as UsersRepository,
+    { findById: async (id: string) => id === 'owner-1' ? { ...user, id, plan: 'max' } : account } as unknown as UsersRepository,
     { hasEnergy } as unknown as EnergyService,
     {
       get: () => ({ fetchMedia }) as unknown as ChannelAdapter,
@@ -166,6 +167,7 @@ const setup = (
     { read: follow } as unknown as LinkReader,
     { isConfigured: true, save } as unknown as MemoriesService,
     { systemFolderId: async () => 'folder-1' } as unknown as FoldersService,
+    { query: groupQuery } as never,
   );
 
   return {
@@ -176,6 +178,7 @@ const setup = (
     put,
     stored,
     hasEnergy,
+    groupQuery,
     transcribe,
     read,
     follow,
@@ -354,6 +357,20 @@ describe('Voice note ingestion', () => {
       extractionError: 'energy',
     });
     expect(messages.update).not.toHaveBeenCalled();
+  });
+
+  it('checks the Max owner energy before reading group media', async () => {
+    const { worker, groupQuery, hasEnergy } = setup({
+      user: { ...user, accountKind: 'group' },
+    });
+
+    await worker.run(job);
+
+    expect(groupQuery).toHaveBeenCalledWith(
+      expect.stringContaining('workspace_user_id = $1'),
+      [user.id],
+    );
+    expect(hasEnergy).toHaveBeenCalledWith(expect.objectContaining({ id: 'owner-1' }));
   });
 
   it('says nothing was heard when the recording holds no words', async () => {

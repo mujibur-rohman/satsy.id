@@ -17,6 +17,7 @@ export class GroupsProcessor extends WorkerHost {
       );
     if (job.name !== 'group.turn')
       throw new Error(`Unknown group job: ${job.name}`);
-    return this.groups.process(job.data);
+    // Jobs created before the workspace cutover enter the shared agent path.
+    return this.groups.handle(job.data);
   }
 }

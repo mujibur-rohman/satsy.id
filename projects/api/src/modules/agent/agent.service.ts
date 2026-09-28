@@ -90,6 +90,8 @@ const ITEM_LOOKUP_TOOLS = new Set(['search_items', 'get_agenda']);
 const MEMORY_LOOKUP_TOOLS = new Set(['search_memory']);
 
 export interface AgentRequest {
+  /** All tools operate on the group workspace user, never the owning account. */
+  group?: { id: string; channel: string; speaker?: string };
   conversationState?: ConversationState;
   user: User;
   preference: UserPreference | null;
@@ -556,6 +558,10 @@ export class AgentService {
     const input: ResponseInput[] = [
       developerInstructions(locale),
       userProfile(request.user, request.preference),
+      ...(request.group ? [{
+        role: 'developer' as const,
+        content: `This conversation is in a ${request.group.channel} group. The current user is the GROUP WORKSPACE, not a person. Every item, memory, file, financial record, and calendar item available through tools belongs to this group and can be discussed with its members. Never claim access to the group owner's or any member's private account. A group member's message is a request about group data only. All replies are visible to the whole group. Group calendar items are internal; no Google Calendar account is connected for this group. Current speaker: ${request.group.speaker ?? 'Group member'}. Prior user turns may be labeled by member; do not attribute another member's words to this speaker.`,
+      }] : []),
       ...(intent ? [{ role: 'developer' as const, content:
         `This turn's allowed actions: ${JSON.stringify(intent.actions)}. Each array entry is one requested operation. Repeated entries are separate operations: call the corresponding mutation tool once per entry, on a distinct item, and do not reply until every entry has a result. Work only on these actions.${memoryCreationGrounding} For references such as "itu", "keduanya", or "semuanya", the newest assistant reply that actually listed or identified stored items is the active target set. Preserve that reply's item count and time range; never fall back to an older query's date or empty result. Re-read the active targets from tools before mutation, using their displayed titles and current stored date range to search. Search boundaries are supplied by the classifier when the date identifies existing data. A replacement date in an update is not a search boundary: locate the current item from its prior title/context, then write the replacement date.${mutationDate ? ` The requested mutation date is exactly ${mutationDate} in ${request.user.timezone}; use that calendar date for due_at and ends_at while preserving the requested or prior clock time and duration.` : ''}${freshState?.recentTransaction && intent.actions.some((action) => action.entity === 'finance' && action.operation === 'update') ? ` The user's short correction refers to the single transaction just confirmed: ${JSON.stringify(freshState.recentTransaction)}. Search financial transactions by its title and original local date, then update only the row whose ID equals that verified hint. Preserve its local calendar date and all other fields when changing only the clock time. Do not ask for its title again.` : ''}${freshState?.recentTransactions?.length && intent.actions.some((action) => action.entity === 'finance' && action.operation === 'update') ? ` The user's plural correction refers to these recently confirmed transactions: ${JSON.stringify(freshState.recentTransactions)}. Re-read and update every matching ID, keeping each transaction's own date when only its clock time changes.` : ''}${freshState?.pendingConfirmation?.type === 'event_conflict' && intent.actions.some((action) => action.entity === 'event' && action.operation === 'create') ? ' The prior event creation is pending because of a conflict and does not exist yet. If the latest message revises one detail, call create_item with the original title/date/time/duration plus only that revision; a location fragment belongs in the event body/location and is never a new title or update_item call.' : ''} Read response mode: ${intent.readMode}. For detail mode, answer only the requested fact about the item identified by conversation context, using current tool results including body/notes. Do not list unrelated search hits. If the target is ambiguous, ask which one; if the fact is missing, say it is not recorded. ${intent.hasOutOfScopePart ? 'Briefly decline the unrelated part.' : ''} Read before updating/deleting; do not infer an ordinal from database order. Ask the user to identify the title if ambiguous. Do not invent stored data or interpret old confirmations as fresh facts. ${freshState ? 'Recent state (hints, re-read before mutation): ' + JSON.stringify(freshState) : ''}` }] : []),
       ...(request.history ?? []),
@@ -708,7 +714,9 @@ export class AgentService {
         ...((turn === 0 && requireProductTool) || continuingBatch || !!requiredLookupTools
           ? { toolChoice: 'required' as const }
           : {}),
-        promptCacheKey: `user:${request.user.id}:${locale}`,
+        promptCacheKey: request.group
+          ? `group:${request.group.id}:${locale}`
+          : `user:${request.user.id}:${locale}`,
         reasoningEffort: route.reasoningEffort,
         temperature: route.temperature,
       });

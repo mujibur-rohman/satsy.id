@@ -36,7 +36,8 @@ export class AdminRemindersService {
       this.punctuality(),
       this.source.query<{ count: string }[]>(
         `SELECT count(*)::text AS count FROM users
-          WHERE reminders_paused_at IS NOT NULL AND deleted_at IS NULL`,
+          WHERE reminders_paused_at IS NOT NULL AND deleted_at IS NULL
+            AND account_kind = 'personal'`,
       ),
       this.source.query<{ count: string }[]>(
         `SELECT count(*)::text AS count FROM items

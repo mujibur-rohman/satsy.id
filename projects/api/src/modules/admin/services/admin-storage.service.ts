@@ -51,11 +51,11 @@ export class AdminStorageService {
         `),
         // User ids and sizes only. A filename is content.
         this.source.query<{ userId: string; bytes: string; files: string }[]>(`
-          SELECT user_id AS "userId",
+          SELECT COALESCE(g.owner_user_id, a.user_id) AS "userId",
                  sum(size_bytes)::text AS bytes,
                  count(*)::text AS files
-            FROM attachments
-           WHERE deleted_at IS NULL
+            FROM attachments a LEFT JOIN groups g ON g.workspace_user_id = a.user_id
+           WHERE a.deleted_at IS NULL
            GROUP BY 1 ORDER BY sum(size_bytes) DESC
            LIMIT 20
         `),

@@ -20,6 +20,15 @@ const user = {
 const now = new Date('2026-09-05T02:00:00Z');
 
 describe('prompt assembly', () => {
+  it('uses the same persona voice with a group data profile', () => {
+    const personal = userProfile({ ...user, locale: 'id-ID' } as User, null);
+    const group = userProfile({ ...user, locale: 'id-ID', accountKind: 'group' } as User, null);
+    expect(group.content).toContain('PROFIL GRUP');
+    expect(group.content).toContain('CARA BICARA YANG DIPILIH');
+    expect(group.content).toContain('Energy dan penyimpanan memakai jatah pemilik Max');
+    expect(group.content).not.toContain('Grup chat:');
+    expect(personal.content).toContain('PROFIL PENGGUNA');
+  });
   /**
    * The whole caching design rests on this: one changed byte in the prefix
    * invalidates everything after it, and nothing reports the loss.

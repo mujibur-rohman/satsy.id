@@ -14,8 +14,15 @@ const groupMessage: InboundMessage = {
 };
 
 function setup() {
-  const query = vi.fn();
+  const query = vi.fn().mockResolvedValue([{
+    id: 'group-1', status: 'active', workspace_user_id: 'workspace-1',
+  }]);
   const add = vi.fn().mockResolvedValue(undefined);
+  const accept = vi.fn().mockResolvedValue({
+    userId: 'workspace-1', inboundMessageId: 'message-1',
+  });
+  const enqueue = vi.fn().mockResolvedValue(undefined);
+  const ingest = vi.fn().mockResolvedValue(undefined);
   const service = new GroupsService(
     { query } as never,
     {} as never,
@@ -31,8 +38,11 @@ function setup() {
     } as never,
     {} as never,
     {} as never,
+    { accept } as never,
+    { enqueue } as never,
+    { enqueue: ingest } as never,
   );
-  return { service, query, add };
+  return { service, query, add, accept, enqueue, ingest };
 }
 
 it('keeps group activation disabled until Telegram privacy is confirmed', async () => {
@@ -49,6 +59,9 @@ it('keeps group activation disabled until Telegram privacy is confirmed', async 
           ? { telegramGroupPrivacyConfirmed: false }
           : { complexModel: 'test', maxOutputTokens: 1000 },
     } as never,
+    {} as never,
+    {} as never,
+    {} as never,
     {} as never,
     {} as never,
   );
@@ -73,16 +86,26 @@ describe('Telegram group privacy gate', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
-  it('queues only addressed messages without the provider payload', async () => {
-    const { service, add } = setup();
+  it('queues addressed messages under the group workspace without the provider payload', async () => {
+    const { service, accept, enqueue } = setup();
     await service.handle(groupMessage);
-    expect(add).toHaveBeenCalledOnce();
-    expect(add.mock.calls[0][0]).toBe('group.turn');
-    expect(add.mock.calls[0][1]).toMatchObject({
+    expect(accept).toHaveBeenCalledOnce();
+    expect(accept.mock.calls[0][0]).toBe('workspace-1');
+    expect(accept.mock.calls[0][1]).toMatchObject({
       chatType: 'supergroup',
       channelUserId: '-100123',
-      senderId: '99',
       raw: null,
     });
+    expect(enqueue).toHaveBeenCalledOnce();
+  });
+
+  it('queues group media for ingestion under the same workspace', async () => {
+    const { service, ingest } = setup();
+    await service.handle({
+      ...groupMessage,
+      text: '@satsy simpan dokumen ini',
+      media: [{ id: 'file-1', kind: 'document', data: 'AQ==', fileName: 'agenda.pdf', mimeType: 'application/pdf' }] as never,
+    });
+    expect(ingest).toHaveBeenCalledWith('workspace-1', 'message-1');
   });
 });

@@ -15,14 +15,25 @@ export async function storageUsedBytes(
   userId: string,
 ): Promise<number> {
   const [row] = (await db.query(
-    `SELECT COALESCE(SUM(size), 0)::bigint AS total
+    `WITH owner AS (
+       SELECT COALESCE(
+         (SELECT owner_user_id FROM groups WHERE workspace_user_id = $1),
+         $1::uuid
+       ) AS id
+     ), principals AS (
+       SELECT id FROM owner
+       UNION
+       SELECT workspace_user_id FROM groups, owner
+        WHERE owner_user_id = owner.id AND workspace_user_id IS NOT NULL
+     )
+     SELECT COALESCE(SUM(size), 0)::bigint AS total
        FROM (
          SELECT MAX(size_bytes) AS size
            FROM attachments
-          WHERE user_id = $1
+          WHERE user_id IN (SELECT id FROM principals)
             AND deleted_at IS NULL
             AND storage_key IS NOT NULL
-          GROUP BY COALESCE(sha256, storage_key)
+          GROUP BY user_id, COALESCE(sha256, storage_key)
        ) AS distinct_objects`,
     [userId],
   )) as { total: string }[];

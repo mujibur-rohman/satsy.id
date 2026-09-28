@@ -102,11 +102,12 @@ export class AdminAiService {
         costMicroUsd: string;
       }[]
     >(
-      `SELECT m.user_id AS "userId", u.email, u.plan,
+      `SELECT COALESCE(g.owner_user_id, m.user_id) AS "userId", u.email, u.plan,
               count(*)::text AS turns,
               COALESCE(sum(m.cost_micro_usd), 0)::text AS "costMicroUsd"
          FROM messages m
-         JOIN users u ON u.id = m.user_id
+         LEFT JOIN groups g ON g.workspace_user_id = m.user_id
+         JOIN users u ON u.id = COALESCE(g.owner_user_id, m.user_id)
         WHERE m.created_at >= date_trunc('month', now())
           AND m.cost_micro_usd IS NOT NULL
         GROUP BY 1, 2, 3
@@ -117,7 +118,7 @@ export class AdminAiService {
 
     const [paid] = await this.source.query<{ count: string }[]>(`
       SELECT count(*)::text AS count FROM users
-       WHERE plan <> 'free' AND deleted_at IS NULL
+       WHERE plan <> 'free' AND deleted_at IS NULL AND account_kind = 'personal'
     `);
 
     const [monthCost] = await this.source.query<{ total: string }[]>(`

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { createHash } from 'node:crypto';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity.js';
 import type {
@@ -15,7 +16,7 @@ import { ChannelRegistry } from '../gateway/channel-registry.js';
 import { MemoriesService } from '../memories/memories.service.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
 import { EnergyService } from '../energy/energy.service.js';
-import { storageLimitBytes } from '../users/plan.js';
+import { planTier, storageLimitBytes } from '../users/plan.js';
 import { UsersRepository } from '../users/users.repository.js';
 import type { IngestJob } from './ingest-job.js';
 import {
@@ -77,6 +78,7 @@ export class IngestWorker {
     private readonly links: LinkReader,
     private readonly memories: MemoriesService,
     private readonly folders: FoldersService,
+    private readonly source: DataSource,
   ) {}
 
   async run(job: IngestJob): Promise<void> {
@@ -258,7 +260,17 @@ export class IngestWorker {
     // is refused before the bytes leave the channel — nothing is spent here,
     // and the refusal is the reply. A duplicate is refused too: it would cost
     // no reading, but it could still not be answered.
-    if (!(await this.energy.hasEnergy(user))) {
+    let energyUser: User | null = user;
+    if (user.accountKind === 'group') {
+      const [group] = await this.source.query<{ owner_user_id: string }[]>(
+        `SELECT owner_user_id FROM groups WHERE workspace_user_id = $1 AND status = 'active'`,
+        [user.id],
+      );
+      energyUser = group ? await this.users.findById(group.owner_user_id) : null;
+    }
+    if (!energyUser ||
+        (user.accountKind === 'group' && planTier(energyUser) !== 'max') ||
+        !(await this.energy.hasEnergy(energyUser))) {
       await refuse('energy');
 
       return;

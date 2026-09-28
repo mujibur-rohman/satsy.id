@@ -224,7 +224,9 @@ describe('StorageRetentionService', () => {
         entity === User ? userRepository : attachmentRepository,
       // Over before anything goes, still over after the first file, and
       // under after the second: the newest file survives.
-      query: usedBytes(70 * MB, 55 * MB, 40 * MB),
+      query: ((used) => vi.fn((sql: string) =>
+        sql.trim().startsWith('SELECT workspace_user_id') ? Promise.resolve([]) : used()
+      ))(usedBytes(70 * MB, 55 * MB, 40 * MB)),
     };
     const source = {
       getRepository: manager.getRepository,

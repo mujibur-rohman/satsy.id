@@ -5,7 +5,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, IsNull, LessThanOrEqual, Not } from 'typeorm';
+import { DataSource, In, IsNull, LessThanOrEqual, Not } from 'typeorm';
 import type { SessionConfig } from '../../config/configuration.js';
 import {
   Attachment,
@@ -85,6 +85,7 @@ export class StorageRetentionService
       .getRepository(User)
       .createQueryBuilder('user')
       .where('user.deleted_at IS NULL')
+      .andWhere("user.account_kind = 'personal'")
       .andWhere("user.plan IN ('pro', 'max')")
       .andWhere('user.plan_expires_at IS NOT NULL')
       .andWhere(
@@ -147,6 +148,7 @@ export class StorageRetentionService
   private async sendInitialWarnings(now: Date): Promise<void> {
     const users = await this.source.getRepository(User).find({
       where: {
+        accountKind: 'personal',
         plan: 'free',
         storagePurgeAt: Not(IsNull()),
         storagePurgeWarnedAt: IsNull(),
@@ -175,6 +177,7 @@ export class StorageRetentionService
     );
     const users = await this.source.getRepository(User).find({
       where: {
+        accountKind: 'personal',
         plan: 'free',
         storagePurgeAt: LessThanOrEqual(warningCutoff),
         storagePurgeFinalWarningAt: IsNull(),
@@ -240,6 +243,7 @@ export class StorageRetentionService
   private async purgeDueStorage(now: Date): Promise<void> {
     const users = await this.source.getRepository(User).find({
       where: {
+        accountKind: 'personal',
         plan: 'free',
         storagePurgeAt: LessThanOrEqual(now),
       },
@@ -274,8 +278,14 @@ export class StorageRetentionService
       const removed = new Set<string>();
 
       if ((await storageUsedBytes(manager, userId)) > limit) {
+        const workspaces = await manager.query<{ workspace_user_id: string }[]>(
+          `SELECT workspace_user_id FROM groups WHERE owner_user_id = $1
+           AND workspace_user_id IS NOT NULL`,
+          [userId],
+        );
+        const principalIds = [userId, ...workspaces.map((row) => row.workspace_user_id)];
         const attachments = await manager.getRepository(Attachment).find({
-          where: { userId, storageKey: Not(IsNull()) },
+          where: { userId: In(principalIds), storageKey: Not(IsNull()) },
           order: { createdAt: 'ASC' },
           select: { storageKey: true },
         });
@@ -291,8 +301,8 @@ export class StorageRetentionService
             .createQueryBuilder()
             .update()
             .set({ storageKey: null, sizeBytes: '0', sha256: null })
-            .where('user_id = :userId AND storage_key = :storageKey', {
-              userId,
+            .where('user_id IN (:...principalIds) AND storage_key = :storageKey', {
+              principalIds,
               storageKey,
             })
             .execute();

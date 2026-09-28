@@ -1,5 +1,7 @@
 import { DataSource } from 'typeorm';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { ChannelsConfig } from '../../config/configuration.js';
 import type { Channel } from '../../common/types/channel.type.js';
 import { User, type ProactiveKind } from '../../database/entities/index.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
@@ -9,6 +11,7 @@ import {
 } from '../gateway/channel-adapter.js';
 import { ChannelRegistry } from '../gateway/channel-registry.js';
 import { MessagesRepository } from '../messages/messages.repository.js';
+import { planTier } from '../users/plan.js';
 
 export interface DeliveryRequest {
   text: string;
@@ -42,9 +45,30 @@ export class DeliveryService {
     private readonly linking: ChannelLinkingService,
     private readonly messages: MessagesRepository,
     private readonly source: DataSource,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async deliver(user: User, request: DeliveryRequest): Promise<DeliveryResult> {
+    if (user.accountKind === 'group') {
+      const [group] = await this.source.query<{
+        channel: string;
+        status: string;
+        owner_user_id: string;
+      }[]>(
+        `SELECT channel, status, owner_user_id FROM groups WHERE workspace_user_id = $1`,
+        [user.id],
+      );
+      const channels = this.config?.get<ChannelsConfig>('channels');
+      const enabled = group?.channel === 'telegram'
+        ? channels?.telegramGroupPrivacyConfirmed === true
+        : channels?.whatsappGroupsEnabled === true;
+      const owner = group?.owner_user_id
+        ? await this.source.getRepository(User).findOneBy({ id: group.owner_user_id })
+        : null;
+      if (!enabled || group?.status !== 'active' || !owner || planTier(owner) !== 'max') {
+        throw new NoChannelAvailableError(user.id);
+      }
+    }
     const links = await this.linking.listChannels(user.id);
 
     // Refresh the account: a scheduled job may hold the old selection.

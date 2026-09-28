@@ -1,9 +1,12 @@
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { energyCopy, refillDate } from '../energy/energy.copy.js';
 import { EnergyService } from '../energy/energy.service.js';
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { ChannelsConfig } from '../../config/configuration.js';
 import { DataSource } from 'typeorm';
 import type { AgentTurn, Message } from '../../database/entities/index.js';
+import { User } from '../../database/entities/index.js';
 import { inTransaction } from '../../database/transaction-context.js';
 import { AgentService, type AgentReply } from '../agent/agent.service.js';
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
@@ -15,7 +18,10 @@ import { MessagesRepository } from '../messages/messages.repository.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { toShortClock } from '../agent/local-time.js';
-import { ConversationsRepository } from './conversations.repository.js';
+import { planTier } from '../users/plan.js';
+import { energyCycle } from '../energy/energy.service.js';
+import { ConversationsRepository, groupSpeaker } from './conversations.repository.js';
+import { GROUP_TURNS_PER_CYCLE, MEMBER_TURNS_PER_DAY } from '../groups/groups.service.js';
 import type { ConversationJob } from './conversation-queue.service.js';
 
 const MAX_AGENT_FAILURES = 3;
@@ -90,6 +96,7 @@ export class ConversationWorker {
     private readonly channels: ChannelRegistry,
     private readonly items: ItemsService,
     private readonly attachments: AttachmentsService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async run(data: ConversationJob): Promise<'done' | 'waiting'> {
@@ -113,12 +120,30 @@ export class ConversationWorker {
         return 'waiting';
 
       const user = await this.users.findById(turn.userId);
+      const [group] = await this.source.query<{
+        id: string;
+        channel: string;
+        status: string;
+        owner_user_id: string;
+      }[]>(
+        `SELECT id, channel, status, owner_user_id FROM groups
+         WHERE workspace_user_id = $1`,
+        [turn.userId],
+      );
+      const owner = group
+        ? await this.source.getRepository(User).findOneBy({ id: group.owner_user_id })
+        : null;
+      const channels = this.config?.get<ChannelsConfig>('channels');
+      const groupEnabled = !group || (group.channel === 'telegram'
+        ? channels?.telegramGroupPrivacyConfirmed === true
+        : channels?.whatsappGroupsEnabled === true);
       const link = await this.linking.identify(
         turn.channel,
         turn.channelUserId,
       );
       if (
         !user ||
+        (group && (!groupEnabled || group.status !== 'active' || !owner || planTier(owner) !== 'max')) ||
         user.primaryChannel !== turn.channel ||
         !link?.isActive ||
         link.userId !== turn.userId
@@ -159,7 +184,9 @@ export class ConversationWorker {
         // Then: is the user still talking? A burst of short messages is one
         // thought, and answering the first of them alone is how three items
         // get created out of one (F02 §11).
-        const batch = await this.batchFrom(turn, inbound);
+        // Different group members can send fragments at the same instant.
+        // Until sender-aware batching is stored on turns, keep each group turn separate.
+        const batch = group ? [] : await this.batchFrom(turn, inbound);
 
         if (batch === 'waiting') {
           await this.hint(turn);
@@ -183,7 +210,7 @@ export class ConversationWorker {
           .join('\n');
 
         try {
-          await inTransaction(this.source, async () => {
+          await inTransaction(this.source, async (manager) => {
             const current = await this.turns.findOneOrFail(
               leader.userId,
               { id: answered.id },
@@ -197,14 +224,49 @@ export class ConversationWorker {
             // a voice note heard and answered is one, not two. A file that
             // could not be read costs nothing — the model is never asked
             // anything — and neither does a button, nor the rest of a burst.
+            const groupSender = group
+              ? await manager.query<{ sender_channel_id: string }[]>(
+                  `SELECT sender_channel_id FROM group_turns
+                   WHERE group_id = $1 AND channel_message_id = $2`,
+                  [group.id, current.channelMessageId],
+                )
+              : [];
+            if (group && owner) {
+              await manager.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [owner.id]);
+            }
+            const groupPeriod = group && owner ? energyCycle(owner).period : null;
+            const groupDay = group && owner
+              ? new Intl.DateTimeFormat('en-CA', { timeZone: owner.timezone,
+                  year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+              : null;
+            const groupUsage = group && owner && groupSender[0]
+              ? await manager.query<{ spent: number }[]>(
+                  `SELECT spent FROM group_usage WHERE owner_user_id = $1 AND period = $2`,
+                  [owner.id, groupPeriod],
+                )
+              : [];
+            const memberUsage = group && groupSender[0]
+              ? await manager.query<{ spent: number }[]>(
+                  `SELECT spent FROM group_member_usage
+                   WHERE group_id = $1 AND sender_channel_id = $2 AND day = $3`,
+                  [group.id, groupSender[0].sender_channel_id, groupDay],
+                )
+              : [];
+            const groupAllowed = !group || (
+              !!owner && !!groupSender[0] &&
+              (groupUsage[0]?.spent ?? 0) < GROUP_TURNS_PER_CYCLE &&
+              (memberUsage[0]?.spent ?? 0) < MEMBER_TURNS_PER_DAY
+            );
             const energy =
-              !action && !mediaFailure && text
-                ? await this.energy.spend(user)
+              groupAllowed && !action && !mediaFailure && text
+                ? await this.energy.spend(owner ?? user)
                 : null;
             const reply = action
               ? plainReply(await this.runAction(current, action[1], action[2]))
               : mediaFailure
                 ? plainReply(mediaFailure)
+                : !groupAllowed
+                  ? plainReply('Jatah penggunaan grup saat ini habis. Coba lagi setelah jatahnya terisi.')
                 : !text
                   ? plainReply(copy.textOnly)
                   : energy && !energy.allowed
@@ -222,6 +284,11 @@ export class ConversationWorker {
                         // not the same to serve.
                         cheapModel: energy?.tier === 'free',
                         user,
+                        ...(group ? { group: {
+                          id: group.id,
+                          channel: group.channel,
+                          speaker: groupSpeaker(groupSender[0]?.sender_channel_id ?? ''),
+                        } } : {}),
                         preference: await this.preferences.find(leader.userId),
                         text,
                         messageId: inbound.id,
@@ -230,12 +297,32 @@ export class ConversationWorker {
                           leader.channel === 'whatsapp',
                         // The history of where the burst started, so its own
                         // messages are not in it twice.
-                        history: await this.turns.history(leader),
+                        history: await this.turns.history(leader, group?.id),
                         conversationState:
                           await this.turns.conversationState(leader),
                         // Relative dates stay anchored to acceptance, even on retry.
                         now: leader.createdAt,
                       });
+            if (group && owner && groupSender[0] && energy?.allowed) {
+              await manager.query(
+                `INSERT INTO group_usage(owner_user_id, period, spent) VALUES ($1, $2, 1)
+                 ON CONFLICT(owner_user_id, period)
+                 DO UPDATE SET spent = group_usage.spent + 1`,
+                [owner.id, groupPeriod],
+              );
+              await manager.query(
+                `INSERT INTO group_member_usage(group_id, sender_channel_id, day, spent)
+                 VALUES ($1, $2, $3, 1)
+                 ON CONFLICT(group_id, sender_channel_id, day)
+                 DO UPDATE SET spent = group_member_usage.spent + 1`,
+                [group.id, groupSender[0].sender_channel_id, groupDay],
+              );
+              await manager.query(
+                `UPDATE group_turns SET reply = $1, completed_at = now()
+                 WHERE group_id = $2 AND channel_message_id = $3`,
+                [reply.text, group.id, current.channelMessageId],
+              );
+            }
             if (energy?.allowed && energy.notice) {
               const refill = refillDate(energy.refillsOn, user.locale);
               reply.text += `\n\n${
@@ -298,7 +385,20 @@ export class ConversationWorker {
         turn.channel,
         turn.channelUserId,
       );
+      const currentGroup = group
+        ? await this.source.query<{ status: string; owner_user_id: string }[]>(
+            `SELECT status, owner_user_id FROM groups WHERE id = $1`,
+            [group.id],
+          )
+        : [];
+      const currentOwner = currentGroup[0]?.owner_user_id
+        ? await this.source.getRepository(User).findOneBy({
+            id: currentGroup[0].owner_user_id,
+          })
+        : null;
       if (
+        (group && (!groupEnabled || currentGroup[0]?.status !== 'active' ||
+          !currentOwner || planTier(currentOwner) !== 'max')) ||
         !destination?.isActive ||
         destination.userId !== turn.userId ||
         (await this.users.findById(turn.userId))?.primaryChannel !==

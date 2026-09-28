@@ -62,20 +62,22 @@ export class AdminOverviewService {
       )
       SELECT
         (SELECT count(*) FROM users, days
-          WHERE deleted_at IS NULL
+          WHERE deleted_at IS NULL AND account_kind = 'personal'
             AND (created_at AT TIME ZONE '${TZ}')::date = days.today)::text AS "signupsToday",
         (SELECT count(*) FROM users, days
-          WHERE deleted_at IS NULL
+          WHERE deleted_at IS NULL AND account_kind = 'personal'
             AND (created_at AT TIME ZONE '${TZ}')::date = days.yesterday)::text AS "signupsYesterday",
         (SELECT count(*) FROM users, days
-          WHERE deleted_at IS NULL
+          WHERE deleted_at IS NULL AND account_kind = 'personal'
             AND (created_at AT TIME ZONE '${TZ}')::date = days.last_week)::text AS "signupsLastWeek",
-        (SELECT count(DISTINCT user_id) FROM messages, days
-          WHERE direction = 'inbound'
-            AND (created_at AT TIME ZONE '${TZ}')::date = days.today)::text AS "dauToday",
-        (SELECT count(DISTINCT user_id) FROM messages, days
-          WHERE direction = 'inbound'
-            AND (created_at AT TIME ZONE '${TZ}')::date = days.yesterday)::text AS "dauYesterday",
+        (SELECT count(DISTINCT COALESCE(g.owner_user_id, m.user_id))
+           FROM messages m LEFT JOIN groups g ON g.workspace_user_id = m.user_id, days
+          WHERE m.direction = 'inbound'
+            AND (m.created_at AT TIME ZONE '${TZ}')::date = days.today)::text AS "dauToday",
+        (SELECT count(DISTINCT COALESCE(g.owner_user_id, m.user_id))
+           FROM messages m LEFT JOIN groups g ON g.workspace_user_id = m.user_id, days
+          WHERE m.direction = 'inbound'
+            AND (m.created_at AT TIME ZONE '${TZ}')::date = days.yesterday)::text AS "dauYesterday",
         (SELECT count(*) FROM messages, days
           WHERE direction = 'inbound'
             AND (created_at AT TIME ZONE '${TZ}')::date = days.today)::text AS "inboundToday",
@@ -96,7 +98,8 @@ export class AdminOverviewService {
           WHERE kind = 'reminder' AND notified_at IS NOT NULL AND due_at IS NOT NULL
             AND (notified_at AT TIME ZONE '${TZ}')::date = days.today
             AND notified_at <= due_at - COALESCE(lead_minutes, 0) * interval '1 minute' + interval '60 seconds')::text AS "remindersOnTimeToday",
-        (SELECT count(*) FROM users WHERE plan <> 'free' AND deleted_at IS NULL)::text AS "payingUsers",
+        (SELECT count(*) FROM users WHERE plan <> 'free' AND deleted_at IS NULL
+          AND account_kind = 'personal')::text AS "payingUsers",
         (SELECT COALESCE(sum(CASE WHEN plan LIKE '%_yearly' THEN price_idr / 12.0 ELSE price_idr END), 0)::bigint
            FROM subscriptions WHERE status = 'active' AND current_period_end > now())::text AS "mrrIdr"
       FROM days
@@ -123,11 +126,12 @@ export class AdminOverviewService {
         )::date AS day
       )
       SELECT d.day::text AS day,
-             (SELECT count(DISTINCT user_id) FROM messages m
+             (SELECT count(DISTINCT COALESCE(g.owner_user_id, m.user_id))
+                FROM messages m LEFT JOIN groups g ON g.workspace_user_id = m.user_id
                WHERE m.direction = 'inbound'
                  AND (m.created_at AT TIME ZONE '${TZ}')::date = d.day)::text AS dau,
              (SELECT count(*) FROM users u
-               WHERE u.deleted_at IS NULL
+               WHERE u.deleted_at IS NULL AND u.account_kind = 'personal'
                  AND (u.created_at AT TIME ZONE '${TZ}')::date = d.day)::text AS signups,
              (SELECT COALESCE(sum(amount_idr), 0) FROM payments p
                WHERE p.status = 'paid'

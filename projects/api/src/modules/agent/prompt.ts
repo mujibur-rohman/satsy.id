@@ -755,16 +755,23 @@ export function userProfile(
   const voice = english
     ? ENGLISH_PERSONA_VOICES[persona]
     : PERSONA_VOICES[persona];
+  const group = user.accountKind === 'group';
   const lines = [
-    english ? 'USER PROFILE' : 'PROFIL PENGGUNA',
-    `${english ? 'Name' : 'Nama'}: ${user.displayName ?? (english ? '(unknown)' : '(belum diketahui)')}`,
+    group
+      ? (english ? 'GROUP PROFILE' : 'PROFIL GRUP')
+      : (english ? 'USER PROFILE' : 'PROFIL PENGGUNA'),
+    `${group ? (english ? 'Group name' : 'Nama grup') : (english ? 'Name' : 'Nama')}: ${user.displayName ?? (english ? '(unknown)' : '(belum diketahui)')}`,
     `${english ? 'Timezone' : 'Zona waktu'}: ${user.timezone}`,
     `${english ? 'Plan' : 'Paket'}: ${user.plan}`,
     `Locale: ${locale}`,
     `Persona: ${persona} (${role})`,
     '',
-    english ? 'PLAN' : 'PAKET',
-    ...planLines(user, english),
+    group ? (english ? 'GROUP ACCESS' : 'AKSES GRUP') : (english ? 'PLAN' : 'PAKET'),
+    ...(group
+      ? [english
+          ? 'This profile belongs to a group workspace. All available tools and stored data are scoped to this group. Replies are visible to its members. Google Calendar sync is not connected; events remain internal. Energy and storage are charged to the Max owner.'
+          : 'Profil ini milik ruang kerja grup. Semua tool dan data yang tersedia dibatasi ke grup ini. Balasan terlihat oleh anggota grup. Sinkronisasi Google Calendar tidak terhubung; acara disimpan secara internal. Energy dan penyimpanan memakai jatah pemilik Max.']
+      : planLines(user, english)),
     '',
     english ? 'SELECTED SPEAKING STYLE' : 'CARA BICARA YANG DIPILIH',
     ...voiceLines(voice, english),

@@ -36,7 +36,8 @@ export class AdminUsersService {
   async list(filter: UserFilterDto) {
     const query = this.source
       .createQueryBuilder(User, 'u')
-      .where('u.deleted_at IS NULL');
+      .where('u.deleted_at IS NULL')
+      .andWhere("u.account_kind = 'personal'");
 
     if (filter.q) {
       // One parameter, three places it could match. The channel join is a
@@ -120,7 +121,8 @@ export class AdminUsersService {
   async detail(id: string, actor: string, ip?: string) {
     const user = await this.users.findById(id);
 
-    if (!user) throw new NotFoundException(`Pengguna ${id} tidak ditemukan`);
+    if (!user || user.accountKind === 'group')
+      throw new NotFoundException(`Pengguna ${id} tidak ditemukan`);
 
     await this.audit.record({
       actor,
@@ -272,7 +274,8 @@ export class AdminUsersService {
   async grantPlan(id: string, body: GrantPlanDto, actor: string, ip?: string) {
     const user = await this.users.findById(id);
 
-    if (!user) throw new NotFoundException(`Pengguna ${id} tidak ditemukan`);
+    if (!user || user.accountKind === 'group')
+      throw new NotFoundException(`Pengguna ${id} tidak ditemukan`);
 
     const now = new Date();
     const base =
@@ -321,7 +324,8 @@ export class AdminUsersService {
   ) {
     const user = await this.users.findById(id);
 
-    if (!user) throw new NotFoundException(`Pengguna ${id} tidak ditemukan`);
+    if (!user || user.accountKind === 'group')
+      throw new NotFoundException(`Pengguna ${id} tidak ditemukan`);
 
     await this.audit.record({
       actor,
@@ -372,7 +376,8 @@ export class AdminUsersService {
   ) {
     const user = await this.users.findById(id);
 
-    if (!user) throw new NotFoundException(`Pengguna ${id} tidak ditemukan`);
+    if (!user || user.accountKind === 'group')
+      throw new NotFoundException(`Pengguna ${id} tidak ditemukan`);
 
     if (body.confirmEmail !== user.email) {
       throw new BadRequestException(

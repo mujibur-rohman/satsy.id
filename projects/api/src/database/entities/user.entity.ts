@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -23,9 +24,14 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
  * account can change its address, its subject id cannot.
  */
 @Entity('users')
+@Check('users_account_kind_check', "account_kind IN ('personal', 'group')")
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  /** Group workspaces are storage principals and cannot sign in. */
+  @Column({ type: 'text', default: 'personal' })
+  accountKind: 'personal' | 'group';
 
   @Column({ type: 'text', unique: true })
   googleSub: string;

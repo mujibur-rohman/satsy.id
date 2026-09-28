@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import type { SessionConfig } from '../../config/configuration.js';
 import { apiErrors } from '../../common/copy/api-errors.copy.js';
 import {
@@ -32,7 +32,6 @@ import {
 } from '../mail/templates/satsy-emails.js';
 import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service.js';
 import type { ExportFormat } from './dto/data-privacy.dto.js';
-import { GroupsService } from '../groups/groups.service.js';
 
 export interface DataExportFile {
   body: Buffer;
@@ -52,7 +51,6 @@ export class DataPrivacyService {
     private readonly audit: AuditLogService,
     private readonly mail: MailQueue,
     config: ConfigService,
-    @Optional() private readonly groups?: GroupsService,
   ) {
     this.webAppUrl = config.getOrThrow<SessionConfig>('session').webAppUrl;
   }
@@ -116,10 +114,22 @@ export class DataPrivacyService {
       );
     }
 
-    await this.groups?.prepareOwnerDeletion(user.id);
+    await this.source.query(
+      `INSERT INTO group_cleanup(channel, channel_group_id)
+       SELECT channel, channel_group_id FROM groups
+       WHERE owner_user_id = $1 AND status <> 'left'
+       ON CONFLICT(channel, channel_group_id) DO NOTHING`,
+      [user.id],
+    );
 
+    const workspaces = await this.source.query<{ workspace_user_id: string }[]>(
+      `SELECT workspace_user_id FROM groups
+       WHERE owner_user_id = $1 AND workspace_user_id IS NOT NULL`,
+      [user.id],
+    );
+    const ownedUserIds = [user.id, ...workspaces.map((row) => row.workspace_user_id)];
     const attachments = await this.source.getRepository(Attachment).find({
-      where: { userId: user.id },
+      where: { userId: In(ownedUserIds) },
       withDeleted: true,
       select: { storageKey: true },
     });
@@ -134,7 +144,7 @@ export class DataPrivacyService {
     for (const key of objectKeys) await this.storage.remove(key);
 
     const reminderIds = await this.source.getRepository(Item).find({
-      where: { userId: user.id, kind: 'reminder' },
+      where: { userId: In(ownedUserIds), kind: 'reminder' },
       withDeleted: true,
       select: { id: true },
     });
@@ -207,6 +217,15 @@ export class DataPrivacyService {
   }
 
   private async collect(user: User) {
+    const groupWorkspaces = await this.source.query<{
+      id: string;
+      workspaceUserId: string;
+    }[]>(
+      `SELECT id, workspace_user_id AS "workspaceUserId" FROM groups
+       WHERE owner_user_id = $1 AND workspace_user_id IS NOT NULL`,
+      [user.id],
+    );
+    const workspaceIds = groupWorkspaces.map((group) => group.workspaceUserId);
     const [
       preference,
       channels,
@@ -222,7 +241,6 @@ export class DataPrivacyService {
       financialBudgets,
       financialBudgetNotifications,
       groups,
-      groupItems,
     ] = await Promise.all([
       this.source.getRepository(UserPreference).findOneBy({ userId: user.id }),
       this.source
@@ -268,14 +286,25 @@ export class DataPrivacyService {
         `SELECT id, channel, title, status, joined_at AS "joinedAt", activated_at AS "activatedAt", left_at AS "leftAt"
          FROM groups WHERE owner_user_id = $1 ORDER BY joined_at ASC`, [user.id],
       ),
-      this.source.query(
-        `SELECT i.id, i.group_id AS "groupId", i.kind, i.title, i.body,
-                i.due_at AS "dueAt", i.status, i.creator_name AS "creatorName",
-                i.created_at AS "createdAt"
-         FROM group_items i JOIN groups g ON g.id = i.group_id
-         WHERE g.owner_user_id = $1 ORDER BY i.created_at ASC`, [user.id],
-      ),
     ]);
+
+    const [workspaceItems, workspaceMemories, workspaceMessages,
+      workspaceAttachments, workspaceFolders, workspaceTransactions,
+      workspaceBudgets] = await Promise.all([
+      this.source.getRepository(Item).find({ where: { userId: In(workspaceIds) }, withDeleted: true }),
+      this.source.getRepository(Memory).find({ where: { userId: In(workspaceIds) }, withDeleted: true }),
+      this.source.getRepository(Message).find({ where: { userId: In(workspaceIds) } }),
+      this.source.getRepository(Attachment).find({ where: { userId: In(workspaceIds) }, withDeleted: true }),
+      this.source.getRepository(Folder).find({ where: { userId: In(workspaceIds) }, withDeleted: true }),
+      this.source.getRepository(FinancialTransaction).find({ where: { userId: In(workspaceIds) }, withDeleted: true }),
+      this.source.getRepository(FinancialBudget).find({ where: { userId: In(workspaceIds) }, withDeleted: true }),
+    ]);
+    const workspaceGroupId = new Map(groupWorkspaces.map((group) => [group.workspaceUserId, group.id]));
+    const currentGroupItems = workspaceItems.map((item) => ({
+      ...item,
+      groupId: workspaceGroupId.get(item.userId),
+      creatorName: null,
+    }));
 
     return {
       exportedAt: new Date().toISOString(),
@@ -296,7 +325,18 @@ export class DataPrivacyService {
       })),
       items,
       groups,
-      groupItems,
+      groupItems: currentGroupItems,
+      groupData: groupWorkspaces.map((group) => ({
+        groupId: group.id,
+        memories: workspaceMemories.filter((row) => row.userId === group.workspaceUserId)
+          .map(({ embedding: _embedding, ...memory }) => memory),
+        messages: workspaceMessages.filter((row) => row.userId === group.workspaceUserId),
+        attachments: workspaceAttachments.filter((row) => row.userId === group.workspaceUserId)
+          .map(({ storageKey: _storageKey, shareToken: _shareToken, ...file }) => file),
+        folders: workspaceFolders.filter((row) => row.userId === group.workspaceUserId),
+        financialTransactions: workspaceTransactions.filter((row) => row.userId === group.workspaceUserId),
+        financialBudgets: workspaceBudgets.filter((row) => row.userId === group.workspaceUserId),
+      })),
       memories: memories.map(({ embedding: _embedding, ...memory }) => memory),
       messages,
       // The object key and the share token are infrastructure secrets, not

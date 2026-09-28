@@ -21,6 +21,7 @@ import { ConfirmFinancialTransactions1761200000000 } from './1761200000000-Confi
 import { FinanceDailyBudgetCadence1790380800000 } from './1790380800000-FinanceDailyBudgetCadence.js';
 import { MaxGroups1790467200000 } from './1790467200000-MaxGroups.js';
 import { WhatsAppGroups1790467200001 } from './1790467200001-WhatsAppGroups.js';
+import { GroupWorkspaces1790553600000 } from './1790553600000-GroupWorkspaces.js';
 import { RemoveContacts1760500000000 } from './1760500000000-RemoveContacts.js';
 import { FileFolders1759700000000 } from './1759700000000-FileFolders.js';
 import { RemoveDocumentVault1758800000000 } from './1758800000000-RemoveDocumentVault.js';
@@ -94,4 +95,5 @@ export const migrations = [
   FinanceDailyBudgetCadence1790380800000,
   MaxGroups1790467200000,
   WhatsAppGroups1790467200001,
+  GroupWorkspaces1790553600000,
 ];

@@ -5,6 +5,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { ChannelLink, User } from '../src/database/entities/index.js';
@@ -17,7 +18,14 @@ import { TelegramApi } from '../src/modules/gateway/telegram/telegram-api.js';
 import { WahaApi } from '../src/modules/gateway/whatsapp/waha-api.js';
 import { WhatsAppPacer } from '../src/modules/gateway/whatsapp/whatsapp-pacer.service.js';
 import { GroupsService } from '../src/modules/groups/groups.service.js';
-import { GROUPS_QUEUE } from '../src/modules/queue/queue.module.js';
+import { ConversationWorker } from '../src/modules/conversations/conversation-worker.service.js';
+import { ConversationsRepository } from '../src/modules/conversations/conversations.repository.js';
+import { MessagesRepository } from '../src/modules/messages/messages.repository.js';
+import { EnergyService } from '../src/modules/energy/energy.service.js';
+import { UsersRepository } from '../src/modules/users/users.repository.js';
+import { UserPreferencesRepository } from '../src/modules/users/user-preferences.repository.js';
+import { ChannelLinkingService } from '../src/modules/channels/channel-linking.service.js';
+import { AGENT_QUEUE, GROUPS_QUEUE } from '../src/modules/queue/queue.module.js';
 
 describe('Max Telegram groups (e2e)', () => {
   const previousPrivacyConfirmed = process.env.TELEGRAM_GROUP_PRIVACY_CONFIRMED;
@@ -39,6 +47,7 @@ describe('Max Telegram groups (e2e)', () => {
   let newGroupId = '';
   let reminderId = '';
   let whatsappReminderId = '';
+  const workspaceTurnIds: string[] = [];
   const sent: string[] = [];
   const telegram = {
     getMe: vi.fn(async () => ({
@@ -158,6 +167,8 @@ describe('Max Telegram groups (e2e)', () => {
 
   afterAll(async () => {
     if (source) {
+      for (const id of workspaceTurnIds)
+        await moduleFixture.get<Queue>(getQueueToken(AGENT_QUEUE)).remove(`turn-${id}`);
       if (reminderId)
         await moduleFixture
           .get<Queue>(getQueueToken(GROUPS_QUEUE))
@@ -234,6 +245,28 @@ describe('Max Telegram groups (e2e)', () => {
       { title: 'Trip bersama', status: 'active' },
     ]);
     groupId = listed.body[0].id as string;
+
+    const [workspace] = await source.query<{
+      workspace_user_id: string;
+      account_kind: string;
+    }[]>(
+      `SELECT g.workspace_user_id, u.account_kind FROM groups g
+       JOIN users u ON u.id = g.workspace_user_id WHERE g.id = $1`,
+      [groupId],
+    );
+    expect(workspace.account_kind).toBe('group');
+    await groups.handle({
+      channel: 'telegram', chatType: 'supergroup', channelUserId: chatId,
+      senderId: 'not-a-customer', channelMessageId: 'workspace-route',
+      text: '@satsy catat rapat tim', addressedToBot: true,
+      receivedAt: new Date(), raw: null,
+    });
+    const [workspaceTurn] = await source.query<{ id: string; user_id: string }[]>(
+      `SELECT id, user_id FROM agent_turns WHERE channel_message_id = 'workspace-route'`,
+    );
+    workspaceTurnIds.push(workspaceTurn.id);
+    expect(workspaceTurn.user_id).toBe(workspace.workspace_user_id);
+    expect(workspaceTurn.user_id).not.toBe(owner.id);
 
     const inbound = {
       channel: 'telegram' as const,
@@ -336,6 +369,76 @@ describe('Max Telegram groups (e2e)', () => {
       .set('Cookie', ownerCookie)
       .expect(200);
     expect(oldOwnerItems.body).toHaveLength(1);
+  });
+
+  it('runs the shared agent with group-scoped identity and owner energy', async () => {
+    const messageId = randomUUID();
+    await groups.handle({
+      channel: 'telegram', chatType: 'supergroup', channelUserId: chatId,
+      senderId: 'group-member-2', channelMessageId: messageId,
+      text: '@satsy catat agenda perjalanan bersama', addressedToBot: true,
+      receivedAt: new Date(), raw: null,
+    });
+    const [turn] = await source.query<{ id: string; user_id: string }[]>(
+      `SELECT id, user_id FROM agent_turns WHERE channel_message_id = $1`,
+      [messageId],
+    );
+    workspaceTurnIds.push(turn.id);
+    const respond = vi.fn(async () => ({
+      text: 'Agenda perjalanan tercatat untuk grup.',
+      model: 'test',
+      usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0, reasoningTokens: 0 },
+      toolCalls: 0,
+    }));
+    const send = vi.fn(async () => ({ channelMessageId: randomUUID() }));
+    const worker = new ConversationWorker(
+      source,
+      moduleFixture.get(EnergyService),
+      moduleFixture.get(ConversationsRepository),
+      moduleFixture.get(MessagesRepository),
+      { respond } as never,
+      moduleFixture.get(UsersRepository),
+      moduleFixture.get(UserPreferencesRepository),
+      moduleFixture.get(ChannelLinkingService),
+      { prepare: vi.fn(async () => ({ state: 'ready' })) } as never,
+      { get: () => ({ send }) } as never,
+      {} as never,
+      {} as never,
+      moduleFixture.get(ConfigService),
+    );
+    expect(await worker.run({ userId: turn.user_id, turnId: turn.id })).toBe('done');
+    expect(respond).toHaveBeenCalledWith(expect.objectContaining({
+      user: expect.objectContaining({ id: turn.user_id, accountKind: 'group' }),
+      group: expect.objectContaining({ id: newGroupId, channel: 'telegram' }),
+    }));
+    expect(send).toHaveBeenCalledWith(chatId, expect.objectContaining({
+      text: 'Agenda perjalanan tercatat untuk grup.',
+    }));
+    const [stored] = await source.query<{ reply: string }[]>(
+      `SELECT reply FROM group_turns WHERE group_id = $1 AND channel_message_id = $2`,
+      [newGroupId, messageId],
+    );
+    expect(stored.reply).toBe('Agenda perjalanan tercatat untuk grup.');
+    const secondMessageId = randomUUID();
+    await groups.handle({
+      channel: 'telegram', chatType: 'supergroup', channelUserId: chatId,
+      senderId: 'another-group-member', channelMessageId: secondMessageId,
+      text: '@satsy agenda tadi apa?', addressedToBot: true,
+      receivedAt: new Date(), raw: null,
+    });
+    const [secondTurn] = await source.query<{ id: string; user_id: string }[]>(
+      `SELECT id, user_id FROM agent_turns WHERE channel_message_id = $1`,
+      [secondMessageId],
+    );
+    workspaceTurnIds.push(secondTurn.id);
+    expect(await worker.run({ userId: secondTurn.user_id, turnId: secondTurn.id })).toBe('done');
+    const secondRequest = respond.mock.calls[1]?.[0] as {
+      history: { role: string; content: string }[];
+      group: { speaker: string };
+    };
+    expect(secondRequest.history[0]?.content).toMatch(/^\[Member [a-f0-9]{8}\]/);
+    expect(secondRequest.history[0]?.content).not.toContain('group-member-2');
+    expect(secondRequest.group.speaker).toMatch(/^Member [a-f0-9]{8}$/);
   });
 
   it('explains the Max requirement and leaves a group that was not activated', async () => {
