@@ -109,9 +109,10 @@ describe('EnergyService', () => {
       tier: 'pro',
       period: '2026-09-09',
       refillsOn: '2026-10-09',
-      limit: 500,
+      limit: 300,
+      purchased: 0,
       spent: 0,
-      remaining: 500,
+      remaining: 300,
     });
   });
 
@@ -123,7 +124,7 @@ describe('EnergyService', () => {
       0,
     );
     expect((await setup(max, 20).service.summary(max, now)).remaining).toBe(
-      1480,
+      980,
     );
   });
 
@@ -148,7 +149,7 @@ describe('EnergyService', () => {
   it('stops every plan alike when the tank is empty, without spending', async () => {
     for (const plan of ['free', 'pro', 'max'] as const) {
       const user = account({ plan });
-      const limit = { free: 20, pro: 500, max: 1500 }[plan];
+      const limit = { free: 20, pro: 300, max: 1000 }[plan];
       const { service, query } = setup(user, limit);
 
       expect(await service.spend(user, now)).toMatchObject({

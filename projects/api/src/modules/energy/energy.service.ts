@@ -7,7 +7,7 @@ import { PlanAccountService } from './plan-account.service.js';
 
 /**
  * Below this share of the month's allowance, the reply that crosses it says
- * so — once. Ten percent is 2 on Free, 50 on Pro and 150 on Max: late enough
+ * so — once. Ten percent is 2 on Free, 30 on Pro and 100 on Max: late enough
  * not to nag, early enough to still be a warning rather than an obituary.
  */
 const LOW_ENERGY_SHARE = 0.1;
