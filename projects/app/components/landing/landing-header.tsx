@@ -19,7 +19,7 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
 
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background">
-      <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-6 px-6">
+      <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-6">
         <Link
           href={ROUTES.landing}
           className="font-heading text-h3 text-foreground"
