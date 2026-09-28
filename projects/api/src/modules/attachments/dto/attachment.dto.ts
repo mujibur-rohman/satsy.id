@@ -138,6 +138,35 @@ export class CompleteUploadDto {
   token: string;
 }
 
+export class MultipartUploadDto extends UploadAttachmentDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(FILENAME_MAX)
+  filename: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  mimeType: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  sizeBytes: number;
+}
+
+export class MultipartSessionDto extends CompleteUploadDto {
+  @IsString()
+  @MinLength(1)
+  uploadId: string;
+}
+
+export class MultipartPartDto extends MultipartSessionDto {
+  @IsInt()
+  @Min(1)
+  partNumber: number;
+}
+
 export class ShareLinkDto {
   /** The address to hand to somebody else, or null once it is revoked. */
   url: string | null;

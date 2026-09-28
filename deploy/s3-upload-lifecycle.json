@@ -5,6 +5,12 @@
       "Status": "Enabled",
       "Filter": { "Prefix": "tmp-uploads/" },
       "Expiration": { "Days": 1 }
+    },
+    {
+      "ID": "abort-unfinished-multipart-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "attachments/" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 2 }
     }
   ]
 }

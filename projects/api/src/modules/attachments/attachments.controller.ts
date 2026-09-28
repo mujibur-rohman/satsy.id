@@ -33,6 +33,9 @@ import {
   AttachmentUrlDto,
   CompleteUploadDto,
   MoveAttachmentsDto,
+  MultipartPartDto,
+  MultipartSessionDto,
+  MultipartUploadDto,
   PresignUploadDto,
   ShareLinkDto,
   SharedFileDto,
@@ -41,7 +44,10 @@ import {
   toAttachmentDto,
 } from './dto/attachment.dto.js';
 import { QueryAttachmentsDto } from './dto/query-attachments.dto.js';
-import { AttachmentsService, MAX_MULTIPART_UPLOAD_BYTES } from './attachments.service.js';
+import {
+  AttachmentsService,
+  MAX_MULTIPART_UPLOAD_BYTES,
+} from './attachments.service.js';
 
 /** What multer hands over, without taking on its type package for four fields. */
 interface UploadedFileLike {
@@ -129,7 +135,9 @@ export class AttachmentsController {
 
   @Post('upload')
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_MULTIPART_UPLOAD_BYTES } }),
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_MULTIPART_UPLOAD_BYTES },
+    }),
   )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -141,7 +149,9 @@ export class AttachmentsController {
       },
     },
   })
-  @ApiOperation({ summary: 'Legacy multipart upload (web app uses presigned PUT)' })
+  @ApiOperation({
+    summary: 'Legacy multipart upload (web app uses presigned PUT)',
+  })
   @ApiOkResponse({ type: AttachmentDto })
   async upload(
     @CurrentUser() user: User,
@@ -158,7 +168,9 @@ export class AttachmentsController {
   }
 
   @Post('upload/presign')
-  @ApiOperation({ summary: 'Create a 15-minute direct upload URL (maximum 50 MB)' })
+  @ApiOperation({
+    summary: 'Create a 15-minute direct upload URL (maximum 50 MB)',
+  })
   presignUpload(
     @CurrentUser() user: User,
     @Body() body: PresignUploadDto,
@@ -180,6 +192,59 @@ export class AttachmentsController {
   ): Promise<AttachmentDto> {
     const stored = await this.attachments.completeUpload(user, body.token);
     return toAttachmentDto(stored, this.attachments.shareBaseUrl);
+  }
+
+  @Post('upload/multipart/start')
+  @ApiOperation({ summary: 'Start a resumable direct upload' })
+  startMultipartUpload(
+    @CurrentUser() user: User,
+    @Body() body: MultipartUploadDto,
+  ) {
+    return this.attachments.startMultipartUpload(user, {
+      filename: body.filename,
+      mimeType: body.mimeType,
+      sizeBytes: body.sizeBytes,
+      folderId: body.folderId ?? null,
+    });
+  }
+
+  @Post('upload/multipart/part')
+  @ApiOperation({ summary: 'Sign a multipart upload part' })
+  signMultipartPart(@CurrentUser() user: User, @Body() body: MultipartPartDto) {
+    return this.attachments.signMultipartPart(
+      user,
+      body.token,
+      body.uploadId,
+      body.partNumber,
+    );
+  }
+
+  @Post('upload/multipart/complete')
+  @ApiOperation({ summary: 'Complete and register a multipart upload' })
+  async finishMultipartUpload(
+    @CurrentUser() user: User,
+    @Body() body: MultipartSessionDto,
+  ): Promise<AttachmentDto> {
+    const stored = await this.attachments.finishMultipartUpload(
+      user,
+      body.token,
+      body.uploadId,
+    );
+    return toAttachmentDto(stored, this.attachments.shareBaseUrl);
+  }
+
+  @Post('upload/multipart/cancel')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Cancel a multipart upload' })
+  cancelMultipartUpload(
+    @CurrentUser() user: User,
+    @Body() body: MultipartSessionDto,
+  ): Promise<void> {
+    return this.attachments.cancelMultipartUpload(
+      user,
+      body.token,
+      body.uploadId,
+    );
   }
 
   @Post('move')

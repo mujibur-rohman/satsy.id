@@ -1,11 +1,11 @@
 "use client"
 
-import { cn } from "cn"
-
+import { MoreVerticalIcon } from "lucide-react"
 import { useI18n } from "@/components/locale-provider"
 import { Badge } from "@/components/ui/badge"
+import { FileThumbnail } from "@/components/dashboard/file-thumbnail"
 import type { Attachment, Folder } from "@/lib/api/types"
-import { FILE_ICONS, iconKeyFor } from "@/lib/file-icons"
+import { formatBytes, formatDate } from "@/lib/format"
 import {
   FOLDER_ICONS,
   folderIconKey,
@@ -15,13 +15,7 @@ import {
 
 export type Dragging = { type: "file" | "folder"; id: string }
 
-/**
- * Yang menempel di kursor selama menyeret.
- *
- * Tanpa ini, menyeret cuma membuat baris aslinya meredup dan tidak ada yang
- * bergerak — yang terbaca sebagai "tarik-lepasnya nggak jalan", bukan sebagai
- * seretan yang sedang berlangsung.
- */
+/** Keep the moving preview the same shape and content as its source tile. */
 export function DragGhost({
   dragging,
   folders,
@@ -37,87 +31,81 @@ export function DragGhost({
   selectedFiles: Attachment[]
   view: FileViewMode
 }) {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   const folder = folders.find((entry) => entry.id === dragging.id)
   const file = files.find((entry) => entry.id === dragging.id)
-  const Icon = file
-    ? FILE_ICONS[iconKeyFor(file)]
-    : folder
-      ? FOLDER_ICONS[folderIconKey(folder)]
-      : FOLDER_ICONS.plain
-  const label = file?.filename ?? (folder ? folderName(folder, locale) : "")
-
-  if (dragging.type === "file" && count > 1) {
+  if (dragging.type === "folder" && folder) {
+    const Icon = FOLDER_ICONS[folderIconKey(folder)]
     return (
-      <div className="rounded-card w-64 max-w-[calc(100vw-2rem)] border border-primary bg-card p-3 shadow-modal">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-label text-foreground">
-            {locale === "en-US" ? `${count} files` : `${count} file`}
-          </span>
-          <Badge variant="light" color="primary">
+      <div className="flex min-h-20 w-64 items-center gap-3 rounded-lg border border-primary bg-card p-3 shadow-modal">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Icon className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-label text-foreground">
+          {folderName(folder, locale)}
+        </span>
+      </div>
+    )
+  }
+  if (!file) return null
+
+  const preview =
+    view === "grid" ? (
+      <div className="relative flex w-64 flex-col rounded-xl border border-primary bg-card p-3 shadow-modal">
+        <div className="mb-2 flex justify-end text-muted-foreground">
+          <MoreVerticalIcon className="size-5" />
+        </div>
+        <FileThumbnail file={file} className="h-32 w-full rounded-lg" />
+        <p className="mt-2 truncate text-sm font-medium text-foreground">
+          {file.filename}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {formatDate(file.createdAt, undefined, locale)} ·{" "}
+          {formatBytes(file.sizeBytes)}
+        </p>
+        <div className="mt-auto flex min-h-8 items-end pt-2">
+          {file.shareUrl && (
+            <Badge variant="light" color="info">
+              {t("Dibagikan", "Shared")}
+            </Badge>
+          )}
+        </div>
+        {count > 1 && (
+          <span className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
             {count}
-          </Badge>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          {selectedFiles.slice(0, 3).map((entry) => {
-            const FileIcon = FILE_ICONS[iconKeyFor(entry)]
-            return (
-              <div
-                key={entry.id}
-                className="flex min-w-0 items-center gap-2 rounded-lg bg-secondary px-2 py-1.5"
-              >
-                <FileIcon
-                  className="size-4 shrink-0 text-primary-text"
-                  aria-hidden="true"
-                />
-                <span className="truncate text-caption text-foreground">
-                  {entry.filename}
-                </span>
-              </div>
-            )
-          })}
-          {count > 3 ? (
-            <p className="text-caption text-muted-foreground">+{count - 3}</p>
-          ) : null}
-        </div>
-      </div>
-    )
-  }
-
-  if (view === "grid" && file) {
-    return (
-      <div className="rounded-card flex w-56 flex-col gap-3 border border-primary bg-card p-3 shadow-modal">
-        <div className="flex items-center gap-2">
-          <Icon
-            className="size-4 shrink-0 text-primary-text"
-            aria-hidden="true"
-          />
-          <span className="min-w-0 flex-1 truncate text-label text-foreground">
-            {label}
           </span>
-          {count > 1 ? <Badge variant="light">{count}</Badge> : null}
+        )}
+      </div>
+    ) : (
+      <div className="rounded-card relative flex w-80 max-w-[calc(100vw-2rem)] items-center gap-3 border border-primary bg-card p-4 shadow-modal">
+        <FileThumbnail file={file} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-label text-foreground">{file.filename}</p>
+          <p className="truncate text-caption text-muted-foreground">
+            {formatDate(file.createdAt, undefined, locale)} ·{" "}
+            {formatBytes(file.sizeBytes)}
+          </p>
         </div>
-        <div className="flex h-28 items-center justify-center rounded-lg bg-secondary text-primary-text">
-          <Icon className="size-10" aria-hidden="true" />
-        </div>
+        <MoreVerticalIcon className="size-5 shrink-0 text-muted-foreground" />
+        {count > 1 && (
+          <span className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+            {count}
+          </span>
+        )}
       </div>
     )
-  }
 
+  if (count < 2) return preview
   return (
     <div
-      className={cn(
-        "rounded-card flex items-center gap-3 border border-primary bg-card p-3 shadow-modal",
-        view === "grid" ? "h-20 w-64" : "w-80 max-w-[calc(100vw-2rem)]"
-      )}
+      className="relative pt-2 pr-2 pb-2"
+      aria-label={t(`${count} file dipindahkan`, `${count} files moving`)}
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-primary-text">
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1 truncate text-label text-foreground">
-        {label}
-      </span>
-      {count > 1 ? <Badge variant="light">{count}</Badge> : null}
+      {selectedFiles.length > 2 && (
+        <div className="absolute inset-x-0 top-4 bottom-0 translate-x-2 rounded-xl border border-border bg-card shadow-card" />
+      )}
+      <div className="absolute inset-x-0 top-2 bottom-2 translate-x-1 rounded-xl border border-border bg-card shadow-card" />
+      {preview}
     </div>
   )
 }

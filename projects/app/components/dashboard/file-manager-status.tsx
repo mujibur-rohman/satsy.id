@@ -2,7 +2,7 @@
 
 import {
   FolderInputIcon,
-  LoaderCircleIcon,
+  MoreVerticalIcon,
   Trash2Icon,
   UploadCloudIcon,
   XIcon,
@@ -10,6 +10,12 @@ import {
 
 import { useI18n } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 /**
  * Apa yang sedang terjadi di manajer berkas, dalam satu baris.
@@ -20,7 +26,6 @@ import { Button } from "@/components/ui/button"
 export function FileManagerStatus({
   dropping,
   dropCount,
-  pendingUploads,
   selectedCount,
   onClearSelection,
   onMoveSelection,
@@ -29,7 +34,6 @@ export function FileManagerStatus({
 }: {
   dropping: boolean
   dropCount: number
-  pendingUploads: { id: number; name: string }[]
   selectedCount: number
   onClearSelection: () => void
   onMoveSelection: () => void
@@ -52,38 +56,6 @@ export function FileManagerStatus({
               : t("Lepas di sini buat unggah", "Drop here to upload")}
           </p>
         </div>
-      ) : pendingUploads.length ? (
-        <div
-          className="rounded-card flex flex-col gap-2 border border-border bg-card px-4 py-3"
-          aria-live="polite"
-        >
-          <p className="flex items-center gap-2 text-label text-foreground">
-            <LoaderCircleIcon
-              className="size-4 animate-spin"
-              aria-hidden="true"
-            />
-            {t(
-              `Mengunggah ${pendingUploads.length} file…`,
-              `Uploading ${pendingUploads.length} files…`
-            )}
-          </p>
-          <ul className="flex flex-wrap gap-1.5">
-            {pendingUploads.slice(0, 4).map((file) => (
-              <li
-                key={file.id}
-                className="max-w-48 truncate rounded-md bg-secondary px-2 py-1 text-caption text-muted-foreground"
-                title={file.name}
-              >
-                {file.name}
-              </li>
-            ))}
-            {pendingUploads.length > 4 ? (
-              <li className="px-2 py-1 text-caption text-muted-foreground">
-                +{pendingUploads.length - 4}
-              </li>
-            ) : null}
-          </ul>
-        </div>
       ) : null}
 
       {selectedCount > 0 ? (
@@ -96,28 +68,38 @@ export function FileManagerStatus({
           </p>
           <p className="flex-1 text-caption text-muted-foreground">
             {t(
-              "Tarik salah satunya ke folder atau ke remah roti di atas buat mindahin semuanya.",
-              "Drag any of them onto a folder or a breadcrumb above to move them all."
+              "Ctrl/Cmd + klik untuk memilih beberapa file. Tarik ke folder untuk memindahkan.",
+              "Ctrl/Cmd + click to select multiple files. Drag onto a folder to move."
             )}
           </p>
-          <Button
-            variant="outlined"
-            size="sm"
-            onClick={onMoveSelection}
-            disabled={deleting}
-          >
-            <FolderInputIcon data-icon="inline-start" />
-            {t("Pindahkan", "Move")}
-          </Button>
-          <Button
-            variant="outlined"
-            size="sm"
-            onClick={onTrashSelection}
-            disabled={deleting}
-          >
-            <Trash2Icon data-icon="inline-start" />
-            {t("Hapus", "Delete")}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="text"
+                  iconOnly
+                  size="sm"
+                  aria-label={t("Aksi file terpilih", "Selected file actions")}
+                />
+              }
+            >
+              <MoreVerticalIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onMoveSelection} disabled={deleting}>
+                <FolderInputIcon />
+                {t("Pindahkan", "Move")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={onTrashSelection}
+                disabled={deleting}
+              >
+                <Trash2Icon />
+                {t("Buang ke sampah", "Move to trash")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button variant="text" size="sm" onClick={onClearSelection}>
             <XIcon />
             {t("Batal pilih", "Clear")}

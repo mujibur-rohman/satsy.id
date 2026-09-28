@@ -1,7 +1,6 @@
 "use client"
 
 import { TriangleAlertIcon } from "lucide-react"
-import { usePathname } from "next/navigation"
 
 import { FileManager } from "@/components/dashboard/file-manager"
 import {
@@ -15,7 +14,6 @@ import { useI18n } from "@/components/locale-provider"
 import { formatDate } from "@/lib/format"
 
 export function FileAccessView() {
-  const pathname = usePathname()
   const { user, isPending } = useSession()
   const { locale, t } = useI18n()
 
@@ -56,7 +54,7 @@ export function FileAccessView() {
           </div>
         </CompoundAlert>
       ) : null}
-      <FileManager key={pathname} canUpload />
+      <FileManager canUpload />
     </section>
   )
 }

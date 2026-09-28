@@ -1,10 +1,21 @@
 "use client"
 
 import { cn } from "cn"
-import { FolderIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import {
+  FolderIcon,
+  MoreVerticalIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -160,31 +171,36 @@ function TrashRow({
         <p className="truncate text-label text-foreground">{title}</p>
         <p className="text-caption text-muted-foreground">{meta}</p>
       </div>
-      <div className={cn("flex gap-2", view === "grid" && "mt-auto")}>
-        <Button
-          variant="outlined"
-          size="sm"
-          className={cn(view === "grid" && "flex-1")}
-          disabled={busy}
-          onClick={onRestore}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="text"
+              iconOnly
+              className="size-11 shrink-0"
+              aria-label={t(`Aksi untuk ${title}`, `Actions for ${title}`)}
+            />
+          }
         >
-          <RotateCcwIcon />
-          {t("Pulihkan", "Restore")}
-        </Button>
-        {onPurge ? (
-          <Button
-            variant="light"
-            color="error"
-            size="sm"
-            className={cn(view === "grid" && "flex-1")}
-            disabled={busy}
-            onClick={onPurge}
-          >
-            <Trash2Icon />
-            {t("Hapus permanen", "Delete for good")}
-          </Button>
-        ) : null}
-      </div>
+          <MoreVerticalIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={onRestore} disabled={busy}>
+            <RotateCcwIcon />
+            {t("Pulihkan", "Restore")}
+          </DropdownMenuItem>
+          {onPurge && (
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={onPurge}
+              disabled={busy}
+            >
+              <Trash2Icon />
+              {t("Hapus permanen", "Delete for good")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </li>
   )
 }

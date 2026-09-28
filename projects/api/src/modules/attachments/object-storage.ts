@@ -20,7 +20,28 @@ export abstract class ObjectStorage {
     ttlSeconds: number,
   ): Promise<{ url: string; headers: Record<string, string> }>;
 
-  abstract stat(key: string): Promise<{ sizeBytes: number; contentType: string | null } | null>;
+  /** A multipart session allows the browser to pause and continue at a part boundary. */
+  createMultipart(_key: string, _contentType: string): Promise<string> {
+    throw new Error('Multipart upload is unavailable');
+  }
+  signedPartUrl(
+    _key: string,
+    _uploadId: string,
+    _partNumber: number,
+    _ttlSeconds: number,
+  ): Promise<string> {
+    throw new Error('Multipart upload is unavailable');
+  }
+  completeMultipart(_key: string, _uploadId: string): Promise<void> {
+    throw new Error('Multipart upload is unavailable');
+  }
+  abortMultipart(_key: string, _uploadId: string): Promise<void> {
+    throw new Error('Multipart upload is unavailable');
+  }
+
+  abstract stat(
+    key: string,
+  ): Promise<{ sizeBytes: number; contentType: string | null } | null>;
 
   /** Promote a temporary browser upload without sending bytes through the API. */
   abstract copy(sourceKey: string, destinationKey: string): Promise<void>;

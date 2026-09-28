@@ -57,7 +57,9 @@ export const attachmentsApi = {
   /** File bytes go straight to storage; the API receives only metadata. */
   upload: async (file: File, folderId: string | null) => {
     if (!file.size || file.size > 50 * 1024 * 1024) {
-      throw new ApiError(400, { message: "File harus berukuran 1 byte sampai 50 MB" })
+      throw new ApiError(400, {
+        message: "File harus berukuran 1 byte sampai 50 MB",
+      })
     }
     const mimeType = file.type || "application/octet-stream"
     const ticket = await api.post<{
@@ -75,9 +77,42 @@ export const attachmentsApi = {
       headers: ticket.headers,
       body: file,
     })
-    if (!response.ok) throw new ApiError(400, { message: "Unggahan ke penyimpanan gagal. Coba lagi." })
+    if (!response.ok)
+      throw new ApiError(400, {
+        message: "Unggahan ke penyimpanan gagal. Coba lagi.",
+      })
     return api.post<Attachment>("/attachments/upload/complete", {
       token: ticket.token,
     })
   },
+
+  startMultipart: (file: File, folderId: string | null) =>
+    api.post<{ token: string; uploadId: string; partSize: number }>(
+      "/attachments/upload/multipart/start",
+      {
+        filename: file.name,
+        mimeType: file.type || "application/octet-stream",
+        sizeBytes: file.size,
+        folderId,
+      }
+    ),
+
+  signPart: (token: string, uploadId: string, partNumber: number) =>
+    api.post<{ url: string }>("/attachments/upload/multipart/part", {
+      token,
+      uploadId,
+      partNumber,
+    }),
+
+  completeMultipart: (token: string, uploadId: string) =>
+    api.post<Attachment>("/attachments/upload/multipart/complete", {
+      token,
+      uploadId,
+    }),
+
+  cancelMultipart: (token: string, uploadId: string) =>
+    api.post<void>("/attachments/upload/multipart/cancel", {
+      token,
+      uploadId,
+    }),
 }
