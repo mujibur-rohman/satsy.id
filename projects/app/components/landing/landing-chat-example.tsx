@@ -37,13 +37,13 @@ export function LandingChatExample({
         {t("01 · Bilang lewat chat", "01 · Tell Satsy in chat")}
       </div>
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:p-5">
-        <div className="ml-auto max-w-[90%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-body text-primary-foreground">
+        <div className="ml-auto max-w-[90%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-body text-background">
           <p>
             <span className="sr-only">{t("Kamu: ", "You: ")}</span>
             {message}
           </p>
           {attachment && (
-            <span className="mt-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-primary-foreground/60 px-2 py-1 text-caption">
+            <span className="mt-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-background/60 px-2 py-1 text-caption">
               <FileTextIcon className="size-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{attachment}</span>
             </span>
@@ -65,7 +65,7 @@ export function LandingChatExample({
               {followUp.label}
             </p>
             {followUp.message && (
-              <p className="ml-auto max-w-[90%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-body text-primary-foreground">
+              <p className="ml-auto max-w-[90%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-body text-background">
                 <span className="sr-only">{t("Kamu: ", "You: ")}</span>
                 {followUp.message}
               </p>

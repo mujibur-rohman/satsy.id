@@ -1,6 +1,5 @@
 import { CheckIcon } from "lucide-react"
 
-import { SignInCta } from "@/components/landing/sign-in-cta"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 import { energyExplainer, plansFor, type PlanCopy } from "@/lib/plans"
 import { cn } from "@/lib/utils"
@@ -38,16 +37,13 @@ export function LandingPricing({ locale }: { locale: SupportedLocale }) {
           {energyExplainer(locale)}
         </p>
 
-        <div className="flex flex-col items-start gap-3">
-          <SignInCta />
-          <p className="text-caption text-muted-foreground">
-            {translate(
-              locale,
-              "Paket dipilih di langkah kedua onboarding, setelah kamu masuk.",
-              "Choose your plan in the second onboarding step after signing in."
-            )}
-          </p>
-        </div>
+        <p className="text-label font-semibold text-primary-text">
+          {translate(
+            locale,
+            "Pendaftaran dan pemilihan paket dibuka 5 Oktober 2026.",
+            "Registration and plan selection open October 5, 2026."
+          )}
+        </p>
       </div>
     </section>
   )

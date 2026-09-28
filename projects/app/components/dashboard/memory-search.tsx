@@ -21,10 +21,10 @@ const DEBOUNCE_MS = 300
 
 const EXAMPLES = ["nomor invoice", "password wifi kantor", "jatuh tempo vendor"]
 
-export function MemorySearch() {
+export function MemorySearch({ initialQuery = "" }: { initialQuery?: string }) {
   const { t } = useI18n()
-  const [typed, setTyped] = useState("")
-  const [query, setQuery] = useState("")
+  const [typed, setTyped] = useState(initialQuery)
+  const [query, setQuery] = useState(initialQuery)
   const { data, isFetching, isError } = useMemorySearch(query)
 
   // Satu permintaan per jeda mengetik: tiap pencarian memanggil model

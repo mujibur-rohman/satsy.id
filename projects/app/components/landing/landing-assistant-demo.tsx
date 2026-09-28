@@ -1,26 +1,23 @@
 "use client"
 
-import { useState } from "react"
+import Image from "next/image"
 import { motion, useReducedMotion } from "framer-motion"
 import {
   BellRingIcon,
   CalendarDaysIcon,
   ListTodoIcon,
-  RotateCcwIcon,
   WalletIcon,
 } from "lucide-react"
 
 import { Mascot } from "@/components/mascot"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
-/** One conversation, with an optional replay. Feature sections stay visible. */
+/** One conversation with a compact mobile preview. */
 export function LandingAssistantDemo({ locale }: { locale: SupportedLocale }) {
   const t = (id: string, en: string) => translate(locale, id, en)
-  const [replay, setReplay] = useState(0)
   const reduceMotion = useReducedMotion()
   const enter = (step: number) => ({
-    initial:
-      replay === 0 || reduceMotion ? (false as const) : { opacity: 0, y: 8 },
+    initial: false as const,
     animate: { opacity: 1, y: 0 },
     transition: {
       duration: reduceMotion ? 0 : 0.25,
@@ -29,19 +26,21 @@ export function LandingAssistantDemo({ locale }: { locale: SupportedLocale }) {
   })
 
   return (
-    <div className="relative mx-auto w-full max-w-[560px] min-w-0 pb-8 lg:pb-0">
+    <div className="relative mx-auto w-full max-w-[560px] min-w-0 lg:pb-0">
       <div
         className="absolute inset-x-8 top-8 bottom-8 rounded-[48px] bg-secondary/60"
         aria-hidden="true"
       />
       <figure className="relative mx-auto w-full max-w-[480px] min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-modal">
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-          <span
-            className="flex size-9 shrink-0 items-center justify-center rounded-4xl bg-primary font-heading text-h3 text-primary-foreground"
+          <Image
+            src="/icon.png"
+            alt=""
             aria-hidden="true"
-          >
-            S
-          </span>
+            width={36}
+            height={36}
+            className="size-9 shrink-0 object-contain"
+          />
           <div>
             <p className="text-label font-semibold text-foreground">Satsy</p>
             <p className="text-caption text-muted-foreground">
@@ -49,10 +48,10 @@ export function LandingAssistantDemo({ locale }: { locale: SupportedLocale }) {
             </p>
           </div>
         </div>
-        <div key={replay} className="flex flex-col gap-5 px-5 py-8 sm:px-7">
+        <div className="flex flex-col gap-3 px-4 py-5 sm:gap-5 sm:px-7 sm:py-8">
           <motion.p
             {...enter(0)}
-            className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-body text-primary-foreground"
+            className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-body text-background"
           >
             <span className="sr-only">{t("Kamu: ", "You: ")}</span>
             {t(
@@ -72,7 +71,7 @@ export function LandingAssistantDemo({ locale }: { locale: SupportedLocale }) {
           </motion.p>
           <motion.div
             {...enter(2)}
-            className="rounded-xl border border-border bg-background px-4 py-4"
+            className="hidden rounded-xl border border-border bg-background px-4 py-4 sm:block"
           >
             <p className="mb-3 text-caption font-semibold text-foreground">
               {t("Hari ini", "Today")}
@@ -99,10 +98,10 @@ export function LandingAssistantDemo({ locale }: { locale: SupportedLocale }) {
                   title: t("Pengeluaran hari ini", "Today's spending"),
                   detail: t("Rp35.000 · Keuangan", "Rp35,000 · Finance"),
                 },
-              ].map(({ icon: Icon, title, detail }) => (
+              ].map(({ icon: Icon, title, detail }, index) => (
                 <li
                   key={title}
-                  className="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
+                  className={`items-center gap-3 py-2 first:pt-0 last:pb-0 ${index > 1 ? "hidden sm:flex" : "flex"}`}
                 >
                   <Icon
                     className="size-4 shrink-0 text-primary-text"

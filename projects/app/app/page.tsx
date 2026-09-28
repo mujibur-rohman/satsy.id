@@ -8,13 +8,9 @@ import { LandingFooter } from "@/components/landing/landing-footer"
 import { LandingHeader } from "@/components/landing/landing-header"
 import { LandingHero } from "@/components/landing/landing-hero"
 import { LandingHowItWorks } from "@/components/landing/landing-how-it-works"
+import { LandingFeatureShowcase } from "@/components/landing/landing-feature-showcase"
 import { LandingPricing } from "@/components/landing/landing-pricing"
-import { LandingReminders } from "@/components/landing/landing-reminders"
-import { LandingEvents } from "@/components/landing/landing-events"
-import { LandingTasks } from "@/components/landing/landing-tasks"
-import { LandingFiles } from "@/components/landing/landing-files"
-import { LandingNotes } from "@/components/landing/landing-notes"
-import { LandingFinance } from "@/components/landing/landing-finance"
+import { LandingMobileFeatures } from "@/components/landing/landing-mobile-features"
 import { LandingSecurity } from "@/components/landing/landing-security"
 import { LandingFaq } from "@/components/landing/landing-faq"
 import { LandingStructuredData } from "@/components/landing/landing-structured-data"
@@ -37,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Halaman depan, terbuka untuk siapa pun — termasuk pengguna yang sudah masuk.
- * Yang menyesuaikan cuma ajakannya (`SignInCta`), bukan halamannya.
+ * Pendaftaran diumumkan untuk tanggal rilis di halaman ini.
  */
 export default async function Page({
   searchParams,
@@ -69,13 +65,9 @@ export default async function Page({
             <AuthErrorNotice reason={authError} locale={locale} />
           ) : null}
           <LandingHero locale={locale} />
+          <LandingMobileFeatures locale={locale} />
           <LandingHowItWorks locale={locale} />
-          <LandingReminders locale={locale} />
-          <LandingFinance locale={locale} />
-          <LandingEvents locale={locale} />
-          <LandingTasks locale={locale} />
-          <LandingFiles locale={locale} />
-          <LandingNotes locale={locale} />
+          <LandingFeatureShowcase locale={locale} />
           <LandingPricing locale={locale} />
           <LandingSecurity locale={locale} />
           <LandingFaq locale={locale} />

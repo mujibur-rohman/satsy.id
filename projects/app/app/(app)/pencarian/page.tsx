@@ -12,7 +12,16 @@ export const generateMetadata = () =>
  *
  * Tidak ada prefetch di server: tanpa kata kunci tidak ada yang bisa diambil.
  */
-export default function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>
+}) {
+  const params = await searchParams
+  const query = (
+    Array.isArray(params.q) ? (params.q[0] ?? "") : (params.q ?? "")
+  ).trim()
+
   return (
     <>
       <header className="flex flex-col gap-2">
@@ -27,7 +36,7 @@ export default function Page() {
         </p>
       </header>
 
-      <MemorySearch />
+      <MemorySearch key={query} initialQuery={query} />
     </>
   )
 }

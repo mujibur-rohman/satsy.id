@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import { usePathname } from "next/navigation"
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
+import { DashboardSearch } from "@/components/dashboard/dashboard-search"
 import { useI18n } from "@/components/locale-provider"
 import {
   SidebarInset,
@@ -57,6 +58,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <span className="font-heading text-h3 text-foreground md:sr-only">
             Satsy
           </span>
+          <DashboardSearch />
         </header>
 
         <div
