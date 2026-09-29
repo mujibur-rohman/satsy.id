@@ -53,6 +53,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useI18n } from "@/components/locale-provider"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { useFinance } from "@/hooks/use-finance"
 import { useDownloadAttachment } from "@/hooks/use-attachments"
 import { useSession } from "@/hooks/use-session"
@@ -233,6 +234,9 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="hidden md:block">
+              <ThemeToggle />
+            </div>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={

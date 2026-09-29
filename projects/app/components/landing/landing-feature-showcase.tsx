@@ -16,7 +16,7 @@ import {
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
-type FeatureKey =
+export type FeatureKey =
   "reminders" | "finance" | "events" | "tasks" | "files" | "notes"
 
 type Feature = {
@@ -300,7 +300,7 @@ export function LandingFeatureShowcase({
                   </div>
                 </div>
               </div>
-              <FeaturePreview
+              <LandingFeaturePreview
                 key={feature.key}
                 kind={feature.key}
                 locale={locale}
@@ -313,24 +313,28 @@ export function LandingFeatureShowcase({
   )
 }
 
-function FeaturePreview({
+export function LandingFeaturePreview({
   kind,
   locale,
+  showFrameHeader = true,
 }: {
   kind: FeatureKey
   locale: SupportedLocale
+  showFrameHeader?: boolean
 }) {
   const t = (id: string, en: string) => translate(locale, id, en)
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-background">
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-secondary/20 px-4 py-3">
-        <span className="font-heading text-base font-bold text-foreground">
-          Satsy
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {t("Cuplikan dashboard", "Dashboard preview")}
-        </span>
-      </div>
+      {showFrameHeader ? (
+        <div className="flex items-center justify-between gap-3 border-b border-border bg-secondary/20 px-4 py-3">
+          <span className="font-heading text-base font-bold text-foreground">
+            Satsy
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {t("Cuplikan dashboard", "Dashboard preview")}
+          </span>
+        </div>
+      ) : null}
       <div className="flex flex-1 flex-col justify-center p-5 xl:p-6">
         {kind === "reminders" ? <ReminderPreview locale={locale} /> : null}
         {kind === "finance" ? <FinancePreview locale={locale} /> : null}

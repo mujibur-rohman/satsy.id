@@ -11,12 +11,18 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import {
+  LandingFeaturePreview,
+  type FeatureKey,
+} from "@/components/landing/landing-feature-showcase"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 type Feature = {
+  key: FeatureKey
   icon: LucideIcon
   title: string
   summary: string
+  heading: string
   detail: string
   message: string
   reply: string
@@ -28,15 +34,17 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
   const t = (id: string, en: string) => translate(locale, id, en)
   const features: Feature[] = [
     {
+      key: "reminders",
       icon: BellRingIcon,
       title: t("Pengingat", "Reminders"),
       summary: t(
         "Titip jadwal, diingatkan lewat chat.",
         "Set a time, get a reminder in chat."
       ),
+      heading: t("Yang penting nggak kelewat.", "Never miss what matters."),
       detail: t(
-        "Sekali saja atau berulang, Satsy akan mengingatkan pada waktu yang kamu pilih.",
-        "One time or recurring, Satsy reminds you when you choose."
+        "Titip tagihan, rutinitas, atau janji lewat chat. Satsy mengingatkan tepat waktu, sekali atau berulang.",
+        "Hand off bills, routines, or appointments in chat. Satsy reminds you on time, once or regularly."
       ),
       message: t(
         "Ingetin bayar internet tiap tanggal 5 jam 9 pagi",
@@ -47,20 +55,25 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
         "Got it. I’ll remind you every 5th at 9 AM."
       ),
       benefits: [
-        t("Bisa berulang otomatis", "Can repeat automatically"),
-        t("Waktunya bisa digeser", "Easy to reschedule"),
+        t("Pengingat lewat chat", "Reminders in chat"),
+        t("Bisa berulang atau ditunda", "Repeat or reschedule"),
       ],
     },
     {
+      key: "finance",
       icon: WalletIcon,
       title: t("Keuangan", "Finances"),
       summary: t(
         "Catat pengeluaran dan lihat laporannya.",
         "Track spending and see your report."
       ),
+      heading: t(
+        "Uang tercatat tanpa ribet.",
+        "Track money without the busywork."
+      ),
       detail: t(
-        "Transaksi dari chat langsung masuk ke ringkasan keuangan dan anggaranmu.",
-        "Transactions from chat appear in your financial summary and budget."
+        "Catat uang masuk dan keluar lewat chat. Lihat kategori, anggaran, dan laporan yang membantu kamu memahami pola belanja.",
+        "Record income and expenses in chat. See categories, budgets, and reports that reveal your spending patterns."
       ),
       message: t(
         "Catat makan siang 35 ribu, pakai GoPay",
@@ -71,20 +84,22 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
         "Recorded: lunch Rp35,000 · Food · GoPay."
       ),
       benefits: [
-        t("Transaksi dikelompokkan", "Transactions are categorized"),
-        t("Anggaran dan laporan terlihat", "See budgets and reports"),
+        t("Kategori otomatis", "Automatic categories"),
+        t("Anggaran dan laporan", "Budgets and reports"),
       ],
     },
     {
+      key: "events",
       icon: CalendarDaysIcon,
       title: t("Acara & kalender", "Events & calendar"),
       summary: t(
         "Buat agenda dari satu pesan.",
         "Create an event from one message."
       ),
+      heading: t("Dari chat, langsung jadi agenda.", "From chat to calendar."),
       detail: t(
-        "Atur acara lewat chat dan sinkronkan dengan Google Calendar.",
-        "Manage events in chat and sync with Google Calendar."
+        "Buat dan ubah acara lewat percakapan. Lihat jadwal harian dan hubungkan Google Calendar agar agenda tetap sinkron.",
+        "Create and change events in conversation. See your daily schedule and sync it with Google Calendar."
       ),
       message: t(
         "Jadwalkan meeting klien Kamis jam 3 sore",
@@ -95,20 +110,22 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
         "Done. Client meeting is on Thursday at 3 PM."
       ),
       benefits: [
-        t("Cek jadwal lewat chat", "Check your schedule in chat"),
-        t("Sinkron Google Calendar", "Sync Google Calendar"),
+        t("Cek agenda lewat chat", "Check plans in chat"),
+        t("Sinkron Google Calendar", "Google Calendar sync"),
       ],
     },
     {
+      key: "tasks",
       icon: ListTodoIcon,
       title: t("Tugas", "Tasks"),
       summary: t(
         "Ubah obrolan jadi daftar tugas.",
         "Turn a chat into a task list."
       ),
+      heading: t("Kerjaan tersusun, kepala lebih lega.", "Keep work in order."),
       detail: t(
-        "Simpan tugas lewat chat, lalu pantau perkembangannya di dashboard.",
-        "Save tasks in chat, then track them in your dashboard."
+        "Ubah pesan jadi tugas, beri tenggat, lalu pantau progresnya di papan tugas. Kamu juga bisa menambah tugas dari dashboard.",
+        "Turn messages into tasks, add deadlines, and track progress on the task board. Add tasks from the dashboard too."
       ),
       message: t(
         "Tambah tugas review proposal besok",
@@ -119,20 +136,25 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
         "Done. Review proposal has been added to your tasks."
       ),
       benefits: [
-        t("Atur prioritas dan tenggat", "Set priority and due dates"),
-        t("Geser tugas di papan", "Move tasks across the board"),
+        t("Papan tugas", "Task board"),
+        t("Prioritas dan tenggat", "Priorities and deadlines"),
       ],
     },
     {
+      key: "files",
       icon: FolderOpenIcon,
       title: t("File & foto", "Files & photos"),
       summary: t(
         "Simpan sekali, minta lagi saat perlu.",
         "Save it once, ask for it later."
       ),
+      heading: t(
+        "Simpan sekali. Minta lagi saat perlu.",
+        "Save it once. Ask for it later."
+      ),
       detail: t(
-        "Kirim dokumen atau foto ke Satsy dan temukan lagi tanpa menggulir chat lama.",
-        "Send Satsy a file or photo and find it without scrolling through old chats."
+        "Kirim dokumen atau foto ke Satsy. Simpan dalam folder, lalu minta kembali tanpa menggulir riwayat chat.",
+        "Send Satsy a document or photo. Keep it in a folder and ask for it again without scrolling through old chats."
       ),
       message: t(
         "Tolong kirim lagi file proposal kemarin",
@@ -147,20 +169,25 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
         "Coffee Brand Proposal.pdf"
       ),
       benefits: [
-        t("Simpan dalam folder", "Organize into folders"),
-        t("Cari berdasarkan konteks", "Search by context"),
+        t("Folder untuk merapikan", "Folders to stay organized"),
+        t("Cari dengan konteks", "Search with context"),
       ],
     },
     {
+      key: "notes",
       icon: NotebookPenIcon,
       title: t("Catatan", "Notes"),
       summary: t(
         "Detail penting mudah ditemukan lagi.",
         "Find important details again easily."
       ),
+      heading: t(
+        "Detail penting selalu dekat.",
+        "Important details within reach."
+      ),
       detail: t(
-        "Simpan informasi seperti nomor rekening, lalu tanyakan kembali kapan pun.",
-        "Save details such as account numbers, then ask for them whenever you need them."
+        "Titip nomor rekening, alamat, atau informasi lain. Beri tag, lalu tanyakan kembali dengan bahasa sehari-hari.",
+        "Keep account numbers, addresses, and other details. Add tags, then ask for them in your own words."
       ),
       message: t(
         "Nomor rekening yang kusimpan kemarin berapa?",
@@ -171,8 +198,8 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
         "BCA 0000 1234 56 under Rani."
       ),
       benefits: [
-        t("Rapikan dengan tag", "Organize with tags"),
-        t("Tanyakan lagi saat perlu", "Ask for details later"),
+        t("Catatan dengan tag", "Notes with tags"),
+        t("Cari berdasarkan isi", "Search by content"),
       ],
     },
   ]
@@ -200,18 +227,18 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
           )}
         </p>
 
-        <div className="mt-7 divide-y divide-border border-y border-border">
+        <div className="mt-7 space-y-2">
           {features.map((feature, index) => {
             const Icon = feature.icon
             return (
               <details
                 key={feature.title}
                 name="landing-mobile-feature"
-                className="group"
+                className="group overflow-hidden rounded-2xl border border-border bg-background transition-colors open:border-primary/50 open:bg-secondary/60 open:shadow-card"
                 open={index === 0}
               >
-                <summary className="flex min-h-20 cursor-pointer list-none items-center gap-3 py-4 [&::-webkit-details-marker]:hidden">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary-text">
+                <summary className="flex min-h-20 cursor-pointer list-none items-center gap-3 px-4 py-4 group-open:border-b group-open:border-border/70 [&::-webkit-details-marker]:hidden">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary-text group-open:bg-primary group-open:text-primary-foreground">
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -227,10 +254,27 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
                     aria-hidden="true"
                   />
                 </summary>
-                <div className="pb-6">
-                  <p className="pl-[3.25rem] text-sm leading-6 text-muted-foreground">
+                <div className="px-4 pt-5 pb-6">
+                  <h3 className="font-heading text-[1.5rem] leading-[1.15] font-bold text-balance text-foreground">
+                    {feature.heading}
+                  </h3>
+                  <p className="mt-3 text-body text-pretty text-muted-foreground">
                     {feature.detail}
                   </p>
+                  <ul className="mt-4 flex flex-wrap gap-2">
+                    {feature.benefits.map((benefit) => (
+                      <li
+                        key={benefit}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-medium text-foreground"
+                      >
+                        <CheckIcon
+                          className="size-3.5 shrink-0 text-primary-text"
+                          aria-hidden="true"
+                        />
+                        {benefit}
+                      </li>
+                    ))}
+                  </ul>
                   <div className="mt-4 rounded-2xl border border-border bg-card p-3.5">
                     <p className="text-xs font-semibold text-primary-text">
                       {t("Contoh chat", "Example chat")}
@@ -255,17 +299,13 @@ export function LandingMobileFeatures({ locale }: { locale: SupportedLocale }) {
                       ) : null}
                     </div>
                   </div>
-                  <ul className="mt-4 grid gap-2 pl-1 text-sm text-foreground">
-                    {feature.benefits.map((benefit) => (
-                      <li key={benefit} className="flex items-start gap-2">
-                        <CheckIcon
-                          className="mt-0.5 size-4 shrink-0 text-primary-text"
-                          aria-hidden="true"
-                        />
-                        <span>{benefit}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="mt-4">
+                    <LandingFeaturePreview
+                      kind={feature.key}
+                      locale={locale}
+                      showFrameHeader={false}
+                    />
+                  </div>
                 </div>
               </details>
             )

@@ -4,6 +4,7 @@ import { useEffect } from "react"
 import { usePathname } from "next/navigation"
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
 import { DashboardSearch } from "@/components/dashboard/dashboard-search"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { useI18n } from "@/components/locale-provider"
 import {
   SidebarInset,
@@ -59,6 +60,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             Satsy
           </span>
           <DashboardSearch />
+          <ThemeToggle />
         </header>
 
         <div
