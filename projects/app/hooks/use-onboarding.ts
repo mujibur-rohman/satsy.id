@@ -37,7 +37,13 @@ function useStepMutation<TInput, TResult>(
 }
 
 export function useSaveSurvey() {
-  return useStepMutation((input: SurveyInput) => onboardingApi.survey(input))
+  const queryClient = useQueryClient()
+  return useStepMutation(
+    (input: SurveyInput) => onboardingApi.survey(input),
+    () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.session.all })
+    }
+  )
 }
 
 export function useChoosePlan() {

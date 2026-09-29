@@ -28,14 +28,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
-.personas {
-  display: grid;
-  width: 100%;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-.need,
-.persona {
+.need {
   height: auto;
   min-width: 0;
   width: 100%;
@@ -48,8 +41,6 @@
     border-color 0.15s,
     background-color 0.15s,
     box-shadow 0.15s;
-}
-.need {
   min-height: 5rem;
   padding: 1.25rem;
   gap: 1rem;
@@ -63,34 +54,14 @@
   width: 1.4rem;
   height: 1.4rem;
 }
-.persona {
-  min-height: 5.25rem;
-  padding: 1rem 1.25rem;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.35rem;
-  border-radius: 1.5rem;
-}
-.personaLabel {
-  font-size: 1rem;
-  font-weight: 600;
-}
-.personaDescription {
-  font-size: 0.8rem;
-  line-height: 1.5;
-  font-weight: 400;
-}
-.need[aria-pressed="true"],
-.persona[aria-pressed="true"] {
+.need[aria-pressed="true"] {
   border-color: var(--primary);
   color: var(--primary-text);
   background: color-mix(in srgb, var(--primary) 4%, var(--card));
   box-shadow: 0 0 0 1px var(--primary);
 }
 @media (max-width: 600px) {
-  .needs,
-  .personas {
+  .needs {
     grid-template-columns: 1fr;
     gap: 0.75rem;
   }
@@ -100,13 +71,9 @@
   .need {
     min-height: 4rem;
   }
-  .persona {
-    min-height: 4.5rem;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .need,
-  .persona {
+  .need {
     transition: none;
   }
 }

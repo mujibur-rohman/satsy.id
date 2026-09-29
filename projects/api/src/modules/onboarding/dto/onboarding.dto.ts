@@ -5,21 +5,21 @@ import {
   IsArray,
   IsIn,
   IsOptional,
+  IsString,
+  MaxLength,
 } from 'class-validator';
 import { CHANNELS, type Channel } from '../../../common/types/channel.type.js';
 import type { OnboardingStep } from '../../../database/entities/index.js';
 import {
   ONBOARDING_NEEDS,
-  PERSONAS,
   type OnboardingNeed,
-  type Persona,
 } from '../../../database/entities/index.js';
 import type {
   TelegramLinkOfferDto,
   WhatsAppLinkOfferDto,
 } from '../../channels/dto/channel-link.dto.js';
 
-/** Both questions are skippable, so both fields are optional (F01 §4.2). */
+/** Needs and timezone may be skipped; the account timezone is kept. */
 export class SurveyDto {
   @IsOptional()
   @IsArray()
@@ -29,8 +29,9 @@ export class SurveyDto {
   needs?: OnboardingNeed[];
 
   @IsOptional()
-  @IsIn(PERSONAS)
-  persona?: Persona;
+  @IsString()
+  @MaxLength(100)
+  timezone?: string;
 }
 
 export class ChoosePlanDto {

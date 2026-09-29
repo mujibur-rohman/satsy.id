@@ -86,32 +86,30 @@ describe('Onboarding (e2e)', () => {
     });
   });
 
-  it('stores both survey answers', async () => {
+  it('stores needs, timezone, and the close friend default', async () => {
     await api()
       .post('/api/v1/onboarding/survey')
       .set('Cookie', auth)
-      .send({ needs: ['tasks', 'files'], persona: 'ringkas' })
+      .send({ needs: ['tasks', 'files'], timezone: 'Asia/Jakarta' })
       .expect(204);
 
     const preference = await dataSource
       .getRepository(UserPreference)
       .findOneByOrFail({ userId: user.id });
     expect(preference.needs).toEqual(['tasks', 'files']);
-    expect(preference.persona).toBe('ringkas');
+    expect(preference.persona).toBe('ramah');
+    expect(
+      (await dataSource.getRepository(User).findOneByOrFail({ id: user.id }))
+        .timezone,
+    ).toBe('Asia/Jakarta');
   });
 
-  it('stores the explicitly selected firm persona', async () => {
+  it('rejects a persona selection during onboarding', async () => {
     await api()
       .post('/api/v1/onboarding/survey')
       .set('Cookie', auth)
       .send({ needs: ['tasks'], persona: 'tegas' })
-      .expect(204);
-
-    await expect(
-      dataSource.getRepository(UserPreference).findOneByOrFail({
-        userId: user.id,
-      }),
-    ).resolves.toMatchObject({ persona: 'tegas' });
+      .expect(400);
   });
 
   it('keeps the friendly default when the survey is skipped', async () => {
@@ -134,6 +132,15 @@ describe('Onboarding (e2e)', () => {
       .set('Cookie', auth)
       .send({ needs: ['astronaut'] })
       .expect(400);
+  });
+
+  it('rejects an invalid timezone without advancing', async () => {
+    await api()
+      .post('/api/v1/onboarding/survey')
+      .set('Cookie', auth)
+      .send({ timezone: 'Mars/Olympus' })
+      .expect(400);
+    expect((await state()).nextStep).toBe('survey');
   });
 
   it('no longer offers a trial', async () => {

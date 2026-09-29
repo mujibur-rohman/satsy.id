@@ -8,9 +8,19 @@ import {
   FolderSearchIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useSaveSurvey } from "@/hooks/use-onboarding"
-import type { OnboardingNeed, UserPersona } from "@/lib/api/types"
+import { useSession } from "@/hooks/use-session"
+import type { OnboardingNeed } from "@/lib/api/types"
+import { timeZoneOptions } from "@/lib/timezones"
 import { OnboardingShell } from "./onboarding-shell"
 import { useI18n } from "@/components/locale-provider"
 import styles from "./survey.module.css"
@@ -47,41 +57,18 @@ const NEEDS: {
     icon: FolderSearchIcon,
   },
 ]
-const PERSONAS: {
-  value: UserPersona
-  label: [string, string]
-  description: [string, string]
-}[] = [
-  {
-    value: "ringkas",
-    label: ["Ajudan", "Aide"],
-    description: [
-      "Sopan, elegan, sedikit dramatis.",
-      "Composed, dependable, subtly dramatic.",
-    ],
-  },
-  {
-    value: "tegas",
-    label: ["Teman Nongkrong", "Hangout Friend"],
-    description: [
-      "Sangat casual, banyak slang, cocok buat ide receh.",
-      "Very casual, playful, and good for silly ideas.",
-    ],
-  },
-  {
-    value: "ramah",
-    label: ["Teman Dekat", "Close Friend"],
-    description: [
-      "Santai, peka konteks, kadang nyeletuk.",
-      "Warm, context-aware, and gently candid.",
-    ],
-  },
-]
-
 export function StepSurvey() {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
+  const { user } = useSession()
   const [needs, setNeeds] = React.useState<OnboardingNeed[]>([])
-  const [persona, setPersona] = React.useState<UserPersona>()
+  const [timezone, setTimezone] = React.useState<string>()
+  const selectedTimezone = timezone ?? user?.timezone
+  const timezoneOptions = React.useMemo(
+    () => timeZoneOptions(locale, selectedTimezone),
+    [locale, selectedTimezone]
+  )
+  const selectedTimezoneOption =
+    timezoneOptions.find((option) => option.value === selectedTimezone) ?? null
   const save = useSaveSurvey()
 
   return (
@@ -102,7 +89,7 @@ export function StepSurvey() {
             {t("Lewati", "Skip")}
           </Button>
           <Button
-            onClick={() => save.mutate({ needs, persona })}
+            onClick={() => save.mutate({ needs, timezone: selectedTimezone })}
             loading={save.isPending}
           >
             {t("Selanjutnya", "Next")}
@@ -144,37 +131,44 @@ export function StepSurvey() {
           </ToggleGroup>
         </fieldset>
         <fieldset className={styles.question}>
-          <legend>
+          <legend>{t("Zona waktu kamu", "Your timezone")}</legend>
+          <p id="timezone-hint" className={styles.hint}>
             {t(
-              "Kamu maunya Satsy ngobrol seperti apa?",
-              "How would you like Satsy to talk to you?"
+              "Dipakai untuk jadwal dan pengingat. Kalau sudah sesuai, lanjut saja.",
+              "Used for schedules and reminders. If it looks right, just continue."
             )}
-          </legend>
-          <ToggleGroup
-            value={persona ? [persona] : []}
-            onValueChange={(value) =>
-              setPersona(value[0] as UserPersona | undefined)
+          </p>
+          <Combobox
+            items={timezoneOptions}
+            value={selectedTimezoneOption}
+            onValueChange={(option) => option && setTimezone(option.value)}
+            isItemEqualToValue={(option, current) =>
+              option.value === current.value
             }
-            variant="outline"
-            disabled={save.isPending}
-            aria-label={t("Gaya bicara Satsy", "Satsy’s speaking style")}
-            className={styles.personas}
           >
-            {PERSONAS.map((option) => (
-              <ToggleGroupItem
-                key={option.value}
-                value={option.value}
-                className={styles.persona}
-              >
-                <span className={styles.personaLabel}>
-                  {t(...option.label)}
-                </span>
-                <span className={styles.personaDescription}>
-                  {t(...option.description)}
-                </span>
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            <ComboboxInput
+              className="h-12 w-full sm:max-w-md"
+              aria-label={t("Zona waktu", "Timezone")}
+              aria-describedby="timezone-hint"
+              placeholder={t(
+                "Cari kota atau zona waktu",
+                "Search city or timezone"
+              )}
+              disabled={save.isPending}
+            />
+            <ComboboxContent>
+              <ComboboxEmpty>
+                {t("Zona waktu tidak ditemukan.", "No timezone found.")}
+              </ComboboxEmpty>
+              <ComboboxList>
+                {(option: { value: string; label: string }) => (
+                  <ComboboxItem key={option.value} value={option}>
+                    {option.label}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
         </fieldset>
       </div>
     </OnboardingShell>

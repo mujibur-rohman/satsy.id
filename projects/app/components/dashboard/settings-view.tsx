@@ -7,12 +7,10 @@ import { useMemo, useState } from "react"
 import {
   BellRingIcon,
   CalendarDaysIcon,
-  CheckIcon,
   CircleUserRoundIcon,
   LanguagesIcon,
   MessageCircleIcon,
   TriangleAlertIcon,
-  UserRoundIcon,
 } from "lucide-react"
 
 import {
@@ -48,7 +46,6 @@ import { useChannels } from "@/hooks/use-channels"
 import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences"
 import { useSession, useUpdateAccount } from "@/hooks/use-session"
 import type { Channel, CurrentUser, UserPreferences } from "@/lib/api/types"
-import { personaRoleList } from "@/lib/persona"
 import { timeZoneOptions as buildTimeZoneOptions } from "@/lib/timezones"
 
 const CHANNEL_LABELS: Record<Channel, string> = {
@@ -250,8 +247,6 @@ function SettingsForm({
     setDraft((current) => ({ ...current, [key]: value }))
   }
 
-  const personas = personaRoleList(locale)
-
   return (
     <>
       <form
@@ -261,47 +256,6 @@ function SettingsForm({
           if (changed) setConfirmSave(true)
         }}
       >
-        {group === "preferences" ? (
-          <SettingsSection
-            icon={<UserRoundIcon />}
-            title={t("Gaya bicara Satsy", "How Satsy speaks")}
-            description={t(
-              "Pilih siapa yang menemani kamu di chat. Yang berubah cuma caranya bicara — apa yang dikerjakan tetap sama.",
-              "Choose who accompanies you in chat. Only the voice changes — what Satsy does stays the same."
-            )}
-          >
-            <div
-              role="radiogroup"
-              aria-label={t("Gaya bicara Satsy", "How Satsy speaks")}
-              className="grid gap-3 sm:grid-cols-3"
-            >
-              {personas.map((persona) => {
-                const selected = draft.persona === persona.value
-                return (
-                  <button
-                    key={persona.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    className="min-h-24 rounded-xl border border-border bg-background p-4 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-primary aria-checked:bg-accent"
-                    onClick={() => set("persona", persona.value)}
-                  >
-                    <span className="flex items-center justify-between gap-2 text-label text-foreground">
-                      {persona.label}
-                      {selected ? (
-                        <CheckIcon className="size-4 text-primary-text" />
-                      ) : null}
-                    </span>
-                    <span className="mt-2 block text-caption text-muted-foreground">
-                      {persona.description}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </SettingsSection>
-        ) : null}
-
         {group === "connections" ? (
           <SettingsSection
             icon={<CalendarDaysIcon />}
@@ -538,9 +492,16 @@ function SettingsForm({
               className="min-h-12"
               disabled={update.isPending}
               onClick={() =>
-                update.mutate(draft, {
-                  onSuccess: () => setConfirmSave(false),
-                })
+                update.mutate(
+                  {
+                    timezone: draft.timezone,
+                    locale: draft.locale,
+                    primaryChannel: draft.primaryChannel,
+                  },
+                  {
+                    onSuccess: () => setConfirmSave(false),
+                  }
+                )
               }
             >
               {t("Ya, simpan", "Yes, save")}

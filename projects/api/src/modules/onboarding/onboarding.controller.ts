@@ -42,7 +42,7 @@ export class OnboardingController {
 
   @Post('survey')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Answer or skip the two onboarding questions' })
+  @ApiOperation({ summary: 'Save onboarding needs and timezone' })
   @ApiNoContentResponse()
   survey(@CurrentUser() user: User, @Body() body: SurveyDto): Promise<void> {
     return this.onboarding.saveSurvey(user, body);

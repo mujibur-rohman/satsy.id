@@ -4,28 +4,38 @@ import { validate } from 'class-validator';
 import type { User } from '../../database/entities/index.js';
 import type { UsersRepository } from '../users/users.repository.js';
 import type { UserPreferencesRepository } from '../users/user-preferences.repository.js';
+import type { UserPreferencesService } from '../users/user-preferences.service.js';
 import type { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import { OnboardingService } from './onboarding.service.js';
 import { SurveyDto } from './dto/onboarding.dto.js';
 import { firstActionWelcome } from './first-action.js';
 
 const user = { id: 'user-1' } as User;
-describe('needs and speaking style onboarding', () => {
-  it('saves multiple needs and an explicit persona before advancing', async () => {
+describe('needs and timezone onboarding', () => {
+  it('saves needs, timezone, and the close friend default before advancing', async () => {
     const upsert = vi.fn().mockResolvedValue(undefined);
     const setOnboardingStep = vi.fn();
+    const update = vi.fn().mockResolvedValue(undefined);
     const service = new OnboardingService(
       { setOnboardingStep } as unknown as UsersRepository,
       { upsert } as unknown as UserPreferencesRepository,
       {} as ChannelLinkingService,
+      { update } as unknown as UserPreferencesService,
     );
-    await service.saveSurvey(user, {
-      needs: ['files', 'tasks'],
-      persona: 'tegas',
-    });
+    await service.saveSurvey(
+      { ...user, timezone: 'Asia/Jakarta' },
+      {
+        needs: ['files', 'tasks'],
+        timezone: 'Asia/Makassar',
+      },
+    );
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'user-1' }),
+      { timezone: 'Asia/Makassar' },
+    );
     expect(upsert).toHaveBeenCalledWith('user-1', {
       needs: ['files', 'tasks'],
-      persona: 'tegas',
+      persona: 'ramah',
     });
     expect(setOnboardingStep).toHaveBeenCalledWith('user-1', 'survey');
     await service.saveSurvey(user, {});
@@ -33,6 +43,7 @@ describe('needs and speaking style onboarding', () => {
       needs: [],
       persona: 'ramah',
     });
+    expect(update).toHaveBeenCalledTimes(1);
   });
   it('does not advance when saving preferences fails', async () => {
     const setOnboardingStep = vi.fn();
@@ -42,6 +53,7 @@ describe('needs and speaking style onboarding', () => {
         upsert: vi.fn().mockRejectedValue(new Error('offline')),
       } as unknown as UserPreferencesRepository,
       {} as ChannelLinkingService,
+      {} as UserPreferencesService,
     );
     await expect(service.saveSurvey(user, {})).rejects.toThrow('offline');
     expect(setOnboardingStep).not.toHaveBeenCalled();
@@ -50,7 +62,8 @@ describe('needs and speaking style onboarding', () => {
     { needs: ['files', 'files'] },
     { needs: ['unknown'] },
     { needs: 'files' },
-    { persona: 'unknown' },
+    { timezone: 123 },
+    { timezone: 'x'.repeat(101) },
   ])('rejects invalid survey input: %j', async (input) => {
     expect(await validate(plainToInstance(SurveyDto, input))).not.toHaveLength(
       0,
@@ -61,7 +74,7 @@ describe('needs and speaking style onboarding', () => {
       await validate(
         plainToInstance(SurveyDto, {
           needs: ['reminders', 'tasks', 'notes', 'files'],
-          persona: 'ramah',
+          timezone: 'Asia/Jakarta',
         }),
       ),
     ).toHaveLength(0);
@@ -89,6 +102,7 @@ describe('continuing onboarding after checkout', () => {
       { setOnboardingStep } as unknown as UsersRepository,
       {} as UserPreferencesRepository,
       {} as ChannelLinkingService,
+      {} as UserPreferencesService,
     );
   const future = new Date(Date.now() + 30 * 86_400_000);
 

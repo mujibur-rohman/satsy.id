@@ -13,6 +13,7 @@ import {
 import { ChannelLinkingService } from '../channels/channel-linking.service.js';
 import { canUseWhatsApp, planTier } from '../users/plan.js';
 import { UserPreferencesRepository } from '../users/user-preferences.repository.js';
+import { UserPreferencesService } from '../users/user-preferences.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { API_ERRORS } from '../../common/copy/api-errors.copy.js';
 import type {
@@ -34,6 +35,7 @@ export class OnboardingService {
     private readonly users: UsersRepository,
     private readonly preferences: UserPreferencesRepository,
     private readonly channels: ChannelLinkingService,
+    private readonly userPreferences: UserPreferencesService,
   ) {}
 
   async state(user: User): Promise<OnboardingStateDto> {
@@ -52,9 +54,12 @@ export class OnboardingService {
 
   /** Skipping writes the row anyway, so "answered nothing" and "not asked yet" stay distinct. */
   async saveSurvey(user: User, survey: SurveyDto): Promise<void> {
+    if (survey.timezone !== undefined && survey.timezone !== user.timezone) {
+      await this.userPreferences.update(user, { timezone: survey.timezone });
+    }
     await this.preferences.upsert(user.id, {
       needs: survey.needs ?? [],
-      persona: survey.persona ?? 'ramah',
+      persona: 'ramah',
     });
     await this.users.setOnboardingStep(user.id, 'survey');
   }

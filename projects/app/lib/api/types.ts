@@ -260,12 +260,12 @@ export interface OnboardingState {
   linkedChannels: Channel[]
 }
 
-/** Kedua pertanyaan bisa dilewati, jadi keduanya opsional. */
+/** Kebutuhan dan zona waktu boleh dilewati. */
 export type OnboardingNeed = "reminders" | "tasks" | "notes" | "files"
 
 export interface SurveyInput {
   needs?: OnboardingNeed[]
-  persona?: UserPersona
+  timezone?: string
 }
 
 export interface TelegramLinkOffer {

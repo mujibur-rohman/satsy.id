@@ -104,6 +104,7 @@ describe('single active chat channel', () => {
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
       );
       await expect(
         service.chooseChannels({ id: 'user' } as never, dto),
