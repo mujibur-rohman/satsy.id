@@ -4,7 +4,7 @@ import { renderEmail, type RenderedEmail } from './layout.js';
 type PaidTier = Exclude<PlanTier, 'free'>;
 type BillingPeriod = 'monthly' | 'yearly';
 
-const TIER_NAME: Record<PaidTier, string> = { pro: 'Pro', max: 'Max' };
+const TIER_NAME: Record<PaidTier, string> = { small: 'Small', pro: 'Pro', max: 'Max' };
 const PERIOD_NAME: Record<BillingPeriod, string> = {
   monthly: 'bulanan',
   yearly: 'tahunan',
@@ -234,7 +234,7 @@ export function storagePurgeTomorrowEmail(
     },
     action: { label: 'Unduh atau simpan file', url: input.filesUrl },
     closing: [
-      'Menghapus file sampai di bawah 50 MB, atau berlangganan Pro atau Max sebelum tanggal itu, membatalkan penghapusan.',
+      'Menghapus file sampai di bawah 50 MB, atau berlangganan Small, Pro, atau Max sebelum tanggal itu, membatalkan penghapusan.',
     ],
     reason:
       'Kamu menerima email ini karena file tersimpan di akun Satsy-mu melebihi batas paket Gratis.',

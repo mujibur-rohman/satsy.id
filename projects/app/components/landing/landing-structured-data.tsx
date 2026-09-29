@@ -39,7 +39,7 @@ export function LandingStructuredData({ locale }: { locale: SupportedLocale }) {
         operatingSystem: "Web, WhatsApp, Telegram",
         inLanguage: locale,
         publisher: { "@id": `${url}#organization` },
-        offers: [plans.free, plans.pro, plans.max].map((plan) => ({
+        offers: [plans.free, plans.small, plans.pro, plans.max].map((plan) => ({
           "@type": "Offer",
           name: plan.name,
           price: Number(plan.price.replace(/\D/g, "")),

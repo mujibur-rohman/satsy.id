@@ -10,17 +10,19 @@ Pada saat yang sama, pembayaran adalah tempat friksi paling mahal: setiap langka
 
 ## 2. Paket
 
-Tiga tingkat, tanpa trial. Satu-satunya batas yang dihitung adalah **energy**; sisanya kemampuan dan ruang simpan.
+Empat tingkat, tanpa trial. Satu-satunya batas yang dihitung adalah **energy**; sisanya kemampuan dan ruang simpan.
 
-| | **Gratis** | **Pro** | **Max** |
-|---|---|---|---|
-| Harga | Rp0 | **Rp29.000/bln** · Rp249.000/thn | **Rp49.000/bln** · Rp419.000/thn |
-| Energy | 20/bulan | 300/bulan | 1.000/bulan |
-| Penyimpanan file | 50 MB | 15 GB | 35 GB |
-| Kanal | Telegram | Telegram + WhatsApp | Telegram + WhatsApp |
-| Sinkron Google Calendar | ✓ | ✓ | ✓ |
-| Diundang ke grup | — | — | Telegram segera; WhatsApp menunggu pengujian |
-| Pengingat, tugas, acara, catatan | tanpa batas | tanpa batas | tanpa batas |
+| | **Gratis** | **Small** | **Pro** | **Max** |
+|---|---|---|---|---|
+| Harga | Rp0 | **Rp15.000/bln** · Rp150.000/thn | **Rp29.000/bln** · Rp249.000/thn | **Rp49.000/bln** · Rp419.000/thn |
+| Energy | 20/bulan | 100/bulan | 300/bulan | 1.000/bulan |
+| Penyimpanan file | 50 MB | 5 GB | 15 GB | 35 GB |
+| Kanal | Telegram | Telegram + WhatsApp | Telegram + WhatsApp | Telegram + WhatsApp |
+| Sinkron Google Calendar | ✓ | ✓ | ✓ | ✓ |
+| Diundang ke grup | — | — | — | Telegram segera; WhatsApp menunggu pengujian |
+| Pengingat, tugas, acara, catatan | tanpa batas | tanpa batas | tanpa batas | tanpa batas |
+
+Small tahunan hemat Rp30.000 (sekitar 17%) dibanding 12 pembayaran bulanan.
 
 | Paket khusus | Harga | Isi |
 |--------------|-------|-----|

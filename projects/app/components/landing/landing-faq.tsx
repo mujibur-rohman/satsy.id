@@ -55,8 +55,8 @@ export function LandingFaq({ locale }: { locale: SupportedLocale }) {
     [
       t("Apakah Satsy gratis?", "Is Satsy free?"),
       t(
-        "Ada paket Gratis untuk mulai mencoba dengan 20 energy sebulan. Pro dan Max memberi lebih banyak energy, penyimpanan, dan WhatsApp. Lihat bagian Paket untuk harganya.",
-        "There is a Free plan to get started, with 20 energy a month. Pro and Max give you more energy, more storage, and WhatsApp. See Plans for pricing."
+        "Ada paket Gratis untuk mulai mencoba dengan 20 energy sebulan. Small, Pro, dan Max memberi lebih banyak energy, penyimpanan, dan WhatsApp. Lihat bagian Paket untuk harganya.",
+        "There is a Free plan to get started, with 20 energy a month. Small, Pro, and Max give you more energy, more storage, and WhatsApp. See Plans for pricing."
       ),
     ],
     [

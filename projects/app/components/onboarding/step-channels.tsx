@@ -139,15 +139,15 @@ function LockedWhatsApp() {
           </p>
           <p className="text-body text-muted-foreground">
             {t(
-              "Tersedia di Pro dan Max, dengan 300 atau 1.000 energy sebulan.",
-              "Available on Pro and Max, with 300 or 1,000 energy a month."
+              "Tersedia mulai Small, dengan 100 energy sebulan.",
+              "Available from Small, with 100 energy a month."
             )}
           </p>
         </div>
       </div>
 
       <Link
-        href={checkoutRoute("pro")}
+        href={checkoutRoute("small")}
         className={buttonVariants({
           variant: "light",
           size: "lg",

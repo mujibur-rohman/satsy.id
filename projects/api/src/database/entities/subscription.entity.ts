@@ -9,6 +9,8 @@ import {
 } from 'typeorm';
 import { User } from './user.entity.js';
 export const BILLING_PLANS = [
+  'small_monthly',
+  'small_yearly',
   'pro_monthly',
   'pro_yearly',
   'max_monthly',
@@ -17,8 +19,12 @@ export const BILLING_PLANS = [
 export type BillingPlan = (typeof BILLING_PLANS)[number];
 
 /** The tier a paid plan grants. Written to `users.plan` when a payment lands. */
-export function tierOfBillingPlan(plan: BillingPlan): 'pro' | 'max' {
-  return plan.startsWith('max_') ? 'max' : 'pro';
+export function tierOfBillingPlan(plan: BillingPlan): 'small' | 'pro' | 'max' {
+  return plan.startsWith('small_')
+    ? 'small'
+    : plan.startsWith('max_')
+      ? 'max'
+      : 'pro';
 }
 @Entity('subscriptions')
 export class Subscription {

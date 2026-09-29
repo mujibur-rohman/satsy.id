@@ -40,15 +40,16 @@ import {
   type PaymentGroup,
 } from './payment-gateway.js';
 /**
- * F11 §2. The yearly prices are the monthly ones less roughly 28%, which is
- * the discount the plans have always advertised — Rp249.000 against
- * Rp348.000, and Rp419.000 against Rp588.000.
+ * F11 §2. Small yearly is Rp150.000 against Rp180.000 monthly; Pro and Max
+ * keep their existing yearly prices.
  *
  * These are list prices only. What a subscriber actually renews at is
  * `subscriptions.price_idr`, written when they first paid, which is what
  * makes "price locked forever" (F11 §5) a promise the code can keep.
  */
 export const BILLING_PRICES = {
+  small_monthly: 15000,
+  small_yearly: 150000,
   pro_monthly: 29000,
   pro_yearly: 249000,
   max_monthly: 49000,
@@ -84,6 +85,8 @@ const EMAILED_WHILE_PENDING: ReadonlySet<PaymentGroup> = new Set([
 const UPGRADE_STEP_IDR = 1000;
 
 const PLAN_LABEL: Record<BillingPlan, string> = {
+  small_monthly: 'Small Bulanan',
+  small_yearly: 'Small Tahunan',
   pro_monthly: 'Pro Bulanan',
   pro_yearly: 'Pro Tahunan',
   max_monthly: 'Max Bulanan',
@@ -234,7 +237,9 @@ export class BillingService {
       async (current, manager) => {
         const now = new Date();
         if (
-          (current.plan !== 'pro' && current.plan !== 'max') ||
+          (current.plan !== 'small' &&
+            current.plan !== 'pro' &&
+            current.plan !== 'max') ||
           !current.planExpiresAt ||
           current.planExpiresAt <= now
         )
@@ -388,7 +393,11 @@ export class BillingService {
           });
           if (open) return open;
           const plan: BillingPlan =
-            planTier(current) === 'max' ? 'max_monthly' : 'pro_monthly';
+            planTier(current) === 'max'
+              ? 'max_monthly'
+              : planTier(current) === 'small'
+                ? 'small_monthly'
+                : 'pro_monthly';
           return repo.save(
             repo.create({
               userId: current.id,
@@ -442,7 +451,7 @@ export class BillingService {
    */
   async testPlan(
     user: User,
-    tier: 'free' | 'pro' | 'max',
+    tier: 'free' | 'small' | 'pro' | 'max',
     period: 'monthly' | 'yearly' = 'monthly',
   ) {
     if (this.gateway.configured) {

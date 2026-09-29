@@ -66,8 +66,7 @@ export function SubscriptionSummary() {
   const plan: UserPlan = user?.plan ?? "free"
   const until = user?.planExpiresAt ?? billing.subscription?.currentPeriodEnd
   const canceled =
-    (plan === "pro" || plan === "max") &&
-    Boolean(billing.subscription?.cancelAtPeriodEnd)
+    plan !== "free" && Boolean(billing.subscription?.cancelAtPeriodEnd)
 
   return (
     <div className="flex flex-col gap-6">
@@ -111,20 +110,25 @@ export function SubscriptionSummary() {
                 )
               : plan === "free"
                 ? t(
-                    `Pro ${formatRupiah(billing.prices.pro_monthly)} sebulan: 300 energy, WhatsApp, dan file 15 GB. Max ${formatRupiah(billing.prices.max_monthly)}: 1.300 energy dan file 35 GB.`,
-                    `Pro ${formatRupiah(billing.prices.pro_monthly, locale)} a month: 300 energy, WhatsApp, and 15 GB of files. Max ${formatRupiah(billing.prices.max_monthly, locale)}: 1,300 energy and 35 GB of files.`
+                    `Small ${formatRupiah(billing.prices.small_monthly)} sebulan: 100 energy, WhatsApp dan Telegram, file 5 GB, serta sinkron Google Calendar.`,
+                    `Small ${formatRupiah(billing.prices.small_monthly, locale)} a month: 100 energy, WhatsApp and Telegram, 5 GB of files, and Google Calendar sync.`
                   )
-                : plan === "pro"
+                : plan === "small"
                   ? t(
-                      `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} memberi 1.300 energy sebulan dan file 35 GB.`,
-                      `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} gives 1,300 energy a month and 35 GB of files.`
+                      `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Pro ${formatRupiah(billing.prices.pro_monthly)} memberi 300 energy sebulan dan file 15 GB.`,
+                      `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Pro ${formatRupiah(billing.prices.pro_monthly, locale)} gives 300 energy a month and 15 GB of files.`
                     )
-                  : until
+                  : plan === "pro"
                     ? t(
-                        `Berlaku sampai ${formatDate(until, user?.timezone)}.`,
-                        `Valid until ${formatDate(until, user?.timezone, locale)}.`
+                        `${until ? `Berlaku sampai ${formatDate(until, user?.timezone)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly)} memberi 1.300 energy sebulan dan file 35 GB.`,
+                        `${until ? `Valid until ${formatDate(until, user?.timezone, locale)}. ` : ""}Max ${formatRupiah(billing.prices.max_monthly, locale)} gives 1,300 energy a month and 35 GB of files.`
                       )
-                    : t("Aktif.", "Active.")}
+                    : until
+                      ? t(
+                          `Berlaku sampai ${formatDate(until, user?.timezone)}.`,
+                          `Valid until ${formatDate(until, user?.timezone, locale)}.`
+                        )
+                      : t("Aktif.", "Active.")}
           </CardDescription>
         </CardHeader>
 
@@ -145,7 +149,7 @@ export function SubscriptionSummary() {
           </CardContent>
         ) : (
           <CardContent className="flex flex-col gap-5">
-            {plan === "pro" || plan === "max" ? (
+            {plan !== "free" ? (
               <PlanActions
                 plan={plan}
                 until={until ?? null}
@@ -215,7 +219,7 @@ function PlanActions({
   const endsSoon = !until || new Date(until).getTime() - now < 7 * 86_400_000
   const running = until !== null && new Date(until).getTime() > now
 
-  if (plan === "pro" || plan === "max") {
+  if (plan !== "free") {
     return (
       <div className="flex flex-wrap items-center gap-2">
         {canceled && running ? <ResumeButton /> : null}
@@ -259,7 +263,13 @@ function PlanActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Link href={checkoutRoute("pro")} className={buttonVariants()}>
+      <Link href={checkoutRoute("small")} className={buttonVariants()}>
+        {t("Langganan Small", "Subscribe to Small")}
+      </Link>
+      <Link
+        href={checkoutRoute("pro")}
+        className={buttonVariants({ variant: "outlined" })}
+      >
         {t("Langganan Pro", "Subscribe to Pro")}
       </Link>
       <Link
@@ -292,7 +302,7 @@ function CancelPlanButton({
   until,
   timeZone,
 }: {
-  plan: "pro" | "max"
+  plan: "small" | "pro" | "max"
   until: string
   timeZone?: string
 }) {
@@ -353,7 +363,10 @@ function CancelPlanButton({
 function TestPlanControls({ currentPlan }: { currentPlan: UserPlan }) {
   const { t } = useI18n()
   const changePlan = useTestPlan()
-  const plans = currentPlan === "free" ? ["pro", "max"] : ["free", "pro", "max"]
+  const plans =
+    currentPlan === "free"
+      ? ["small", "pro", "max"]
+      : ["free", "small", "pro", "max"]
   const available = plans.filter((plan) => plan !== currentPlan)
 
   return (
@@ -372,7 +385,7 @@ function TestPlanControls({ currentPlan }: { currentPlan: UserPlan }) {
           // Paket berbayar lewat checkout, sama seperti dari onboarding.
           <Link
             key={plan}
-            href={checkoutRoute(plan as "pro" | "max")}
+            href={checkoutRoute(plan as "small" | "pro" | "max")}
             className={buttonVariants({ variant: "light" })}
           >
             {t(

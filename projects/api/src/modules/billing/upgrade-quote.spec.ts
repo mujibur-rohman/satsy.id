@@ -1,8 +1,21 @@
 import type { Subscription } from '../../database/entities/index.js';
-import { upgradeQuote } from './billing.service.js';
+import {
+  BILLING_PRICES,
+  extendPeriod,
+  upgradeQuote,
+} from './billing.service.js';
 
 const start = new Date('2026-09-01T00:00:00Z');
 const end = new Date('2026-10-01T00:00:00Z');
+
+describe('Small yearly billing', () => {
+  it('charges Rp150.000 for a full year', () => {
+    expect(BILLING_PRICES.small_yearly).toBe(150000);
+    expect(extendPeriod(start, 'small_yearly')).toEqual(
+      new Date('2027-09-01T00:00:00Z'),
+    );
+  });
+});
 
 function proMonthly(overrides: Partial<Subscription> = {}): Subscription {
   return {

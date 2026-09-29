@@ -34,8 +34,8 @@ export const billingApi = {
   checkPayment: (id: string) =>
     api.post<Payment>(`/billing/payments/${id}/check`),
   /** Jalur uji: hanya jalan selama payment gateway belum disetel di server. */
-  testPlan: (plan: "free" | "pro" | "max", period?: BillingPeriod) =>
-    api.post<{ plan: "free" | "pro" | "max" }>("/billing/test-plan", {
+  testPlan: (plan: "free" | "small" | "pro" | "max", period?: BillingPeriod) =>
+    api.post<{ plan: "free" | "small" | "pro" | "max" }>("/billing/test-plan", {
       plan,
       period,
     }),

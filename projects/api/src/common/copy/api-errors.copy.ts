@@ -45,7 +45,7 @@ export const API_ERRORS = {
   shareLinkInvalid: 'Tautan berbaginya sudah nggak berlaku.',
 
   // Channels — F01, F12
-  whatsappNeedsPro: 'WhatsApp cuma ada di paket Pro dan Max.',
+  whatsappNeedsPro: 'WhatsApp tersedia mulai paket Small.',
   calendarSyncNeedsPro: 'Sinkron Google Calendar belum ada di paketmu.',
   groupsNeedMax:
     'Aku baru bisa masuk grup di paket Max. Di chat pribadi tetap jalan seperti biasa.',
@@ -116,7 +116,7 @@ export const API_ERRORS_EN: ApiErrors = {
     'Your storage is full. Delete files you no longer need, or upgrade your plan.',
   linkHasNoFile: 'A link has no file to share.',
   shareLinkInvalid: 'That share link is no longer valid.',
-  whatsappNeedsPro: 'WhatsApp is available on Pro and Max.',
+  whatsappNeedsPro: 'WhatsApp is available from the Small plan.',
   calendarSyncNeedsPro: 'Google Calendar sync is not on your plan.',
   groupsNeedMax:
     'I can only join groups on Max. Private chat keeps working as usual.',

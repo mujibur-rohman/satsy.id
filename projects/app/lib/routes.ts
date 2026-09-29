@@ -43,7 +43,7 @@ export const ROUTES = {
 
 /** Checkout satu paket. Periodenya masih bisa diganti di halamannya. */
 export const checkoutRoute = (
-  tier: "pro" | "max",
+  tier: "small" | "pro" | "max",
   period: "monthly" | "yearly" = "monthly"
 ): string => `${ROUTES.checkout}?plan=${tier}&period=${period}`
 

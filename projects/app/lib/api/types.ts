@@ -144,7 +144,12 @@ export interface FinanceSummary {
   expense: number
   transactionCount: number
   categories: { category: string; amount: number }[]
-  sources: { source: string | null; income: number; expense: number; count: number }[]
+  sources: {
+    source: string | null
+    income: number
+    expense: number
+    count: number
+  }[]
   budgets: FinancialBudget[]
   timeline: { bucket: string; income: number; expense: number }[]
   comparison: { from: string; to: string; income: number; expense: number }
@@ -183,7 +188,7 @@ export interface TaskBoardMove {
 }
 
 /** Sama persis dengan `USER_PLANS` di API — "plus" tidak pernah ada di sana. */
-export type UserPlan = "free" | "pro" | "max"
+export type UserPlan = "free" | "small" | "pro" | "max"
 
 export interface CurrentUser {
   id: string
@@ -482,7 +487,7 @@ export interface MemorySearch {
 
 /* ── Energy dan langganan (F11) ────────────────────────────────────────── */
 
-export type PlanTier = "free" | "pro" | "max"
+export type PlanTier = "free" | "small" | "pro" | "max"
 
 /**
  * Energy bulan ini. Satu energy = satu pesan yang dijawab AI, entah diketik,
@@ -555,7 +560,12 @@ export interface PdfJob {
 }
 
 export type BillingPlan =
-  "pro_monthly" | "pro_yearly" | "max_monthly" | "max_yearly"
+  | "small_monthly"
+  | "small_yearly"
+  | "pro_monthly"
+  | "pro_yearly"
+  | "max_monthly"
+  | "max_yearly"
 export type BillingPeriod = "monthly" | "yearly"
 export type SubscriptionStatus = "active" | "past_due" | "expired"
 

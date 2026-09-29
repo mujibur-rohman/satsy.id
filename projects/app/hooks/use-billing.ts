@@ -17,7 +17,7 @@ export function useTestPlan() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (plan: "free" | "pro" | "max") => billingApi.testPlan(plan),
+    mutationFn: (plan: "free" | "small" | "pro" | "max") => billingApi.testPlan(plan),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.billing.all })
       queryClient.invalidateQueries({ queryKey: queryKeys.session.all })

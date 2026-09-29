@@ -41,9 +41,9 @@ class CheckoutDto {
 }
 
 class TestPlanDto {
-  @ApiProperty({ enum: ['free', 'pro', 'max'] })
-  @IsIn(['free', 'pro', 'max'])
-  plan: 'free' | 'pro' | 'max';
+  @ApiProperty({ enum: ['free', 'small', 'pro', 'max'] })
+  @IsIn(['free', 'small', 'pro', 'max'])
+  plan: 'free' | 'small' | 'pro' | 'max';
   @ApiProperty({ enum: ['monthly', 'yearly'], required: false })
   @IsOptional()
   @IsIn(['monthly', 'yearly'])

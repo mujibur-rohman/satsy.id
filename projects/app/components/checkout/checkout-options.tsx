@@ -30,20 +30,25 @@ export function PlanOptions({
       name="plan"
       value={tier}
       onChange={onChange}
-      className="sm:grid-cols-2"
-      options={(["pro", "max"] as const).map((value) => ({
+      className="sm:grid-cols-3"
+      options={(["small", "pro", "max"] as const).map((value) => ({
         value,
         title: planName(value, locale),
         description:
-          value === "pro"
+          value === "small"
             ? t(
-                "300 energy sebulan, WhatsApp, dan file 15 GB.",
-                "300 energy a month, WhatsApp, and 15 GB of files."
+                "100 energy sebulan, WhatsApp, dan file 5 GB.",
+                "100 energy a month, WhatsApp, and 5 GB of files."
               )
-            : t(
-                "1.000 energy sebulan, file 35 GB, dan grup (segera).",
-                "1,000 energy a month, 35 GB of files, and groups (soon)."
-              ),
+            : value === "pro"
+              ? t(
+                  "300 energy sebulan, WhatsApp, dan file 15 GB.",
+                  "300 energy a month, WhatsApp, and 15 GB of files."
+                )
+              : t(
+                  "1.000 energy sebulan, file 35 GB, dan grup (segera).",
+                  "1,000 energy a month, 35 GB of files, and groups (soon)."
+                ),
         aside: (
           <span
             className="text-label font-semibold text-foreground"

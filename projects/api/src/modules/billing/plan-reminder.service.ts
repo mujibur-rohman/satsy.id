@@ -60,7 +60,7 @@ export class PlanReminderService
       .getRepository(User)
       .createQueryBuilder('user')
       .where('user.deleted_at IS NULL')
-      .andWhere("user.plan IN ('pro', 'max')")
+      .andWhere("user.plan IN ('small', 'pro', 'max')")
       .andWhere('user.plan_expires_at > :now', { now })
       .andWhere('user.plan_expires_at <= :until', {
         until: new Date(now.getTime() + FIRST_REMINDER_DAYS * DAY_MS),
@@ -84,7 +84,7 @@ export class PlanReminderService
     const renewUrl = new URL('/langganan', this.webAppUrl).toString();
 
     // Someone who cancelled already has the date in writing (BillingService.cancel).
-    if (user.planCanceledAt || (user.plan !== 'pro' && user.plan !== 'max'))
+    if (user.planCanceledAt || user.plan === 'free')
       return;
     const stage =
       expiresAt.getTime() - now.getTime() <= LAST_REMINDER_DAYS * DAY_MS

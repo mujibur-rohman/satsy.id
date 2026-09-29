@@ -201,8 +201,8 @@ export const TERMS: LegalDocument = {
           kind: "ul",
           items: [
             [
-              "Satsy tersedia dalam paket Gratis, Pro, dan Max. Isi dan harga tiap paket tercantum di halaman paket saat kamu memilih atau membayar.",
-              "Satsy is available on Free, Pro, and Max plans. Each plan's features and price are shown on the plans page when you choose or pay.",
+              "Satsy tersedia dalam paket Gratis, Small, Pro, dan Max. Isi dan harga tiap paket tercantum di halaman paket saat kamu memilih atau membayar.",
+              "Satsy is available on Free, Small, Pro, and Max plans. Each plan's features and price are shown on the plans page when you choose or pay.",
             ],
             [
               "Setiap paket mendapat jatah energy bulanan. Energy terisi penuh lagi sebulan sekali pada tanggal periode paketmu dimulai — untuk paket Gratis, tanggal kamu mendaftar — dihitung di zona waktumu. Membayar periode baru memulai siklus energy baru. Satu energy terpakai untuk setiap pesan yang dijawab AI, entah diketik, voice note, atau file. Sisa energy tidak dibawa ke siklus berikutnya.",
@@ -213,8 +213,8 @@ export const TERMS: LegalDocument = {
               "When energy runs out, Satsy stops replying until it refills, you buy extra energy, or you upgrade. Extra energy costs Rp100 per unit with a Rp10,000 minimum purchase, lasts until the next refill, and does not carry into the next cycle. Your messages are still saved, and reminders are still sent.",
             ],
             [
-              "Setiap paket juga punya batas penyimpanan file: 50 MB di Gratis, 15 GB di Pro, dan 35 GB di Max.",
-              "Each plan also has a file storage limit: 50 MB on Free, 15 GB on Pro, and 35 GB on Max.",
+              "Setiap paket juga punya batas penyimpanan file: 50 MB di Gratis, 5 GB di Small, 15 GB di Pro, dan 35 GB di Max.",
+              "Each plan also has a file storage limit: 50 MB on Free, 5 GB on Small, 15 GB on Pro, and 35 GB on Max.",
             ],
           ],
         },

@@ -32,7 +32,7 @@ export function StepPlan() {
       planLayout
     >
       <div className="flex flex-col gap-8">
-        <div className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <PlanCard
             name={plans.free.name}
             price={plans.free.price}
@@ -48,6 +48,24 @@ export function StepPlan() {
               >
                 {t("Mulai gratis", "Start free")}
               </Button>
+            }
+          />
+
+          <PlanCard
+            name={plans.small.name}
+            price={plans.small.price}
+            priceNote={plans.small.priceNote}
+            features={plans.small.features}
+            action={
+              <Link
+                href={checkoutRoute("small")}
+                className={buttonVariants({
+                  variant: "outlined",
+                  className: "min-h-12 w-full",
+                })}
+              >
+                {t("Pilih Small", "Choose Small")}
+              </Link>
             }
           />
 

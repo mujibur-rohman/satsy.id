@@ -84,7 +84,7 @@ export class ChannelLinkingService {
   }
 
   /**
-   * F01 §4.5: WhatsApp is Pro and Max only. The plan is checked here rather
+   * WhatsApp is available from Small. The plan is checked here rather
    * than in the controller, because the same rule has to hold when the request
    * arrives from Telegram ("hubungkan whatsapp") instead of from the web.
    */

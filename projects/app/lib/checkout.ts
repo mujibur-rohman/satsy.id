@@ -14,7 +14,7 @@ import type { SupportedLocale } from "@/lib/i18n"
 import { translate } from "@/lib/i18n"
 import { planName } from "@/lib/plans"
 
-export type PaidTier = "pro" | "max"
+export type PaidTier = "small" | "pro" | "max"
 
 /** Urutan tampil. QRIS paling depan: paling murah dan paling cepat (F11 §3). */
 export const PAYMENT_GROUPS: PaymentGroup[] = [
@@ -45,7 +45,11 @@ export function channelsByGroup(
 }
 
 export function tierOfPlan(plan: BillingPlan): PaidTier {
-  return plan.startsWith("max_") ? "max" : "pro"
+  return plan.startsWith("small_")
+    ? "small"
+    : plan.startsWith("max_")
+      ? "max"
+      : "pro"
 }
 
 export function periodOfPlan(plan: BillingPlan): BillingPeriod {
@@ -64,7 +68,8 @@ export function parseCheckoutParams(
   params: Record<string, string | string[] | undefined>
 ): { tier: PaidTier; period: BillingPeriod } {
   return {
-    tier: params.plan === "max" ? "max" : "pro",
+    tier:
+      params.plan === "small" ? "small" : params.plan === "max" ? "max" : "pro",
     period: params.period === "yearly" ? "yearly" : "monthly",
   }
 }
@@ -93,6 +98,7 @@ export function activeTierOf(
   }
   if (user.plan === "max") return "max"
   if (user.plan === "pro") return "pro"
+  if (user.plan === "small") return "small"
   return null
 }
 

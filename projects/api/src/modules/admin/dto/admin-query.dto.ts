@@ -75,8 +75,8 @@ export class ReasonDto {
 }
 
 export class GrantPlanDto extends ReasonDto {
-  @IsIn(['free', 'pro', 'max'])
-  plan: 'free' | 'pro' | 'max';
+  @IsIn(['free', 'small', 'pro', 'max'])
+  plan: 'free' | 'small' | 'pro' | 'max';
 
   /** Days added from now, or from the current expiry when one is still running. */
   @Type(() => Number)
@@ -99,8 +99,8 @@ export class UserFilterDto extends PaginationDto {
   q?: string;
 
   @IsOptional()
-  @IsIn(['free', 'pro', 'max'])
-  plan?: 'free' | 'pro' | 'max';
+  @IsIn(['free', 'small', 'pro', 'max'])
+  plan?: 'free' | 'small' | 'pro' | 'max';
 
   @IsOptional()
   @IsIn(['telegram', 'whatsapp'])

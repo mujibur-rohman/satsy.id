@@ -2,8 +2,8 @@ import type { User } from '../../database/entities/index.js';
 
 export const GRACE_PERIOD_DAYS = 3;
 
-/** The three tiers of F11 §2. There is no trial: every account starts on Free. */
-export const PLAN_TIERS = ['free', 'pro', 'max'] as const;
+/** There is no trial: every account starts on Free. */
+export const PLAN_TIERS = ['free', 'small', 'pro', 'max'] as const;
 export type PlanTier = (typeof PLAN_TIERS)[number];
 
 /**
@@ -39,6 +39,13 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     energyPerMonth: 20,
     storageBytes: 50 * MEGABYTE,
     whatsapp: false,
+    calendarSync: true,
+    groups: false,
+  },
+  small: {
+    energyPerMonth: 100,
+    storageBytes: 5 * GIGABYTE,
+    whatsapp: true,
     calendarSync: true,
     groups: false,
   },
@@ -82,6 +89,7 @@ export function planTier(user: PlanUser, now = new Date()): PlanTier {
 
   if (user.plan === 'max') return live ? 'max' : 'free';
   if (user.plan === 'pro') return live ? 'pro' : 'free';
+  if (user.plan === 'small') return live ? 'small' : 'free';
 
   return 'free';
 }
@@ -99,7 +107,7 @@ export function energyLimit(user: PlanUser, now = new Date()): number {
 }
 
 /**
- * F01 §4.5: WhatsApp is Pro and Max only. Granting it on the free plan would
+ * WhatsApp is available on paid plans. Granting it on the free plan would
  * expose the whole free base to the number-ban risk of F12.
  */
 export function canUseWhatsApp(user: PlanUser, now = new Date()): boolean {

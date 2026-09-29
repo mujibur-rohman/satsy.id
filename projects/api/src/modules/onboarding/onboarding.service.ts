@@ -63,7 +63,7 @@ export class OnboardingService {
     // Checkout came first and already wrote the plan.
     if (
       choice.plan === 'paid' &&
-      !(['pro', 'max'].includes(user.plan) && planTier(user) !== 'free')
+      !(['small', 'pro', 'max'].includes(user.plan) && planTier(user) !== 'free')
     ) {
       throw new ConflictException(API_ERRORS.planNotPaid);
     }

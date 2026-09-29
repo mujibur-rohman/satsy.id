@@ -8,7 +8,7 @@ export function LandingHero({ locale }: { locale: SupportedLocale }) {
 
   return (
     <section className="relative overflow-hidden bg-background">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-8 px-5 py-10 sm:gap-12 sm:px-6 sm:py-16 lg:min-h-[680px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16 lg:py-20">
+      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 px-5 py-10 sm:gap-12 sm:px-6 sm:py-16 lg:min-h-[680px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16 lg:py-20">
         <div className="relative z-1 flex min-w-0 flex-col items-start">
           <p className="mb-4 text-label text-primary-text sm:mb-6">
             {t(

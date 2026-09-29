@@ -86,7 +86,7 @@ export class StorageRetentionService
       .createQueryBuilder('user')
       .where('user.deleted_at IS NULL')
       .andWhere("user.account_kind = 'personal'")
-      .andWhere("user.plan IN ('pro', 'max')")
+      .andWhere("user.plan IN ('small', 'pro', 'max')")
       .andWhere('user.plan_expires_at IS NOT NULL')
       .andWhere(
         '(user.plan_expires_at <= :cutoff OR (user.plan_canceled_at IS NOT NULL AND user.plan_expires_at <= :now))',

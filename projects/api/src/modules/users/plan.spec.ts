@@ -47,6 +47,15 @@ describe('plan rules', () => {
     expect(planTier({ plan: 'pro', planExpiresAt: null }, now)).toBe('pro');
   });
 
+  it('gives Small 100 energy, 5 GB, WhatsApp and Calendar sync', () => {
+    const small = { plan: 'small' as const, planExpiresAt: inAWeek };
+    expect(energyLimit(small, now)).toBe(100);
+    expect(storageLimitBytes(small, now)).toBe(5 * 1024 ** 3);
+    expect(canUseWhatsApp(small, now)).toBe(true);
+    expect(planLimits(small, now).calendarSync).toBe(true);
+    expect(planTier({ ...small, planExpiresAt: fourDaysAgo }, now)).toBe('free');
+  });
+
   it('gives 20, 300 and 1000 energy a month', () => {
     expect(energyLimit({ plan: 'free', planExpiresAt: null }, now)).toBe(20);
     expect(energyLimit({ plan: 'pro', planExpiresAt: null }, now)).toBe(300);

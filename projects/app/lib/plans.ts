@@ -6,7 +6,7 @@
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
-export type PlanTier = "free" | "pro" | "max"
+export type PlanTier = "free" | "small" | "pro" | "max"
 
 export interface PlanCopy {
   tier: PlanTier
@@ -28,6 +28,7 @@ export const FREE_PLAN: PlanCopy = {
     "Penyimpanan file 50 MB",
     "Sinkron Google Calendar",
     "Telegram saja",
+    "Akses semua fitur",
   ],
 }
 
@@ -42,6 +43,22 @@ export const PRO_PLAN: PlanCopy = {
     "Penyimpanan file 15 GB",
     "WhatsApp dan Telegram",
     "Sinkron Google Calendar",
+    "Akses semua fitur",
+  ],
+}
+
+export const SMALL_PLAN: PlanCopy = {
+  tier: "small",
+  name: "Small",
+  price: "Rp15.000",
+  priceNote: "per bulan",
+  yearly: "Rp150.000 per tahun — hemat 17%",
+  features: [
+    "100 energy per bulan",
+    "Penyimpanan file 5 GB",
+    "WhatsApp dan Telegram",
+    "Sinkron Google Calendar",
+    "Akses semua fitur",
   ],
 }
 
@@ -54,8 +71,9 @@ export const MAX_PLAN: PlanCopy = {
   features: [
     "1.000 energy per bulan",
     "Penyimpanan file 35 GB",
-    "Satsy di grup Telegram (segera); WhatsApp menyusul setelah pengujian",
-    "Semua yang ada di Pro",
+    "Akses semua fitur",
+    "Koneksi Grup Telegram dan Whatsapp",
+    "Akses fitur baru lebih awal",
   ],
 }
 
@@ -82,6 +100,21 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
       "50 MB of file storage",
       "Google Calendar sync",
       "Telegram only",
+      "Access to all features",
+    ],
+  },
+  small: {
+    tier: "small",
+    name: "Small",
+    price: "Rp15,000",
+    priceNote: "per month",
+    yearly: "Rp150,000 a year — save 17%",
+    features: [
+      "100 energy a month",
+      "5 GB of file storage",
+      "WhatsApp and Telegram",
+      "Google Calendar sync",
+      "Access to all features",
     ],
   },
   pro: {
@@ -95,6 +128,7 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
       "15 GB of file storage",
       "WhatsApp and Telegram",
       "Google Calendar sync",
+      "Access to all features",
     ],
   },
   max: {
@@ -106,19 +140,21 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
     features: [
       "1,000 energy a month",
       "35 GB of file storage",
-      "Invite Satsy to Telegram groups (soon); WhatsApp after testing",
-      "Everything in Pro",
+      "Access to all features",
+      "Connection to Telegram and WhatsApp groups",
+      "Early access to new features",
     ],
   },
 }
 
 export function plansFor(locale: SupportedLocale): {
   free: PlanCopy
+  small: PlanCopy
   pro: PlanCopy
   max: PlanCopy
 } {
   if (locale === "id-ID")
-    return { free: FREE_PLAN, pro: PRO_PLAN, max: MAX_PLAN }
+    return { free: FREE_PLAN, small: SMALL_PLAN, pro: PRO_PLAN, max: MAX_PLAN }
 
   return EN_PLANS
 }
@@ -130,6 +166,7 @@ export function planName(
 ): string {
   if (plan === "max") return "Max"
   if (plan === "pro") return "Pro"
+  if (plan === "small") return "Small"
 
   return translate(locale, "Gratis", "Free")
 }

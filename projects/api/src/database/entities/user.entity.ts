@@ -12,7 +12,7 @@ import type { Channel } from '../../common/types/channel.type.js';
 import type { UserPreference } from './user-preference.entity.js';
 
 /** What the account is paying for (F11 §2). */
-export const USER_PLANS = ['free', 'pro', 'max'] as const;
+export const USER_PLANS = ['free', 'small', 'pro', 'max'] as const;
 export type UserPlan = (typeof USER_PLANS)[number];
 
 /** The onboarding screens of F01 §4, in order. */

@@ -189,7 +189,7 @@ export function LandingFeatureShowcase({
       aria-labelledby="fitur-judul"
       className="hidden scroll-mt-20 border-t border-border bg-secondary/15 md:block"
     >
-      <div className="mx-auto max-w-6xl px-6 py-16 lg:py-20">
+      <div className="mx-auto max-w-5xl px-6 py-16 lg:py-20">
         <div className="mb-9 max-w-2xl">
           <p className="text-label font-semibold text-primary-text">
             {t("Kenali Satsy", "Meet Satsy")}

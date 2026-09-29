@@ -27,8 +27,9 @@ export function LandingPricing({ locale }: { locale: SupportedLocale }) {
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <PlanSummary plan={plans.free} />
+          <PlanSummary plan={plans.small} />
           <PlanSummary plan={plans.pro} highlighted />
           <PlanSummary plan={plans.max} />
         </div>
@@ -65,7 +66,7 @@ function PlanSummary({
     >
       <div className="flex flex-col gap-1">
         <h3 className="text-h3 text-foreground">{plan.name}</h3>
-        <p className="text-h1 text-foreground" data-numeric>
+        <p className="text-4xl font-bold text-foreground" data-numeric>
           {plan.price}
         </p>
         <p className="text-caption text-muted-foreground">{plan.priceNote}</p>
