@@ -37,14 +37,6 @@ export function LandingPricing({ locale }: { locale: SupportedLocale }) {
         <p className="max-w-[70ch] text-caption text-pretty text-muted-foreground">
           {energyExplainer(locale)}
         </p>
-
-        <p className="text-label font-semibold text-primary-text">
-          {translate(
-            locale,
-            "Pendaftaran dan pemilihan paket dibuka 5 Oktober 2026.",
-            "Registration and plan selection open October 5, 2026."
-          )}
-        </p>
       </div>
     </section>
   )

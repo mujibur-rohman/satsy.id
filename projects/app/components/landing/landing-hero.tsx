@@ -1,6 +1,7 @@
-import { ArrowDownRightIcon, CalendarDaysIcon } from "lucide-react"
+import { ArrowDownRightIcon } from "lucide-react"
 
 import { LandingAssistantDemo } from "@/components/landing/landing-assistant-demo"
+import { SignInCta } from "@/components/landing/sign-in-cta"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 export function LandingHero({ locale }: { locale: SupportedLocale }) {
@@ -25,22 +26,8 @@ export function LandingHero({ locale }: { locale: SupportedLocale }) {
               "Tell Satsy in chat, and it’ll help you get things done fast."
             )}
           </p>
-          <div className="mt-6 flex max-w-md items-start gap-3 rounded-xl border border-primary/30 bg-secondary/40 px-4 py-3.5 sm:mt-8">
-            <CalendarDaysIcon
-              className="mt-0.5 size-5 shrink-0 text-primary-text"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                {t("Rilis 5 Oktober 2026", "Launching October 5, 2026")}
-              </p>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {t(
-                  "Pendaftaran dibuka mulai tanggal tersebut.",
-                  "Registration opens on that date."
-                )}
-              </p>
-            </div>
+          <div className="mt-6 sm:mt-8">
+            <SignInCta />
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
             <a

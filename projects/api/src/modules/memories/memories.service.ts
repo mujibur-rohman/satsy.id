@@ -12,6 +12,8 @@ import { MemoriesRepository, type HybridHit } from './memories.repository.js';
 export const MAX_RETRIEVED = 5;
 /** The dashboard shows a page of results, not a prompt's worth. */
 export const MAX_SEARCHED = 20;
+/** Search results must have a real text match or a meaningful cosine match. */
+const MIN_SEARCH_SIMILARITY = 0.55;
 export const MAX_RETRIEVED_CHARS = 4500;
 
 /** F06 §5: above this, update what is there instead of adding a near-copy. */
@@ -220,6 +222,8 @@ export class MemoriesService {
       await this.embedder.embed(query),
       query,
       limit,
+      undefined,
+      MIN_SEARCH_SIMILARITY,
     );
   }
 

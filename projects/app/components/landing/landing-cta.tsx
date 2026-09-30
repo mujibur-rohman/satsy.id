@@ -1,4 +1,5 @@
 import { Mascot } from "@/components/mascot"
+import { SignInCta } from "@/components/landing/sign-in-cta"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 export function LandingCta({ locale }: { locale: SupportedLocale }) {
@@ -12,16 +13,21 @@ export function LandingCta({ locale }: { locale: SupportedLocale }) {
                 id="ajakan-judul"
                 className="text-h1 text-balance text-foreground"
               >
-                {translate(locale, "Ketemu 5 Oktober!", "See you October 5!")}
+                {translate(
+                  locale,
+                  "Yuk, mulai bareng Satsy",
+                  "Let's get started with Satsy"
+                )}
               </h2>
               <p className="max-w-[52ch] text-body-lg text-pretty text-muted-foreground">
                 {translate(
                   locale,
-                  "Satsy rilis 5 Oktober 2026. Mulai hari itu kamu bisa daftar, hubungkan Telegram, dan mulai chat. WhatsApp tersedia sesuai paketmu.",
-                  "Satsy launches October 5, 2026. Registration opens that day, so you can connect Telegram and start chatting. WhatsApp is available with eligible plans."
+                  "Daftar, hubungkan Telegram, lalu ceritakan apa yang perlu dibantu. WhatsApp tersedia sesuai paketmu.",
+                  "Sign up, connect Telegram, and tell Satsy what you need help with. WhatsApp is available with eligible plans."
                 )}
               </p>
             </div>
+            <SignInCta />
           </div>
 
           <Mascot

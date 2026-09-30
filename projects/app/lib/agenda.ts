@@ -182,8 +182,38 @@ export function describeRecurrence(
         : en
           ? "Every month"
           : "Setiap bulan"
-    case "custom":
-      return en ? "Repeating" : "Berulang"
+    case "custom": {
+      // A detailed RRULE stays custom in the editor, but its frequency can
+      // still be shown in the list (for example a birthday with BYMONTH).
+      const fields = new Map(
+        repeat.rule
+          .replace(/^RRULE:/i, "")
+          .split(";")
+          .map((part) => {
+            const [key, value] = part.split("=")
+            return [key.trim().toUpperCase(), value?.trim().toUpperCase()]
+          })
+      )
+      const units: Record<string, [string, string]> = {
+        DAILY: ["hari", "day"],
+        WEEKLY: ["minggu", "week"],
+        MONTHLY: ["bulan", "month"],
+        YEARLY: ["tahun", "year"],
+      }
+      const unit = units[fields.get("FREQ") ?? ""]
+      if (!unit) return en ? "Custom schedule" : "Jadwal khusus"
+
+      const interval = Number(fields.get("INTERVAL") ?? 1)
+      if (!Number.isInteger(interval) || interval < 1) {
+        return en ? "Custom schedule" : "Jadwal khusus"
+      }
+      if (interval === 1) {
+        return en ? `Every ${unit[1]}` : `Setiap ${unit[0]}`
+      }
+      return en
+        ? `Every ${interval} ${unit[1]}s`
+        : `Setiap ${interval} ${unit[0]}`
+    }
   }
 }
 

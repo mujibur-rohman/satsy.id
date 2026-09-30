@@ -26,6 +26,9 @@ export function MemorySearch({ initialQuery = "" }: { initialQuery?: string }) {
   const [typed, setTyped] = useState(initialQuery)
   const [query, setQuery] = useState(initialQuery)
   const { data, isFetching, isError } = useMemorySearch(query)
+  const term = typed.trim()
+  const currentData = query === term ? data : undefined
+  const searching = Boolean(term && (query !== term || isFetching))
 
   // Satu permintaan per jeda mengetik: tiap pencarian memanggil model
   // embedding, jadi mengetik delapan huruf tidak boleh jadi delapan panggilan.
@@ -56,7 +59,7 @@ export function MemorySearch({ initialQuery = "" }: { initialQuery?: string }) {
         />
       </div>
 
-      {!query ? (
+      {!term ? (
         <Empty>
           <EmptyHeader>
             <Mascot
@@ -76,14 +79,14 @@ export function MemorySearch({ initialQuery = "" }: { initialQuery?: string }) {
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
-      ) : isError ? (
+      ) : !searching && isError ? (
         <p className="text-body text-destructive-text">
           {t(
             "Pencariannya lagi bermasalah. Coba lagi sebentar.",
             "Search is having trouble. Try again shortly."
           )}
         </p>
-      ) : isFetching && !data ? (
+      ) : searching ? (
         <ul className="flex flex-col gap-3" aria-busy="true">
           {[0, 1, 2].map((row) => (
             <li key={row}>
@@ -91,7 +94,7 @@ export function MemorySearch({ initialQuery = "" }: { initialQuery?: string }) {
             </li>
           ))}
         </ul>
-      ) : !data || data.hits.length === 0 ? (
+      ) : !currentData || currentData.hits.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <Mascot
@@ -113,12 +116,12 @@ export function MemorySearch({ initialQuery = "" }: { initialQuery?: string }) {
         <>
           <p className="text-caption text-muted-foreground" aria-live="polite">
             {t(
-              `${data.hits.length} hasil untuk “${data.query}”`,
-              `${data.hits.length} results for “${data.query}”`
+              `${currentData.hits.length} hasil untuk “${currentData.query}”`,
+              `${currentData.hits.length} results for “${currentData.query}”`
             )}
           </p>
           <ul className="flex flex-col gap-3">
-            {data.hits.map((hit) => (
+            {currentData.hits.map((hit) => (
               <MemoryHit key={hit.id} hit={hit} />
             ))}
           </ul>

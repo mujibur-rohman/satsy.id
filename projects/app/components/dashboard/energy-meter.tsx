@@ -82,7 +82,7 @@ export function EnergyMeter({ energy }: { energy: EnergySummary }) {
           spends
           title={t("Pakai 1 energy", "Costs 1 energy")}
           items={[
-            t("Chat yang dibalas Satsy", "A chat message Satsy answers"),
+            t("Chat", "A chat"),
             t("Voice note yang didengar", "A voice note Satsy listens to"),
             t(
               "Foto atau dokumen yang dibaca",

@@ -59,6 +59,11 @@ test("repetition reads the way it would be said", () => {
   assert.equal(describeRecurrence("FREQ=MONTHLY;BYMONTHDAY=25"), "Setiap tanggal 25")
   assert.equal(describeRecurrence("FREQ=YEARLY"), "Setiap tahun")
   assert.equal(describeRecurrence("FREQ=YEARLY", "en-US"), "Every year")
+  assert.equal(describeRecurrence("FREQ=YEARLY;BYMONTH=8;BYMONTHDAY=12"), "Setiap tahun")
+  assert.equal(describeRecurrence("RRULE:FREQ=YEARLY;BYMONTH=9;BYMONTHDAY=19", "en-US"), "Every year")
+  assert.equal(describeRecurrence("FREQ=MONTHLY;BYDAY=2TU"), "Setiap bulan")
+  assert.equal(describeRecurrence("FREQ=YEARLY;INTERVAL=2"), "Setiap 2 tahun")
+  assert.equal(describeRecurrence("FREQ=WEEKLY;INTERVAL=2", "en-US"), "Every 2 weeks")
 })
 test("weekly and monthly defaults follow the date in the form", () => {
   // 2026-09-07 is a Monday.

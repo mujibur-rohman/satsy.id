@@ -77,6 +77,7 @@ export function ReminderEditor({
   const [repeat, setRepeat] = useState<Repeat>(() =>
     parseRecurrence(item?.recurrence ?? null)
   )
+  const [showRepeatChoices, setShowRepeatChoices] = useState(false)
   const [lead, setLead] = useState(item?.leadMinutes ?? 0)
   const [until, setUntil] = useState(() =>
     item?.recurrenceUntil
@@ -293,25 +294,46 @@ export function ReminderEditor({
               </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="reminder-repeat">
+              <FieldLabel
+                htmlFor={
+                  repeat.freq === "custom" && !showRepeatChoices
+                    ? undefined
+                    : "reminder-repeat"
+                }
+              >
                 {t("Pengulangan", "Repeat")}
               </FieldLabel>
-              {repeat.freq === "custom" ? (
-                <FieldDescription>
-                  {t(
-                    `Pengingat ini pakai aturan khusus dari chat (${describeRecurrence(repeat.rule)}) dan tetap dipakai. `,
-                    `This reminder uses a custom rule from chat (${describeRecurrence(repeat.rule, locale)}) and will keep using it. `
-                  )}
+              {repeat.freq === "custom" && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-medium text-foreground">
+                    {describeRecurrence(repeat.rule, locale)}
+                  </p>
+                  <FieldDescription>
+                    {t(
+                      "Aturan tanggal dari chat tetap tersimpan saat kamu mengubah bagian lain.",
+                      "The date rule from chat stays in place when you edit other details."
+                    )}
+                  </FieldDescription>
                   <button
                     type="button"
-                    className="underline underline-offset-2"
-                    onClick={() => setRepeat({ freq: "none" })}
+                    className="w-fit text-sm font-medium text-primary underline underline-offset-2"
+                    onClick={() => setShowRepeatChoices((shown) => !shown)}
                   >
-                    {t("Ganti jadi sekali saja", "Change to one time")}
+                    {showRepeatChoices
+                      ? t("Batal ubah pengulangan", "Keep current repeat")
+                      : t("Ubah pengulangan", "Change repeat")}
                   </button>
-                  .
-                </FieldDescription>
-              ) : (
+                  {showRepeatChoices && (
+                    <FieldDescription>
+                      {t(
+                        "Pilih pola baru di bawah untuk mengganti aturan tanggal ini.",
+                        "Choose a new pattern below to replace this date rule."
+                      )}
+                    </FieldDescription>
+                  )}
+                </div>
+              )}
+              {(repeat.freq !== "custom" || showRepeatChoices) && (
                 <>
                   <ToggleGroup
                     id="reminder-repeat"

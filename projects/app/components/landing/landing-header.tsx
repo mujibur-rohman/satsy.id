@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
+import { SignInCta } from "@/components/landing/sign-in-cta"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 import { ROUTES } from "@/lib/routes"
@@ -23,7 +24,7 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
 
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background">
-      <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-6 px-6">
+      <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-4 px-4 sm:gap-6 sm:px-6">
         <Link
           href={ROUTES.landing}
           className="font-heading text-h3 text-foreground"
@@ -52,6 +53,7 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <PublicLanguageSwitcher />
           <ThemeToggle />
+          <SignInCta compact />
         </div>
       </div>
     </header>

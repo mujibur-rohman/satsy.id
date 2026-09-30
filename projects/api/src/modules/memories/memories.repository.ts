@@ -90,6 +90,7 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
     query: string,
     limit: number,
     kind?: MemoryKind,
+    minSimilarity?: number,
   ): Promise<HybridHit[]> {
     return this.repository.query<HybridHit[]>(
       `
@@ -101,14 +102,15 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
            AND embedding IS NOT NULL
            AND ($7::text IS NULL OR kind = $7)
            AND (expires_at IS NULL OR expires_at > now())
-         ORDER BY embedding <=> $2::vector
+           AND ($8::double precision IS NULL OR 1 - (embedding <=> $2::vector) >= $8)
+         ORDER BY embedding <=> $2::vector, id
          LIMIT $4
       ),
       by_text AS (
         SELECT id,
                ROW_NUMBER() OVER (
                  ORDER BY ts_rank(to_tsvector('indonesian', coalesce(summary, '') || ' ' || content),
-                                  plainto_tsquery('indonesian', $3)) DESC
+                                  plainto_tsquery('indonesian', $3)) DESC, id
                ) AS rank
           FROM memories
          WHERE user_id = $1
@@ -117,6 +119,7 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
            AND (expires_at IS NULL OR expires_at > now())
            AND to_tsvector('indonesian', coalesce(summary, '') || ' ' || content)
                @@ plainto_tsquery('indonesian', $3)
+         ORDER BY rank
          LIMIT $4
       )
       SELECT m.id,
@@ -153,6 +156,7 @@ export class MemoriesRepository extends ScopedRepository<Memory> {
         limit,
         RRF_K,
         kind ?? null,
+        minSimilarity ?? null,
       ],
     );
   }

@@ -33,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Halaman depan, terbuka untuk siapa pun — termasuk pengguna yang sudah masuk.
- * Pendaftaran diumumkan untuk tanggal rilis di halaman ini.
+ * Ajakan masuk menyesuaikan status sesi pengguna.
  */
 export default async function Page({
   searchParams,

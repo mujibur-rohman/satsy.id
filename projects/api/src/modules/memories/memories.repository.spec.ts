@@ -23,4 +23,17 @@ describe('MemoriesRepository hybrid search', () => {
 
     expect(query.mock.calls[0]?.[1]?.[6]).toBeNull();
   });
+
+  it('filters weak vector matches without dropping literal text matches', async () => {
+    const query = vi.fn().mockResolvedValue([]);
+    const repository = new MemoriesRepository({ query } as unknown as Repository<Memory>);
+
+    await repository.searchHybrid('user-1', [0.1, 0.2], 'invoice 123', 20, undefined, 0.55);
+
+    const [sql, parameters] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('1 - (embedding <=> $2::vector) >= $8');
+    expect(sql).toContain("@@ plainto_tsquery('indonesian', $3)");
+    expect(sql).toContain('ORDER BY rank');
+    expect(parameters[7]).toBe(0.55);
+  });
 });

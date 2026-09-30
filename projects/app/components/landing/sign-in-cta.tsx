@@ -1,9 +1,18 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { ArrowRightIcon } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { googleSignInUrl } from "@/lib/api/auth"
 import { useSession } from "@/hooks/use-session"
@@ -22,27 +31,74 @@ import { cn } from "@/lib/utils"
 export function SignInCta({
   variant = "filled",
   className,
+  compact = false,
 }: {
   variant?: "filled" | "outlined"
   className?: string
+  compact?: boolean
 }) {
   const { user, isPending } = useSession()
   const { locale, t } = useI18n()
-  const shape = cn("min-h-12 px-5 text-label", className)
+  const shape = cn(
+    compact ? "min-h-10 px-3 text-sm sm:px-4" : "min-h-12 px-5 text-label",
+    className
+  )
 
   if (isPending) {
-    return <Skeleton className={cn("h-12 w-56 rounded-lg", className)} />
+    return (
+      <Skeleton
+        className={cn(
+          compact ? "h-10 w-16 rounded-lg sm:w-32" : "h-12 w-56 rounded-lg",
+          className
+        )}
+      />
+    )
   }
 
   if (!user) {
     return (
-      <a
-        href={googleSignInUrl(undefined, locale)}
-        className={buttonVariants({ variant, className: shape })}
-      >
-        {t("Lanjutkan dengan Google", "Continue with Google")}
-        <ArrowRightIcon data-icon="inline-end" />
-      </a>
+      <Dialog>
+        <DialogTrigger
+          className={buttonVariants({ variant, className: shape })}
+        >
+          {compact ? (
+            <>
+              <span className="sm:hidden">{t("Mulai", "Start")}</span>
+              <span className="hidden sm:inline">
+                {t("Mulai sekarang", "Get started")}
+              </span>
+            </>
+          ) : (
+            <>
+              {t("Yuk, mulai bareng Satsy", "Let's get started with Satsy")}
+              <ArrowRightIcon data-icon="inline-end" />
+            </>
+          )}
+        </DialogTrigger>
+        <DialogContent className="gap-6 p-6 sm:p-7">
+          <DialogHeader className="gap-2 pr-6">
+            <DialogTitle className="text-xl leading-tight font-semibold">
+              {t("Mulai bareng Satsy", "Get started with Satsy")}
+            </DialogTitle>
+            <DialogDescription>
+              {t(
+                "Masuk dengan akun Google untuk mulai pakai Satsy.",
+                "Sign in with your Google account to start using Satsy."
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <a
+            href={googleSignInUrl(undefined, locale)}
+            className={buttonVariants({
+              variant: "outlined",
+              className: "min-h-12 w-full gap-3 px-4 text-label",
+            })}
+          >
+            <Image src="/google-logo.svg" alt="" width={20} height={20} />
+            {t("Lanjutkan dengan Google", "Continue with Google")}
+          </a>
+        </DialogContent>
+      </Dialog>
     )
   }
 
@@ -52,8 +108,10 @@ export function SignInCta({
         href={ROUTES.onboarding}
         className={buttonVariants({ variant, className: shape })}
       >
-        {t("Lanjutkan onboarding", "Continue onboarding")}
-        <ArrowRightIcon data-icon="inline-end" />
+        {compact
+          ? t("Lanjutkan", "Continue")
+          : t("Lanjutkan onboarding", "Continue onboarding")}
+        {!compact && <ArrowRightIcon data-icon="inline-end" />}
       </Link>
     )
   }
@@ -63,8 +121,10 @@ export function SignInCta({
       href={ROUTES.dashboard}
       className={buttonVariants({ variant, className: shape })}
     >
-      {t("Buka dashboard", "Open dashboard")}
-      <ArrowRightIcon data-icon="inline-end" />
+      {compact
+        ? t("Dashboard", "Dashboard")
+        : t("Buka dashboard", "Open dashboard")}
+      {!compact && <ArrowRightIcon data-icon="inline-end" />}
     </Link>
   )
 }
