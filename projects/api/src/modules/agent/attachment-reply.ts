@@ -1,3 +1,5 @@
+import { responseCard, responseField, responseHeading } from './response-heading.js';
+
 type Persona = 'ringkas' | 'ramah' | 'tegas';
 
 interface AttachmentBlock {
@@ -32,36 +34,34 @@ export function storedAttachmentReply(
       : english
         ? 'File'
         : 'File';
-  const stored = english
-    ? `${subject} saved.`
-    : casual
-      ? `${subject} udah tersimpan.`
-      : `${subject} sudah tersimpan.`;
+  const heading = responseHeading(
+    english ? `${subject} saved` : casual ? `${subject} udah tersimpan` : `${subject} tersimpan`,
+    block.detectedType === 'audio' ? '🎧' : subject === 'PDF' ? '📄' : '📎',
+    persona,
+  );
+  const filename = block.filename
+    ? responseField(english ? 'Name' : 'Nama', block.filename, '📄', persona)
+    : undefined;
   const sensitiveIdentity = ['identity_document', 'passport', 'id_card'].includes(
     block.detectedType ?? '',
   );
   if (block.detectedType === 'audio') {
-    return english
-      ? `File ${block.filename ?? 'audio'} saved. What is this file about?`
-      : casual
-        ? `File ${block.filename ?? 'audio'} udah tersimpan. File ini tentang apa?`
-        : `File ${block.filename ?? 'audio'} sudah tersimpan. File ini tentang apa?`;
+    const question = english ? 'What is this file about?'
+      : casual ? 'File ini tentang apa, biar gue bisa bantu nanti?' : 'File ini tentang apa?';
+    return `${responseCard(heading, undefined, filename ? [filename] : [])}\n\n${question}`;
   }
   const description = sensitiveIdentity ? undefined : sentence(block.description);
   const total = ['receipt', 'invoice'].includes(block.detectedType ?? '')
     ? receiptTotal(block.text)
     : undefined;
   const detail = [
-    description,
-    total && !description?.includes(total)
-      ? english
-        ? `Total: ${total}.`
-        : `Totalnya ${total}.`
-      : undefined,
-  ].filter(Boolean).join(' ');
+    description ? responseField(english ? 'About' : 'Isi', description, '📝', persona) : undefined,
+    total && !description?.includes(total) ? responseField('Total', total, '💵', persona) : undefined,
+  ].filter(Boolean);
   const offer = sensitiveIdentity ? '' : offerFor(block, english, casual);
 
-  return [stored, detail, offer].filter(Boolean).join(' ');
+  return [responseCard(heading, undefined, [filename, ...detail].filter((line): line is string => !!line)), offer]
+    .filter(Boolean).join('\n\n');
 }
 
 export function attachmentOnlyBlock(input: string): AttachmentBlock | undefined {

@@ -1,4 +1,5 @@
 import { allowedTools, isMutation, toolsForAction, type Intent, type ConversationState } from './semantic-router.js';
+import { responseCard, responseField, responseHeading, type ReplyPersona } from './response-heading.js';
 
 export interface ToolEvidence {
   name: string;
@@ -141,7 +142,7 @@ export function successfulMutations(evidence: ToolEvidence[]): string[] {
 }
 
 /** Confirm the amount and context returned by storage, not the model's guess. */
-export function financialCreateReceipt(evidence: ToolEvidence[], english: boolean, timezone: string): string | undefined {
+export function financialCreateReceipt(evidence: ToolEvidence[], english: boolean, timezone: string, persona: ReplyPersona = 'ramah'): string | undefined {
   const created = evidence.filter((entry) => entry.result.ok === true &&
     ['create_financial_transaction', 'create_financial_transactions'].includes(entry.name))
     .flatMap((entry) => entry.name === 'create_financial_transactions'
@@ -159,14 +160,21 @@ export function financialCreateReceipt(evidence: ToolEvidence[], english: boolea
           timeZone: timezone, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
         })
       : undefined;
-    const details = [subject, when, typeof row.paymentSource === 'string' ? row.paymentSource : undefined].filter(Boolean);
-    return `${kind} Rp${currency.format(amount)}${details.length ? ` — ${details.join(' · ')}` : ''}`;
+    return responseCard(
+      responseHeading(`${kind} ${english ? 'recorded' : 'tercatat'}`, row.type === 'income' ? '💰' : '💸', persona),
+      subject,
+      [
+        responseField(english ? 'Amount' : 'Nominal', `Rp${currency.format(amount)}`, '💵', persona),
+        when ? responseField(english ? 'When' : 'Waktu', when, '🕒', persona) : undefined,
+        typeof row.paymentSource === 'string' ? responseField(english ? 'Paid with' : 'Sumber', row.paymentSource, '💳', persona) : undefined,
+      ].filter((line): line is string => !!line),
+    );
   });
   if (lines.some((line) => !line)) return undefined;
-  return `${english ? 'Recorded:' : 'Tercatat:'} ${lines.join('; ')}.`;
+  return lines.join('\n\n');
 }
 
-export function financialUpdateReceipt(evidence: ToolEvidence[], english: boolean, timezone: string): string | undefined {
+export function financialUpdateReceipt(evidence: ToolEvidence[], english: boolean, timezone: string, persona: ReplyPersona = 'ramah'): string | undefined {
   const updated = evidence.filter((entry) => entry.name === 'update_financial_transaction' && entry.result.ok === true);
   if (!updated.length || evidence.some((entry) => entry.result.ok !== true)) return undefined;
   const lines = updated.map(({ result }) => {
@@ -174,18 +182,20 @@ export function financialUpdateReceipt(evidence: ToolEvidence[], english: boolea
       !Number.isFinite(Date.parse(result.occurredAt))) return undefined;
     const amount = Number(result.amountIdr);
     const value = Number.isSafeInteger(amount) && amount > 0
-      ? ` (Rp${new Intl.NumberFormat(english ? 'en-US' : 'id-ID').format(amount)})` : '';
+      ? `Rp${new Intl.NumberFormat(english ? 'en-US' : 'id-ID').format(amount)}` : '';
     const when = new Date(result.occurredAt).toLocaleString(english ? 'en-US' : 'id-ID', {
       timeZone: timezone, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
     });
-    return english
-      ? `${result.title}${value} is now recorded on ${when}`
-      : `Transaksi ${result.title}${value} sekarang tercatat pada ${when}`;
+    return responseCard(responseHeading(english ? 'Transaction updated' : 'Transaksi diperbarui', '💸', persona),
+      result.title, [
+        value ? responseField(english ? 'Amount' : 'Nominal', value, '💵', persona) : undefined,
+        responseField(english ? 'When' : 'Waktu', when, '🕒', persona),
+      ].filter((line): line is string => !!line));
   });
-  return lines.some((line) => !line) ? undefined : `${lines.join('; ')}.`;
+  return lines.some((line) => !line) ? undefined : lines.join('\n\n');
 }
 
-export function financialBudgetReceipt(evidence: ToolEvidence[], english: boolean): string | undefined {
+export function financialBudgetReceipt(evidence: ToolEvidence[], english: boolean, persona: ReplyPersona = 'ramah'): string | undefined {
   const changed = evidence.filter((entry) => entry.result.ok === true &&
     ['create_financial_budget', 'update_financial_budget'].includes(entry.name));
   if (!changed.length || evidence.some((entry) => entry.result.ok !== true)) return undefined;
@@ -199,11 +209,65 @@ export function financialBudgetReceipt(evidence: ToolEvidence[], english: boolea
       ? ({ daily: 'day', weekly: 'week', monthly: 'month' } as Record<string, string>)[String(result.cadence)]
       : ({ daily: 'hari', weekly: 'minggu', monthly: 'bulan' } as Record<string, string>)[String(result.cadence)];
     const limit = `Rp${new Intl.NumberFormat(english ? 'en-US' : 'id-ID').format(amount)}`;
-    return english
-      ? `Budget for ${category}: ${limit} per ${cadence} ${name === 'create_financial_budget' ? 'created' : 'updated'}`
-      : `Budget ${category} ${limit} per ${cadence} ${name === 'create_financial_budget' ? 'tercatat' : 'diperbarui'}`;
+    return responseCard(responseHeading(english
+      ? `Budget ${name === 'create_financial_budget' ? 'created' : 'updated'}`
+      : `Budget ${name === 'create_financial_budget' ? 'tercatat' : 'diperbarui'}`, '🎯', persona),
+    category, [responseField(english ? 'Limit' : 'Batas', `${limit} per ${cadence}`, '💵', persona)]);
   });
-  return lines.some((line) => !line) ? undefined : `${lines.join('; ')}.`;
+  return lines.some((line) => !line) ? undefined : lines.join('\n\n');
+}
+
+/** Prefer the stored item over model prose for a single successful creation. */
+export function itemCreateReceipt(
+  evidence: ToolEvidence[], english: boolean, timezone: string, persona: ReplyPersona = 'ramah',
+): string | undefined {
+  const writes = evidence.filter((entry) => entry.result.ok === true && !readTools.has(entry.name));
+  if (writes.length !== 1 || writes[0]?.name !== 'create_item' ||
+    evidence.some((entry) => entry.result.ok !== true)) return undefined;
+  const row = writes[0].result;
+  const kind = row.kind;
+  const title = typeof row.title === 'string' ? row.title.trim() : '';
+  if (!['reminder', 'task', 'event'].includes(String(kind)) || !title) return undefined;
+  const labels = english
+    ? { reminder: 'Reminder set', task: 'Task saved', event: 'Event scheduled' }
+    : { reminder: 'Pengingat terpasang', task: 'Tugas tersimpan', event: 'Acara terjadwal' };
+  const icon = kind === 'reminder' ? '⏰' : kind === 'event' ? '📅' : '📌';
+  const fields: string[] = [];
+  const when = typeof row.due_at === 'string' && Number.isFinite(Date.parse(row.due_at))
+    ? new Date(row.due_at).toLocaleString(english ? 'en-US' : 'id-ID', {
+        timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', hour12: false,
+      }) : undefined;
+  if (when) fields.push(responseField(english ? 'When' : 'Waktu', when, '🗓️', persona));
+  if (kind === 'event' && typeof row.ends_at === 'string' && Number.isFinite(Date.parse(row.ends_at))) {
+    const end = new Date(row.ends_at).toLocaleTimeString(english ? 'en-US' : 'id-ID', {
+      timeZone: timezone, hour: '2-digit', minute: '2-digit', hour12: false,
+    });
+    fields.push(responseField(english ? 'Ends' : 'Selesai', end, '🕓', persona));
+  }
+  if (typeof row.recurrence === 'string' && row.recurrence) fields.push(responseField(english ? 'Repeats' : 'Berulang', row.recurrence, '🔁', persona));
+  if (typeof row.lead_minutes === 'number' && row.lead_minutes > 0) fields.push(responseField(english ? 'Heads-up' : 'Diingatkan', `${row.lead_minutes} ${english ? 'minutes early' : 'menit sebelumnya'}`, '🔔', persona));
+  if (typeof row.body === 'string' && row.body.trim()) fields.push(responseField(english ? 'Details' : 'Detail', row.body.trim(), '📝', persona));
+  return responseCard(responseHeading(labels[kind as keyof typeof labels], icon, persona), title, fields);
+}
+
+export function memoryMutationReceipt(
+  evidence: ToolEvidence[], english: boolean, persona: ReplyPersona = 'ramah',
+): string | undefined {
+  const writes = evidence.filter((entry) => entry.result.ok === true && !readTools.has(entry.name));
+  if (writes.length !== 1 || evidence.some((entry) => entry.result.ok !== true)) return undefined;
+  const entry = writes[0]!;
+  if (!['save_memory', 'update_memory', 'delete_memory'].includes(entry.name)) return undefined;
+  const title = typeof entry.result.title === 'string' ? entry.result.title.trim() : '';
+  if (!title) return undefined;
+  const label = entry.name === 'save_memory' ? (english ? 'Note saved' : 'Catatan tersimpan')
+    : entry.name === 'update_memory' ? (english ? 'Note updated' : 'Catatan diperbarui')
+      : (english ? 'Note deleted' : 'Catatan dihapus');
+  const content = typeof entry.result.content === 'string' ? entry.result.content.trim() : '';
+  if (entry.name !== 'delete_memory' && !content) return undefined;
+  return responseCard(responseHeading(label, entry.name === 'delete_memory' ? '🗑️' : '📝', persona), title,
+    content && entry.name !== 'delete_memory'
+      ? [responseField(english ? 'Content' : 'Isi', content, '📄', persona)] : []);
 }
 
 /** Reject explicit success claims when this turn has no successful write. */
@@ -582,7 +646,25 @@ export function groundedReply(
     }
     lines = lines.filter((_, index) => !suppressed.has(index));
     if (failed) lines.push(english ? 'Some other steps failed, so those changes were not made.' : aide ? 'Ada langkah lain yang gagal, jadi bagian itu belum saya ubah.' : hangout ? 'Tapi ada yang nyangkut, jadi bagian itu belum gue ubah.' : 'Tapi ada langkah lain yang gagal, jadi bagian itu belum aku ubah.');
-    return lines.join('\n');
+    const first = changes[0]!;
+    const noun = first.name.endsWith('_memory') ? (english ? 'Note' : 'Catatan')
+      : ['create_item', 'update_item', 'delete_item', 'complete_item', 'snooze_item'].includes(first.name)
+        ? (kinds[String(first.result.kind)] ?? (english ? 'Item' : 'Item'))
+        : first.name.includes('file') ? (english ? 'File' : 'File')
+          : (english ? 'Change' : 'Perubahan');
+    const action = first.name.startsWith('create_') || first.name === 'save_memory'
+      ? (english ? 'saved' : 'tersimpan')
+      : first.name.startsWith('delete_')
+        ? (english ? 'deleted' : 'dihapus')
+        : first.name === 'complete_item'
+          ? (english ? 'completed' : 'selesai')
+          : (english ? 'updated' : 'diperbarui');
+    const icon = first.name.endsWith('_memory') ? '📝'
+      : first.result.kind === 'reminder' ? '⏰'
+        : first.result.kind === 'event' ? '📅'
+          : first.result.kind === 'task' ? '📌' : '📎';
+    const heading = responseHeading(`${noun[0]?.toLocaleUpperCase('id-ID')}${noun.slice(1)} ${action}`, icon, persona);
+    return [heading, '', ...lines.map((line) => persona === 'ringkas' ? line : `📄 ${line}`)].join('\n');
   }
   if (failed) return english ? 'I could not complete that request. No changes were confirmed.' : persona === 'ringkas' ? 'Permintaan itu belum berhasil. Belum ada perubahan yang saya konfirmasi.' : persona === 'tegas' ? 'Waduh, yang tadi belum berhasil gue beresin. Belum ada yang berubah.' : 'Yang tadi belum berhasil aku bereskan. Belum ada yang berubah.';
   if (mutationRequested) return english ? 'No changes have been saved. Please specify the details or the item you mean.' : persona === 'ringkas' ? 'Belum ada perubahan yang saya simpan. Mohon pastikan detail atau item yang dimaksud.' : persona === 'tegas' ? 'Belum ada yang gue ubah. Kasih detail atau item yang lo maksud dulu.' : 'Belum ada yang aku ubah. Kasih detail atau item yang kamu maksud dulu.';
@@ -624,7 +706,7 @@ export function groundedReply(
             ? 'Ketemu satu yang cocok.'
             : `Ketemu ${selected.length}${reportedTotal > selected.length ? ` dari ${reportedTotal}` : ''} yang cocok.`
           : `Menampilkan ${selected.length} dari ${reportedTotal} data yang cocok.`;
-    return [heading, ...lines,
+    return [responseHeading(heading, '📋', persona), '', ...lines,
       ...(more ? [english ? 'There are more results. Ask to continue.' : persona === 'ringkas' ? 'Masih ada hasil lain. Minta lanjutannya bila diperlukan.' : persona === 'tegas' ? 'Masih ada lanjutannya—bilang aja kalau mau gue keluarin semua.' : 'Masih ada lanjutannya—bilang aja kalau kamu mau lihat semua.'] : [])].join('\n');
   }
   if (unverifiedSuccess(proposed, evidence)) return english

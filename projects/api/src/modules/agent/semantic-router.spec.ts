@@ -499,7 +499,7 @@ describe('grounded response', () => {
       action: 'update_memory', content: 'WiFi rumah password: rumah321',
     });
     expect(groundedReply(memoryUpdate, changed, 'WiFi rumah password', false))
-      .toBe('WiFi rumah password sudah aku ubah menjadi rumah321.');
+      .toBe('*📝 Catatan diperbarui*\n\n📄 WiFi rumah password sudah aku ubah menjadi rumah321.');
   });
   it('confirms a newly saved fact with its value instead of returning only its title', () => {
     const changed = [evidence('save_memory', {
@@ -513,7 +513,7 @@ describe('grounded response', () => {
       'It does not confirm that “Rekening BRI” was saved.',
     ]);
     expect(groundedReply(memoryCreate, changed, 'Rekening BRI', false))
-      .toBe('Rekening BRI sudah aku simpan sebagai 0923242342.');
+      .toBe('*📝 Catatan tersimpan*\n\n📄 Rekening BRI sudah aku simpan sebagai 0923242342.');
   });
   it('combines duplicate-title delete receipts into one counted confirmation', () => {
     const deleted = [
@@ -526,7 +526,7 @@ describe('grounded response', () => {
     ] } satisfies Intent;
 
     expect(groundedReply(twoDeletes, deleted, '', false))
-      .toBe('2 acara “Meeting project” sudah aku hapus.');
+      .toBe('*📅 Acara dihapus*\n\n📄 2 acara “Meeting project” sudah aku hapus.');
   });
   it('rejects a save claim without a write, including after read-only tools', () => {
     const claim = 'Jam 10 pagi telah tersimpan sebagai acara.';
@@ -976,7 +976,7 @@ describe('semantic agent integration', () => {
       entry.role === 'user' && entry.content?.includes('<waktu>'));
     expect(currentTurn?.content).toContain('<waktu>Waktu sekarang:');
     expect(currentTurn?.content).toContain('bukan isi dari pengguna');
-    expect(reply.text).toContain('Ukuran sepatu 42');
+    expect(reply.text).toContain('📄 Isi: Ukuran sepatu aku 42.');
   });
 
   it('asks the AI classifier again when semantic routing fails', async () => {
@@ -1177,7 +1177,7 @@ describe('semantic agent integration', () => {
     expect(client.create.mock.calls[1][0]).toMatchObject({ toolChoice: 'required' });
     expect(reply.toolCalls).toBe(1);
     expect(reply.text).toContain('Meeting project');
-    expect(reply.text).toContain('simpan');
+    expect(reply.text).toContain('*📅 Acara terjadwal*');
   });
   it('lists only tasks when the user asks specifically for tasks', async () => {
     const client = { isConfigured: true, create: vi.fn()
@@ -1322,7 +1322,7 @@ describe('semantic agent integration', () => {
       query: 'Audit invoice', kind: 'task', status: null,
     }), expect.anything());
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: 'active' }), expect.anything());
-    expect(reply.text).toBe('Oke, tugas “Audit invoice” sudah aku ubah dengan status belum mulai.');
+    expect(reply.text).toBe('*📌 Tugas diperbarui*\n\n📄 Oke, tugas “Audit invoice” sudah aku ubah dengan status belum mulai.');
   });
   it('routes "udah kelar" through lookup and complete_item', async () => {
     const client = { isConfigured: true, create: vi.fn()
@@ -1353,7 +1353,7 @@ describe('semantic agent integration', () => {
     expect(complete).toHaveBeenCalledWith(expect.objectContaining({
       id: '5398b270-737a-42b9-b80b-003f66953d90',
     }), expect.anything());
-    expect(reply.text).toBe('Oke, tugas “revisi deck” sudah aku tandai selesai.');
+    expect(reply.text).toBe('*📌 Tugas selesai*\n\n📄 Oke, tugas “revisi deck” sudah aku tandai selesai.');
   });
   it('does not leak a previously discussed task into a completion receipt', async () => {
     const wardrobeId = '70ac8820-6dbf-49cf-86fe-6464600d5203';

@@ -962,7 +962,7 @@ describe('durable file replies', () => {
       { name: 'search_files', args: { query: description } },
       { name: 'caption_file', args: { id, caption: 'poster human' } },
     ]);
-    expect(reply.text).toContain('keterangan “poster human” sudah aku tambahkan');
+    expect(reply.text).toBe('*🖼️ Foto diperbarui*\n\nimage.jpg\n📝 Keterangan: poster human');
     expect(client.requests).toHaveLength(0);
   });
   it('deletes the only matching file when requested by a partial name', async () => {
@@ -1022,7 +1022,7 @@ describe('durable file replies', () => {
     const reply = await agent.respond({ user, preference: null, text: 'hapus semua file yang isinya gang masjid 48' });
     expect(calls[0]?.args).toEqual({ query: 'gang masjid 48' });
     expect(calls.filter((call) => call.name === 'delete_file')).toHaveLength(2);
-    expect(reply.text).toContain('audio-a.mp3, audio-b.mp3');
+    expect(reply.text).toBe('*🗑️ File dipindahkan ke Trash*\n\n📄 File: audio-a.mp3\n📄 File: audio-b.mp3');
   });
   it('ignores an old rename question when a new named audio file arrives', async () => {
     const client = new ScriptedClient([]);
@@ -1038,8 +1038,8 @@ describe('durable file replies', () => {
         pendingQuestion: 'Mau aku coba lagi dengan ktp-2.jpeg?', results: [],
       },
     });
-    expect(reply.text).toBe('File Gang Masjid 48.mp3 sudah tersimpan. File ini tentang apa?');
-    expect(reply.conversationState?.pendingQuestion).toBe('File Gang Masjid 48.mp3 sudah tersimpan. File ini tentang apa?');
+    expect(reply.text).toBe('*🎧 File tersimpan*\n\n📄 Nama: Gang Masjid 48.mp3\n\nFile ini tentang apa?');
+    expect(reply.conversationState?.pendingQuestion).toBe('*🎧 File tersimpan*\n\n📄 Nama: Gang Masjid 48.mp3\n\nFile ini tentang apa?');
     expect(client.requests).toHaveLength(0);
   });
   it('moves ktp-2 into Dokumen without calling rename_file', async () => {
@@ -1063,7 +1063,7 @@ describe('durable file replies', () => {
       { name: 'search_files', args: { query: 'ktp-2' }, allowEventConflict: undefined },
       { name: 'move_file', args: { id, folder: 'dokumen' }, allowEventConflict: undefined },
     ]);
-    expect(reply.text).toBe('File ktp-2.jpeg sudah aku pindahkan ke folder Dokumen.');
+    expect(reply.text).toBe('*📁 File dipindahkan*\n\nktp-2.jpeg\n🗂️ Folder: Dokumen');
     expect(client.requests).toHaveLength(0);
   });
 
@@ -1087,7 +1087,7 @@ describe('durable file replies', () => {
       { name: 'search_files', args: { query: 'ktp' }, allowEventConflict: undefined },
       { name: 'rename_file', args: { id, filename: 'ktp-2' }, allowEventConflict: undefined },
     ]);
-    expect(reply.text).toBe('Nama file KTP.pdf sudah aku ubah jadi ktp-2.pdf.');
+    expect(reply.text).toBe('*📎 Nama file diperbarui*\n\nktp-2.pdf\n📄 Nama lama: KTP.pdf');
     expect(client.requests).toHaveLength(0);
   });
 
@@ -1280,7 +1280,7 @@ describe('durable file replies', () => {
 
   it('keeps the correct stored-file acknowledgement for a captionless receipt', async () => {
     const expected =
-      'File sudah tersimpan. Ini struk BreadTalk dengan total Rp43.500. Mau aku catat sebagai pengeluaran?';
+      '*📎 File tersimpan*\n\n📄 Nama: image.jpg\n📝 Isi: Ini struk BreadTalk dengan total Rp43.500.\n\nMau aku catat sebagai pengeluaran?';
     const client = new ScriptedClient([]);
     const tool = stubTool('search_files', [], async () =>
       JSON.stringify({
@@ -1338,7 +1338,7 @@ describe('durable file replies', () => {
       'simpen ini dong\n\n<isi-lampiran nama="image.jpg" jenis="identity_document" deskripsi="Kartu identitas milik dua orang">Data identitas</isi-lampiran>',
     );
 
-    expect(reply.text).toBe('File sudah tersimpan.');
+    expect(reply.text).toBe('*📎 File tersimpan*\n\n📄 Nama: image.jpg');
     expect(reply.model).toBe('deterministic');
     expect(reply.toolCalls).toBe(0);
     expect(reply.conversationState?.actions).toEqual([

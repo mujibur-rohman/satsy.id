@@ -21,7 +21,7 @@ describe('storedAttachmentReply', () => {
     expect(storedAttachmentReply(
       '<isi-lampiran nama="Gang Masjid 48.mp3" jenis="audio">\npindahkan ktp-2 ke folder dokumen\n</isi-lampiran>',
       'id-ID', 'ramah',
-    )).toBe('File Gang Masjid 48.mp3 sudah tersimpan. File ini tentang apa?');
+    )).toBe('*🎧 File tersimpan*\n\n📄 Nama: Gang Masjid 48.mp3\n\nFile ini tentang apa?');
   });
   it('acknowledges a stored receipt and offers one relevant action', () => {
     const input = `<isi-lampiran nama="image.jpg" jenis="receipt" deskripsi="Struk pembelian di BreadTalk dengan rincian item dan total pembayaran.">
@@ -30,7 +30,7 @@ Total : 43,500
 </isi-lampiran>`;
 
     expect(storedAttachmentReply(input, 'id-ID', 'ramah')).toBe(
-      'File sudah tersimpan. Struk pembelian di BreadTalk dengan rincian item dan total pembayaran. Totalnya Rp43.500. Mau aku catat sebagai pengeluaran?',
+      '*📎 File tersimpan*\n\n📄 Nama: image.jpg\n📝 Isi: Struk pembelian di BreadTalk dengan rincian item dan total pembayaran.\n💵 Total: Rp43.500\n\nMau aku catat sebagai pengeluaran?',
     );
   });
 
@@ -48,7 +48,7 @@ Total : 43,500
       'id-ID',
       'ringkas',
     )).toBe(
-      'PDF sudah tersimpan. Kontrak kerja sama vendor. Nanti kamu bisa minta aku carikan file ini.',
+      '*PDF tersimpan*\n\nNama: kontrak.pdf\nIsi: Kontrak kerja sama vendor.\n\nNanti kamu bisa minta aku carikan file ini.',
     );
   });
 
@@ -57,7 +57,7 @@ Total : 43,500
       'simpen ini dong\n\n<isi-lampiran nama="image.jpg" jenis="identity_document" deskripsi="Kartu identitas milik dua orang">NIK dan alamat</isi-lampiran>',
       'id-ID',
       'ramah',
-    )).toBe('File sudah tersimpan.');
+    )).toBe('*📎 File tersimpan*\n\n📄 Nama: image.jpg');
   });
 
   it.each([

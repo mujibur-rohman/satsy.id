@@ -412,6 +412,14 @@ describe('prompt assembly', () => {
         'a floor, not a ceiling',
       );
     });
+
+    it('uses a compact chat format for action results and agenda lists', () => {
+      expect(DEVELOPER_INSTRUCTIONS).toContain('*Pengingat terpasang*');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('*Agenda hari ini*');
+      expect(DEVELOPER_INSTRUCTIONS).toContain('Tampilkan hanya label yang datanya benar-benar tersedia');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain('*Reminder set*');
+      expect(ENGLISH_DEVELOPER_INSTRUCTIONS).toContain("*Today's agenda*");
+    });
   });
 
   /**

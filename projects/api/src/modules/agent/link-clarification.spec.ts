@@ -44,7 +44,7 @@ describe('link description before storage', () => {
       user, preference: null, now, text: 'Artikel tips budgeting anak kos',
       messageId: 'message-2', conversationState: first.conversationState,
     });
-    expect(second.text).toBe('Link sudah aku simpan dengan penjelasanmu.');
+    expect(second.text).toBe('*🔗 Link tersimpan*\n\nhttps://example.com/post\n📝 Isi: Artikel tips budgeting anak kos');
     expect(second.conversationState?.pendingLink).toBeUndefined();
     expect(attachments.create).toHaveBeenCalledWith('user-1', expect.objectContaining({
       folderId: 'folder-1', channelMediaId: 'https://example.com/post',
@@ -67,7 +67,7 @@ describe('link description before storage', () => {
     const { agent, attachments } = setup();
     const reply = await agent.respond({ user, preference: null, now,
       text: 'https://example.com/post\nArtikel tips budgeting anak kos', messageId: 'message-1' });
-    expect(reply.text).toBe('Link sudah aku simpan dengan penjelasanmu.');
+    expect(reply.text).toBe('*🔗 Link tersimpan*\n\nhttps://example.com/post\n📝 Isi: Artikel tips budgeting anak kos');
     expect(attachments.create).toHaveBeenCalledWith('user-1', expect.objectContaining({
       channelMediaId: 'https://example.com/post',
       description: 'Artikel tips budgeting anak kos',

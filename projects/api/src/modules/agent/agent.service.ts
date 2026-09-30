@@ -44,11 +44,13 @@ import {
   type ToolDefinition,
 } from './responses-client.js';
 import { classify, cohort, allowedTools, divergenceOf, financeRecentCorrection, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, isMutation, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
-import { permitsCall, decodeResult, financialBudgetReceipt, financialCreateReceipt, financialUpdateReceipt, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
+import { permitsCall, decodeResult, financialBudgetReceipt, financialCreateReceipt, financialUpdateReceipt, itemCreateReceipt, memoryMutationReceipt, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 import { currentWeekendRange, nextCalendarWeekday, offsetMinutes, toOffsetIso } from './local-time.js';
 import { addDay, dayStart } from '../finance/finance-period.js';
 import { attachmentOnlyBlock, receiptAmount, receiptAnswerAmount, storedAttachmentReply } from './attachment-reply.js';
+import { responseCard, responseField, responseHeading } from './response-heading.js';
+import { clearSchedule, confirmsSchedule } from './clear-schedule.js';
 import { matchesRequestedFile, requestedFileName } from './file-request.js';
 import { requestedFileRename } from './file-rename.js';
 import { requestedFileMove } from './file-move.js';
@@ -379,6 +381,44 @@ export class AgentService {
       };
     }
 
+    // Explicit local day + daypart + clock is complete. A later "benar" may
+    // refer only to the latest user request, never an older scheduled item.
+    const lastAssistantTurn = request.history?.at(-1);
+    const latestUserTurn = [...(request.history ?? [])].reverse().find((turn) => turn.role === 'user');
+    const latestSchedule = latestUserTurn ? clearSchedule(latestUserTurn.content, now, request.user.timezone) : undefined;
+    const directSchedule = clearSchedule(routedText, now, request.user.timezone)
+      ?? (/^(?:benar|betul|iya|ya|yes)[.!]?$/iu.test(routedText.trim()) && pending &&
+          !freshState?.pendingConfirmation && !freshState?.successfulMutations?.length &&
+          lastAssistantTurn?.role === 'assistant' && latestSchedule &&
+          confirmsSchedule(lastAssistantTurn.content, latestSchedule)
+        ? latestSchedule : undefined);
+    const createScheduled = directSchedule && this.tools.find((tool) => tool.definition.name === 'create_item');
+    if (directSchedule && createScheduled) {
+      const args = {
+        kind: directSchedule.kind, title: directSchedule.title, body: null,
+        due_at: directSchedule.dueAt, ends_at: directSchedule.endsAt, all_day: null,
+        recurrence: null, recurrence_until: null,
+        lead_minutes: directSchedule.leadMinutes, priority: null, tags: [],
+      };
+      const result = decodeResult(await createScheduled.run(args, {
+        user: request.user, now, messageId: request.messageId,
+      }));
+      const evidence: ToolEvidence[] = [{ name: 'create_item', args, result }];
+      if (result.ok === true) {
+        const intent: Intent = {
+          scope: 'in_scope', confidence: 1,
+          actions: [{ entity: directSchedule.kind, operation: 'create', explicitMutation: true }],
+          needsClarification: false, conversation: 'none', effort: 'simple', needsMemory: false,
+          hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+          dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+        };
+        const text = itemCreateReceipt(evidence, locale === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah');
+        if (text) return { text, model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
+          conversationState: stateFromEvidence(intent, evidence, text, now) };
+      }
+      if (typeof result.reason === 'string') return { text: result.reason, model: 'deterministic', usage: emptyUsage(), toolCalls: 1 };
+    }
+
     const routerEnabled = this.config.routerMode && this.config.routerMode !== 'off' && cohort(request.user.id, this.config);
     const enforcing = routerEnabled && this.config.routerMode === 'enforce';
     const classifierUsage = emptyUsage();
@@ -626,13 +666,19 @@ export class AgentService {
           ? 'Nothing has been saved yet. Please confirm the item and its date and time.'
           : 'Belum ada yang tersimpan. Pastikan dulu item, tanggal, dan jam yang dimaksud, ya.'
         : proposed) };
-      const financeReceipt = financialCreateReceipt(evidence, locale === 'en-US', request.user.timezone)
-        ?? financialUpdateReceipt(evidence, locale === 'en-US', request.user.timezone)
-        ?? financialBudgetReceipt(evidence, locale === 'en-US');
+      const financeReceipt = financialCreateReceipt(evidence, locale === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah')
+        ?? financialUpdateReceipt(evidence, locale === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah')
+        ?? financialBudgetReceipt(evidence, locale === 'en-US', request.preference?.persona ?? 'ramah');
       if (financeReceipt) return containsInternalLeak(financeReceipt) ? safeOutcome() : {
         text: financeReceipt,
         conversationState: stateFromEvidence(intent, evidence, financeReceipt, now),
       };
+      const createdItem = itemCreateReceipt(evidence, locale === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah');
+      if (createdItem) return { text: createdItem,
+        conversationState: stateFromEvidence(intent, evidence, createdItem, now) };
+      const memoryReceipt = memoryMutationReceipt(evidence, locale === 'en-US', request.preference?.persona ?? 'ramah');
+      if (memoryReceipt) return { text: memoryReceipt,
+        conversationState: stateFromEvidence(intent, evidence, memoryReceipt, now) };
       // Existing-item writes are especially vulnerable to context bleed: the
       // model may accurately name today's change and then append an older
       // task/status from history. Build these confirmations exclusively from
@@ -849,7 +895,7 @@ export class AgentService {
 
       input.push(...response.toolCalls, ...outputs);
       if (intent) {
-        input.push({ role: 'developer', content: `Verified outcome so far: ${outcomeLedger(evidence)}. This is internal evidence, not a reply template. When you reply, present only what is under "changed" as done and name each changed item by its title. Only if "not_done" contains entries, explain the unsuccessful actions in plain language. If it is absent or empty, say nothing about failures or unfinished work; do not add "none" or "tidak ada" for an empty section. Never print ledger keys ("changed", "not_done", "found"), tool names, or raw error codes as status labels. Write naturally in your persona and the user's language; no receipts or bullet templates for a single item.` });
+        input.push({ role: 'developer', content: `Verified outcome so far: ${outcomeLedger(evidence)}. This is internal evidence, not a reply template. When you reply, present only what is under "changed" as done and name each changed item by its title. Only if "not_done" contains entries, explain the unsuccessful actions in plain language. If it is absent or empty, say nothing about failures or unfinished work; do not add "none" or "tidak ada" for an empty section. Never print ledger keys ("changed", "not_done", "found"), tool names, or raw error codes as status labels. For successful actions, use the compact heading and verified detail lines from FORMAT while keeping your persona and the user's language. Use natural chat for questions, errors, and single-fact answers.` });
       }
     }
 
@@ -894,7 +940,7 @@ export class AgentService {
       hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
       dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none' };
     const evidence: ToolEvidence[] = [{ name: tool.definition.name, args, result }];
-    const text = financialCreateReceipt(evidence, supportedLocale(request.user.locale) === 'en-US', request.user.timezone);
+    const text = financialCreateReceipt(evidence, supportedLocale(request.user.locale) === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah');
     return { text: text ?? (supportedLocale(request.user.locale) === 'en-US' ? 'Expense recorded.' : 'Pengeluaran tercatat.'),
       model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
       conversationState: stateFromEvidence(intent, evidence, text ?? '', now) };
@@ -965,7 +1011,7 @@ export class AgentService {
       if (changed.ok !== true) break;
     }
     const changedCount = evidence.filter((entry) => entry.name === 'update_financial_transaction' && entry.result.ok === true).length;
-    const verifiedReceipt = financialUpdateReceipt(evidence.filter((entry) => entry.result.ok === true), locale === 'en-US', timezone);
+    const verifiedReceipt = financialUpdateReceipt(evidence.filter((entry) => entry.result.ok === true), locale === 'en-US', timezone, request.preference?.persona ?? 'ramah');
     const text = changedCount === targets.length
       ? verifiedReceipt ?? (locale === 'en-US'
         ? 'The transactions were updated, but I could not verify their saved times. Check the transaction list.'
@@ -1021,8 +1067,10 @@ export class AgentService {
     const savedAmount = Number(changed.amountIdr);
     const text = Number.isSafeInteger(savedAmount) && savedAmount > 0
       ? locale === 'en-US'
-        ? `${title} is now Rp${new Intl.NumberFormat('id-ID').format(savedAmount)}.`
-        : `Nominal ${title} sekarang Rp${new Intl.NumberFormat('id-ID').format(savedAmount)}.`
+        ? responseCard(responseHeading('Transaction updated', '💸', request.preference?.persona ?? 'ramah'), title,
+          [responseField('Amount', `Rp${new Intl.NumberFormat('id-ID').format(savedAmount)}`, '💵', request.preference?.persona ?? 'ramah')])
+        : responseCard(responseHeading('Transaksi diperbarui', '💸', request.preference?.persona ?? 'ramah'), title,
+          [responseField('Nominal', `Rp${new Intl.NumberFormat('id-ID').format(savedAmount)}`, '💵', request.preference?.persona ?? 'ramah')])
       : locale === 'en-US'
         ? 'The transaction was updated, but I could not verify its saved amount.'
         : 'Transaksinya sudah diubah, tapi nominal yang tersimpan belum bisa aku pastikan.';
@@ -1071,7 +1119,7 @@ export class AgentService {
     const total = typeof result.total === 'number' ? result.total : lines.length;
     const text = !lines.length
       ? locale === 'en-US' ? `No transactions recorded on ${date}.` : `Belum ada transaksi pada ${date}.`
-      : `${locale === 'en-US' ? 'Transactions on' : 'Transaksi pada'} ${date}:\n${lines.join('\n')}${total > lines.length
+      : `${responseHeading(`${locale === 'en-US' ? 'Transactions on' : 'Transaksi'} ${date}`, '💳', request.preference?.persona ?? 'ramah')}\n${lines.join('\n')}${total > lines.length
         ? locale === 'en-US' ? `\nShowing ${lines.length} of ${total}.` : `\nMenampilkan ${lines.length} dari ${total} transaksi.` : ''}`;
     const intent: Intent = {
       scope: 'in_scope', confidence: 1,
@@ -1148,7 +1196,10 @@ export class AgentService {
     ));
     const english = request.user.locale === 'en-US';
     const reply = result.ok === true
-      ? english ? 'Link saved with your description.' : 'Link sudah aku simpan dengan penjelasanmu.'
+      ? english ? responseCard(responseHeading('Link saved', '🔗', request.preference?.persona ?? 'ramah'), url,
+          [responseField('About', description, '📝', request.preference?.persona ?? 'ramah')])
+        : responseCard(responseHeading('Link tersimpan', '🔗', request.preference?.persona ?? 'ramah'), url,
+          [responseField('Isi', description, '📝', request.preference?.persona ?? 'ramah')])
       : english ? "I couldn't save the link. Please try again." : 'Linknya belum berhasil aku simpan. Coba lagi ya.';
     return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
       conversationState: {
@@ -1295,8 +1346,10 @@ export class AgentService {
 
     const lines: string[] = [];
     if (deleted.length) lines.push(english
-      ? `Moved to Trash: ${deleted.join(', ')}.`
-      : `Sudah aku pindahkan ke Trash: ${deleted.join(', ')}.`);
+      ? responseCard(responseHeading('Files moved to Trash', '🗑️', request.preference?.persona ?? 'ramah'), undefined,
+          deleted.map((name) => responseField('File', name, '📄', request.preference?.persona ?? 'ramah')))
+      : responseCard(responseHeading('File dipindahkan ke Trash', '🗑️', request.preference?.persona ?? 'ramah'), undefined,
+          deleted.map((name) => responseField('File', name, '📄', request.preference?.persona ?? 'ramah'))));
     if (ambiguous.length) lines.push(english
       ? `Several files match ${ambiguous.join(', ')}. Which one do you mean?`
       : `Ada beberapa file yang cocok dengan ${ambiguous.join(', ')}. Yang mana mau dihapus?`);
@@ -1339,7 +1392,10 @@ export class AgentService {
       const result = decodeResult(await update.run({ id, caption: caption.caption }, context));
       evidence.push({ name: 'caption_file', args: { id, caption: caption.caption }, result });
       reply = result.ok === true
-        ? english ? `Got it. I added “${caption.caption}” to the saved photo.` : `Oke, keterangan “${caption.caption}” sudah aku tambahkan ke foto yang tersimpan.`
+        ? english ? responseCard(responseHeading('Photo updated', '🖼️', request.preference?.persona ?? 'ramah'), caption.filename,
+            [responseField('Caption', caption.caption, '📝', request.preference?.persona ?? 'ramah')])
+          : responseCard(responseHeading('Foto diperbarui', '🖼️', request.preference?.persona ?? 'ramah'), caption.filename,
+            [responseField('Keterangan', caption.caption, '📝', request.preference?.persona ?? 'ramah')])
         : english ? 'I understood the photo description, but could not save it yet.' : 'Aku paham keterangan fotonya, tapi belum berhasil menyimpannya.';
     } else {
       reply = found.ok !== true
@@ -1395,7 +1451,10 @@ export class AgentService {
       const result = decodeResult(await update.run({ id, filename: rename.filename }, context));
       evidence.push({ name: 'rename_file', args: { id, filename: rename.filename }, result });
       reply = result.ok === true && typeof result.filename === 'string'
-        ? english ? `Renamed ${String(result.oldFilename)} to ${result.filename}.` : `Nama file ${String(result.oldFilename)} sudah aku ubah jadi ${result.filename}.`
+        ? english ? responseCard(responseHeading('File renamed', '📎', request.preference?.persona ?? 'ramah'), result.filename,
+            [responseField('Previous name', String(result.oldFilename), '📄', request.preference?.persona ?? 'ramah')])
+          : responseCard(responseHeading('Nama file diperbarui', '📎', request.preference?.persona ?? 'ramah'), result.filename,
+            [responseField('Nama lama', String(result.oldFilename), '📄', request.preference?.persona ?? 'ramah')])
         : english ? 'I found the file, but could not rename it right now.' : 'Filenya ketemu, tapi namanya belum berhasil aku ubah.';
     }
     return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: evidence.length,
@@ -1441,8 +1500,10 @@ export class AgentService {
       evidence.push({ name: 'move_file', args: { id, folder: move.folder }, result });
       if (result.ok === true) {
         reply = english
-          ? `Moved ${String(result.filename)} to ${String(result.folder)}.`
-          : `File ${String(result.filename)} sudah aku pindahkan ke folder ${String(result.folder)}.`;
+          ? responseCard(responseHeading('File moved', '📁', request.preference?.persona ?? 'ramah'), String(result.filename),
+              [responseField('Folder', String(result.folder), '🗂️', request.preference?.persona ?? 'ramah')])
+          : responseCard(responseHeading('File dipindahkan', '📁', request.preference?.persona ?? 'ramah'), String(result.filename),
+              [responseField('Folder', String(result.folder), '🗂️', request.preference?.persona ?? 'ramah')]);
       } else if (result.code === 'folder_not_found') {
         reply = english
           ? `Folder ${move.folder} doesn't exist yet. Which existing folder should I use?`

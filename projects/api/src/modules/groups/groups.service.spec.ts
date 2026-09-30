@@ -109,3 +109,28 @@ describe('Telegram group privacy gate', () => {
     expect(ingest).toHaveBeenCalledWith('workspace-1', 'message-1');
   });
 });
+
+it('formats group reminders, lists, and completion replies', async () => {
+  const { service } = setup();
+  const query = vi.fn().mockResolvedValue([{ id: 'item-1' }]);
+  const manager = { query } as never;
+  const item = {
+    id: 'item-1', kind: 'reminder', title: 'Rapat tim', body: null,
+    due_at: new Date('2026-10-01T03:00:00.000Z'), status: 'active',
+  } as never;
+  const base = {
+    kind: 'reminder', title: 'Rapat tim', body: null,
+    due_at: '2026-10-01T03:00:00.000Z', target_id: null, reply: null,
+  } as const;
+  const create = await service['applyAction'](manager, 'group-1', groupMessage,
+    { ...base, action: 'create' }, [], 'Asia/Jakarta');
+  expect(create).toBe('*⏰ Pengingat grup tersimpan*\n\nRapat tim\n🗓️ Waktu: 1 Okt 2026, 10.00');
+
+  const list = await service['applyAction'](manager, 'group-1', groupMessage,
+    { ...base, action: 'list' }, [item], 'Asia/Jakarta');
+  expect(list).toBe('*📋 Agenda grup*\n\n1. Rapat tim\n🗓️ Waktu: 1 Okt 2026, 10.00');
+
+  const done = await service['applyAction'](manager, 'group-1', groupMessage,
+    { ...base, action: 'done', target_id: 'item-1' }, [item], 'Asia/Jakarta');
+  expect(done).toBe('*✅ Item grup selesai*\n\nRapat tim');
+});

@@ -12,6 +12,12 @@ describe('Telegram message formatting', () => {
     );
   });
 
+  it('renders the compact response heading from Satsy', () => {
+    expect(telegramHtml('*Pengingat terpasang*\nBayar listrik')).toBe(
+      '<b>Pengingat terpasang</b>\nBayar listrik',
+    );
+  });
+
   it('escapes HTML and quotes in both text and link attributes', () => {
     expect(
       telegramHtml('<b>raw</b> & [A & B](https://example.com/"quote")'),

@@ -882,13 +882,13 @@ export class GroupsService {
   ): Promise<string> {
     if (action.action === 'list') {
       if (!items.length) return 'Belum ada item aktif di grup ini.';
-      return `Item aktif di grup ini:\n${items
+      return `*📋 Agenda grup*\n\n${items
         .slice(0, 15)
         .map(
           (item, index) =>
-            `${index + 1}. ${item.title}${item.due_at ? ` — ${localDateTime(item.due_at, timezone)}` : ''}`,
+            `${index + 1}. ${item.title}${item.due_at ? `\n🗓️ Waktu: ${localDateTime(item.due_at, timezone)}` : ''}`,
         )
-        .join('\n')}`;
+        .join('\n\n')}`;
     }
     if (action.action === 'done') {
       if (
@@ -900,8 +900,9 @@ export class GroupsService {
         `UPDATE group_items SET status = 'done' WHERE id = $1 AND group_id = $2 AND status = 'active' RETURNING id`,
         [action.target_id, groupId],
       );
+      const title = items.find((item) => item.id === action.target_id)?.title;
       return changed.length
-        ? 'Sip, item grup itu sudah selesai.'
+        ? `*✅ Item grup selesai*\n\n${title ?? 'Item grup'}`
         : 'Item itu sudah tidak aktif.';
     }
     if (action.action === 'create') {
@@ -940,9 +941,11 @@ export class GroupsService {
           inbound.channelMessageId,
         ],
       );
-      return dueAt
-        ? `Tersimpan di grup: ${title} — ${localDateTime(dueAt, timezone)}.`
-        : `Tersimpan di grup: ${title}.`;
+      const kindLabel = { reminder: 'Pengingat', task: 'Tugas', event: 'Acara' }[kind];
+      const icon = kind === 'reminder' ? '⏰' : kind === 'event' ? '📅' : '📌';
+      return [`*${icon} ${kindLabel} grup tersimpan*`, '', title,
+        dueAt ? `🗓️ Waktu: ${localDateTime(dueAt, timezone)}` : undefined]
+        .filter((line) => line !== undefined).join('\n');
     }
     return (
       action.reply?.trim().slice(0, 2000) ||

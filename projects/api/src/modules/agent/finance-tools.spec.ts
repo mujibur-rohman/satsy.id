@@ -25,7 +25,7 @@ describe('chat finance tools', () => {
   it('confirms a saved budget with category, limit and cadence', () => {
     expect(financialBudgetReceipt([{ name: 'create_financial_budget', args: {}, result: {
       ok: true, category: 'makanan', limitIdr: 1000000, cadence: 'monthly',
-    } }], false)).toBe('Budget makanan Rp1.000.000 per bulan tercatat.');
+    } }], false)).toBe('*🎯 Budget tercatat*\n\nmakanan\n💵 Batas: Rp1.000.000 per bulan');
   });
   it('uses the verified budget result when the model replies with only a category', async () => {
     const usage = { inputTokens: 10, outputTokens: 5, cachedTokens: 0, reasoningTokens: 0 };
@@ -41,7 +41,7 @@ describe('chat finance tools', () => {
     const reply = await agent.respond({ user: { ...user, locale: 'id-ID' }, preference: null,
       text: 'set budget makan 1 juta sebulan', now: new Date('2026-09-26T15:25:00.000Z') });
     expect(createBudget).toHaveBeenCalledOnce();
-    expect(reply.text).toBe('Budget makanan Rp1.000.000 per bulan tercatat.');
+    expect(reply.text).toBe('*🎯 Budget tercatat*\n\nmakanan\n💵 Batas: Rp1.000.000 per bulan');
   });
   it('records a captionless receipt once with its source message and payment method', async () => {
     const create = vi.fn().mockResolvedValue({ id: 'receipt-1', type: 'expense', amountIdr: 40000,
@@ -210,7 +210,7 @@ describe('chat finance tools', () => {
         occurredAt: '2026-09-26T02:00:00.000Z', paymentSource: 'cash',
       },
     }], false, 'Asia/Jakarta');
-    expect(receipt).toContain('Pengeluaran Rp20.000');
+    expect(receipt).toContain('*💸 Pengeluaran tercatat*\n\nkopi\n💵 Nominal: Rp20.000');
     expect(receipt).toContain('kopi');
     expect(receipt).toContain('cash');
     expect(receipt).toContain('09.00');
@@ -308,7 +308,7 @@ describe('chat finance tools', () => {
     const second = await agent.respond({ user, preference: null, text: 'ganti jam 18.00',
       now: new Date('2026-09-26T14:26:00Z'), conversationState: reply.conversationState });
     expect(storedAt).toBe('2026-09-25T11:00:00.000Z');
-    expect(second.text).toBe('Transaksi SPBU/Bensin (Rp80.000) sekarang tercatat pada 25 September 2026 pukul 18.00.');
+    expect(second.text).toBe('*💸 Transaksi diperbarui*\n\nSPBU/Bensin\n💵 Nominal: Rp80.000\n🕒 Waktu: 25 September 2026 pukul 18.00');
     const third = await agent.respond({ user, preference: null, text: 'ganti tanggal ke 24 September',
       now: new Date('2026-09-26T14:27:00Z'), conversationState: second.conversationState });
     expect(storedAt).toBe('2026-09-24T11:00:00.000Z');
@@ -382,7 +382,7 @@ describe('chat finance tools', () => {
     expect(financialUpdateReceipt([{ name: 'update_financial_transaction', args: {}, result: {
       ok: true, title: 'Richeese', amountIdr: 125000, occurredAt: '2026-09-26T11:00:00.000Z',
     } }], false, 'Asia/Jakarta')).toBe(
-      'Transaksi Richeese (Rp125.000) sekarang tercatat pada 26 September 2026 pukul 18.00.');
+      '*💸 Transaksi diperbarui*\n\nRicheese\n💵 Nominal: Rp125.000\n🕒 Waktu: 26 September 2026 pukul 18.00');
   });
   it('asks for the missing coffee price and recognizes budget actions', () => {
     const missingPrice = { ...intent('finance', 'create'), scope: 'unclear' as const, needsClarification: true };
