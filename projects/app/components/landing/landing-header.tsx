@@ -1,7 +1,7 @@
 import Link from "next/link"
 
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
-import { SignInCta } from "@/components/landing/sign-in-cta"
+import { ComingSoonBadge } from "@/components/landing/coming-soon-badge"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 import { ROUTES } from "@/lib/routes"
@@ -53,7 +53,7 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <PublicLanguageSwitcher />
           <ThemeToggle />
-          <SignInCta compact />
+          <ComingSoonBadge locale={locale} compact />
         </div>
       </div>
     </header>

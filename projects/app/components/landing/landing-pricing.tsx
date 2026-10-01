@@ -21,8 +21,8 @@ export function LandingPricing({ locale }: { locale: SupportedLocale }) {
           <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
             {translate(
               locale,
-              "Mulai gratis selamanya. Setiap paket dapat jatah energy bulanan yang terisi lagi tiap tanggal siklus paketmu, dan paketnya bisa diganti kapan saja.",
-              "Start free forever. Every plan gets a monthly energy allowance that refills on your own cycle day, and you can change plans at any time."
+              "Saat diluncurkan, Satsy bisa dicoba gratis. Setiap paket mendapat jatah energy bulanan yang terisi lagi tiap tanggal siklus paketmu.",
+              "When Satsy launches, you can try it for free. Every plan includes a monthly energy allowance that refills on your cycle day."
             )}
           </p>
         </div>

@@ -1,7 +1,7 @@
 import { ArrowDownRightIcon } from "lucide-react"
 
 import { LandingAssistantDemo } from "@/components/landing/landing-assistant-demo"
-import { SignInCta } from "@/components/landing/sign-in-cta"
+import { ComingSoonBadge } from "@/components/landing/coming-soon-badge"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 export function LandingHero({ locale }: { locale: SupportedLocale }) {
@@ -27,7 +27,7 @@ export function LandingHero({ locale }: { locale: SupportedLocale }) {
             )}
           </p>
           <div className="mt-6 sm:mt-8">
-            <SignInCta />
+            <ComingSoonBadge locale={locale} />
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
             <a
@@ -47,8 +47,8 @@ export function LandingHero({ locale }: { locale: SupportedLocale }) {
           </div>
           <p className="mt-4 text-caption text-muted-foreground">
             {t(
-              "Hubungkan Satsy dengan Whatsapp atau Telegram.",
-              "Connect Satsy with Whatsapp or Telegram."
+              "Satsy sedang kami siapkan untuk WhatsApp dan Telegram.",
+              "We're preparing Satsy for WhatsApp and Telegram."
             )}
           </p>
         </div>

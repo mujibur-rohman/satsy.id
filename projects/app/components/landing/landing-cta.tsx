@@ -1,5 +1,5 @@
 import { Mascot } from "@/components/mascot"
-import { SignInCta } from "@/components/landing/sign-in-cta"
+import { ComingSoonBadge } from "@/components/landing/coming-soon-badge"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 export function LandingCta({ locale }: { locale: SupportedLocale }) {
@@ -15,19 +15,19 @@ export function LandingCta({ locale }: { locale: SupportedLocale }) {
               >
                 {translate(
                   locale,
-                  "Yuk, mulai bareng Satsy",
-                  "Let's get started with Satsy"
+                  "Satsy segera hadir",
+                  "Satsy is coming soon"
                 )}
               </h2>
               <p className="max-w-[52ch] text-body-lg text-pretty text-muted-foreground">
                 {translate(
                   locale,
-                  "Daftar, hubungkan Telegram, lalu ceritakan apa yang perlu dibantu. WhatsApp tersedia sesuai paketmu.",
-                  "Sign up, connect Telegram, and tell Satsy what you need help with. WhatsApp is available with eligible plans."
+                  "Kami sedang menyiapkan Satsy agar kamu bisa mengatur pengingat, tugas, keuangan, dan banyak hal lain lewat chat.",
+                  "We're getting Satsy ready to help you manage reminders, tasks, finances, and more through chat."
                 )}
               </p>
             </div>
-            <SignInCta />
+            <ComingSoonBadge locale={locale} />
           </div>
 
           <Mascot

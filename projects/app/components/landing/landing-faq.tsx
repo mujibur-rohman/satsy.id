@@ -14,8 +14,8 @@ export function LandingFaq({ locale }: { locale: SupportedLocale }) {
     [
       t("Harus install aplikasi baru?", "Do I need to install another app?"),
       t(
-        "Tidak. Masuk dengan akun Google, hubungkan WhatsApp atau Telegram, lalu mulai chat. Dashboard web tersedia untuk melihat dan mengelola data yang kamu simpan.",
-        "No. Sign in with Google, connect WhatsApp or Telegram, and start chatting. The web dashboard lets you view and manage your saved data."
+        "Tidak. Saat Satsy diluncurkan, kamu cukup masuk dengan akun Google dan menghubungkan WhatsApp atau Telegram. Dashboard web akan tersedia untuk melihat dan mengelola data yang kamu simpan.",
+        "No. When Satsy launches, sign in with Google and connect WhatsApp or Telegram. The web dashboard will let you view and manage your saved data."
       ),
     ],
     [
