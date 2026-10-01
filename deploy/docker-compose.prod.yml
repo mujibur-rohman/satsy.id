@@ -166,6 +166,7 @@ services:
     image: ghcr.io/mujibur-rohman/satsy-web:${IMAGE_TAG:?IMAGE_TAG belum diisi di .env}
     container_name: satsy-web
     restart: unless-stopped
+    env_file: ./env/web.env
     environment:
       NODE_OPTIONS: --max-old-space-size=160
       TZ: Asia/Jakarta
