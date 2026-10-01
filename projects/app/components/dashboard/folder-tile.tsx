@@ -8,6 +8,7 @@ import {
   MoreVerticalIcon,
   PencilIcon,
   Trash2Icon,
+  CheckIcon,
 } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
@@ -44,10 +45,16 @@ export interface FolderActions {
 export function FolderTile({
   folder,
   view,
+  selected,
+  selecting,
+  onSelect,
   actions,
 }: {
   folder: Folder
   view: FileViewMode
+  selected: boolean
+  selecting: boolean
+  onSelect: (folder: Folder, additive: boolean) => void
   actions: FolderActions
 }) {
   const { locale, t } = useI18n()
@@ -75,17 +82,45 @@ export function FolderTile({
       className={cn(
         "relative flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-colors hover:bg-muted/50",
         view === "grid" && "min-h-20",
+        selected && "border-primary bg-secondary/60 ring-1 ring-primary/20",
         isOver && "border-primary bg-secondary",
         isDragging && "opacity-40"
       )}
     >
+      {!locked && (
+        <button
+          type="button"
+          aria-label={t(`Pilih folder ${name}`, `Select folder ${name}`)}
+          aria-pressed={selected}
+          onClick={() => onSelect(folder, true)}
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            selected
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-transparent hover:border-primary hover:text-primary",
+            selecting && !selected && "text-muted-foreground"
+          )}
+        >
+          <CheckIcon className="size-4" aria-hidden="true" />
+        </button>
+      )}
       <button
         ref={dragRef}
         type="button"
-        onClick={() => actions.onOpen(folder)}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={(event) => {
+          if (selecting) {
+            if (!locked && event.detail === 1) onSelect(folder, true)
+          } else if (!locked && (event.ctrlKey || event.metaKey)) {
+            onSelect(folder, true)
+          } else actions.onOpen(folder)
+        }}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          locked ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"
+        )}
         {...attributes}
         {...listeners}
+        aria-pressed={!locked && selecting ? selected : undefined}
       >
         <span
           className={cn(

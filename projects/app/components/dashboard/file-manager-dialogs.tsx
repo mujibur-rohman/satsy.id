@@ -13,6 +13,7 @@ import {
   useRenameFolder,
 } from "@/hooks/use-folders"
 import type { Attachment, Folder } from "@/lib/api/types"
+import { useMoveFileSelection } from "@/hooks/use-file-selection"
 import { folderName } from "@/lib/files"
 
 export type FileDialog =
@@ -22,6 +23,12 @@ export type FileDialog =
   | { kind: "rename-file"; file: Attachment }
   | { kind: "move-file"; file: Attachment }
   | { kind: "move-files"; ids: string[]; currentParentId?: string | null }
+  | {
+      kind: "move-selection"
+      fileIds: string[]
+      folderIds: string[]
+      currentParentId?: string | null
+    }
 
 /**
  * Semua dialog manajer file dalam satu tempat.
@@ -48,6 +55,7 @@ export function FileManagerDialogs({
   const moveFolder = useMoveFolder()
   const renameFile = useRenameAttachment()
   const moveFiles = useMoveAttachments()
+  const moveSelection = useMoveFileSelection()
 
   switch (dialog.kind) {
     case "new-folder":
@@ -141,6 +149,29 @@ export function FileManagerDialogs({
           onClose={onClose}
           onSubmit={async (target) => {
             await moveFiles.mutateAsync({ ids: dialog.ids, folderId: target })
+            onMoved()
+          }}
+        />
+      )
+
+    case "move-selection":
+      return (
+        <MoveDialog
+          folders={folders}
+          title={t("Pindahkan pilihan", "Move selection")}
+          movingFolderIds={dialog.folderIds}
+          allowSelectedDestination={
+            dialog.fileIds.length + dialog.folderIds.length > 1
+          }
+          currentParentId={dialog.currentParentId}
+          busy={moveSelection.isPending}
+          onClose={onClose}
+          onSubmit={async (targetId) => {
+            await moveSelection.mutateAsync({
+              fileIds: dialog.fileIds,
+              folderIds: dialog.folderIds.filter((id) => id !== targetId),
+              targetId,
+            })
             onMoved()
           }}
         />

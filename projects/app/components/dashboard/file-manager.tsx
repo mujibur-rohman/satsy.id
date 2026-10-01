@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react"
 import { useParams, usePathname, useRouter } from "next/navigation"
 import { cn } from "cn"
+import { toast } from "sonner"
 import {
   DndContext,
   DragOverlay,
@@ -23,6 +24,10 @@ import { FileRow } from "@/components/dashboard/file-row"
 import { FileToolbar } from "@/components/dashboard/file-toolbar"
 import { FileTrash } from "@/components/dashboard/file-trash"
 import {
+  useMoveFileSelection,
+  useTrashFileSelection,
+} from "@/hooks/use-file-selection"
+import {
   FileManagerDialogs,
   type FileDialog,
 } from "@/components/dashboard/file-manager-dialogs"
@@ -34,13 +39,13 @@ import {
   useMoveAttachments,
   useShareAttachment,
   useTrashAttachment,
-  useTrashAttachments,
   useUnshareAttachment,
 } from "@/hooks/use-attachments"
 import { useFolders, useMoveFolder, useTrashFolder } from "@/hooks/use-folders"
 import type { AttachmentKind, AttachmentSort, Folder } from "@/lib/api/types"
 import {
   childrenOf,
+  descendantIds,
   folderName,
   matchesSearch,
   pathTo,
@@ -92,6 +97,8 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   )
   const [limit, setLimit] = useState(PAGE)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [selectedFolders, setSelectedFolders] = useState<Set<string>>(new Set())
+  const [selecting, setSelecting] = useState(false)
   const [dialog, setDialog] = useState<FileDialog | null>(null)
   const [dragging, setDragging] = useState<Dragging | null>(null)
   const [dropping, setDropping] = useState(false)
@@ -110,7 +117,8 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   const moveFolder = useMoveFolder()
   const trashFolder = useTrashFolder()
   const trashFile = useTrashAttachment()
-  const trashFiles = useTrashAttachments()
+  const trashSelectionItems = useTrashFileSelection()
+  const moveSelectionItems = useMoveFileSelection()
   const share = useShareAttachment()
   const unshare = useUnshareAttachment()
 
@@ -130,6 +138,28 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   // tidak ada di layar.
   const visible = new Set(list.map((file) => file.id))
   const picked = new Set([...selected].filter((id) => visible.has(id)))
+  const visibleFolders = new Set(subfolders.map((folder) => folder.id))
+  const pickedFolders = new Set(
+    [...selectedFolders].filter((id) => visibleFolders.has(id))
+  )
+  // Memilih folder sudah mencakup seluruh isinya. Hindari memindahkan atau
+  // membuang anaknya dua kali ketika hasil pencarian menampilkan keduanya.
+  const actionFolderIds = [...pickedFolders].filter(
+    (id) =>
+      !pathTo(all, id)
+        .slice(0, -1)
+        .some((ancestor) => pickedFolders.has(ancestor.id))
+  )
+  const actionFiles = list.filter(
+    (file) =>
+      picked.has(file.id) &&
+      !pathTo(all, file.folderId).some((ancestor) =>
+        pickedFolders.has(ancestor.id)
+      )
+  )
+  const actionFileIds = actionFiles.map((file) => file.id)
+  const selectedCount = picked.size + pickedFolders.size
+  const selectionMode = selecting || selectedCount > 0
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -140,10 +170,18 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
 
   function open(id: string | null) {
     setLimit(PAGE)
+    clearSelection()
     router.push(filesFolderRoute(id))
   }
 
+  function clearSelection() {
+    setSelected(new Set())
+    setSelectedFolders(new Set())
+    setSelecting(false)
+  }
+
   function select(id: string, additive: boolean) {
+    setSelecting(true)
     setSelected((current) => {
       const next = additive ? new Set(current) : new Set<string>()
       if (additive && next.has(id)) next.delete(id)
@@ -152,7 +190,17 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
     })
   }
 
-  /** Menjatuhkan berkas yang ikut terpilih memindahkan seluruh pilihan. */
+  function selectFolder(folder: Folder) {
+    setSelecting(true)
+    setSelectedFolders((current) => {
+      const next = new Set(current)
+      if (next.has(folder.id)) next.delete(folder.id)
+      else next.add(folder.id)
+      return next
+    })
+  }
+
+  /** Seret item terpilih untuk memindahkan seluruh pilihan. */
   function drop({ active, over }: DragEndEvent) {
     setDragging(null)
 
@@ -160,7 +208,63 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
     const dragged = active.data.current as Dragging | undefined
 
     if (!dragged || target === undefined) return
-    if (target.folderId === dragged.id) return
+
+    const draggedIsSelected =
+      dragged.type === "folder"
+        ? pickedFolders.has(dragged.id)
+        : picked.has(dragged.id)
+    const selectedFolderIds = draggedIsSelected
+      ? actionFolderIds
+      : dragged.type === "folder"
+        ? [dragged.id]
+        : []
+    const fileIds = draggedIsSelected
+      ? actionFileIds
+      : dragged.type === "file"
+        ? [dragged.id]
+        : []
+
+    // Folder yang menjadi tujuan tidak ikut menjadi muatan. Ini umum terjadi
+    // saat orang memilih folder bersama file, lalu melepas file di folder itu.
+    if (dragged.type === "folder" && target.folderId === dragged.id) return
+    const folderIds = selectedFolderIds.filter((id) => id !== target.folderId)
+    if (!folderIds.length && !fileIds.length) return
+
+    if (
+      target.folderId &&
+      folderIds.some(
+        (id) =>
+          id === target.folderId || descendantIds(all, id).has(target.folderId!)
+      )
+    ) {
+      toast.info(
+        t(
+          "Folder tidak bisa dipindahkan ke dalam dirinya atau subfoldernya.",
+          "A folder cannot be moved into itself or one of its subfolders."
+        )
+      )
+      return
+    }
+
+    if (
+      folderIds.every(
+        (id) =>
+          all.find((folder) => folder.id === id)?.parentId === target.folderId
+      ) &&
+      fileIds.every(
+        (id) =>
+          list.find((file) => file.id === id)?.folderId === target.folderId
+      )
+    )
+      return
+
+    if (draggedIsSelected) {
+      moveSelectionItems.mutate(
+        { fileIds, folderIds, targetId: target.folderId },
+        { onSuccess: clearSelection }
+      )
+      return
+    }
 
     if (dragged.type === "folder") {
       moveFolder.mutate({ id: dragged.id, parentId: target.folderId })
@@ -168,10 +272,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
       return
     }
 
-    const ids = picked.has(dragged.id) ? [...picked] : [dragged.id]
-
-    moveFiles.mutate({ ids, folderId: target.folderId })
-    setSelected(new Set())
+    moveFiles.mutate({ ids: fileIds, folderId: target.folderId })
   }
 
   function send(list: FileList | null) {
@@ -179,9 +280,11 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
   }
 
   function trashSelection() {
-    const ids = [...picked]
-    if (!ids.length) return
-    trashFiles.mutate(ids, { onSuccess: () => setSelected(new Set()) })
+    if (!selectedCount) return
+    trashSelectionItems.mutate(
+      { fileIds: actionFileIds, folderIds: actionFolderIds },
+      { onSuccess: clearSelection }
+    )
   }
 
   function changeView(next: FileViewMode) {
@@ -199,25 +302,34 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
       view={view}
       inTrash={inTrash}
       canUpload={canUpload}
+      selecting={selectionMode}
       onOpen={open}
       onSearch={(value) => {
         setSearch(value)
         setLimit(PAGE)
+        clearSelection()
       }}
       onSort={(value) => {
         setSort(value)
         setLimit(PAGE)
+        clearSelection()
       }}
       onKindChange={(value) => {
         setKind(value)
         setLimit(PAGE)
+        clearSelection()
       }}
       onViewChange={changeView}
       onNewFolder={() => setDialog({ kind: "new-folder" })}
       onUpload={() => uploads.openPicker(folderId)}
-      onToggleTrash={() =>
+      onToggleTrash={() => {
+        clearSelection()
         router.push(inTrash ? ROUTES.files : ROUTES.filesTrash)
-      }
+      }}
+      onToggleSelection={() => {
+        if (selectionMode) clearSelection()
+        else setSelecting(true)
+      }}
     />
   )
 
@@ -272,18 +384,26 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
         <FileManagerStatus
           dropping={dropping}
           dropCount={dropCount}
-          selectedCount={picked.size}
-          deleting={trashFiles.isPending}
-          onClearSelection={() => setSelected(new Set())}
+          selectedCount={selectedCount}
+          selectedFiles={picked.size}
+          selectedFolders={pickedFolders.size}
+          selecting={selectionMode}
+          deleting={trashSelectionItems.isPending}
+          onClearSelection={clearSelection}
           onMoveSelection={() => {
-            const chosen = list.filter((file) => picked.has(file.id))
-            const firstFolder = chosen[0]?.folderId
+            if (!selectedCount) return
+            const parents = [
+              ...actionFiles.map((file) => file.folderId),
+              ...subfolders
+                .filter((folder) => actionFolderIds.includes(folder.id))
+                .map((folder) => folder.parentId),
+            ]
+            const firstFolder = parents[0]
             setDialog({
-              kind: "move-files",
-              ids: [...picked],
-              currentParentId: chosen.every(
-                (file) => file.folderId === firstFolder
-              )
+              kind: "move-selection",
+              fileIds: actionFileIds,
+              folderIds: actionFolderIds,
+              currentParentId: parents.every((parent) => parent === firstFolder)
                 ? firstFolder
                 : undefined,
             })
@@ -305,6 +425,9 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
                 key={folder.id}
                 folder={folder}
                 view={view}
+                selected={pickedFolders.has(folder.id)}
+                selecting={selectionMode}
+                onSelect={selectFolder}
                 actions={{
                   onOpen: (next: Folder) => open(next.id),
                   onRename: (next) =>
@@ -377,6 +500,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
                   file={file}
                   view={view}
                   selected={picked.has(file.id)}
+                  selecting={selectionMode}
                   location={
                     file.folderId && file.folderId !== folderId
                       ? pathTo(all, file.folderId)
@@ -419,17 +543,10 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
             dragging={dragging}
             folders={all}
             files={list}
-            view={view}
-            count={
-              dragging.type === "file" && picked.has(dragging.id)
-                ? picked.size
-                : 1
-            }
-            selectedFiles={
-              dragging.type === "file" && picked.has(dragging.id)
-                ? list.filter((file) => picked.has(file.id))
-                : []
-            }
+            selectedFolders={subfolders.filter((folder) =>
+              pickedFolders.has(folder.id)
+            )}
+            selectedFiles={list.filter((file) => picked.has(file.id))}
           />
         ) : null}
       </DragOverlay>
@@ -440,7 +557,7 @@ export function FileManager({ canUpload }: { canUpload: boolean }) {
           folders={all}
           folderId={folderId}
           onClose={() => setDialog(null)}
-          onMoved={() => setSelected(new Set())}
+          onMoved={clearSelection}
         />
       ) : null}
     </DndContext>

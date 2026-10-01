@@ -70,6 +70,7 @@ export function FileRow({
   file,
   view,
   selected,
+  selecting,
   location,
   onSelect,
   actions,
@@ -77,6 +78,7 @@ export function FileRow({
   file: Attachment
   view: FileViewMode
   selected: boolean
+  selecting: boolean
   location: string | null
   onSelect: (id: string, additive: boolean) => void
   actions: FileActions
@@ -143,13 +145,14 @@ export function FileRow({
         longPressed.current = false
         return
       }
-      onSelect(file.id, event.ctrlKey || event.metaKey)
+      if (event.detail > 1) return
+      onSelect(file.id, selecting || event.ctrlKey || event.metaKey)
     },
     onDoubleClick: () => previewFile(file),
     onKeyDown: (event: React.KeyboardEvent) => {
       if (event.key === " " || event.key === "Enter") {
         event.preventDefault()
-        onSelect(file.id, event.ctrlKey || event.metaKey)
+        onSelect(file.id, selecting || event.ctrlKey || event.metaKey)
       }
     },
     tabIndex: 0,

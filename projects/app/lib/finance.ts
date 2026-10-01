@@ -8,6 +8,20 @@ export const financeMoney = new Intl.NumberFormat("id-ID", {
 })
 export type FinancePreset = "day" | "week" | "month" | "quarter" | "custom"
 
+/** Date-only values are calendar days, so format them in UTC without shifting dates. */
+export function financeRangeLabel(from: string, to: string, locale: string) {
+  const formatter = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  })
+  return formatter.formatRange(
+    new Date(`${from}T12:00:00Z`),
+    new Date(`${to}T12:00:00Z`)
+  )
+}
+
 export function addFinanceDays(day: string, amount: number) {
   const date = new Date(`${day}T12:00:00Z`)
   date.setUTCDate(date.getUTCDate() + amount)

@@ -45,7 +45,11 @@ export class FoldersRepository extends ScopedRepository<Folder> {
       where: { systemKind: Not(IsNull()) },
     });
 
-    if (existing.length < SYSTEM_FOLDERS.length) {
+    if (
+      SYSTEM_FOLDERS.some(
+        (kind) => !existing.some((folder) => folder.systemKind === kind),
+      )
+    ) {
       await this.repository.query(
         `INSERT INTO folders (user_id, name, system_kind)
          SELECT $1, seed.name, seed.kind

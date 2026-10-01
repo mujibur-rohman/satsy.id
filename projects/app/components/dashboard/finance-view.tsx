@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
+  CalendarDaysIcon,
   DownloadIcon,
   FileAudioIcon,
   FileTextIcon,
@@ -53,7 +54,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useI18n } from "@/components/locale-provider"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { useFinance } from "@/hooks/use-finance"
 import { useDownloadAttachment } from "@/hooks/use-attachments"
 import { useSession } from "@/hooks/use-session"
@@ -70,6 +70,7 @@ import {
   financeCsv,
   financeMoney as money,
   financeRange,
+  financeRangeLabel,
   type FinancePreset,
 } from "@/lib/finance"
 import { localInput } from "@/lib/agenda"
@@ -234,9 +235,6 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <div className="hidden md:block">
-              <ThemeToggle />
-            </div>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -279,7 +277,14 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
           </div>
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 items-end gap-3 rounded-xl border border-border bg-card p-4 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+        <div
+          className={cn(
+            "grid min-w-0 grid-cols-1 gap-4 rounded-xl border border-border bg-card p-4",
+            preset === "custom"
+              ? "lg:grid-cols-[repeat(3,minmax(0,1fr))_auto] lg:items-end"
+              : "sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] sm:items-end"
+          )}
+        >
           <FinanceSelect
             className="min-w-0 [&_button[data-slot=select-trigger]]:h-11"
             label={t("Periode laporan", "Report period")}
@@ -348,9 +353,20 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
               </Button>
             </form>
           ) : (
-            <p className="pb-2 text-sm text-muted-foreground lg:col-span-3">
-              {range.from} – {range.to} · {timezone}
-            </p>
+            <div className="flex min-w-0 items-start gap-3 sm:pb-1">
+              <CalendarDaysIcon
+                className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">
+                  {financeRangeLabel(range.from, range.to, locale)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t("Zona waktu", "Time zone")}: {timezone}
+                </p>
+              </div>
+            </div>
           )}
         </div>
       </header>

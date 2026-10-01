@@ -11,7 +11,7 @@ export class CreateDocumentJobTool implements AgentTool {
   readonly definition: ToolDefinition = {
     type: 'function',
     name: 'create_document_job',
-    description: 'Run one supported PDF operation (PDF01 through PDF12) on file ids returned by search_files. The source files are never overwritten. Successful outputs are stored in the Tools folder and count against storage.',
+    description: 'Run one supported PDF operation (PDF01 through PDF12) on file ids returned by search_files. The source files are never overwritten. Successful outputs are filed under Dokumen or Foto and count against storage.',
     strict: true,
     parameters: {
       type: 'object', additionalProperties: false,

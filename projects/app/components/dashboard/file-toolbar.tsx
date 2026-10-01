@@ -11,6 +11,7 @@ import {
   FilterIcon,
   ListIcon,
   SearchIcon,
+  ListChecksIcon,
   Trash2Icon,
   UploadIcon,
 } from "lucide-react"
@@ -55,6 +56,7 @@ export function FileToolbar({
   view,
   inTrash,
   canUpload,
+  selecting,
   onOpen,
   onSearch,
   onSort,
@@ -63,6 +65,7 @@ export function FileToolbar({
   onNewFolder,
   onUpload,
   onToggleTrash,
+  onToggleSelection,
 }: {
   path: Folder[]
   search: string
@@ -71,6 +74,7 @@ export function FileToolbar({
   view: FileViewMode
   inTrash: boolean
   canUpload: boolean
+  selecting: boolean
   onOpen: (id: string | null) => void
   onSearch: (value: string) => void
   onSort: (value: AttachmentSort) => void
@@ -79,6 +83,7 @@ export function FileToolbar({
   onNewFolder: () => void
   onUpload: () => void
   onToggleTrash: () => void
+  onToggleSelection: () => void
 }) {
   const { t } = useI18n()
 
@@ -141,6 +146,15 @@ export function FileToolbar({
             />
           </InputGroup>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Button
+              variant={selecting ? "light" : "outlined"}
+              className="min-h-12"
+              aria-pressed={selecting}
+              onClick={onToggleSelection}
+            >
+              <ListChecksIcon data-icon="inline-start" />
+              {selecting ? t("Memilih", "Selecting") : t("Pilih", "Select")}
+            </Button>
             <Select
               value={sort}
               onValueChange={(value) => onSort(value as AttachmentSort)}

@@ -28,14 +28,14 @@ export function LandingFooter({ locale }: { locale: SupportedLocale }) {
           <p className="max-w-[60ch] text-caption text-muted-foreground">
             {translate(
               locale,
-              "Asisten AI personal di chat yang membantu mengingat, mengatur, dan menemukan kembali hal penting.",
-              "A personal AI assistant in chat that helps you remember, organize, and find what matters."
+              "Asisten AI personal di chat yang membantu mengingat, mengatur keuangan, dan menemukan kembali hal penting.",
+              "A personal AI assistant in chat that helps you remember, organize your finances, and find what matters."
             )}
           </p>
           <address className="max-w-[52ch] text-caption leading-relaxed text-muted-foreground not-italic">
-            <span className="block font-semibold text-foreground">
-              {LEGAL_CONTACT.operator}
-            </span>
+            {/* <span className="block font-semibold text-foreground">
+              {LEGAL_CONTACT?.operator}
+            </span> */}
             {LEGAL_CONTACT.address}
           </address>
           <p className="text-caption text-muted-foreground" data-numeric>

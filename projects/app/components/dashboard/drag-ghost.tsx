@@ -1,111 +1,127 @@
 "use client"
 
-import { MoreVerticalIcon } from "lucide-react"
+import { FolderInputIcon } from "lucide-react"
+
 import { useI18n } from "@/components/locale-provider"
-import { Badge } from "@/components/ui/badge"
-import { FileThumbnail } from "@/components/dashboard/file-thumbnail"
 import type { Attachment, Folder } from "@/lib/api/types"
-import { formatBytes, formatDate } from "@/lib/format"
-import {
-  FOLDER_ICONS,
-  folderIconKey,
-  folderName,
-  type FileViewMode,
-} from "@/lib/files"
+import { FILE_ICONS, iconKeyFor } from "@/lib/file-icons"
+import { FOLDER_ICONS, folderIconKey, folderName } from "@/lib/files"
 
 export type Dragging = { type: "file" | "folder"; id: string }
 
-/** Keep the moving preview the same shape and content as its source tile. */
+type PreviewItem =
+  { type: "folder"; value: Folder } | { type: "file"; value: Attachment }
+
+/** Ringkasan kecil yang menunjukkan semua jenis item dalam satu tarikan. */
 export function DragGhost({
   dragging,
   folders,
   files,
-  count,
+  selectedFolders,
   selectedFiles,
-  view,
 }: {
   dragging: Dragging
   folders: Folder[]
   files: Attachment[]
-  count: number
+  selectedFolders: Folder[]
   selectedFiles: Attachment[]
-  view: FileViewMode
 }) {
   const { locale, t } = useI18n()
-  const folder = folders.find((entry) => entry.id === dragging.id)
-  const file = files.find((entry) => entry.id === dragging.id)
-  if (dragging.type === "folder" && folder) {
-    const Icon = FOLDER_ICONS[folderIconKey(folder)]
-    return (
-      <div className="flex min-h-20 w-64 items-center gap-3 rounded-lg border border-primary bg-card p-3 shadow-modal">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <Icon className="size-5" />
-        </span>
-        <span className="min-w-0 flex-1 truncate text-label text-foreground">
-          {folderName(folder, locale)}
-        </span>
-      </div>
-    )
-  }
-  if (!file) return null
+  const selected: PreviewItem[] = [
+    ...selectedFolders.map((value): PreviewItem => ({ type: "folder", value })),
+    ...selectedFiles.map((value): PreviewItem => ({ type: "file", value })),
+  ]
+  const draggingSelected = selected.some(
+    (item) => item.type === dragging.type && item.value.id === dragging.id
+  )
+  const draggedFolder = folders.find((folder) => folder.id === dragging.id)
+  const draggedFile = files.find((file) => file.id === dragging.id)
+  const single: PreviewItem | undefined =
+    dragging.type === "folder"
+      ? draggedFolder
+        ? { type: "folder", value: draggedFolder }
+        : undefined
+      : draggedFile
+        ? { type: "file", value: draggedFile }
+        : undefined
+  const items = draggingSelected ? selected : single ? [single] : []
+  if (!items.length) return null
 
-  const preview =
-    view === "grid" ? (
-      <div className="relative flex w-64 flex-col rounded-xl border border-primary bg-card p-3 shadow-modal">
-        <div className="mb-2 flex justify-end text-muted-foreground">
-          <MoreVerticalIcon className="size-5" />
-        </div>
-        <FileThumbnail file={file} className="h-32 w-full rounded-lg" />
-        <p className="mt-2 truncate text-sm font-medium text-foreground">
-          {file.filename}
-        </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {formatDate(file.createdAt, undefined, locale)} ·{" "}
-          {formatBytes(file.sizeBytes)}
-        </p>
-        <div className="mt-auto flex min-h-8 items-end pt-2">
-          {file.shareUrl && (
-            <Badge variant="light" color="info">
-              {t("Dibagikan", "Shared")}
-            </Badge>
-          )}
-        </div>
-        {count > 1 && (
-          <span className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-            {count}
-          </span>
-        )}
-      </div>
-    ) : (
-      <div className="rounded-card relative flex w-80 max-w-[calc(100vw-2rem)] items-center gap-3 border border-primary bg-card p-4 shadow-modal">
-        <FileThumbnail file={file} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-label text-foreground">{file.filename}</p>
-          <p className="truncate text-caption text-muted-foreground">
-            {formatDate(file.createdAt, undefined, locale)} ·{" "}
-            {formatBytes(file.sizeBytes)}
-          </p>
-        </div>
-        <MoreVerticalIcon className="size-5 shrink-0 text-muted-foreground" />
-        {count > 1 && (
-          <span className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-            {count}
-          </span>
-        )}
-      </div>
-    )
+  const ordered = [...items].sort((a, b) =>
+    a.type === dragging.type && a.value.id === dragging.id
+      ? -1
+      : b.type === dragging.type && b.value.id === dragging.id
+        ? 1
+        : 0
+  )
+  const folderCount = items.filter((item) => item.type === "folder").length
+  const fileCount = items.length - folderCount
+  const remaining = items.length - 3
 
-  if (count < 2) return preview
   return (
     <div
-      className="relative pt-2 pr-2 pb-2"
-      aria-label={t(`${count} file dipindahkan`, `${count} files moving`)}
-    >
-      {selectedFiles.length > 2 && (
-        <div className="absolute inset-x-0 top-4 bottom-0 translate-x-2 rounded-xl border border-border bg-card shadow-card" />
+      className="pointer-events-none w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-primary/50 bg-card shadow-modal"
+      aria-label={t(
+        `Memindahkan ${items.length} item: ${fileCount} file dan ${folderCount} folder`,
+        `Moving ${items.length} items: ${fileCount} files and ${folderCount} folders`
       )}
-      <div className="absolute inset-x-0 top-2 bottom-2 translate-x-1 rounded-xl border border-border bg-card shadow-card" />
-      {preview}
+    >
+      <div className="flex items-center gap-2.5 border-b border-border bg-secondary/55 px-3 py-2.5">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <FolderInputIcon className="size-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-foreground">
+            {t(
+              `Memindahkan ${items.length} item`,
+              `Moving ${items.length} items`
+            )}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t(
+              `${fileCount} file · ${folderCount} folder`,
+              `${fileCount} files · ${folderCount} folders`
+            )}
+          </p>
+        </div>
+      </div>
+
+      <ul className="space-y-0.5 p-2">
+        {ordered.slice(0, 3).map((item) => {
+          const Icon =
+            item.type === "folder"
+              ? FOLDER_ICONS[folderIconKey(item.value)]
+              : FILE_ICONS[iconKeyFor(item.value)]
+          const name =
+            item.type === "folder"
+              ? folderName(item.value, locale)
+              : item.value.filename
+
+          return (
+            <li
+              key={`${item.type}:${item.value.id}`}
+              className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary-text">
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                {name}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {item.type === "folder"
+                  ? t("Folder", "Folder")
+                  : t("File", "File")}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {remaining > 0 && (
+        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          {t(`+${remaining} item lainnya`, `+${remaining} more items`)}
+        </p>
+      )}
     </div>
   )
 }

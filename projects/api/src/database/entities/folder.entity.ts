@@ -12,7 +12,7 @@ import {
 import { User } from './user.entity.js';
 
 /**
- * The four folders every account has, named after what a person calls the
+ * The built-in folders every account has, named after what a person calls the
  * thing rather than after a MIME type.
  *
  * They exist because satsy has to put a file somewhere the moment it arrives,
@@ -25,18 +25,16 @@ export const SYSTEM_FOLDERS = [
   'document',
   'link',
   'finance',
-  'tools',
 ] as const;
 export type SystemFolder = (typeof SYSTEM_FOLDERS)[number];
 
-/** The Indonesian names the four are seeded with; the dashboard localizes them. */
+/** Indonesian names stored for the built-in folders. */
 export const SYSTEM_FOLDER_NAMES: Record<SystemFolder, string> = {
   audio: 'Suara',
   image: 'Foto',
   document: 'Dokumen',
   link: 'Tautan',
-  finance: 'Finance',
-  tools: 'Tools',
+  finance: 'Keuangan',
 };
 
 /** Deep enough for any real filing, shallow enough that a move cannot loop far. */

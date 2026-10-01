@@ -26,7 +26,7 @@ export function PdfToolsView() {
       <header className="flex flex-col gap-2">
         <h1 className="text-h2 text-foreground sm:text-h1">PDF Tools</h1>
         <p className="max-w-[70ch] text-body text-pretty text-muted-foreground">
-          {t("Kirim file dan instruksi lewat chat. Satsy menyimpan hasil di folder bawaan Tools, sementara file sumber tetap utuh.", "Send files and instructions through chat. Satsy stores results in the built-in Tools folder while keeping source files intact.")}
+          {t("Kirim file dan instruksi lewat chat. Hasilnya tersimpan di Dokumen atau Foto sesuai jenis file, sementara file sumber tetap utuh.", "Send files and instructions through chat. Results are saved in Documents or Photos based on file type, while source files stay intact.")}
         </p>
       </header>
 
@@ -38,7 +38,7 @@ export function PdfToolsView() {
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-3">
           <Info icon={MessageCircleIcon} title={t("Perintah biasa", "Natural commands")} text={t("Sebut operasi, file, halaman, dan nama hasil jika perlu.", "Name the operation, files, pages, and output name when needed.")} />
-          <Info icon={FolderLockIcon} title={t("Tersimpan di Tools", "Saved in Tools")} text={t("Input dan output privat; hasil tetap masuk hitungan storage.", "Inputs and outputs stay private; results count toward storage.")} />
+          <Info icon={FolderLockIcon} title={t("Tersimpan di File", "Saved in Files")} text={t("Input dan output privat; hasil tetap masuk hitungan storage.", "Inputs and outputs stay private; results count toward storage.")} />
           <Info icon={FileOutputIcon} title={t("Kapasitas diperiksa", "Capacity checked")} text={t("Kalau tidak cukup, proses ditolak dan kamu perlu membersihkan file dulu.", "If space is insufficient, the job is rejected until you clean up files.")} />
         </CardContent>
       </Card>

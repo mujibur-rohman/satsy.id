@@ -1,5 +1,4 @@
 import {
-  FileCogIcon,
   FileTextIcon,
   FolderIcon,
   ImageIcon,
@@ -33,7 +32,6 @@ export const KIND_ICONS: Record<AttachmentKind, typeof MicIcon> = {
 export const FOLDER_ICONS = {
   ...KIND_ICONS,
   finance: WalletCardsIcon,
-  tools: FileCogIcon,
   plain: FolderIcon,
 }
 
@@ -45,21 +43,21 @@ export function folderIconKey(
   return key in FOLDER_ICONS ? key : "plain"
 }
 
-/** Nama folder bawaan hidup di antarmuka, bukan di basis data. */
+/** Keep built-in names localized even for folders created before the rename. */
 export function folderName(
   folder: Pick<Folder, "name" | "systemKind">,
   locale: string
 ): string {
-  if (!folder.systemKind || locale !== "en-US") return folder.name
+  if (!folder.systemKind) return folder.name
 
-  return {
-    audio: "Audio",
-    image: "Photos",
-    document: "Documents",
-    link: "Links",
-    finance: "Finance",
-    tools: "Tools",
-  }[folder.systemKind]
+  const names = {
+    audio: ["Suara", "Audio"],
+    image: ["Foto", "Photos"],
+    document: ["Dokumen", "Documents"],
+    link: ["Tautan", "Links"],
+    finance: ["Keuangan", "Finance"],
+  } as const
+  return names[folder.systemKind]?.[locale === "en-US" ? 1 : 0] ?? folder.name
 }
 
 export function kindLabel(kind: AttachmentKind, locale: string): string {
@@ -90,7 +88,6 @@ export function childrenOf(folders: Folder[], parentId: string | null) {
  */
 const SYSTEM_ORDER = [
   "finance",
-  "tools",
   "audio",
   "image",
   "document",

@@ -321,14 +321,13 @@ export type AttachmentSort = (typeof ATTACHMENT_SORTS)[number]
 
 export type ExtractionStatus = "pending" | "done" | "failed" | "skipped"
 
-/** Folder yang selalu ada — tempat Satsy menaruh kiriman dan hasil tools. */
+/** Folder bawaan tempat Satsy menaruh kiriman dan hasil olahan file. */
 export const SYSTEM_FOLDERS = [
   "audio",
   "image",
   "document",
   "link",
   "finance",
-  "tools",
 ] as const
 export type SystemFolder = (typeof SYSTEM_FOLDERS)[number]
 

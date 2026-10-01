@@ -648,7 +648,7 @@ export class AttachmentsService {
     });
   }
 
-  /** Store a file produced by a server-side tool in the immutable Tools folder. */
+  /** Store generated output with other files of the same kind. */
   async storeGenerated(
     user: User,
     file: { filename: string; mimeType: string; bytes: Buffer },
@@ -679,7 +679,10 @@ export class AttachmentsService {
     }
 
     return this.attachments.create(user.id, {
-      folderId: await this.folders.systemFolderId(user.id, 'tools'),
+      folderId: await this.folders.systemFolderId(
+        user.id,
+        file.mimeType.startsWith('image/') ? 'image' : 'document',
+      ),
       storageKey: key,
       filename,
       mimeType: file.mimeType,

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useI18n } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,23 +12,56 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { FieldLegend, FieldSet } from "@/components/ui/field"
+import { RadioGroup } from "@/components/ui/radio"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useChannels } from "@/hooks/use-channels"
 import { useSession } from "@/hooks/use-session"
 import { groupsApi, type Group, type GroupActivation } from "@/lib/api/groups"
 import { ROUTES } from "@/lib/routes"
 
 export function SettingsGroupsView() {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const { user } = useSession()
+  const channels = useChannels()
   const client = useQueryClient()
-  const groups = useQuery({ queryKey: ["groups"], queryFn: groupsApi.list })
-  const [activation, setActivation] = useState<GroupActivation | null>(null)
+  const [activation, setActivation] = useState<
+    (GroupActivation & { channel: "telegram" | "whatsapp" }) | null
+  >(null)
   const [channel, setChannel] = useState<"telegram" | "whatsapp">("telegram")
   const [error, setError] = useState("")
+  const [leaveError, setLeaveError] = useState("")
+  const [now, setNow] = useState(() => Date.now())
+  const expired = Boolean(activation && Date.parse(activation.expiresAt) <= now)
+  const groups = useQuery({
+    queryKey: ["groups"],
+    queryFn: groupsApi.list,
+    refetchInterval: activation && !expired ? 5000 : false,
+  })
+  const connected = channels.data?.some(
+    (link) => link.channel === channel && link.linkedAt
+  )
+  const channelName = channel === "telegram" ? "Telegram" : "WhatsApp"
+  const expiresAt = activation
+    ? new Intl.DateTimeFormat(locale, {
+        timeZone: user?.timezone,
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(activation.expiresAt))
+    : ""
+
+  useEffect(() => {
+    if (!activation) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [activation])
+
   const create = useMutation({
-    mutationFn: () => groupsApi.activation(channel),
-    onSuccess: (value) => {
-      setActivation(value)
+    mutationFn: (selectedChannel: "telegram" | "whatsapp") =>
+      groupsApi.activation(selectedChannel),
+    onSuccess: (value, selectedChannel) => {
+      setActivation({ ...value, channel: selectedChannel })
+      setNow(Date.now())
       setError("")
     },
     onError: (reason) =>
@@ -40,9 +73,12 @@ export function SettingsGroupsView() {
   })
   const leave = useMutation({
     mutationFn: groupsApi.leave,
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["groups"] }),
+    onSuccess: () => {
+      setLeaveError("")
+      void client.invalidateQueries({ queryKey: ["groups"] })
+    },
     onError: (reason) =>
-      setError(
+      setLeaveError(
         reason instanceof Error
           ? reason.message
           : t("Gagal keluar dari grup.", "Could not leave the group.")
@@ -67,107 +103,190 @@ export function SettingsGroupsView() {
           </CardTitle>
           <CardDescription>
             {t(
-              "Admin grup dengan paket Max mengaktifkan Satsy. Semua anggota boleh memanggilnya; penggunaan dipotong dari energy pemilik grup.",
-              "A group admin on Max activates Satsy. Any member can call it; usage counts against the group owner's energy."
+              "Aktifkan Satsy di grup yang kamu kelola. Anggota grup bisa memanggilnya, dan pemakaian mengurangi energy akunmu.",
+              "Activate Satsy in a group you manage. Members can call it, and usage counts against your energy."
             )}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant={channel === "telegram" ? "filled" : "outlined"}
-              onClick={() => {
-                setChannel("telegram")
-                setActivation(null)
-                setError("")
-              }}
-            >
-              Telegram
-            </Button>
-            <Button
-              type="button"
-              variant={channel === "whatsapp" ? "filled" : "outlined"}
-              onClick={() => {
-                setChannel("whatsapp")
-                setActivation(null)
-                setError("")
-              }}
-            >
-              WhatsApp
-            </Button>
-          </div>
-          {user?.plan === "max" ? (
-            <Button
-              type="button"
-              onClick={() => create.mutate()}
-              loading={create.isPending}
+        <CardContent className="flex flex-col gap-6">
+          <FieldSet>
+            <FieldLegend id="group-channel-label">
+              {t("1. Pilih aplikasi grup", "1. Choose the group app")}
+            </FieldLegend>
+            <RadioGroup
+              name="group-channel"
+              aria-labelledby="group-channel-label"
+              color="primary"
+              value={channel}
               disabled={create.isPending}
-              className="self-start"
-            >
-              {t("Buat kode aktivasi", "Create activation code")}
-            </Button>
-          ) : (
-            <p className="text-body text-muted-foreground">
-              {t(
-                "Aktivasi grup tersedia di Max.",
-                "Group activation is available on Max."
-              )}{" "}
-              <Link
-                href={ROUTES.subscription}
-                className="underline underline-offset-4"
-              >
-                {t("Lihat paket", "View plans")}
-              </Link>
-            </p>
-          )}
-          {activation ? (
-            <div className="rounded-xl border border-border p-4">
-              <p className="text-label">
-                {t("Kode berlaku 10 menit", "Code valid for 10 minutes")}
-              </p>
-              <p className="mt-2 font-mono text-xl tracking-widest text-foreground">
-                {activation.code}
-              </p>
-              <ol className="mt-4 list-inside list-decimal space-y-1 text-body text-muted-foreground">
-                <li>
-                  {activation.botUrl ? (
-                    <a
-                      href={activation.botUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline underline-offset-4"
-                    >
-                      {t(
-                        "Tambahkan Satsy ke grup Telegram",
-                        "Add Satsy to the Telegram group"
-                      )}
-                    </a>
-                  ) : (
-                    t(
-                      `Tambahkan nomor ${activation.botContact ?? "Satsy"} ke grup WhatsApp sebagai anggota.`,
-                      `Add ${activation.botContact ?? "Satsy"} to your WhatsApp group as a member.`
-                    )
-                  )}
-                </li>
-                <li>
-                  {t(
-                    "Sebagai admin, kirim perintah ini di grup:",
-                    "As an admin, send this command in the group:"
-                  )}{" "}
-                  <code className="font-mono text-foreground">
-                    /sambunggrup {activation.code}
-                  </code>
-                </li>
-              </ol>
-              <p className="mt-3 text-caption text-muted-foreground">
+              onChange={(value) => {
+                setChannel(value as "telegram" | "whatsapp")
+                setActivation(null)
+                setError("")
+              }}
+              items={[
+                {
+                  value: "telegram",
+                  label: "Telegram",
+                  helperText: t("Untuk grup Telegram", "For Telegram groups"),
+                },
+                {
+                  value: "whatsapp",
+                  label: "WhatsApp",
+                  helperText: t("Untuk grup WhatsApp", "For WhatsApp groups"),
+                },
+              ]}
+              className="gap-4 sm:flex-row sm:gap-8"
+            />
+          </FieldSet>
+
+          <div className="flex flex-col gap-2 border-t border-border pt-5">
+            <h3 className="text-label font-semibold text-foreground">
+              {t("2. Siapkan kode aktivasi", "2. Prepare an activation code")}
+            </h3>
+            {user?.plan !== "max" ? (
+              <p className="text-sm text-muted-foreground">
                 {t(
-                  "Jangan kirim kode penautan akun pribadi di grup.",
-                  "Do not send a private account linking code in the group."
+                  "Fitur grup tersedia di paket Max.",
+                  "Groups are available on Max."
+                )}{" "}
+                <Link
+                  href={ROUTES.subscription}
+                  className="text-primary underline underline-offset-4"
+                >
+                  {t("Lihat paket", "View plans")}
+                </Link>
+              </p>
+            ) : channels.isPending ? (
+              <Skeleton className="h-5 w-72" />
+            ) : channels.isError ? (
+              <p className="text-sm text-destructive-text">
+                {t(
+                  "Status kanal belum bisa dimuat. Coba muat ulang halaman.",
+                  "Channel status could not be loaded. Refresh the page."
                 )}
               </p>
-            </div>
-          ) : null}
+            ) : !connected ? (
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  `Hubungkan akun ${channelName} pribadimu di bagian Kanal chat di atas sebelum mengaktifkan grup.`,
+                  `Connect your personal ${channelName} account in Chat channels above before activating a group.`
+                )}
+              </p>
+            ) : activation && !expired ? (
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  "Kode sudah siap. Lanjutkan langkah di bawah.",
+                  "Your code is ready. Continue with the steps below."
+                )}
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    "Kamu harus menjadi admin grup. Kode hanya berlaku 10 menit.",
+                    "You must be a group admin. The code is valid for 10 minutes."
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  onClick={() => create.mutate(channel)}
+                  loading={create.isPending}
+                  disabled={create.isPending}
+                  className="self-start"
+                >
+                  {expired
+                    ? t("Buat kode baru", "Create a new code")
+                    : t("Buat kode aktivasi", "Create activation code")}
+                </Button>
+              </>
+            )}
+          </div>
+
+          {activation && !expired && (
+            <section
+              aria-label={t(
+                "Langkah menghubungkan grup",
+                "Group connection steps"
+              )}
+              className="flex flex-col gap-4 border-t border-border pt-5"
+            >
+              <div>
+                <h3 className="text-label font-semibold text-foreground">
+                  {t("3. Selesaikan di grup", "3. Finish in the group")}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t(
+                    "Grup akan muncul otomatis di daftar bawah setelah berhasil.",
+                    "The group will appear in the list below automatically when connected."
+                  )}
+                </p>
+              </div>
+              <ol className="flex flex-col gap-4">
+                <li className="flex gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium"
+                  >
+                    1
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <p className="font-medium text-foreground">
+                      {t("Tambahkan Satsy ke grup", "Add Satsy to the group")}
+                    </p>
+                    {activation.channel === "telegram" ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t(
+                          "Buka tautan ini lalu pilih grup yang kamu kelola:",
+                          "Open this link and choose a group you manage:"
+                        )}{" "}
+                        <a
+                          href={activation.botUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary underline underline-offset-4"
+                        >
+                          {t("Buka Telegram", "Open Telegram")}
+                        </a>
+                      </p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {t(
+                          `Tambahkan nomor ${activation.botContact ?? "Satsy"} sebagai anggota grup WhatsApp.`,
+                          `Add ${activation.botContact ?? "Satsy"} as a member of the WhatsApp group.`
+                        )}
+                      </p>
+                    )}
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium"
+                  >
+                    2
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <p className="font-medium text-foreground">
+                      {t(
+                        "Kirim perintah sebagai admin",
+                        "Send the command as an admin"
+                      )}
+                    </p>
+                    <code className="block w-fit max-w-full rounded-lg bg-muted px-3 py-2 font-mono text-sm break-all text-foreground">
+                      /sambunggrup {activation.code}
+                    </code>
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        `Kode berlaku sampai ${expiresAt}. Gunakan perintah di atas, bukan kode penautan akun pribadi.`,
+                        `Code valid until ${expiresAt}. Use the command above, not a personal account linking code.`
+                      )}
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            </section>
+          )}
           {error ? (
             <p role="alert" className="text-body text-destructive-text">
               {error}
@@ -182,13 +301,19 @@ export function SettingsGroupsView() {
             <CardTitle className="text-h3">
               {t("Grup saya", "My groups")}
             </CardTitle>
-            <Button
-              type="button"
-              variant="text"
-              onClick={() => void groups.refetch()}
-            >
-              {t("Perbarui", "Refresh")}
-            </Button>
+            {activation && !expired ? (
+              <span className="text-caption text-muted-foreground">
+                {t("Menunggu grup terhubung…", "Waiting for the group…")}
+              </span>
+            ) : (
+              <Button
+                type="button"
+                variant="text"
+                onClick={() => void groups.refetch()}
+              >
+                {t("Perbarui", "Refresh")}
+              </Button>
+            )}
           </div>
           <CardDescription>
             {t(
@@ -198,9 +323,17 @@ export function SettingsGroupsView() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {leaveError ? (
+            <p role="alert" className="text-body text-destructive-text">
+              {leaveError}
+            </p>
+          ) : null}
           {groups.data.length === 0 ? (
             <p className="text-body text-muted-foreground">
-              {t("Belum ada grup yang terhubung.", "No groups connected yet.")}
+              {t(
+                "Belum ada grup yang terhubung. Ikuti langkah di atas untuk menambahkan yang pertama.",
+                "No groups connected yet. Follow the steps above to add your first one."
+              )}
             </p>
           ) : null}
           {groups.data.map((group) => (

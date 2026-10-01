@@ -33,6 +33,8 @@ export function MoveDialog({
   title,
   /** Folder yang sedang dipindah — ia dan turunannya tidak boleh jadi tujuan. */
   movingFolderId,
+  movingFolderIds,
+  allowSelectedDestination = false,
   currentParentId,
   busy,
   onSubmit,
@@ -41,6 +43,8 @@ export function MoveDialog({
   folders: Folder[]
   title: string
   movingFolderId?: string
+  movingFolderIds?: string[]
+  allowSelectedDestination?: boolean
   currentParentId?: string | null
   busy: boolean
   onSubmit: (folderId: string | null) => Promise<unknown>
@@ -48,9 +52,13 @@ export function MoveDialog({
 }) {
   const { t } = useI18n()
   const [target, setTarget] = useState<string | null>(currentParentId ?? null)
-  const forbidden = movingFolderId
-    ? new Set([movingFolderId, ...descendantIds(folders, movingFolderId)])
-    : new Set<string>()
+  const forbidden = new Set<string>()
+  const movingIds = movingFolderIds ?? (movingFolderId ? [movingFolderId] : [])
+  for (const id of movingIds) {
+    if (!allowSelectedDestination) forbidden.add(id)
+    for (const descendant of descendantIds(folders, id))
+      forbidden.add(descendant)
+  }
 
   async function submit() {
     if (busy) return

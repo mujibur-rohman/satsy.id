@@ -7,7 +7,13 @@ const compile = (source) => ts.transpileModule(source, { compilerOptions: { modu
 const moduleUrl = (source) => `data:text/javascript;base64,${Buffer.from(compile(source)).toString("base64")}`
 const agenda = moduleUrl(await readFile(new URL("../lib/agenda.ts", import.meta.url), "utf8"))
 const source = (await readFile(new URL("../lib/finance.ts", import.meta.url), "utf8")).replace('from "./agenda"', `from "${agenda}"`)
-const { financeBounds, financeRange, parseFinanceAmount, financeCsv } = await import(moduleUrl(source))
+const { financeBounds, financeRange, financeRangeLabel, parseFinanceAmount, financeCsv } = await import(moduleUrl(source))
+
+test("report period uses readable calendar dates in the selected language", () => {
+  assert.equal(financeRangeLabel("2026-09-01", "2026-09-30", "id-ID"), "1–30 September 2026")
+  assert.equal(financeRangeLabel("2026-09-30", "2026-09-30", "id-ID"), "30 September 2026")
+  assert.equal(financeRangeLabel("2026-09-01", "2026-09-30", "en-US"), "September 1 – 30, 2026")
+})
 
 test("month presets use account timezone even when UTC is still the previous month", () => {
   assert.deepEqual(financeRange("day", "Asia/Jakarta", new Date("2026-08-31T18:00:00Z")), { from: "2026-09-01", to: "2026-09-01" })

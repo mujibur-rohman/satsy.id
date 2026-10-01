@@ -51,7 +51,7 @@ export class FoldersService {
     userId: string,
     input: { name: string; parentId?: string | null },
   ): Promise<FolderDto> {
-    // Reserve built-in names before checking siblings, including Tools on a
+    // Reserve built-in names before checking siblings, including Keuangan on a
     // brand-new account that has not opened the file manager yet.
     await this.folders.ensureSystemFolders(userId);
     const parentId = input.parentId ?? null;
@@ -73,7 +73,7 @@ export class FoldersService {
   }
 
   /**
-   * Rename, move, or both. The four system folders refuse all of it: they are
+   * Rename, move, or both. The system folders refuse all of it: they are
    * where satsy puts things without asking, so their names and their places
    * are part of the contract rather than a preference.
    */

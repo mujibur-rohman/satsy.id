@@ -2,7 +2,7 @@
 
 import {
   FolderInputIcon,
-  MoreVerticalIcon,
+  CheckIcon,
   Trash2Icon,
   UploadCloudIcon,
   XIcon,
@@ -10,23 +10,15 @@ import {
 
 import { useI18n } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 
-/**
- * Apa yang sedang terjadi di manajer berkas, dalam satu baris.
- *
- * Ketiganya saling meniadakan: sasaran jatuh hanya ada selama berkas melayang
- * di atas halaman, dan status unggah hanya masuk akal setelah ia dilepas.
- */
+/** Status unggah dan bilah aksi untuk pilihan file maupun folder. */
 export function FileManagerStatus({
   dropping,
   dropCount,
   selectedCount,
+  selectedFiles,
+  selectedFolders,
+  selecting,
   onClearSelection,
   onMoveSelection,
   onTrashSelection,
@@ -35,6 +27,9 @@ export function FileManagerStatus({
   dropping: boolean
   dropCount: number
   selectedCount: number
+  selectedFiles: number
+  selectedFolders: number
+  selecting: boolean
   onClearSelection: () => void
   onMoveSelection: () => void
   onTrashSelection: () => void
@@ -58,52 +53,62 @@ export function FileManagerStatus({
         </div>
       ) : null}
 
-      {selectedCount > 0 ? (
-        <div className="rounded-card flex flex-wrap items-center gap-3 border border-border bg-card px-4 py-3">
-          <p className="text-label text-foreground">
-            {t(
-              `${selectedCount} file dipilih`,
-              `${selectedCount} file${selectedCount === 1 ? "" : "s"} selected`
-            )}
-          </p>
-          <p className="flex-1 text-caption text-muted-foreground">
-            {t(
-              "Ctrl/Cmd + klik untuk memilih beberapa file. Tarik ke folder untuk memindahkan.",
-              "Ctrl/Cmd + click to select multiple files. Drag onto a folder to move."
-            )}
-          </p>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="text"
-                  iconOnly
-                  size="sm"
-                  aria-label={t("Aksi file terpilih", "Selected file actions")}
-                />
-              }
+      {selecting ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-secondary/45 px-4 py-3 sm:px-5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <CheckIcon className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-foreground">
+              {selectedCount
+                ? t(
+                    `${selectedCount} item dipilih`,
+                    `${selectedCount} items selected`
+                  )
+                : t("Pilih file atau folder", "Select files or folders")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {selectedCount
+                ? t(
+                    `${selectedFiles} file · ${selectedFolders} folder`,
+                    `${selectedFiles} files · ${selectedFolders} folders`
+                  )
+                : t(
+                    "Klik item untuk menambah pilihan.",
+                    "Click items to select them."
+                  )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outlined"
+              size="sm"
+              onClick={onMoveSelection}
+              disabled={!selectedCount || deleting}
             >
-              <MoreVerticalIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={onMoveSelection} disabled={deleting}>
-                <FolderInputIcon />
-                {t("Pindahkan", "Move")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={onTrashSelection}
-                disabled={deleting}
-              >
-                <Trash2Icon />
-                {t("Buang ke sampah", "Move to trash")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button variant="text" size="sm" onClick={onClearSelection}>
-            <XIcon />
-            {t("Batal pilih", "Clear")}
-          </Button>
+              <FolderInputIcon data-icon="inline-start" />
+              {t("Pindahkan", "Move")}
+            </Button>
+            <Button
+              variant="outlined"
+              size="sm"
+              onClick={onTrashSelection}
+              disabled={!selectedCount || deleting}
+              loading={deleting}
+            >
+              <Trash2Icon data-icon="inline-start" />
+              {t("Ke sampah", "Trash")}
+            </Button>
+            <Button
+              variant="text"
+              size="sm"
+              onClick={onClearSelection}
+              disabled={deleting}
+            >
+              <XIcon />
+              {t("Selesai", "Done")}
+            </Button>
+          </div>
         </div>
       ) : null}
     </>

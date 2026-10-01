@@ -49,12 +49,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <DashboardSidebar />
 
       <SidebarInset>
-        <header
-          className={cn(
-            "sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background px-4",
-            pathname === ROUTES.finance && "md:hidden"
-          )}
-        >
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background px-4">
           <SidebarTrigger className="min-h-11 min-w-11" />
           <span className="font-heading text-h3 text-foreground md:sr-only">
             Satsy
