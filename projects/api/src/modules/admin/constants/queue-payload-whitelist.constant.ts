@@ -13,6 +13,7 @@ export const QUEUE_PAYLOAD_WHITELIST: Record<string, readonly string[]> = {
   'waha-inbox': ['userId', 'channel', 'event'],
   'calendar-sync': ['userId', 'connectionId', 'reason'],
   mail: ['userId', 'template', 'tag'],
+  groups: ['itemId', 'userId', 'channel'],
 };
 
 export function filterJobPayload(

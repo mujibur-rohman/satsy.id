@@ -8,6 +8,7 @@ import { Queue, type Job, type JobType } from 'bullmq';
 import {
   AGENT_QUEUE,
   CALENDAR_QUEUE,
+  GROUPS_QUEUE,
   INGEST_QUEUE,
   MAIL_QUEUE,
   REMINDERS_QUEUE,
@@ -15,8 +16,8 @@ import {
 } from '../../queue/queue.module.js';
 import { filterJobPayload } from '../constants/queue-payload-whitelist.constant.js';
 
-/** Pausing this one holds back reminders, which §4.3 treats as a product defect. */
-export const PROTECTED_QUEUES = new Set([REMINDERS_QUEUE]);
+/** Pausing either queue holds back reminders, which §4.3 treats as a product defect. */
+export const PROTECTED_QUEUES = new Set([REMINDERS_QUEUE, GROUPS_QUEUE]);
 
 const STACK_LINES = 10;
 
@@ -49,9 +50,10 @@ export class AdminQueuesService {
     @InjectQueue(WAHA_QUEUE) waha: Queue,
     @InjectQueue(CALENDAR_QUEUE) calendar: Queue,
     @InjectQueue(MAIL_QUEUE) mail: Queue,
+    @InjectQueue(GROUPS_QUEUE) groups: Queue,
   ) {
     this.queues = new Map(
-      [reminders, agent, ingest, waha, calendar, mail].map((queue) => [
+      [reminders, agent, ingest, waha, calendar, mail, groups].map((queue) => [
         queue.name,
         queue,
       ]),

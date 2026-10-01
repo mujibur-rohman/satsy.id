@@ -19,7 +19,7 @@ import {
   PROTECTED_QUEUES,
 } from '../services/admin-queues.service.js';
 
-/** Pausing `reminders` holds back the one thing the product promises to deliver. */
+/** Pausing reminder queues holds back time-sensitive deliveries. */
 class PauseQueueDto extends ReasonDto {
   @IsOptional()
   @IsString()
