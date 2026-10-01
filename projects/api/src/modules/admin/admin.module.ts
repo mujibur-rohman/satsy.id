@@ -7,6 +7,8 @@ import { ChannelsModule } from '../channels/channels.module.js';
 import { QueueModule } from '../queue/queue.module.js';
 import { RemindersModule } from '../reminders/reminders.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { VisitsModule } from '../visits/visits.module.js';
+import { AdminVisitsController } from './controllers/admin-visits.controller.js';
 import {
   AdminAuthController,
   AdminSessionController,
@@ -64,6 +66,7 @@ import { AdminUsersService } from './services/admin-users.service.js';
     ChannelsModule,
     BillingModule,
     RemindersModule,
+    VisitsModule,
   ],
   controllers: [
     AdminAuthController,
@@ -79,6 +82,7 @@ import { AdminUsersService } from './services/admin-users.service.js';
     AdminBillingController,
     AdminAiController,
     AdminAuditController,
+    AdminVisitsController,
   ],
   providers: [
     AdminApiKeyGuard,

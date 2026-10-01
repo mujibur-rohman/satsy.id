@@ -276,6 +276,11 @@ export const envSchema = z
       (value) => (value === '' ? undefined : value),
       z.string().min(32).optional(),
     ),
+    /** Shared only between the web server and the visit ingestion endpoint. */
+    VISIT_INGEST_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(32).optional(),
+    ),
     /** Browser origins allowed to call `/admin/*`. Comma separated. */
     ADMIN_CORS_ORIGINS: z
       .string()
@@ -310,6 +315,16 @@ export const envSchema = z
     USD_IDR_RATE: z.coerce.number().positive().default(16_500),
   })
   .superRefine((env, ctx) => {
+    if (
+      env.VISIT_INGEST_KEY &&
+      [env.ADMIN_API_KEY, env.SESSION_SECRET].includes(env.VISIT_INGEST_KEY)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VISIT_INGEST_KEY'],
+        message: 'must differ from admin and session secrets',
+      });
+    }
     if (env.WHATSAPP_PACE_MIN_MS > env.WHATSAPP_PACE_MAX_MS) {
       ctx.addIssue({
         code: 'custom',
@@ -378,6 +393,8 @@ export const envSchema = z
       S3_BUCKET: 'without it a voice note has nowhere to be stored',
       ADMIN_API_KEY:
         'the admin guard refuses every request without one, so /admin would be dead weight',
+      VISIT_INGEST_KEY:
+        'the landing visit recorder needs its own server-to-server key',
     };
 
     for (const [key, why] of Object.entries(required)) {

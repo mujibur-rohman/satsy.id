@@ -20,6 +20,19 @@ API harus jalan lebih dulu di port 3100:
 cd ../api && npm run db:up && npm run start:dev
 ```
 
+## Analitik kunjungan landing
+
+Isi `VISIT_INGEST_KEY` yang sama (minimal 32 karakter acak) di environment
+`projects/app` dan `projects/api`, lalu jalankan migrasi database API. Kunci ini
+hanya dibaca server dan tidak memakai prefix `NEXT_PUBLIC_`. `VISIT_API_URL`
+opsional jika server Next perlu memakai alamat API internal yang berbeda.
+
+Saat landing dibuka di browser, server mencatat satu kunjungan. Cookie anonim
+berumur satu tahun dipakai untuk membedakan browser; database hanya menyimpan
+hash penanda itu dan waktu kunjungan. Laporan harian, mingguan, dan bulanan ada
+di halaman **Kunjungan** pada `admin.satsy.id`. Data mulai terkumpul setelah
+fitur ini dipasang, tanpa mengisi riwayat kunjungan sebelumnya.
+
 | Perintah            | Kegunaan            |
 | ------------------- | ------------------- |
 | `npm run dev`       | Server pengembangan |
@@ -131,12 +144,12 @@ langsung pakai hook-nya.
 
 ## Halaman dashboard yang sudah ada
 
-| Rute | Isi | Sumber data |
-|------|-----|-------------|
-| `/dashboard` | Sapaan dan kanal tertaut. Agenda menyusul. | `/channels` |
-| `/file` | Lampiran: suara, foto, dokumen, tautan — beserta isi yang berhasil dibaca | `/attachments` |
-| `/pencarian` | Pencarian hybrid ke seluruh memori (F06) | `/memories/search` |
-| `/langganan` | Paket sekarang dan pemakaian bulan ini | `/billing` |
+| Rute         | Isi                                                                       | Sumber data        |
+| ------------ | ------------------------------------------------------------------------- | ------------------ |
+| `/dashboard` | Sapaan dan kanal tertaut. Agenda menyusul.                                | `/channels`        |
+| `/file`      | Lampiran: suara, foto, dokumen, tautan — beserta isi yang berhasil dibaca | `/attachments`     |
+| `/pencarian` | Pencarian hybrid ke seluruh memori (F06)                                  | `/memories/search` |
+| `/langganan` | Paket sekarang dan pemakaian bulan ini                                    | `/billing`         |
 
 Tiga catatan yang gampang keliru kalau halaman-halaman ini dilanjutkan:
 
@@ -227,12 +240,12 @@ menegakkan aturan CLAUDE.md: minimal 64px, wajib `alt` deskriptif atau
 | Pose          | Berkas        | Dipakai di                       |
 | ------------- | ------------- | -------------------------------- |
 | `waving`      | product.png   | Hero halaman depan               |
-| `reminder`     | clock.png     | Pengingat terjadwal       |
+| `reminder`    | clock.png     | Pengingat terjadwal              |
 | `celebrating` | happy.png     | Layar sukses setelah pilih kanal |
 | `confused`    | not-found.png | Halaman 404                      |
 | `sleeping`    | empty.png     | _belum dipakai_ — empty state    |
 | `chatting`    | chat.png      | _belum dipakai_ — halaman kanal  |
-| `documents`   | document.png  | _belum dipakai_ — File |
+| `documents`   | document.png  | _belum dipakai_ — File           |
 | `running`     | run.png       | _belum dipakai_                  |
 
 **Maksimal satu maskot per layar**, dan jangan dipakai di layar padat data,

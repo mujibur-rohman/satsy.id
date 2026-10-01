@@ -12,7 +12,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     "Satsy menyimpan hal-hal yang penting buat kamu: jadwal, catatan, sampai dokumen. Kebijakan ini menjelaskan data apa yang kami kumpulkan, untuk apa, siapa saja yang ikut memprosesnya, dan bagaimana kamu mengendalikannya. Kebijakan ini disusun dengan mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.",
     "Satsy holds things that matter to you: schedules, notes, and documents. This policy explains what data we collect, why, who else processes it, and how you stay in control. It is written with reference to Indonesian Law No. 27 of 2022 on Personal Data Protection.",
   ],
-  effectiveDate: "2026-09-28",
+  effectiveDate: "2026-10-01",
   highlights: [
     [
       "Datamu dipakai untuk menjalankan fitur yang kamu minta, bukan untuk iklan.",
@@ -91,6 +91,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             [
               "Data teknis: log keamanan, catatan aktivitas akun, dan hitungan pemakaian untuk batas paket.",
               "Technical data: security logs, account activity records, and usage counts for plan limits.",
+            ],
+            [
+              "Kunjungan halaman depan: waktu kunjungan dan penanda browser acak yang disimpan sebagai hash untuk menghitung total dan pengunjung unik.",
+              "Homepage visits: visit time and a random browser identifier stored as a hash to count total and unique visitors.",
             ],
           ],
         },
@@ -391,8 +395,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: "p",
           text: [
-            "Satsy memakai cookie yang diperlukan agar layanan berjalan: cookie sesi supaya kamu tetap masuk, dan cookie bahasa untuk mengingat pilihan bahasamu. Satsy tidak memakai cookie iklan atau pelacak pihak ketiga.",
-            "Satsy uses cookies needed for the service to work: a session cookie to keep you signed in, and a language cookie to remember your language choice. Satsy does not use advertising cookies or third-party trackers.",
+            "Satsy memakai cookie sesi supaya kamu tetap masuk, cookie bahasa untuk mengingat pilihanmu, dan cookie anonim selama satu tahun untuk menghitung pengunjung unik halaman depan. Penanda cookie kunjungan disimpan di server sebagai hash; kami tidak menyimpan IP atau isi aktivitas dalam laporan ini. Satsy tidak memakai cookie iklan atau pelacak pihak ketiga.",
+            "Satsy uses a session cookie to keep you signed in, a language cookie to remember your choice, and a one-year anonymous cookie to count unique homepage visitors. The visit cookie identifier is stored on the server as a hash; this report does not store IP addresses or activity content. Satsy does not use advertising cookies or third-party trackers.",
           ],
         },
       ],

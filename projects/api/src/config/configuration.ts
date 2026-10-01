@@ -128,6 +128,10 @@ export interface AdminConfig {
   usdIdrRate: number;
 }
 
+export interface VisitsConfig {
+  ingestKey?: string;
+}
+
 export interface Configuration {
   app: AppConfig;
   database: DatabaseConfig;
@@ -140,6 +144,7 @@ export interface Configuration {
   billing: BillingConfig;
   mail: MailConfig;
   admin: AdminConfig;
+  visits: VisitsConfig;
 }
 
 /**
@@ -253,5 +258,6 @@ export const configuration = (): Configuration => {
       aiPricing: env.AI_PRICING as Record<string, ModelPrice>,
       usdIdrRate: env.USD_IDR_RATE,
     },
+    visits: { ingestKey: env.VISIT_INGEST_KEY },
   };
 };

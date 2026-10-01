@@ -13,6 +13,7 @@ import { LandingMobileFeatures } from "@/components/landing/landing-mobile-featu
 import { LandingSecurity } from "@/components/landing/landing-security"
 import { LandingFaq } from "@/components/landing/landing-faq"
 import { LandingStructuredData } from "@/components/landing/landing-structured-data"
+import { VisitTracker } from "@/components/landing/visit-tracker"
 import { homeUrlFor, loadSession } from "@/lib/auth/guard"
 import { requestLocale } from "@/lib/i18n-server"
 import { getQueryClient } from "@/lib/query/client"
@@ -54,6 +55,7 @@ export default async function Page({
 
   return (
     <div className="landing-page bg-background">
+      <VisitTracker />
       <LandingStructuredData locale={locale} />
       <LandingHeader locale={locale} />
 
