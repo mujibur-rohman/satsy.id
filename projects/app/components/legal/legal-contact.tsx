@@ -31,9 +31,9 @@ export function LegalContact({ locale }: { locale: SupportedLocale }) {
           <dt className="text-caption text-muted-foreground">
             {translate(locale, "Pengelola layanan", "Service operator")}
           </dt>
-          <dd className="mt-1 text-label font-semibold text-foreground">
+          {/* <dd className="mt-1 text-label font-semibold text-foreground">
             {LEGAL_CONTACT.operator}
-          </dd>
+          </dd> */}
           <dd className="mt-1 text-body text-muted-foreground">
             {LEGAL_CONTACT.address}
           </dd>
