@@ -87,3 +87,32 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
 
 Uji restore pada cluster PostgreSQL kosong dan terisolasi. Jangan menyalurkan
 `postgres-all.sql.gz` ke produksi aktif: dump memuat perintah penggantian database.
+
+## Verifikasi migrasi 15 Oktober 2026
+
+Deployment commit `8738d6648d8ee80661f6d3fc4ca9d727b4102ef9` berhasil melalui
+[GitHub Actions](https://github.com/mujibur-rohman/satsy.id/actions/runs/38751140412).
+934 unit test API, lint/typecheck web, dua build image, dua scan Trivy, serta
+staging dan deployment selesai. Kesepuluh container berjalan; API/web/WAHA,
+PostgreSQL, Redis, dan gateway lolos healthcheck yang tersedia. Web dan API
+readiness menjawab HTTPS 200; dashboard WAHA menolak tanpa login (401) dan
+menjawab 200 dengan kredensial yang benar. CORS API menerima `https://satsy.id`.
+
+Kredensial S3, Telegram, dan akses model AI diperiksa langsung. CORS bucket
+menambahkan `https://satsy.id` dan mempertahankan origin lokal yang sudah ada.
+Kredensial Tripay kosong pada environment sumber, sehingga pembayaran belum
+aktif. Login Google interaktif belum diuji. WAHA menunggu QR pada sesi `default`.
+
+Backup `recovery-20261015-213453.tar.gz.enc` berhasil diunggah, diunduh kembali,
+didekripsi, dan dipulihkan pada cluster PostgreSQL terisolasi. Hasil restore
+memuat 50 migrasi serta database `waha_noweb` dan `waha_noweb_default`.
+Untuk mengulang uji restore pada masa mendatang:
+
+```sh
+scp deploy/verify-backup.sh ubuntu@43.173.52.170:~/verify-satsy-backup.sh
+ssh ubuntu@43.173.52.170 'bash ~/verify-satsy-backup.sh'
+```
+
+Script hanya membuat dan menghapus container database pengujian dengan nama
+`satsy-restore-check-<timestamp>`, tanpa port
+publik. Database produksi tidak ditimpa oleh pengujian.
