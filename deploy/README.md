@@ -38,6 +38,10 @@ build dua image dengan tag commit SHA, pemindaian Trivy, kemudian deployment.
 Pemindaian melaporkan HIGH/CRITICAL tanpa memblokir pemulihan layanan.
 Image infrastruktur dipin ke digest. Jangan mengganti digest tanpa pengujian.
 
+Image API/web juga diuji di jaringan staging internal dengan database baru,
+tanpa akses provider eksternal atau port publik. Patch basic-auth WAHA
+mempertahankan realm agar prompt login browser berfungsi.
+
 Deployment memakai lock, mengambil backup sebelum migrasi pada deployment
 berikutnya, menjalankan migrasi satu kali, memeriksa worker dan healthcheck,
 serta menguji HTTPS untuk ketiga domain. Token registry dibatasi pada direktori

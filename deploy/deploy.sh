@@ -75,6 +75,9 @@ if ! $COMPOSE pull --quiet postgres redis caddy waha api web; then
   exit 1
 fi
 
+log "Menguji image di staging terisolasi"
+bash /opt/satsy/preflight.sh "$TAG"
+
 log "Menyalakan data layer"
 $COMPOSE up -d postgres redis
 wait_healthy satsy-postgres || rollback
