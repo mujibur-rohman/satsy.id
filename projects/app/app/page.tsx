@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 
 import { AuthErrorNotice } from "@/components/landing/auth-error-notice"
 import { LandingCta } from "@/components/landing/landing-cta"
@@ -33,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Halaman depan, terbuka untuk siapa pun — termasuk pengguna yang sudah masuk.
- * Akses masuk dari landing ditunda sampai peluncuran.
+ * Ajakan masuk menyesuaikan status sesi pengguna.
  */
 export default async function Page({
   searchParams,
@@ -42,11 +43,12 @@ export default async function Page({
 }) {
   const params = await searchParams
   const locale = await requestLocale()
+  const queryClient = getQueryClient()
+  const user = await loadSession(queryClient)
+
   // Baru balik dari Google. Param itu cuma penanda "ini kunjungan sesudah
   // masuk"; tujuannya diambil dari sesi, lalu paramnya dibuang dari URL.
   if (params.signed_in) {
-    const queryClient = getQueryClient()
-    const user = await loadSession(queryClient)
     redirect(homeUrlFor(user))
   }
 
@@ -54,26 +56,28 @@ export default async function Page({
     typeof params.auth_error === "string" ? params.auth_error : null
 
   return (
-    <div className="landing-page bg-background">
-      <VisitTracker />
-      <LandingStructuredData locale={locale} />
-      <LandingHeader locale={locale} />
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <div className="landing-page bg-background">
+        <VisitTracker />
+        <LandingStructuredData locale={locale} />
+        <LandingHeader locale={locale} />
 
-      <main>
-        {authError ? (
-          <AuthErrorNotice reason={authError} locale={locale} />
-        ) : null}
-        <LandingHero locale={locale} />
-        <LandingMobileFeatures locale={locale} />
-        <LandingHowItWorks locale={locale} />
-        <LandingFeatureShowcase locale={locale} />
-        <LandingPricing locale={locale} />
-        <LandingSecurity locale={locale} />
-        <LandingFaq locale={locale} />
-        <LandingCta locale={locale} />
-      </main>
+        <main>
+          {authError ? (
+            <AuthErrorNotice reason={authError} locale={locale} />
+          ) : null}
+          <LandingHero locale={locale} />
+          <LandingMobileFeatures locale={locale} />
+          <LandingHowItWorks locale={locale} />
+          <LandingFeatureShowcase locale={locale} />
+          <LandingPricing locale={locale} />
+          <LandingSecurity locale={locale} />
+          <LandingFaq locale={locale} />
+          <LandingCta locale={locale} />
+        </main>
 
-      <LandingFooter locale={locale} />
-    </div>
+        <LandingFooter locale={locale} />
+      </div>
+    </HydrationBoundary>
   )
 }

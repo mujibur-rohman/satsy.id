@@ -6,8 +6,8 @@ export function LandingHowItWorks({ locale }: { locale: SupportedLocale }) {
     {
       title: t("Pilih tempat chat", "Choose where to chat"),
       body: t(
-        "Saat Satsy tersedia, masuk dengan Google lalu hubungkan Telegram. WhatsApp tersedia sesuai paketmu.",
-        "When Satsy launches, sign in with Google and connect Telegram. WhatsApp is available with eligible plans."
+        "Masuk dengan Google, lalu hubungkan Telegram. WhatsApp tersedia sesuai paketmu.",
+        "Sign in with Google, then connect Telegram. WhatsApp is available with eligible plans."
       ),
     },
     {
