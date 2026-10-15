@@ -11,11 +11,18 @@ set -euo pipefail
 
 cd /opt/satsy
 
+# Serialize manual deployments with CI deployments too.
+exec 9>/opt/satsy/.deploy.lock
+flock -n 9 || { echo "Deployment lain masih berjalan"; exit 1; }
+
 TAG="${1:?pemakaian: deploy.sh <image-tag>}"
+[[ "$TAG" =~ ^[a-f0-9]{40}$ ]] || { echo "Gunakan full commit SHA sebagai image tag"; exit 1; }
 COMPOSE="docker compose -f docker-compose.yml"
 
 # Tag yang sedang jalan, untuk rollback. Dibaca sebelum .env ditimpa.
-PREV_TAG="$(grep -E '^IMAGE_TAG=' .env 2>/dev/null | cut -d= -f2- || true)"
+PREV_IMAGE="$(docker inspect --format '{{.Config.Image}}' satsy-api 2>/dev/null || true)"
+PREV_TAG="${PREV_IMAGE##*:}"
+[[ "$PREV_TAG" =~ ^[a-f0-9]{40}$ ]] || PREV_TAG=''
 
 log() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
@@ -63,12 +70,20 @@ log "Deploy $TAG (sebelumnya: ${PREV_TAG:-belum ada})"
 set_tag "$TAG"
 
 log "Menarik image"
-$COMPOSE pull --quiet postgres redis caddy waha api web
+if ! $COMPOSE pull --quiet postgres redis caddy waha api web; then
+  [[ -z "$PREV_TAG" ]] || set_tag "$PREV_TAG"
+  exit 1
+fi
 
 log "Menyalakan data layer"
 $COMPOSE up -d postgres redis
 wait_healthy satsy-postgres || rollback
 wait_healthy satsy-redis    || rollback
+
+if [[ -n "$PREV_TAG" ]] && docker inspect satsy-api >/dev/null 2>&1; then
+  log "Backup sebelum migrasi"
+  bash /opt/satsy/backup.sh
+fi
 
 log "Menjalankan migrasi"
 # --no-deps: postgres sudah hidup di atas, tidak perlu compose menilai ulang.
@@ -92,27 +107,38 @@ fi
 
 log "Memeriksa kesehatan"
 ok=true
-for c in satsy-api satsy-web satsy-gateway satsy-waha satsy-caddy; do
+for c in satsy-api satsy-web satsy-gateway satsy-waha satsy-caddy satsy-scheduler satsy-agent-worker satsy-ingest-worker; do
   wait_healthy "$c" || ok=false
 done
 $ok || rollback
+# Background workers must remain alive after their initialization too.
+sleep 10
+for c in satsy-scheduler satsy-agent-worker satsy-ingest-worker; do
+  state="$(docker inspect --format '{{.State.Status}} {{.RestartCount}}' "$c")"
+  [[ "$state" == "running 0" ]] || { echo "$c: $state"; rollback; }
+done
 
 # Caddy tidak punya healthcheck, jadi "running" saja tidak membuktikan apa-apa:
 # proses yang gagal mengambil sertifikat tetap terlihat hidup. Yang benar-benar
 # ingin diketahui adalah apakah ketiga nama menjawab lewat HTTPS.
 log "Uji asap lewat HTTPS"
-smoke_ok=true
-for url in https://satsy.id https://api.satsy.id/api/v1/health/live; do
-  # curl yang gagal tetap mencetak 000 lewat -w, jadi cukup telan kode keluarnya.
-  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" 2>/dev/null)" || true
-  printf '    %-50s %s\n' "$url" "$code"
-  [[ "$code" =~ ^(200|204)$ ]] || smoke_ok=false
+smoke_ok=false
+for attempt in {1..12}; do
+  smoke_ok=true
+  for url in https://satsy.id https://api.satsy.id/api/v1/health/live https://waha.satsy.id/; do
+    code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$url" 2>/dev/null)" || true
+    printf '    %-50s %s\n' "$url" "$code"
+    case "$url:$code" in
+      https://waha.satsy.id/:401|https://satsy.id:200|https://api.satsy.id/api/v1/health/live:200) ;;
+      *) smoke_ok=false ;;
+    esac
+  done
+  $smoke_ok && break
+  sleep 10
 done
 if ! $smoke_ok; then
-  # Tidak memicu rollback: pada deploy pertama Let's Encrypt bisa perlu satu-dua
-  # menit, dan mengembalikan kode karena sertifikat belum terbit salah sasaran.
-  log "PERINGATAN — uji asap belum lolos. Kontainer sehat, tapi periksa Caddy:"
-  echo "    docker compose logs --tail 50 caddy"
+  log "GAGAL — kontainer aktif, tetapi HTTPS belum lolos. Periksa DNS dan log Caddy."
+  exit 1
 fi
 
 log "Membersihkan image lama"

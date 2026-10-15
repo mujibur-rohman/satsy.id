@@ -57,7 +57,6 @@ jobs:
           push: true
           tags: |
             ${{ env[matrix.image_var] }}:${{ github.sha }}
-            ${{ env[matrix.image_var] }}:latest
           # NEXT_PUBLIC_* dipanggang saat build (docs/08 bagian 5). Dibaca
           # sebagai build arg oleh Dockerfile web; Dockerfile api mengabaikannya.
           build-args: |
@@ -65,9 +64,37 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,scope=${{ matrix.name }},mode=max
 
+  scan:
+    name: Scan ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      matrix:
+        include:
+          - name: api
+            image_var: API_IMAGE
+          - name: web
+            image_var: WEB_IMAGE
+    steps:
+      - name: Scan runtime image
+        uses: aquasecurity/trivy-action@0.35.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ env[matrix.image_var] }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          # Publish findings in the job log; existing dependency findings do
+          # not prevent recovery of an offline service during this migration.
+          exit-code: '0'
+
   deploy:
     name: Deploy ke VPS
-    needs: build
+    needs: [build, scan]
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -90,11 +117,7 @@ jobs:
         run: |
           mkdir -p stage
           cp deploy/docker-compose.prod.yml stage/docker-compose.yml
-          cp deploy/Caddyfile deploy/deploy.sh deploy/backup.sh stage/
-          # Satu sumber kebenaran untuk patch WAHA: berkasnya tetap tinggal di
-          # projects/waha/patches dan disalin di sini, bukan diduplikasi ke repo.
-          mkdir -p stage/waha-patches
-          cp projects/waha/patches/basicAuth.js stage/waha-patches/
+          cp deploy/Caddyfile deploy/deploy.sh deploy/backup.sh deploy/backup-upload.mjs stage/
 
       - name: Kirim ke VPS
         run: |
@@ -109,8 +132,11 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "echo '$GHCR_TOKEN' | docker login ghcr.io -u ${{ github.actor }} --password-stdin \
-             && chmod +x /opt/satsy/deploy.sh /opt/satsy/backup.sh \
-             && bash /opt/satsy/deploy.sh ${{ github.sha }}"
+            'set -eu
+             export DOCKER_CONFIG=$(mktemp -d)
+             trap "rm -rf \"$DOCKER_CONFIG\"" EXIT
+             docker login ghcr.io -u ${{ github.actor }} --password-stdin
+             chmod +x /opt/satsy/deploy.sh /opt/satsy/backup.sh
+             bash /opt/satsy/deploy.sh ${{ github.sha }}'

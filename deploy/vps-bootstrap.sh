@@ -2,8 +2,8 @@
 #
 # Menyiapkan VPS kosong. Dijalankan SEKALI, sebagai user biasa dengan sudo:
 #
-#   scp deploy/vps-bootstrap.sh ubuntu@43.157.211.213:~
-#   ssh ubuntu@43.157.211.213 'bash ~/vps-bootstrap.sh'
+#   scp deploy/vps-bootstrap.sh ubuntu@43.173.52.170:~
+#   ssh ubuntu@43.173.52.170 'bash ~/vps-bootstrap.sh'
 #
 # Aman dijalankan ulang — setiap langkah memeriksa keadaan lebih dulu.
 #
@@ -39,7 +39,6 @@ sudo timedatectl set-timezone Asia/Jakarta
 # Caddy — bukan karena UFW dianggap cukup.
 log "Firewall"
 sudo apt-get install -y -qq ufw
-sudo ufw --force reset >/dev/null
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
 sudo ufw allow 22/tcp   comment 'ssh'

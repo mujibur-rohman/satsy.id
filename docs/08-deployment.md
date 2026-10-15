@@ -1,5 +1,9 @@
 # Deployment & CI/CD
 
+> **Migrasi 15 Oktober 2026:** VPS aktif berpindah ke `43.173.52.170` (4 GB RAM).
+> Panduan operasional saat ini ada di [deploy/README.md](../deploy/README.md).
+> Detail VPS lama di bawah disimpan sebagai catatan perencanaan historis.
+
 Versi 0.3 · 2026-09-15 · **status: berkas siap dan teruji di laptop; VPS belum disentuh**
 
 Dokumen ini merencanakan pemasangan satsy ke satu VPS beserta pipeline yang mengirimnya ke sana. [02](02-arsitektur-teknis.md#6-deployment) menjelaskan bentuk sistemnya; dokumen ini menjelaskan cara ia sampai ke mesin dan tetap hidup di sana.

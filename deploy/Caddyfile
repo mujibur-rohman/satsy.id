@@ -56,19 +56,3 @@ waha.satsy.id {
 
 	reverse_proxy waha:3000
 }
-
-# ---- domain lama --------------------------------------------------------------
-# Pindah dari satsy.alunika.id ke satsy.id. 308, bukan 301: POST ke API lama
-# tetap POST setelah dialihkan. Hapus blok ini begitu A record lama dicabut —
-# tanpa DNS, Caddy akan terus gagal memperpanjang sertifikatnya.
-satsy.alunika.id {
-	redir https://satsy.id{uri} 308
-}
-
-api.satsy.alunika.id {
-	redir https://api.satsy.id{uri} 308
-}
-
-waha.satsy.alunika.id {
-	redir https://waha.satsy.id{uri} 308
-}
