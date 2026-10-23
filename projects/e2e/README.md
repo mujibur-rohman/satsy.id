@@ -1,0 +1,24 @@
+# Satsy web QA (Playwright)
+
+End-to-end tests for the web app and every transactional email, mapped to the
+test-case catalogue in `docs/qa/Satsy_End_to_End_Test_Cases.xlsx` (web sheets
+01–14 and 33) plus `catalog/extra-cases.json` (emails). Chat is tested
+elsewhere.
+
+```bash
+docker compose up -d          # repo root: Postgres + Redis
+npm ci                        # here, and in ../api and ../app
+npm test                      # everything, ~10–15 min
+npm run report                # → reports/latest.md, one line per test case
+```
+
+The suite starts its own stack on separate ports (web 3010, API 3110, fakes
+3999) with its own database (`satsy_e2e`) and Redis index, so `npm run dev`
+keeps running untouched. Resend, Tripay, S3, OpenAI embeddings and WAHA are
+replaced by `support/fake-services.mjs`; no real email or payment leaves the
+machine. Sign-in skips Google by signing the session cookie with the API's
+`SESSION_SECRET`.
+
+Everything else — running one sheet, triaging failures, writing new tests,
+the helpers — is in the Claude skill at `.claude/skills/qa-web/SKILL.md`.
+In Claude Code: `/qa-web`.

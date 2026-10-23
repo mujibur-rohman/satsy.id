@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   // supaya image produksi tidak perlu memuat seluruh node_modules. Wajib untuk
   // deployment kontainer — lihat docs/08-deployment.md bagian 5.
   output: "standalone",
+  // Folder build terpisah untuk browser test (projects/e2e), supaya server
+  // test tidak berebut .next dengan `npm run dev` yang sedang jalan.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Bot di daftar ini menerima metadata di <head>, bukan di-stream belakangan.
   // Daftar bawaan Next.js (html-bots.ts) belum memuat TelegramBot, padahal
   // Telegram kanal utama Satsy — tanpanya pratinjau tautan bisa kosong.

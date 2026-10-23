@@ -35,3 +35,6 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Build folder for the browser tests (projects/e2e)
+/.next-e2e/

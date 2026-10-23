@@ -25,10 +25,14 @@ export class ResendClient {
   private readonly logger = new Logger(ResendClient.name);
   private readonly config: MailConfig;
   private readonly isProduction: boolean;
+  private readonly url: string;
 
   constructor(config: ConfigService) {
     this.config = config.getOrThrow<MailConfig>('mail');
     this.isProduction = config.getOrThrow<AppConfig>('app').isProduction;
+    this.url = this.isProduction
+      ? RESEND_EMAILS_URL
+      : (this.config.resendApiUrl ?? RESEND_EMAILS_URL);
   }
 
   /**
@@ -54,7 +58,7 @@ export class ResendClient {
 
     let response: Response;
     try {
-      response = await fetch(RESEND_EMAILS_URL, {
+      response = await fetch(this.url, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,

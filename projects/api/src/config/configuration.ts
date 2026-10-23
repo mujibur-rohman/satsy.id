@@ -105,6 +105,8 @@ export interface BillingConfig {
 
 export interface MailConfig {
   resendApiKey?: string;
+  /** Development only: a local email catcher instead of Resend. */
+  resendApiUrl?: string;
   from: string;
   replyTo?: string;
 }
@@ -242,10 +244,13 @@ export const configuration = (): Configuration => {
       tripayCallbackUrl: env.TRIPAY_CALLBACK_URL,
       tripayBaseUrl: env.TRIPAY_IS_PRODUCTION
         ? 'https://tripay.co.id/api'
-        : 'https://tripay.co.id/api-sandbox',
+        : // Browser tests (projects/e2e) point this at a local fake. Never
+          // honoured in production mode, so live payments cannot be redirected.
+          (env.TRIPAY_API_URL ?? 'https://tripay.co.id/api-sandbox'),
     },
     mail: {
       resendApiKey: env.RESEND_API_KEY,
+      resendApiUrl: env.RESEND_API_URL,
       from: env.MAIL_FROM,
       replyTo: env.MAIL_REPLY_TO,
     },

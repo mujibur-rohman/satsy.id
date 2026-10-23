@@ -1,0 +1,24 @@
+{
+  "name": "@satsy/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:stack": "node scripts/prepare.mjs",
+    "test": "node scripts/prepare.mjs && playwright test",
+    "test:smoke": "node scripts/prepare.mjs && playwright test --grep @smoke",
+    "test:ui": "node scripts/prepare.mjs && playwright test --ui",
+    "report": "node scripts/report.mjs",
+    "coverage": "node scripts/coverage.mjs",
+    "catalog": "python3 scripts/export-catalog.py",
+    "stack": "node scripts/prepare.mjs && node scripts/stack.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "1.64.1",
+    "@types/node": "^24",
+    "@types/pg": "^8.11.10",
+    "ioredis": "^5.11.1",
+    "pg": "^8.13.1",
+    "typescript": "^5"
+  }
+}

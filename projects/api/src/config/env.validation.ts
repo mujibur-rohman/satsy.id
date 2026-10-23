@@ -242,6 +242,11 @@ export const envSchema = z
       (value) => (value === '' ? undefined : value),
       z.string().url().optional(),
     ),
+    // Development only: a local Tripay fake for browser tests (projects/e2e).
+    TRIPAY_API_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().url().optional(),
+    ),
     TRIPAY_IS_PRODUCTION: z
       .enum(['true', 'false'])
       .default('false')
@@ -257,6 +262,12 @@ export const envSchema = z
     // The domain in this address must be verified in Resend, or every send
     // is rejected with 403.
     MAIL_FROM: z.string().min(3).default('Satsy <noreply@satsy.id>'),
+    // Points mail at a local catcher for browser tests (projects/e2e). Ignored
+    // in production, so a stray value there can never redirect real email.
+    RESEND_API_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().url().optional(),
+    ),
     MAIL_REPLY_TO: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().email().optional(),
