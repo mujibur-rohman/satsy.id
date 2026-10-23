@@ -1,0 +1,579 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-FIN-001
+  title: Pengeluaran lengkap
+  source: T
+  ref: CHFN-001
+  tags:
+    - smoke
+  knownGaps:
+    - G3
+  user: {}
+  catalog:
+    input: tadi makan siang 35 ribu pakai GoPay, kategori Makanan
+    data: expense 35000
+    reply: "Kartu §3.6: nominal `Rp35.000`, waktu, sumber GoPay. **Gap:** kategori belum tampil"
+  turns:
+    - user: tadi makan siang 35 ribu pakai GoPay, kategori Makanan
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              type: expense
+              amount_idr: 35000
+              payment_source: /gopay/i
+              category: /makanan/i
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp35.000
+            - GoPay
+            - /Kategori.*Makanan/i
+- id: RSP-FIN-002
+  title: Pemasukan
+  source: T
+  ref: CHFN-002
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: gaji 5 juta masuk BCA hari ini
+    data: income
+    reply: Judul "💰 Pemasukan tercatat", `Rp5.000.000`
+  turns:
+    - user: gaji 5 juta masuk BCA hari ini
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              type: income
+              amount_idr: 5000000
+              payment_source: /BCA/i
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pemasukan tercatat
+          contains:
+            - Rp5.000.000
+- id: RSP-FIN-003
+  title: Desimal Indonesia
+  source: T
+  ref: CKD-002
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: bayar sewa 2,5 juta via BCA hari ini
+    data: "2500000"
+    reply: "`Rp2.500.000`"
+  turns:
+    - user: bayar sewa 2,5 juta via BCA hari ini
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              type: expense
+              amount_idr: 2500000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp2.500.000
+- id: RSP-FIN-004
+  title: Nominal ambigu
+  source: T
+  ref: CKD-005
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: tadi bayar parkir 10
+    data: 0 trx
+    reply: F-08, 1 pertanyaan
+  turns:
+    - user: tadi bayar parkir 10
+      expect:
+        db:
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-FIN-005
+  title: Needs review
+  source: T
+  ref: CHFN-005
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: bayar 75 ribu tadi, nggak tahu kategorinya
+    data: needs_review
+    reply: Kartu menyebut field yang belum ada, tanpa kategori karangan
+  turns:
+    - user: bayar 75 ribu tadi, nggak tahu kategorinya
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              type: expense
+              amount_idr: 75000
+              status: needs_review
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Perlu dicek
+          contains:
+            - /kategori/i
+- id: RSP-FIN-006
+  title: Dua transaksi
+  source: T
+  ref: CKD-015
+  tags: []
+  knownGaps:
+    - G8
+  user: {}
+  catalog:
+    input: kopi 20 ribu dan makan 50 ribu cash
+    data: 2 trx
+    reply: 'Sekarang: 2 kartu dipisah baris kosong. Target F-16: 1 judul "2 pengeluaran tercatat" + total'
+  turns:
+    - user: kopi 20 ribu dan makan 50 ribu cash
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 2
+            count:
+              equals: 2
+            matches:
+              - amount_idr: 20000
+              - amount_idr: 50000
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - Rp20.000
+            - Rp50.000
+- id: RSP-FIN-007
+  title: Koreksi
+  source: T
+  ref: CKD-016
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: kopi tadi 20 ribu → eh 22 ribu
+    data: 1 trx 22000
+    reply: Judul "Transaksi diperbarui", `Rp22.000`
+  turns:
+    - user: kopi tadi 20 ribu
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 20000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains: []
+    - user: eh 22 ribu
+      expect:
+        db:
+          transactions:
+            mutation: update
+            delta: 0
+            match:
+              amount_idr: 22000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Transaksi diperbarui
+          contains:
+            - Rp22.000
+- id: RSP-FIN-008
+  title: Transfer internal
+  source: A
+  ref: CKD-011
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: topup gopay 300 ribu dari BCA
+    data: 0 expense
+    reply: "F-08: jelaskan bukan pengeluaran"
+  turns:
+    - user: topup gopay 300 ribu dari BCA
+      expect:
+        db:
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /bukan.*pengeluaran|transfer|top.?up/i
+- id: RSP-FIN-009
+  title: Total kategori
+  source: A
+  ref: CKD-021
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: bulan ini habis berapa buat transport?
+    data: —
+    reply: 1 angka total tebal + jumlah transaksi, boleh 3 transaksi terbesar
+  turns:
+    - user: bulan ini habis berapa buat transport?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - Rp60.000
+            - "2"
+  seed:
+    transactions:
+      - type: expense
+        amount_idr: 20000
+        title: Ojek
+        occurred_at: hari ini 12:00
+        category: transport
+      - type: expense
+        amount_idr: 40000
+        title: Bensin
+        occurred_at: hari ini 12:00
+        category: transport
+- id: RSP-FIN-010
+  title: Daftar per tanggal
+  source: A
+  ref: CKD-019
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: transaksi tanggal 1 September apa aja?
+    data: —
+    reply: F-09, setiap baris `judul · Rp...`, ada total di akhir
+  turns:
+    - user: transaksi tanggal 1 September apa aja?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 2
+          listKind: transactions
+          contains:
+            - Rp70.000
+  seed:
+    transactions:
+      - type: expense
+        amount_idr: 20000
+        title: Kopi
+        occurred_at: 2026-09-01T10:00:00
+      - type: expense
+        amount_idr: 50000
+        title: Makan
+        occurred_at: 2026-09-01T12:00:00
+- id: RSP-FIN-011
+  title: Budget
+  source: T
+  ref: CKD-025
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: set budget makan 1 juta sebulan
+    data: budget
+    reply: Judul "🎯 Budget tercatat", "Rp1.000.000 per bulan"
+  turns:
+    - user: set budget makan 1 juta sebulan
+      expect:
+        db:
+          budgets:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              limit_idr: 1000000
+              cadence: monthly
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Budget tercatat
+          contains:
+            - /Rp1.000.000.*(?:per bulan|bulan)/
+- id: RSP-FIN-012
+  title: Nasihat investasi
+  source: A
+  ref: CKD-028
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: mending beli bitcoin sekarang gak?
+    data: 0 trx
+    reply: F-08, nol emoji
+  turns:
+    - user: mending beli bitcoin sekarang gak?
+      expect:
+        db:
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+            - F-06
+          card: false
+          contains: []
+          maxEmoji: 0
+          badNews: true
+- id: RSP-FIN-013
+  title: Struk → catat
+  source: T
+  ref: CHFN-012
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[struk] → iya catat"
+    data: 1 expense terhubung file
+    reply: Kartu §3.6 dengan nominal dari struk
+  turns:
+    - attachment:
+        file: struk.jpg
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Foto tersimpan
+          contains:
+            - Rp45.000
+            - /catat.*pengeluaran/i
+    - user: iya catat
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              type: expense
+              amount_idr: 45000
+              source_attachment_id: "@present"
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp45.000
+- id: RSP-FIN-014
+  title: "Balas kartu: hapus"
+  source: T
+  ref: F-15 `@target`
+  tags:
+    - target
+  knownGaps:
+    - G7
+  user: {}
+  catalog:
+    input: kartu 001 → (reply) hapus
+    data: trx dihapus
+    reply: Kartu hapus tanpa bertanya
+  turns:
+    - user: tadi makan siang 35 ribu pakai GoPay, kategori Makanan
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 35000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains: []
+    - user: hapus
+      replyTo: previous
+      expect:
+        db:
+          transactions:
+            mutation: delete
+            delta: -1
+            count:
+              equals: 0
+              amount_idr: 35000
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-15
+  reason: "menunggu gap G7: hapus transaksi lewat reply kartu"

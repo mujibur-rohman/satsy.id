@@ -48,6 +48,7 @@ import { GroupsModule } from '../groups/groups.module.js';
       useFactory: (config: ConfigService) =>
         new TelegramApi(
           config.getOrThrow<ChannelsConfig>('channels').telegramBotToken ?? '',
+          config.getOrThrow<ChannelsConfig>('channels').telegramApiUrl,
         ),
     },
     TelegramAdapter,

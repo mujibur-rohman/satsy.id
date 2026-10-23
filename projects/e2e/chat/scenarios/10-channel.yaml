@@ -1,0 +1,341 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-CH-001
+  title: WhatsApp
+  source: T
+  ref: "Payload `sendText`: bold `*x*`, tidak ada `**`, link apa adanya"
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: WhatsApp
+    data: ""
+    reply: "Payload `sendText`: bold `*x*`, tidak ada `**`, link apa adanya"
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+  channels:
+    - whatsapp
+- id: RSP-CH-002
+  title: Telegram
+  source: T
+  ref: "Payload `sendMessage`: `parse_mode=HTML`, judul jadi `<b>…</b>`, karakter `<>&` ter-escape"
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Telegram
+    data: ""
+    reply: "Payload `sendMessage`: `parse_mode=HTML`, judul jadi `<b>…</b>`, karakter `<>&` ter-escape"
+  turns:
+    - user: buat tugas cek <tag> & data > angka
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: task
+              equals: 1
+            match:
+              kind: task
+              title: /cek <tag> & data > angka/i
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Tugas tersimpan
+          contains:
+            - "&lt;tag&gt;"
+            - "&amp;"
+            - "&gt;"
+  channels:
+    - telegram
+- id: RSP-CH-003
+  title: Telegram tombol
+  source: A
+  ref: Kartu dengan aksi → `reply_markup.inline_keyboard` ada; teks tanpa baris `↩️` `@target`
+  tags:
+    - target
+  knownGaps:
+    - G7
+  user: {}
+  catalog:
+    input: Telegram tombol
+    data: ""
+    reply: Kartu dengan aksi → `reply_markup.inline_keyboard` ada; teks tanpa baris `↩️` `@target`
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+            - F-14
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+  channels:
+    - telegram
+  reason: "menunggu gap G7: inline_keyboard aksi kartu"
+- id: RSP-CH-004
+  title: Pesan panjang
+  source: A
+  ref: Daftar 30 item → dipecah beberapa pesan, nomor urut tetap nyambung, tidak ada item hilang
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Pesan panjang
+    data: ""
+    reply: Daftar 30 item → dipecah beberapa pesan, nomor urut tetap nyambung, tidak ada item hilang
+  turns:
+    - user: tampilkan semua 30 pengingat lengkap dengan judul dan waktunya
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 30
+          all: true
+          minBubbles: 2
+          contains:
+            - Pengingat panjang 01
+            - Pengingat panjang 02
+            - Pengingat panjang 03
+            - Pengingat panjang 04
+            - Pengingat panjang 05
+            - Pengingat panjang 06
+            - Pengingat panjang 07
+            - Pengingat panjang 08
+            - Pengingat panjang 09
+            - Pengingat panjang 10
+            - Pengingat panjang 11
+            - Pengingat panjang 12
+            - Pengingat panjang 13
+            - Pengingat panjang 14
+            - Pengingat panjang 15
+            - Pengingat panjang 16
+            - Pengingat panjang 17
+            - Pengingat panjang 18
+            - Pengingat panjang 19
+            - Pengingat panjang 20
+            - Pengingat panjang 21
+            - Pengingat panjang 22
+            - Pengingat panjang 23
+            - Pengingat panjang 24
+            - Pengingat panjang 25
+            - Pengingat panjang 26
+            - Pengingat panjang 27
+            - Pengingat panjang 28
+            - Pengingat panjang 29
+            - Pengingat panjang 30
+  seed:
+    items:
+      - kind: reminder
+        title: "Pengingat panjang 01 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 02 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 03 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 04 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 05 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 06 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 07 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 08 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 09 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 10 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 11 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 12 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 13 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 14 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 15 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 16 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 17 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 18 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 19 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 20 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 21 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 22 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 23 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 24 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 25 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 26 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 27 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 28 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 29 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+      - kind: reminder
+        title: "Pengingat panjang 30 rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan
+          rincian jadwal dan hal yang harus dilakukan rincian jadwal dan hal yang harus dilakukan "
+        due: besok 09:00
+- id: RSP-CH-005
+  title: Grup
+  source: A
+  ref: "Kartu sama, tanpa nama pribadi user. Ref: sheet 34"
+  tags:
+    - later
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Grup
+    data: ""
+    reply: "Kartu sama, tanpa nama pribadi user. Ref: sheet 34"
+  turns:
+    - user: "@satsy ingetin besok rapat jam 9"
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+  reason: chat grup memerlukan seed workspace/owner/max/member dan aktivasi grup; di luar harness private fase ini

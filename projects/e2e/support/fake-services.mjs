@@ -22,7 +22,7 @@
  * WAHA (under /waha, the WhatsApp gateway)
  *   GET    /waha/api/sessions/:name   { status } — WORKING unless changed
  *   POST   /waha/_e2e/status          { status } — e.g. FAILED, SCAN_QR_CODE
- *   Anything else (sending messages) answers 503: chat is tested elsewhere.
+ *   Sending and media endpoints capture chat traffic for the opt-in chat suite.
  *
  * OpenAI (under /openai/v1, via OPENAI_BASE_URL)
  *   POST   /openai/v1/embeddings  deterministic vectors: words and character
@@ -39,10 +39,11 @@
  * Each email is also written to reports/mail/ so a run leaves something a
  * person can open.
  */
-import { createHash, createHmac } from "node:crypto"
+import { createHash, createHmac, randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 import { mkdirSync, writeFileSync } from "node:fs"
-import { dirname, resolve } from "node:path"
+import { readFile } from "node:fs/promises"
+import { basename, dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const port = Number(process.env.E2E_MAIL_PORT ?? 3999)
@@ -365,17 +366,137 @@ async function s3(req, res, url) {
 // ------------------------------------------------------------------ WAHA ---
 
 let wahaStatus = "WORKING"
+const waOutbox = []
+const tgOutbox = []
+const waActions = []
+const tgUpdates = []
+const tgPolls = new Set()
+let updateId = 0
+let messageId = 0
+let sequence = 0
+const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), "../chat/fixtures")
+const bot = { id: 900000001, is_bot: true, first_name: "Satsy E2E", username: "satsy_e2e_bot" }
+
+async function fixture(res, name) {
+  // Never allow a media reference to escape the fixture directory.
+  if (!name || basename(name) !== name || name === "." || name === "..") {
+    return json(res, 400, { message: "invalid fixture name" })
+  }
+  try {
+    const body = await readFile(resolve(fixtureDir, name))
+    const type = { jpg: "image/jpeg", png: "image/png", pdf: "application/pdf", ogg: "audio/ogg", webp: "image/webp" }[name.split(".").at(-1)] ?? "application/octet-stream"
+    res.writeHead(200, { "content-type": type, "content-length": body.length })
+    res.end(body)
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error
+    json(res, 404, { message: `fixture not found: ${name}` })
+  }
+}
+
+function capture(outbox, body) {
+  const message = { ...body, at: Date.now(), sequence: ++sequence }
+  outbox.push(message)
+  return message
+}
+
+function outboxControl(req, res, url, outbox) {
+  const chatId = url.searchParams.get("chatId")
+  if (!chatId) return json(res, 400, { message: "chatId is required" })
+  const belongs = (m) => String(m.chatId ?? m.chat_id) === chatId
+  if (req.method === "GET") return json(res, 200, outbox.filter(belongs))
+  if (req.method === "DELETE") {
+    for (let i = outbox.length - 1; i >= 0; i--) if (belongs(outbox[i])) outbox.splice(i, 1)
+    return json(res, 200, { ok: true })
+  }
+  json(res, 405, { message: "method not allowed" })
+}
 
 async function waha(req, res, url) {
   const path = url.pathname.replace(/^\/waha/, "")
+  if (path === "/_e2e/wa/outbox") return outboxControl(req, res, url, waOutbox)
   if (req.method === "POST" && path === "/_e2e/status") {
     wahaStatus = JSON.parse((await readBody(req)) || "{}").status ?? "WORKING"
     return json(res, 200, { status: wahaStatus })
   }
+  if (req.method === "GET" && /^\/api\/sessions\/[^/]+\/me$/.test(path)) return json(res, 200, { id: "6281100000000@c.us" })
   if (req.method === "GET" && /^\/api\/sessions\/[^/]+$/.test(path)) {
     return json(res, 200, { name: path.split("/").at(-1), status: wahaStatus, me: { id: "6281100000000@c.us" } })
   }
-  return json(res, 503, { message: `fake waha: ${req.method} ${path} is not faked` })
+  if (req.method === "GET" && path.startsWith("/api/files/")) return fixture(res, decodeURIComponent(path.slice(11)))
+  if (req.method === "POST" && ["/api/sendText", "/api/sendFile"].includes(path)) {
+    const body = JSON.parse(await readBody(req))
+    const id = `true_${body.chatId}_${randomUUID()}`
+    const file = body.file ? { filename: body.file.filename, mimetype: body.file.mimetype, size: Buffer.from(body.file.data ?? "", "base64").length } : undefined
+    capture(waOutbox, { id, chatId: body.chatId, text: body.text, caption: body.caption, ...(file ? { file } : {}) })
+    return json(res, 200, { id })
+  }
+  if (req.method === "POST" && ["/api/startTyping", "/api/stopTyping", "/api/sendSeen"].includes(path)) {
+    capture(waActions, { method: path, ...JSON.parse(await readBody(req)) })
+    return json(res, 200, { ok: true })
+  }
+  // Group cases are deferred, but these are every additional WahaApi method.
+  if (req.method === "GET" && /\/groups\/[^/]+\/participants\/v2$/.test(path)) return json(res, 200, [])
+  if (req.method === "GET" && /\/groups\/[^/]+$/.test(path)) return json(res, 200, { id: decodeURIComponent(path.split("/").at(-1)), subject: "E2E group" })
+  if (req.method === "POST" && /\/groups\/[^/]+\/leave$/.test(path)) return json(res, 200, { ok: true })
+  if (req.method === "GET" && /\/lids\/pn\/[^/]+$/.test(path)) return json(res, 200, { lid: null, pn: decodeURIComponent(path.split("/").at(-1)) })
+  if (req.method === "GET" && /\/lids\/[^/]+$/.test(path)) return json(res, 200, { lid: decodeURIComponent(path.split("/").at(-1)), pn: null })
+  console.error(`[fake waha] unhandled ${req.method} ${path}`)
+  return json(res, 404, { message: `fake waha: ${req.method} ${path} is not faked` })
+}
+
+function releasePoll(poll) {
+  if (poll.res.destroyed) return poll.close()
+  const updates = tgUpdates.filter((u) => u.update_id >= poll.offset)
+  if (!updates.length) return
+  poll.close()
+  json(poll.res, 200, { ok: true, result: updates })
+}
+
+async function telegram(req, res, url) {
+  if (url.pathname === "/_e2e/tg/outbox") return outboxControl(req, res, url, tgOutbox)
+  if (url.pathname === "/_e2e/tg/updates" && req.method === "POST") {
+    const body = JSON.parse(await readBody(req))
+    if (!body.message && !body.callback_query) return json(res, 400, { message: "message or callback_query required" })
+    const update = { ...body, update_id: ++updateId }
+    tgUpdates.push(update)
+    for (const poll of tgPolls) releasePoll(poll)
+    return json(res, 200, update)
+  }
+  const file = /^\/telegram\/file\/bot[^/]+\/(.+)$/.exec(url.pathname)
+  if (file && req.method === "GET") return fixture(res, decodeURIComponent(file[1]))
+  const method = /^\/telegram\/bot[^/]+\/(\w+)$/.exec(url.pathname)?.[1]
+  const reply = (result) => json(res, 200, { ok: true, result })
+  if (req.method !== "POST" || !method) return json(res, 404, { ok: false, description: "unknown Telegram route" })
+  let body
+  if (String(req.headers["content-type"]).startsWith("multipart/form-data")) {
+    const form = await new Response(await readRaw(req), { headers: { "content-type": req.headers["content-type"] } }).formData()
+    const document = form.get("document")
+    body = { chat_id: form.get("chat_id"), file: { filename: document.name, size: document.size, mimetype: document.type } }
+  } else body = JSON.parse((await readBody(req)) || "{}")
+  if (method === "getMe") return reply(bot)
+  if (method === "getUpdates") {
+    const offset = Number(body.offset ?? 0)
+    // Telegram acknowledges updates strictly below the next requested offset.
+    while (tgUpdates[0]?.update_id < offset) tgUpdates.shift()
+    const pending = tgUpdates.filter((u) => u.update_id >= offset)
+    if (pending.length || !Number(body.timeout)) return reply(pending)
+    const poll = { res, offset, close: () => { clearTimeout(timer); tgPolls.delete(poll) } }
+    const timer = setTimeout(() => { poll.close(); if (!res.destroyed) reply([]) }, Math.min(Number(body.timeout), 60) * 1000)
+    tgPolls.add(poll)
+    res.once("close", poll.close)
+    return
+  }
+  if (["sendMessage", "sendDocument"].includes(method)) {
+    const result = { message_id: ++messageId, chat: { id: Number(body.chat_id), type: "private" }, date: Math.floor(Date.now() / 1000), ...(body.text !== undefined ? { text: body.text } : { document: { file_name: body.file.filename, file_size: body.file.size } }) }
+    capture(tgOutbox, { ...body, id: String(result.message_id) })
+    return reply(result)
+  }
+  if (method === "getFile") return reply({ file_id: body.file_id, file_unique_id: body.file_id, file_path: body.file_id })
+  if (method === "getChat") return reply({ id: Number(body.chat_id), title: "E2E group" })
+  if (method === "getChatAdministrators") return reply([])
+  if (["leaveChat", "sendChatAction", "answerCallbackQuery", "setMyCommands", "deleteWebhook"].includes(method)) return reply(true)
+  console.error(`[fake telegram] unhandled ${method}`)
+  return json(res, 404, { ok: false, description: `unknown method: ${method}` })
 }
 
 // ---------------------------------------------------------------- OpenAI ---
@@ -424,6 +545,8 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", `http://localhost:${port}`)
     if (url.pathname === "/health") return json(res, 200, { ok: true })
+    if (url.pathname.startsWith("/telegram/") || url.pathname.startsWith("/_e2e/tg/")) return await telegram(req, res, url)
+    if (url.pathname.startsWith("/_e2e/wa/")) return await waha(req, res, url)
     if (url.pathname.startsWith("/tripay")) return await tripay(req, res, url)
     if (url.pathname.startsWith("/s3/")) return await s3(req, res, url)
     if (url.pathname.startsWith("/openai/")) return await openai(req, res, url)

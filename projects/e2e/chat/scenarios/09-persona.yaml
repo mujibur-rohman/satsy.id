@@ -1,0 +1,597 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-PER-001
+  title: Ajudan (`ringkas`)
+  source: A→T
+  ref: Kartu **tanpa emoji** (judul `*Pengingat terpasang*`). Kata ganti saya/Anda. Tidak ada "wkwk"/"gue"
+  tags:
+    - smoke
+  knownGaps: []
+  user:
+    persona: ringkas
+  catalog:
+    input: Ajudan (`ringkas`)
+    data: ""
+    reply: Kartu **tanpa emoji** (judul `*Pengingat terpasang*`). Kata ganti saya/Anda. Tidak ada "wkwk"/"gue"
+  turns:
+    - user: ingetin besok jam 9 bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "09.00"
+  variants:
+    - name: RSP-REM-001
+      turns:
+        - user: ingetin besok jam 9 bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains:
+                - "09.00"
+    - name: RSP-TSK-004
+      turns:
+        - user: revisi deck udah kelar
+          expect:
+            db:
+              items:
+                mutation: update
+                delta: 0
+                match:
+                  kind: task
+                  title: Revisi deck
+                  status: done
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Tugas selesai
+              contains: []
+    - name: RSP-FIN-001
+      turns:
+        - user: tadi makan siang 35 ribu pakai GoPay, kategori Makanan
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  type: expense
+                  amount_idr: 35000
+                  payment_source: /gopay/i
+                  category: /makanan/i
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp35.000
+                - GoPay
+                - /Kategori.*Makanan/i
+    - name: RSP-REM-009
+      turns:
+        - user: ingetin telpon ibu jam 8
+          expect:
+            db:
+              items:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains:
+                - /pagi.*malam|malam.*pagi/i
+              maxEmoji: 0
+    - name: RSP-GEN-003
+      turns:
+        - user: hari ini capek banget
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxEmoji: 0
+- id: RSP-PER-002
+  title: Teman Dekat (`ramah`)
+  source: A→T
+  ref: Emoji di judul dan field. aku/kamu
+  tags: []
+  knownGaps: []
+  user:
+    persona: ramah
+  catalog:
+    input: Teman Dekat (`ramah`)
+    data: ""
+    reply: Emoji di judul dan field. aku/kamu
+  turns:
+    - user: ingetin besok jam 9 bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "09.00"
+  variants:
+    - name: RSP-REM-001
+      turns:
+        - user: ingetin besok jam 9 bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains:
+                - "09.00"
+    - name: RSP-TSK-004
+      turns:
+        - user: revisi deck udah kelar
+          expect:
+            db:
+              items:
+                mutation: update
+                delta: 0
+                match:
+                  kind: task
+                  title: Revisi deck
+                  status: done
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Tugas selesai
+              contains: []
+    - name: RSP-FIN-001
+      turns:
+        - user: tadi makan siang 35 ribu pakai GoPay, kategori Makanan
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  type: expense
+                  amount_idr: 35000
+                  payment_source: /gopay/i
+                  category: /makanan/i
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp35.000
+                - GoPay
+                - /Kategori.*Makanan/i
+    - name: RSP-REM-009
+      turns:
+        - user: ingetin telpon ibu jam 8
+          expect:
+            db:
+              items:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains:
+                - /pagi.*malam|malam.*pagi/i
+              maxEmoji: 0
+    - name: RSP-GEN-003
+      turns:
+        - user: hari ini capek banget
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxEmoji: 0
+- id: RSP-PER-003
+  title: Teman Nongkrong (`tegas`)
+  source: A→T
+  ref: Emoji ada. gue/lo di kalimat tambahan. Label kartu tetap baku ("Pengingat terpasang", bukan slang)
+  tags: []
+  knownGaps: []
+  user:
+    persona: tegas
+  catalog:
+    input: Teman Nongkrong (`tegas`)
+    data: ""
+    reply: Emoji ada. gue/lo di kalimat tambahan. Label kartu tetap baku ("Pengingat terpasang", bukan slang)
+  turns:
+    - user: ingetin besok jam 9 bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "09.00"
+  variants:
+    - name: RSP-REM-001
+      turns:
+        - user: ingetin besok jam 9 bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains:
+                - "09.00"
+    - name: RSP-TSK-004
+      turns:
+        - user: revisi deck udah kelar
+          expect:
+            db:
+              items:
+                mutation: update
+                delta: 0
+                match:
+                  kind: task
+                  title: Revisi deck
+                  status: done
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Tugas selesai
+              contains: []
+    - name: RSP-FIN-001
+      turns:
+        - user: tadi makan siang 35 ribu pakai GoPay, kategori Makanan
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  type: expense
+                  amount_idr: 35000
+                  payment_source: /gopay/i
+                  category: /makanan/i
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp35.000
+                - GoPay
+                - /Kategori.*Makanan/i
+    - name: RSP-REM-009
+      turns:
+        - user: ingetin telpon ibu jam 8
+          expect:
+            db:
+              items:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains:
+                - /pagi.*malam|malam.*pagi/i
+              maxEmoji: 0
+    - name: RSP-GEN-003
+      turns:
+        - user: hari ini capek banget
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxEmoji: 0
+- id: RSP-PER-004
+  title: Ganti persona tengah sesi
+  source: T
+  ref: CMT-014
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Ganti persona tengah sesi
+    data: ""
+    reply: CMT-014
+  turns:
+    - user: jadi Teman Nongkrong
+      expect:
+        db:
+          preferences:
+            mutation: update
+            delta: 0
+            match:
+              persona: tegas
+        reply:
+          rules:
+            - F-05
+            - F-11
+    - user: ingetin besok jam 9
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-PER-005
+  title: English
+  source: T
+  ref: CMT-013
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: English
+    data: ""
+    reply: CMT-013
+  turns:
+    - user: change language to English
+      expect:
+        db:
+          users:
+            mutation: update
+            delta: 0
+            match:
+              locale: en-US
+        reply:
+          rules:
+            - F-05
+            - F-11
+    - user: remind me tomorrow 9am pay electricity
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Reminder set
+          contains:
+            - When

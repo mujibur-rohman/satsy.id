@@ -73,7 +73,11 @@ interface TelegramResponse<T> {
  * the adapter boundary.
  */
 export class TelegramApi {
-  constructor(private readonly token: string) {}
+  private readonly baseUrl: string;
+
+  constructor(private readonly token: string, baseUrl = BASE_URL) {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  }
 
   getMe(signal?: AbortSignal): Promise<TelegramUser> {
     return this.call<TelegramUser>('getMe', {}, signal);
@@ -149,7 +153,7 @@ export class TelegramApi {
 
   async downloadFile(filePath: string): Promise<Buffer> {
     const response = await fetch(
-      `${BASE_URL}/file/bot${this.token}/${filePath}`,
+      `${this.baseUrl}/file/bot${this.token}/${filePath}`,
     );
 
     if (!response.ok) {
@@ -170,7 +174,7 @@ export class TelegramApi {
     let response: Response;
 
     try {
-      response = await fetch(`${BASE_URL}/bot${this.token}/${method}`, {
+      response = await fetch(`${this.baseUrl}/bot${this.token}/${method}`, {
         method: 'POST',
         ...(payload instanceof FormData
           ? {}

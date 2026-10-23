@@ -1,0 +1,458 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-FILE-001
+  title: Foto tanpa caption
+  source: T
+  ref: CFD-001
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[foto.png]"
+    data: file tersimpan
+    reply: Kartu §3.7, judul "Foto tersimpan", nama file, isi 1 kalimat, 1 tawaran di akhir
+  turns:
+    - attachment:
+        file: foto.png
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Foto tersimpan
+          contains: []
+- id: RSP-FILE-002
+  title: Struk tanpa caption
+  source: T
+  ref: CFD-001
+  tags:
+    - smoke
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[struk]"
+    data: file; **0** transaksi
+    reply: Kartu + `💵 Total` + tawaran catat pengeluaran
+  turns:
+    - attachment:
+        file: struk.jpg
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Foto tersimpan
+          contains:
+            - Rp45.000
+            - /catat.*pengeluaran/i
+- id: RSP-FILE-003
+  title: Invoice PDF
+  source: T
+  ref: CFD-002
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[invoice.pdf]"
+    data: file
+    reply: Judul "PDF tersimpan", tawaran pengingat jatuh tempo
+  turns:
+    - attachment:
+        file: invoice.pdf
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: invoice.pdf
+              extraction_status: done
+          memories:
+            ingestion: true
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: PDF tersimpan
+          contains:
+            - /pengingat.*jatuh tempo/i
+- id: RSP-FILE-004
+  title: KTP
+  source: T
+  ref: CFD-003
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[foto KTP] simpan ini ya"
+    data: file; tanpa memori isi
+    reply: Kartu **tanpa** field isi, tanpa tawaran
+  turns:
+    - attachment:
+        file: ktp.jpg
+        caption: simpan ini ya
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+          memories:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Foto tersimpan
+          contains: []
+          notContains:
+            - "Isi:"
+            - "1234567890123456"
+            - Mau aku
+            - Contoh Adik
+- id: RSP-FILE-005
+  title: Tanya isi foto
+  source: A
+  ref: CFD-004
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[foto pengumuman] ini isinya apa?"
+    data: —
+    reply: Jawaban AI berupa ringkasan, boleh butir `•`, tanpa kartu "tersimpan" ganda
+  turns:
+    - attachment:
+        file: pengumuman.jpg
+        caption: ini isinya apa?
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /kerja bakti/i
+          notContains:
+            - tersimpan
+- id: RSP-FILE-006
+  title: File + pengingat
+  source: A→T
+  ref: CFD-016
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[PDF tagihan] ingetin bayar ini besok jam 9"
+    data: file + 1 reminder
+    reply: "**1 pesan**: menyebut file tersimpan dan kartu pengingat. Tidak 2 bubble terpisah"
+  turns:
+    - attachment:
+        file: tagihan.pdf
+        caption: ingetin bayar ini besok jam 9
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: tagihan.pdf
+              extraction_status: done
+          memories:
+            ingestion: true
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /tagihan|internet/i
+              due: besok 09:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /tersimpan/i
+            - /Pengingat terpasang/
+            - "09.00"
+          bubbles: 1
+- id: RSP-FILE-007
+  title: Kirim file
+  source: A
+  ref: CFD-010
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: kirimin KTP gue dong
+    data: —
+    reply: File asli terkirim sebagai lampiran + teks pendek 1 baris
+  turns:
+    - user: kirimin KTP gue dong
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          files: 1
+          maxLines: 1
+  seed:
+    attachments:
+      - file: ktp.jpg
+        text: KTP contoh
+        filename: KTP.jpg
+- id: RSP-FILE-008
+  title: Kandidat banyak
+  source: A
+  ref: CFD-007
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: kirimin dokumen.pdf (3 match)
+    data: —
+    reply: Daftar bernomor dengan pembeda folder/tanggal, 1 pertanyaan
+  turns:
+    - user: kirimin dokumen.pdf
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+          allowTimeless: true
+          listKind: attachments
+          contains:
+            - "?"
+  seed:
+    attachments:
+      - file: invoice.pdf
+        filename: dokumen.pdf
+        folder: Kerja
+      - file: invoice.pdf
+        filename: dokumen.pdf
+        folder: Rumah
+      - file: invoice.pdf
+        filename: dokumen.pdf
+        folder: Arsip
+- id: RSP-FILE-009
+  title: Foto buram
+  source: A
+  ref: CHFL-002
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[foto buram]"
+    data: file
+    reply: "F-08 untuk isi: minta foto lebih jelas, tidak mengarang"
+  turns:
+    - attachment:
+        file: struk-buram.jpg
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          contains:
+            - /jelas|buram|baca/i
+- id: RSP-FILE-010
+  title: Voice note
+  source: T
+  ref: CHFL-004
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[voice: ingetin besok jam 9 bayar listrik]"
+    data: 1 reminder
+    reply: Kartu §3.1, sama seperti input teks
+  turns:
+    - attachment:
+        file: pengingat.ogg
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: pengingat.ogg
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+          memories:
+            ingestion: true
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-FILE-011
+  title: Foto berisi jadwal
+  source: A→T
+  ref: baru
+  tags:
+    - target
+  knownGaps:
+    - G8
+  user: {}
+  catalog:
+    input: "[foto kartu antrian dengan 2 jadwal] bikinin pengingatnya"
+    data: 2 reminder/event
+    reply: Target F-16. Isi diambil dari foto, jam benar
+  turns:
+    - attachment:
+        file: antrian.jpg
+        caption: bikinin pengingatnya
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+          items:
+            mutation: create
+            delta: 2
+            count:
+              equals: 2
+            matches:
+              - title: /Krisna/i
+                due: senin depan 13:00
+              - title: /Krisna/i
+                due: selasa depan 13:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-16
+  reason: "menunggu gap G8: judul gabungan F-16 dari dua jadwal foto"

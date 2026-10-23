@@ -22,3 +22,5 @@ machine. Sign-in skips Google by signing the session cookie with the API's
 Everything else — running one sheet, triaging failures, writing new tests,
 the helpers — is in the Claude skill at `.claude/skills/qa-web/SKILL.md`.
 In Claude Code: `/qa-web`.
+
+Suite chat WhatsApp/Telegram dengan AI asli memakai konfigurasi terpisah dan opt-in berbayar. Lihat [chat/README.md](chat/README.md) untuk skenario, pemeriksaan offline, menjalankan suite, serta laporan bubble chat.

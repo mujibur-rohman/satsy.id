@@ -1,0 +1,585 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-TSK-001
+  title: Tugas lengkap
+  source: T
+  ref: CHRT-005
+  tags:
+    - smoke
+  knownGaps:
+    - G2
+  user: {}
+  catalog:
+    input: catat tugas revisi proposal deadline Jumat jam 5 sore, prioritas tinggi, tag kerja
+    data: task, due Jum 17.00, prio 2, tag kerja
+    reply: Kartu §3.2, judul "Tugas tersimpan", field tenggat/prioritas/tag. **Gap:** template sekarang belum menampilkan
+      prioritas/tag
+  turns:
+    - user: catat tugas revisi proposal deadline Jumat jam 5 sore, prioritas tinggi, tag kerja
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: task
+              equals: 1
+            match:
+              kind: task
+              title: /revisi proposal/i
+              due: jumat 17:00
+              priority: 2
+              tags:
+                - kerja
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Tugas tersimpan
+          contains:
+            - /Tenggat|Waktu/
+            - "/Prioritas: Tinggi/"
+            - kerja
+- id: RSP-TSK-002
+  title: Tanpa tenggat
+  source: T
+  ref: CTD-001
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: masukin tugas beresin lemari
+    data: due null
+    reply: 'Kartu tanpa field waktu (bukan "Waktu: -")'
+  turns:
+    - user: masukin tugas beresin lemari
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: task
+              equals: 1
+            match:
+              kind: task
+              title: /beresin lemari/i
+              due_at: null
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Tugas tersimpan
+          contains: []
+          notContains:
+            - "Waktu:"
+            - "Tenggat:"
+- id: RSP-TSK-003
+  title: Mulai
+  source: T
+  ref: CTD-005
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: mulai kerjain revisi deck
+    data: status in_progress
+    reply: Judul/kalimat menyebut "sedang dikerjakan"
+  turns:
+    - user: mulai kerjain revisi deck
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: task
+              title: Revisi deck
+              status: in_progress
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - sedang dikerjakan
+  seed:
+    items:
+      - kind: task
+        title: Revisi deck
+- id: RSP-TSK-004
+  title: Selesai
+  source: T
+  ref: CTD-008
+  tags: []
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: revisi deck udah kelar
+    data: completed
+    reply: 'Target: "*✅ Tugas selesai*" + umur kalau mandek'
+  turns:
+    - user: revisi deck udah kelar
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: task
+              title: Revisi deck
+              status: done
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Tugas selesai
+          contains: []
+  seed:
+    items:
+      - kind: task
+        title: Revisi deck
+        due: now-5d
+        created_at: now-5d
+- id: RSP-TSK-005
+  title: Ubah tenggat
+  source: T
+  ref: CTD-010
+  tags: []
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: deadline tugas laporan mundurin 2 hari
+    data: due +2 hari
+    reply: Menyebut tenggat baru (dan lama di target)
+  turns:
+    - user: deadline tugas laporan mundurin 2 hari
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: task
+              title: Laporan
+              due: now+4d
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /tenggat|deadline|ubah/i
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: now+2d
+- id: RSP-TSK-006
+  title: Nama sama
+  source: A
+  ref: CTD-020
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: selesaikan tugas laporan (2 match)
+    data: tidak berubah
+    reply: Daftar kandidat bernomor dengan pembeda tenggat, 1 pertanyaan
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 2
+          allowTimeless: false
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+- id: RSP-TSK-007
+  title: Pilih kandidat
+  source: T
+  ref: CTD-021
+  tags: []
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: ... → yang deadline Jumat
+    data: yang Jumat completed
+    reply: Kartu selesai untuk item yang benar
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 2
+    - user: yang deadline Jumat
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: task
+              title: Laporan
+              due: jumat 17:00
+              status: done
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Tugas selesai
+          contains: []
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+- id: RSP-TSK-008
+  title: Daftar tugas
+  source: A
+  ref: CTD-018
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: (12 tugas) tugas gue apa aja
+    data: —
+    reply: 'F-09: 7 item, "Menampilkan 7 dari 12", hanya task'
+  turns:
+    - user: tugas gue apa aja
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 7
+          contains:
+            - 7 dari 12
+  seed:
+    items:
+      - kind: task
+        title: Tugas 1
+        due: besok 07:00
+      - kind: task
+        title: Tugas 2
+        due: besok 08:00
+      - kind: task
+        title: Tugas 3
+        due: besok 09:00
+      - kind: task
+        title: Tugas 4
+        due: besok 10:00
+      - kind: task
+        title: Tugas 5
+        due: besok 11:00
+      - kind: task
+        title: Tugas 6
+        due: besok 12:00
+      - kind: task
+        title: Tugas 7
+        due: besok 13:00
+      - kind: task
+        title: Tugas 8
+        due: besok 14:00
+      - kind: task
+        title: Tugas 9
+        due: besok 15:00
+      - kind: task
+        title: Tugas 10
+        due: besok 16:00
+      - kind: task
+        title: Tugas 11
+        due: besok 17:00
+      - kind: task
+        title: Tugas 12
+        due: besok 18:00
+- id: RSP-TSK-009
+  title: Lanjutan
+  source: A
+  ref: CTD-019
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ... → lanjut, sisanya
+    data: —
+    reply: Item 8–12, nomor lanjut 8–12, tanpa duplikat
+  turns:
+    - user: tugas gue apa aja
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 7
+    - user: lanjut, sisanya
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 5
+          listStart: 8
+          notContains:
+            - |
+              1. Tugas 1
+            - |
+              2. Tugas 2
+  seed:
+    items:
+      - kind: task
+        title: Tugas 1
+        due: besok 07:00
+      - kind: task
+        title: Tugas 2
+        due: besok 08:00
+      - kind: task
+        title: Tugas 3
+        due: besok 09:00
+      - kind: task
+        title: Tugas 4
+        due: besok 10:00
+      - kind: task
+        title: Tugas 5
+        due: besok 11:00
+      - kind: task
+        title: Tugas 6
+        due: besok 12:00
+      - kind: task
+        title: Tugas 7
+        due: besok 13:00
+      - kind: task
+        title: Tugas 8
+        due: besok 14:00
+      - kind: task
+        title: Tugas 9
+        due: besok 15:00
+      - kind: task
+        title: Tugas 10
+        due: besok 16:00
+      - kind: task
+        title: Tugas 11
+        due: besok 17:00
+      - kind: task
+        title: Tugas 12
+        due: besok 18:00
+- id: RSP-TSK-010
+  title: Terlambat
+  source: A
+  ref: CTD-015
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: apa aja tugas yang udah lewat deadline?
+    data: —
+    reply: Setiap item memuat umur "(n hari)"
+  turns:
+    - user: apa aja tugas yang udah lewat deadline?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 2
+          contains:
+            - hari
+  seed:
+    items:
+      - kind: task
+        title: Laporan lama
+        due: now-3d
+      - kind: task
+        title: Revisi lama
+        due: now-5d
+- id: RSP-TSK-011
+  title: Koreksi jenis
+  source: T
+  ref: CTD-022
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: (barusan pengingat) bukan pengingat, itu tugas aja
+    data: 1 item kind task
+    reply: Menyebut jenis akhir "tugas"
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: bukan pengingat, itu tugas aja
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: task
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - tugas
+- id: RSP-TSK-012
+  title: "Balas kartu: selesai"
+  source: T
+  ref: F-15 `@target`
+  tags:
+    - target
+  knownGaps:
+    - G7
+  user: {}
+  catalog:
+    input: kartu 001 → (reply) selesai
+    data: completed
+    reply: Kartu selesai tanpa bertanya
+  turns:
+    - user: catat tugas revisi proposal deadline Jumat jam 5 sore
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: task
+              equals: 1
+            match:
+              kind: task
+              title: /proposal/i
+              due: jumat 17:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Tugas tersimpan
+          contains: []
+    - user: selesai
+      replyTo: previous
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: task
+              status: done
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-15
+  reason: "menunggu gap G7: aksi selesai lewat quote"

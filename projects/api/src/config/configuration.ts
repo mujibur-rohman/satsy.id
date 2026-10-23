@@ -40,6 +40,7 @@ export interface ChannelsConfig {
   gatewayHost?: string;
   telegramBotUsername?: string;
   telegramBotToken?: string;
+  telegramApiUrl?: string;
   telegramGroupPrivacyConfirmed: boolean;
   whatsappGroupsEnabled: boolean;
   whatsappPoolNumber?: string;
@@ -188,6 +189,7 @@ export const configuration = (): Configuration => {
     channels: {
       telegramBotUsername: env.TELEGRAM_BOT_USERNAME,
       telegramBotToken: env.TELEGRAM_BOT_TOKEN,
+      telegramApiUrl: env.TELEGRAM_API_URL,
       telegramGroupPrivacyConfirmed: env.TELEGRAM_GROUP_PRIVACY_CONFIRMED,
       whatsappGroupsEnabled: env.WHATSAPP_GROUPS_ENABLED,
       whatsappPoolNumber: env.WHATSAPP_POOL_NUMBER,

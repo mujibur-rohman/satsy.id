@@ -85,6 +85,7 @@ export const envSchema = z
     // From @BotFather. Without it the gateway starts and stays idle rather
     // than crash-looping.
     TELEGRAM_BOT_TOKEN: z.string().optional(),
+    TELEGRAM_API_URL: z.string().url().default('https://api.telegram.org'),
     TELEGRAM_GROUP_PRIVACY_CONFIRMED: z
       .enum(['true', 'false'])
       .default('false')

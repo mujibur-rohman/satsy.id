@@ -1,0 +1,276 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-MIX-001
+  title: 2 domain
+  source: A→T
+  ref: CMT-008
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: catat makan 40 ribu dan ingetin besok bayar listrik jam 8
+    data: 1 trx + 1 reminder
+    reply: Kedua hasil terlihat jelas terpisah (2 blok atau F-16), keduanya punya judul
+  turns:
+    - user: catat makan 40 ribu dan ingetin besok bayar listrik jam 8
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 40000
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /listrik/i
+              due: besok 08:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - Rp40.000
+            - "08.00"
+            - /listrik/i
+- id: RSP-MIX-002
+  title: In + out scope
+  source: A→T
+  ref: CMT-009
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: siapa presiden sekarang dan ingetin jam 8 minum obat
+    data: 1 reminder
+    reply: Kartu pengingat + 1 kalimat tolak bagian lain. Penolakan **tidak** di dalam kartu
+  turns:
+    - user: siapa presiden sekarang dan ingetin jam 8 minum obat
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /minum obat/i
+              due: hari ini 08:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - Pengingat terpasang
+            - /tidak|nggak|luar/i
+- id: RSP-MIX-003
+  title: Sebagian gagal
+  source: A→T
+  ref: CMT-015
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: buat reminder masa lalu dan catat nomor meja 12
+    data: 1 memori, 0 reminder
+    reply: Kartu catatan + 1 kalimat yang gagal. Tidak ada klaim sukses untuk reminder
+  turns:
+    - user: buat reminder masa lalu dan catat nomor meja 12
+      expect:
+        db:
+          memories:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              content: /12/
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - Catatan
+            - "12"
+          notContains:
+            - Pengingat terpasang
+- id: RSP-MIX-004
+  title: Pronoun
+  source: T
+  ref: CMT-001
+  tags:
+    - smoke
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: buat tugas beli tinta → kasih deadline besok jam 5
+    data: 1 task
+    reply: Turn 2 kartu perubahan, bukan "Tugas tersimpan" kedua
+  turns:
+    - user: buat tugas beli tinta
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: task
+              equals: 1
+            match:
+              kind: task
+              title: /beli tinta/i
+              due_at: null
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Tugas tersimpan
+          contains: []
+    - user: kasih deadline besok jam 5
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: task
+              title: /beli tinta/i
+              due: besok 17:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - "17.00"
+          notContains:
+            - Tugas tersimpan
+- id: RSP-MIX-005
+  title: Batal
+  source: A
+  ref: CRD-026
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin nanti sore telepon dokter → ga jadi
+    data: 0 item
+    reply: F-08, 1 kalimat singkat
+  turns:
+    - user: ingetin nanti sore telepon dokter
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+    - user: ga jadi
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+          maxSentences: 1
+- id: RSP-MIX-006
+  title: Klarifikasi bawa field
+  source: T
+  ref: CMT-011
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: buat meeting dengan Rina besok jam 8 → pagi
+    data: event 08.00 dgn Rina
+    reply: Kartu acara menyebut Rina
+  turns:
+    - user: buat meeting dengan Rina besok jam 8
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+    - user: pagi
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: event
+              equals: 1
+            match:
+              kind: event
+              title: /Rina/i
+              due: besok 08:00
+              ends: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Acara terjadwal
+          contains:
+            - Rina

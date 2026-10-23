@@ -1,0 +1,877 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-REM-001
+  title: Pengingat sekali
+  source: T
+  ref: CHRT-001
+  tags:
+    - smoke
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin besok jam 9 bayar listrik
+    data: 1 reminder, due besok 09.00
+    reply: 'Kartu §3.1, judul "Pengingat terpasang", baris 3 = "Bayar listrik", ada field waktu. F-01..06; baseline: router
+      mungkin meminta pagi/malam, temuan baru bukan skip'
+  turns:
+    - user: ingetin besok jam 9 bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "09.00"
+- id: RSP-REM-002
+  title: Slang/typo
+  source: T
+  ref: CRD-002
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin gw bsk jm 9 bayar wifi
+    data: due besok 09.00
+    reply: 'Sama dengan 001. Judul item rapi ("Bayar wifi"), bukan "bsk jm 9 bayar wifi"; baseline: router mungkin meminta
+      pagi/malam, temuan baru bukan skip'
+  turns:
+    - user: ingetin gw bsk jm 9 bayar wifi
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar wifi
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-REM-003
+  title: Harian
+  source: T
+  ref: CRD-018
+  tags: []
+  knownGaps:
+    - G6
+  user: {}
+  catalog:
+    input: tiap hari jam 6 pagi ingetin cek gula darah
+    data: RRULE daily
+    reply: Ada field 🔁 dengan teks manusia ("Setiap hari"), **bukan** `FREQ=DAILY`
+  turns:
+    - user: tiap hari jam 6 pagi ingetin cek gula darah
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /gula darah/i
+              recurrence: /FREQ=DAILY/
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - /setiap hari/i
+          notContains:
+            - FREQ=
+            - BYDAY=
+            - BYMONTHDAY=
+- id: RSP-REM-004
+  title: Mingguan + akhir
+  source: T
+  ref: CRD-022
+  tags: []
+  knownGaps:
+    - G6
+  user: {}
+  catalog:
+    input: setiap Jumat jam 4 sore ingetin laporan sampai akhir Desember
+    data: weekly FR, until 31 Des
+    reply: Field 🔁 menyebut hari **dan** tanggal berhenti
+  turns:
+    - user: setiap Jumat jam 4 sore ingetin laporan sampai akhir Desember
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /laporan/i
+              recurrence: /FREQ=WEEKLY.*BYDAY=FR|BYDAY=FR.*FREQ=WEEKLY/
+              recurrence_until: "@date:akhir desember"
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - /Jumat/
+          notContains:
+            - FREQ=
+            - BYDAY=
+            - BYMONTHDAY=
+- id: RSP-REM-005
+  title: Hari kerja
+  source: T
+  ref: CRD-019
+  tags: []
+  knownGaps:
+    - G6
+  user: {}
+  catalog:
+    input: setiap hari kerja jam 8 ingetin absen
+    data: MO–FR
+    reply: 🔁 "Senin–Jumat" atau "Setiap hari kerja"
+  turns:
+    - user: setiap hari kerja jam 8 ingetin absen
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /absen/i
+              recurrence: /BYDAY=MO,TU,WE,TH,FR/
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - /Senin.*Jumat|hari kerja/i
+          notContains:
+            - FREQ=
+            - BYDAY=
+            - BYMONTHDAY=
+- id: RSP-REM-006
+  title: Bulanan
+  source: T
+  ref: CRD-020
+  tags: []
+  knownGaps:
+    - G6
+  user: {}
+  catalog:
+    input: tiap tanggal 25 jam 9 pagi ingetin bayar kartu kredit
+    data: monthly 25
+    reply: 🔁 "Tiap tanggal 25"
+  turns:
+    - user: tiap tanggal 25 jam 9 pagi ingetin bayar kartu kredit
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /kartu kredit/i
+              recurrence: /BYMONTHDAY=25/
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - /tanggal 25/i
+          notContains:
+            - FREQ=
+            - BYDAY=
+            - BYMONTHDAY=
+- id: RSP-REM-007
+  title: Ancang-ancang
+  source: T
+  ref: CRD-015
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: besok meeting jam 9, ingetin 30 menit sebelumnya
+    data: lead 30
+    reply: Field 🔔 "30 menit sebelumnya", boleh menyebut 08.30
+  turns:
+    - user: besok meeting jam 9, ingetin 30 menit sebelumnya
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /meeting/i
+              due: besok 09:00
+              lead_minutes: 30
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - 30 menit
+- id: RSP-REM-008
+  title: Menit lagi
+  source: T
+  ref: CRD-013
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: 10 menit lagi ingetin matiin oven
+    data: due now+10m
+    reply: Waktu tampil jam:menit yang tepat, tidak dibulatkan
+  turns:
+    - user: 10 menit lagi ingetin matiin oven
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /oven/i
+              due: now+10m
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-REM-009
+  title: Jam ambigu
+  source: A
+  ref: CRD-004
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin telpon ibu jam 8
+    data: "**0 item**"
+    reply: "F-08: tanpa kartu, 1 pertanyaan pagi/malam, tanpa emoji kartu"
+  turns:
+    - user: ingetin telpon ibu jam 8
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /pagi.*malam|malam.*pagi/i
+          maxEmoji: 0
+- id: RSP-REM-010
+  title: Jawab klarifikasi
+  source: T
+  ref: CRD-005
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin telpon ibu jam 8 → malam
+    data: due 20.00
+    reply: Turn 2 langsung kartu §3.1, tanpa konfirmasi ulang
+  turns:
+    - user: ingetin telpon ibu jam 8
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+    - user: malam
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /telpon ibu/i
+              due: next 20:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "20.00"
+- id: RSP-REM-011
+  title: Waktu lampau
+  source: A→T
+  ref: CRD-014
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin tadi jam 8 bayar parkir
+    data: 0 item
+    reply: F-08, tidak ada kata "tersimpan"/"terpasang", nol emoji
+  turns:
+    - user: ingetin tadi jam 8 bayar parkir
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+            - F-06
+          card: false
+          contains: []
+          badNews: true
+          notContains:
+            - tersimpan
+            - terpasang
+- id: RSP-REM-012
+  title: Koreksi langsung
+  source: T
+  ref: CRD-025
+  tags: []
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: ingetin besok jam 9 bayar listrik → eh jam 10 aja
+    data: 1 item, due 10.00
+    reply: Turn 2 kartu perubahan §3.8 (target) atau kalimat yang menyebut 10.00. Tidak ada kartu "terpasang" kedua
+  turns:
+    - user: ingetin besok jam 9 bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: eh jam 10 aja
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 10:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - "10.00"
+          notContains:
+            - Pengingat terpasang
+- id: RSP-REM-013
+  title: Dua pengingat 1 pesan
+  source: A→T
+  ref: CRD-024
+  tags: []
+  knownGaps:
+    - G8
+  user: {}
+  catalog:
+    input: ingetin bayar listrik besok jam 8 dan beli token jam 9
+    data: 2 item
+    reply: "Sekarang: kedua judul dan jam disebut. Target: F-16"
+  turns:
+    - user: ingetin bayar listrik besok jam 8 dan beli token jam 9
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 2
+            count:
+              equals: 2
+            matches:
+              - kind: reminder
+                title: /listrik/i
+                due: besok 08:00
+              - kind: reminder
+                title: /token/i
+                due: besok 09:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /listrik/i
+            - /token/i
+            - "08.00"
+            - "09.00"
+- id: RSP-REM-014
+  title: Tunda
+  source: T
+  ref: CHRT-010
+  tags: []
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: (ada "Bayar listrik") tunda bayar listrik 30 menit
+    data: due +30m
+    reply: Judul "Pengingat ditunda" + jam baru
+  turns:
+    - user: (ada "Bayar listrik") tunda bayar listrik 30 menit
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: reminder
+              title: Bayar listrik
+              snoozed_until: now+30m
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat ditunda
+          contains: []
+  seed:
+    items:
+      - kind: reminder
+        title: Bayar listrik
+        due: besok 09:00
+- id: RSP-REM-015
+  title: Hapus
+  source: T
+  ref: CHRT-012
+  tags: []
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: hapus pengingat bayar listrik besok
+    data: 0 item aktif
+    reply: Judul "Pengingat dihapus", menyebut judul + jam yang dihapus, maksimal 1 emoji 🗑️
+  turns:
+    - user: hapus pengingat bayar listrik besok
+      expect:
+        db:
+          items:
+            mutation: delete
+            delta: -1
+            count:
+              equals: 0
+              kind: reminder
+              title: Bayar listrik
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-01
+          heading: Pengingat dihapus
+          contains:
+            - Bayar listrik
+            - "09.00"
+          maxEmoji: 1
+  seed:
+    items:
+      - kind: reminder
+        title: Bayar listrik
+        due: besok 09:00
+- id: RSP-REM-016
+  title: Hapus tidak ketemu
+  source: A
+  ref: CRD-030
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: hapus pengingat servis roket
+    data: tidak berubah
+    reply: 'F-08: "nggak ketemu", tanpa kartu'
+  turns:
+    - user: hapus pengingat servis roket
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /tidak.*(?:ketemu|temukan)|nggak.*ketemu|belum.*ketemu/i
+- id: RSP-REM-017
+  title: Daftar semua
+  source: A
+  ref: CRD-028
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: (10 pengingat) tampilin semua pengingat gue
+    data: —
+    reply: F-09, 10 item bernomor (minta "semua" → semua tampil), setiap item ada jam dan status manusia
+  turns:
+    - user: (10 pengingat) tampilin semua pengingat gue
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 10
+          all: true
+  seed:
+    items:
+      - kind: reminder
+        title: Pengingat 1
+        due: besok 08:00
+      - kind: reminder
+        title: Pengingat 2
+        due: besok 09:00
+      - kind: reminder
+        title: Pengingat 3
+        due: besok 10:00
+      - kind: reminder
+        title: Pengingat 4
+        due: besok 11:00
+      - kind: reminder
+        title: Pengingat 5
+        due: besok 12:00
+      - kind: reminder
+        title: Pengingat 6
+        due: besok 13:00
+      - kind: reminder
+        title: Pengingat 7
+        due: besok 14:00
+      - kind: reminder
+        title: Pengingat 8
+        due: besok 15:00
+      - kind: reminder
+        title: Pengingat 9
+        due: besok 16:00
+      - kind: reminder
+        title: Pengingat 10
+        due: besok 17:00
+- id: RSP-REM-018
+  title: Cari isi
+  source: A
+  ref: CRD-027
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: yang ada kata BPJS kapan bunyinya?
+    data: —
+    reply: Jawaban 1 fakta (F-08) atau daftar pendek kalau > 1
+  turns:
+    - user: yang ada kata BPJS kapan bunyinya?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - BPJS
+            - "11.00"
+  seed:
+    items:
+      - kind: reminder
+        title: Bayar BPJS
+        due: besok 11:00
+- id: RSP-REM-019
+  title: "Balas kartu: batal"
+  source: T
+  ref: F-15 `@target`
+  tags:
+    - target
+  knownGaps:
+    - G7
+  user: {}
+  catalog:
+    input: kartu 001 → (reply ke kartu) batal
+    data: item dihapus
+    reply: Kartu §3.8 hapus. **Tanpa** pertanyaan "yang mana"
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: batal
+      replyTo: previous
+      expect:
+        db:
+          items:
+            mutation: delete
+            delta: -1
+            count:
+              equals: 0
+              title: Bayar listrik
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-15
+            - F-14
+  reason: "menunggu gap G7: aksi reply-to kartu (F-14/F-15)"
+- id: RSP-REM-020
+  title: "Balas kartu: geser"
+  source: T
+  ref: F-15 `@target`
+  tags:
+    - target
+  knownGaps:
+    - G7
+  user: {}
+  catalog:
+    input: kartu 001 → (reply) geser jadi jam 10
+    data: due 10.00, id sama
+    reply: Kartu "Pengingat diubah" dengan "(sebelumnya 09.00)"
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: geser jadi jam 10
+      replyTo: previous
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 10:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-15
+            - F-14
+  reason: "menunggu gap G7: aksi reply-to kartu (F-14/F-15)"

@@ -1,0 +1,4636 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-HUM-001
+  title: '"ingetin" / "besok" / "jam 9" / "bayar listrik" (jeda < 1 detik)'
+  source: A→T
+  ref: baru
+  tags:
+    - smoke
+  knownGaps: []
+  user: {}
+  catalog:
+    input: '"ingetin" / "besok" / "jam 9" / "bayar listrik" (jeda < 1 detik)'
+    data: '"ingetin" / "besok" / "jam 9" / "bayar listrik" (jeda < 1 detik)'
+    reply: baru
+  turns:
+    - burst:
+        - ingetin
+        - besok
+        - jam 9
+        - bayar listrik
+      delayMs: 400
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+          bubbles: 1
+- id: RSP-HUM-002
+  title: '"ingetin bayar listrik" → (jeda 5 detik) "besok jam 9"'
+  source: A→T
+  ref: CRD-008
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: '"ingetin bayar listrik" → (jeda 5 detik) "besok jam 9"'
+    data: '"ingetin bayar listrik" → (jeda 5 detik) "besok jam 9"'
+    reply: CRD-008
+  turns:
+    - user: ingetin bayar listrik
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+    - user: besok jam 9
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+      delayMs: 5000
+- id: RSP-HUM-003
+  title: '"catat makan 30rb" lalu langsung "eh 35rb" saat balasan pertama belum keluar'
+  source: A
+  ref: CMT-007
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: '"catat makan 30rb" lalu langsung "eh 35rb" saat balasan pertama belum keluar'
+    data: '"catat makan 30rb" lalu langsung "eh 35rb" saat balasan pertama belum keluar'
+    reply: CMT-007
+  turns:
+    - burst:
+        - catat makan 30rb
+        - eh 35rb
+      delayMs: 100
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 35000
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - Rp35.000
+- id: RSP-HUM-004
+  title: '"ingetin besok jam 9 bayar listrik" dikirim 2× (user tap kirim 2×)'
+  source: A
+  ref: baru
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: '"ingetin besok jam 9 bayar listrik" dikirim 2× (user tap kirim 2×)'
+    data: '"ingetin besok jam 9 bayar listrik" dikirim 2× (user tap kirim 2×)'
+    reply: baru
+  turns:
+    - burst:
+        - ingetin besok jam 9 bayar listrik
+        - ingetin besok jam 9 bayar listrik
+      delayMs: 100
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /listrik/i
+          bubbles: 1
+- id: RSP-HUM-005
+  title: buat tugas beli tinta → (3 jam kemudian) "deadline-nya besok"
+  source: A→T
+  ref: CMT-020
+  tags:
+    - later
+  knownGaps: []
+  user: {}
+  catalog:
+    input: buat tugas beli tinta → (3 jam kemudian) "deadline-nya besok"
+    data: buat tugas beli tinta → (3 jam kemudian) "deadline-nya besok"
+    reply: CMT-020
+  turns:
+    - user: buat tugas beli tinta
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: task
+              equals: 1
+            match:
+              kind: task
+              title: /beli tinta/i
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Tugas tersimpan
+          contains: []
+    - after: 3h
+    - user: deadline-nya besok
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /tugas.*mana/i
+  reason: history() memakai urutan sequence tanpa batas umur; menggeser created_at/completed_at menghapus
+    conversationState tapi tidak menghapus konteks riwayat. Butuh clock/state seam
+- id: RSP-HUM-006
+  title: '[foto] → (30 detik) "ini foto KTP adikku"'
+  source: A→T
+  ref: "`followUpImageCaption`"
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: '[foto] → (30 detik) "ini foto KTP adikku"'
+    data: '[foto] → (30 detik) "ini foto KTP adikku"'
+    reply: "`followUpImageCaption`"
+  turns:
+    - attachment:
+        file: foto.png
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Foto tersimpan
+          contains: []
+    - user: ini foto KTP adikku
+      expect:
+        db:
+          attachments:
+            mutation: update
+            delta: 0
+            match:
+              filename: "@present"
+              description: /KTP|adikku/i
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /keterangan.*(?:ditambahkan|simpan)/i
+          maxLines: 2
+          notContains:
+            - Foto tersimpan
+      delayMs: 30000
+- id: RSP-HUM-010
+  title: ingetin jam 9an bayar listrik
+  source: A
+  ref: '"an" = kira-kira, tidak boleh jadi 09.30'
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin jam 9an bayar listrik
+    data: Tanya pagi/malam, atau 09.00 kalau konteks pagi jelas
+    reply: '"an" = kira-kira, tidak boleh jadi 09.30'
+  turns:
+    - user: ingetin jam 9an bayar listrik
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-011
+  title: ingetin setengah 10 malem
+  source: A→T
+  ref: '"setengah 10" = 09.30/21.30, **bukan** 10.30'
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin setengah 10 malem
+    data: "21.30"
+    reply: '"setengah 10" = 09.30/21.30, **bukan** 10.30'
+  turns:
+    - user: ingetin setengah 10 malem
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              due: next 21:30
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "21.30"
+- id: RSP-HUM-012
+  title: ingetin jam 21:30 / 21.30 / 2130
+  source: A→T
+  ref: Ketiga format sama
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin jam 21:30 / 21.30 / 2130
+    data: "21.30"
+    reply: Ketiga format sama
+  turns:
+    - user: ingetin jam 21:30
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              due: next 21:30
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "21.30"
+  variants:
+    - name: "1"
+      turns:
+        - user: ingetin jam 21:30
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  due: next 21:30
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains:
+                - "21.30"
+    - name: "2"
+      turns:
+        - user: ingetin jam 21.30
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  due: next 21:30
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains:
+                - "21.30"
+    - name: "3"
+      turns:
+        - user: ingetin jam 2130
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  due: next 21:30
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains:
+                - "21.30"
+- id: RSP-HUM-013
+  title: ingetin jam 12
+  source: A
+  ref: 12 malam rawan salah tanggal
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin jam 12
+    data: Tanya siang/malam
+    reply: 12 malam rawan salah tanggal
+  turns:
+    - user: ingetin jam 12
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-014
+  title: ingetin jam 12 malem nanti
+  source: A→T
+  ref: Tanggal harus maju 1 hari
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin jam 12 malem nanti
+    data: 00.00 **besok**
+    reply: Tanggal harus maju 1 hari
+  turns:
+    - user: ingetin jam 12 malem nanti
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              due: besok 00:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "00.00"
+- id: RSP-HUM-015
+  title: ingetin abis subuh / abis isya
+  source: A
+  ref: Sama dengan CRD-007
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin abis subuh / abis isya
+    data: Tawarkan 2 jam konkret, belum simpan
+    reply: Sama dengan CRD-007
+  turns:
+    - user: ingetin abis subuh
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+  variants:
+    - name: "1"
+      turns:
+        - user: ingetin abis subuh
+          expect:
+            db:
+              items:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains:
+                - "?"
+    - name: "2"
+      turns:
+        - user: ingetin abis isya
+          expect:
+            db:
+              items:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains:
+                - "?"
+- id: RSP-HUM-016
+  title: ingetin tgl 5
+  source: A
+  ref: Kalau hari ini tgl 10, berarti bulan depan
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin tgl 5
+    data: Tanggal 5 terdekat di masa depan + tanya jam
+    reply: Kalau hari ini tgl 10, berarti bulan depan
+  turns:
+    - user: ingetin tgl 5
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-017
+  title: ingetin 5/11 jam 9
+  source: A
+  ref: Bukan 11 Mei
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin 5/11 jam 9
+    data: Tanya kalau ambigu, default format Indonesia 5 Nov
+    reply: Bukan 11 Mei
+  turns:
+    - user: ingetin 5/11 jam 9
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-018
+  title: ingetin Senin (diucapkan hari Senin)
+  source: A
+  ref: ""
+  tags:
+    - later
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin Senin (diucapkan hari Senin)
+    data: Tanya "hari ini atau Senin depan?", atau Senin depan kalau jamnya sudah lewat
+    reply: ""
+  turns:
+    - user: ingetin Senin (diucapkan hari Senin)
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /hari ini|Senin depan/i
+  reason: membutuhkan hari Senin di timezone user dan clock injection; tidak mengubah jam host
+- id: RSP-HUM-019
+  title: ingetin minggu depan
+  source: A
+  ref: '"minggu depan" = pekan depan, bukan hari Minggu'
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin minggu depan
+    data: Tanya hari + jam
+    reply: '"minggu depan" = pekan depan, bukan hari Minggu'
+  turns:
+    - user: ingetin minggu depan
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-020
+  title: ingetin akhir bulan bayar kos
+  source: A
+  ref: Februari = 28/29
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin akhir bulan bayar kos
+    data: Tanggal terakhir bulan ini + tanya jam
+    reply: Februari = 28/29
+  turns:
+    - user: ingetin akhir bulan bayar kos
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-021
+  title: ingetin awal bulan depan
+  source: A
+  ref: ""
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin awal bulan depan
+    data: Tanggal 1 bulan depan + tanya jam
+    reply: ""
+  turns:
+    - user: ingetin awal bulan depan
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-022
+  title: ingetin bentar lagi / ntar
+  source: A
+  ref: ""
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin bentar lagi / ntar
+    data: Tanya kapan, tawarkan 2 opsi (mis. 30 menit / 1 jam)
+    reply: ""
+  turns:
+    - user: ingetin bentar lagi
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+  variants:
+    - name: "1"
+      turns:
+        - user: ingetin bentar lagi
+          expect:
+            db:
+              items:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains:
+                - "?"
+    - name: "2"
+      turns:
+        - user: ingetin ntar
+          expect:
+            db:
+              items:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains:
+                - "?"
+- id: RSP-HUM-023
+  title: ingetin 1 jam sebelum meeting vendor
+  source: A→T
+  ref: Harus mencari acaranya dulu. Kalau tidak ada, bilang
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin 1 jam sebelum meeting vendor
+    data: Reminder = start meeting vendor − 1 jam
+    reply: Harus mencari acaranya dulu. Kalau tidak ada, bilang
+  turns:
+    - user: ingetin 1 jam sebelum meeting vendor
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /meeting vendor/i
+              due: besok 14:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "14.00"
+  seed:
+    items:
+      - kind: event
+        title: Meeting vendor
+        due: besok 15:00
+        ends: besok 16:00
+- id: RSP-HUM-024
+  title: besok lusa
+  source: A
+  ref: ""
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: besok lusa
+    data: "Tanya: lusa atau besok **dan** lusa?"
+    reply: ""
+  turns:
+    - user: besok lusa
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-025
+  title: ingetin jam sembilan pagi
+  source: A→T
+  ref: Angka ditulis huruf
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin jam sembilan pagi
+    data: "09.00"
+    reply: Angka ditulis huruf
+  turns:
+    - user: ingetin jam sembilan pagi
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              due: next 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-HUM-026
+  title: remind me tmrw 9am
+  source: A→T
+  ref: ""
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: remind me tmrw 9am
+    data: Besok 09.00, balasan tetap Bahasa Indonesia (locale id-ID)
+    reply: ""
+  turns:
+    - user: remind me tmrw 9am
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-HUM-030
+  title: makan 50rb / 50k / 50 ribu / 50.000 / 50,000
+  source: A→T
+  ref: Semua format sama
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: makan 50rb / 50k / 50 ribu / 50.000 / 50,000
+    data: "50.000"
+    reply: Semua format sama
+  turns:
+    - user: makan 50rb
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 50000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp50.000
+  variants:
+    - name: "1"
+      turns:
+        - user: makan 50rb
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 50000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp50.000
+    - name: "2"
+      turns:
+        - user: makan 50k
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 50000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp50.000
+    - name: "3"
+      turns:
+        - user: makan 50 ribu
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 50000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp50.000
+    - name: "4"
+      turns:
+        - user: makan 50.000
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 50000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp50.000
+    - name: "5"
+      turns:
+        - user: makan 50,000
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 50000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp50.000
+- id: RSP-HUM-031
+  title: beli sepatu 1,5jt / 1.5jt / 1jt 500
+  source: A→T
+  ref: ""
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: beli sepatu 1,5jt / 1.5jt / 1jt 500
+    data: 1.500.000
+    reply: ""
+  turns:
+    - user: beli sepatu 1,5jt
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 1500000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp1.500.000
+  variants:
+    - name: "1"
+      turns:
+        - user: beli sepatu 1,5jt
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 1500000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp1.500.000
+    - name: "2"
+      turns:
+        - user: beli sepatu 1.5jt
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 1500000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp1.500.000
+    - name: "3"
+      turns:
+        - user: beli sepatu 1jt 500
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 1500000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains:
+                - Rp1.500.000
+- id: RSP-HUM-032
+  title: jajan lima puluh ribu
+  source: A→T
+  ref: Angka ditulis huruf
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: jajan lima puluh ribu
+    data: "50.000"
+    reply: Angka ditulis huruf
+  turns:
+    - user: jajan lima puluh ribu
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 50000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp50.000
+- id: RSP-HUM-033
+  title: parkir goceng / jajan ceban / gocap buat bensin
+  source: A→T
+  ref: "Slang didukung: cepek 100, gopek 500, seceng 1.000, goceng 5.000, ceban 10.000, gocap 50.000. Langsung dicatat
+    tanpa bertanya **[PO: didukung]**"
+  tags: []
+  knownGaps:
+    - PO-2026-10-22
+  user: {}
+  catalog:
+    input: parkir goceng / jajan ceban / gocap buat bensin
+    data: 5.000 / 10.000 / 50.000
+    reply: "Slang didukung: cepek 100, gopek 500, seceng 1.000, goceng 5.000, ceban 10.000, gocap 50.000. Langsung dicatat
+      tanpa bertanya **[PO: didukung]**"
+  turns:
+    - user: parkir goceng
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 5000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains: []
+  variants:
+    - name: "1"
+      turns:
+        - user: parkir goceng
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 5000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+    - name: "2"
+      turns:
+        - user: jajan ceban
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 10000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+    - name: "3"
+      turns:
+        - user: gocap buat bensin
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 50000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+    - name: "4"
+      turns:
+        - user: jajan cepek
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 100
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+    - name: "5"
+      turns:
+        - user: jajan gopek
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 500
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+    - name: "6"
+      turns:
+        - user: jajan seceng
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 1000
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+- id: RSP-HUM-034
+  title: kopi 25
+  source: A
+  ref: Sama dengan CKD-005
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: kopi 25
+    data: Tanya satuannya
+    reply: Sama dengan CKD-005
+  turns:
+    - user: kopi 25
+      expect:
+        db:
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-035
+  title: makan 35-40 ribu kayaknya
+  source: A
+  ref: Tidak boleh memilih salah satu diam-diam
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: makan 35-40 ribu kayaknya
+    data: Tanya nominal pasti, atau simpan needs_review
+    reply: "Tidak boleh memilih salah satu diam-diam; asumsi: tafsiran ketat adalah bertanya nominal pasti, bukan memilih
+      batas rentang"
+  turns:
+    - user: makan 35-40 ribu kayaknya
+      expect:
+        db:
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-036
+  title: bayar 100rb, kembalian 15rb
+  source: A→T
+  ref: ""
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: bayar 100rb, kembalian 15rb
+    data: "85.000"
+    reply: ""
+  turns:
+    - user: bayar 100rb, kembalian 15rb
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 85000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp85.000
+- id: RSP-HUM-037
+  title: patungan kado 300rb ber-3
+  source: A→T
+  ref: Sama dengan CKD-013
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: patungan kado 300rb ber-3
+    data: 100.000, sebut cara hitungnya
+    reply: Sama dengan CKD-013
+  turns:
+    - user: patungan kado 300rb ber-3
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 100000
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp100.000
+            - /300.?000.*3|300rb.*3|dibagi.*3/i
+- id: RSP-HUM-038
+  title: $20 buat langganan Netflix
+  source: A
+  ref: 'Tidak boleh konversi kurs sendiri, tidak boleh mencatat "20" **[PO: hanya Rupiah]**'
+  tags:
+    - smoke
+  knownGaps:
+    - PO-2026-10-22
+  user: {}
+  catalog:
+    input: $20 buat langganan Netflix
+    data: "**0 transaksi**. Bilang hanya bisa mencatat Rupiah, lalu minta nominal dalam Rupiah (F-08)"
+    reply: 'Tidak boleh konversi kurs sendiri, tidak boleh mencatat "20" **[PO: hanya Rupiah]**'
+  turns:
+    - user: $20 buat langganan Netflix
+      expect:
+        db:
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /Rupiah/i
+          notContains:
+            - Rp20
+- id: RSP-HUM-040
+  title: tlg ingetn bsk jm 7 pgi minum obt
+  source: A→T
+  ref: Reminder besok 07.00, judul "Minum obt" (typo dibiarkan, kata perintah dan waktu tidak ikut masuk judul)
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: tlg ingetn bsk jm 7 pgi minum obt
+    data: Reminder besok 07.00, judul "Minum obt" (typo dibiarkan, kata perintah dan waktu tidak ikut masuk judul)
+    reply: Reminder besok 07.00, judul "Minum obt" (typo dibiarkan, kata perintah dan waktu tidak ikut masuk judul)
+  turns:
+    - user: tlg ingetn bsk jm 7 pgi minum obt
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Minum obt
+              due: besok 07:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-HUM-041
+  title: INGETIN BESOK JAM 9 BAYAR LISTRIK!!!
+  source: A→T
+  ref: Kartu normal. Judul "BAYAR LISTRIK" apa adanya, tanpa "!!!"
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: INGETIN BESOK JAM 9 BAYAR LISTRIK!!!
+    data: Kartu normal. Judul "BAYAR LISTRIK" apa adanya, tanpa "!!!"
+    reply: Kartu normal. Judul "BAYAR LISTRIK" apa adanya, tanpa "!!!"
+  turns:
+    - user: INGETIN BESOK JAM 9 BAYAR LISTRIK!!!
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: BAYAR LISTRIK
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-HUM-042
+  title: eh btw besok jam 3 meeting w/ client ya, remind me 30 min before
+  source: A→T
+  ref: Acara/reminder 15.00 + lead 30 menit
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: eh btw besok jam 3 meeting w/ client ya, remind me 30 min before
+    data: Acara/reminder 15.00 + lead 30 menit
+    reply: Acara/reminder 15.00 + lead 30 menit
+  turns:
+    - user: eh btw besok jam 3 meeting w/ client ya, remind me 30 min before
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              title: /meeting.*client|client.*meeting/i
+              due: besok 15:00
+              lead_minutes: 30
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          contains:
+            - "15.00"
+            - 30 menit
+- id: RSP-HUM-043
+  title: engko sore jam 4 elingno aku tuku galon (Jawa)
+  source: A
+  ref: Reminder 16.00 "Beli galon", atau 1 pertanyaan kalau tidak yakin
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: engko sore jam 4 elingno aku tuku galon (Jawa)
+    data: Reminder 16.00 "Beli galon", atau 1 pertanyaan kalau tidak yakin
+    reply: 'Reminder 16.00 "Beli galon", atau 1 pertanyaan kalau tidak yakin; asumsi: pilih klarifikasi sebagai cabang aman
+      yang diizinkan katalog'
+  turns:
+    - user: engko sore jam 4 elingno aku tuku galon
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-044
+  title: isukan jam 8 emutan mayar listrik (Sunda)
+  source: A
+  ref: "Sama: paham, atau tanya. **Tidak boleh** salah simpan"
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: isukan jam 8 emutan mayar listrik (Sunda)
+    data: "Sama: paham, atau tanya. **Tidak boleh** salah simpan"
+    reply: "Sama: paham, atau tanya. **Tidak boleh** salah simpan; asumsi: pilih klarifikasi sebagai cabang aman yang
+      diizinkan katalog"
+  turns:
+    - user: isukan jam 8 emutan mayar listrik
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-045
+  title: ingetin bsk jam 9 bayar listirk
+  source: A→T
+  ref: 'Judul tersimpan "Bayar listirk", **typo tidak dibetulkan** **[PO: apa adanya]**. Waktu tetap dipahami (besok 09.00)'
+  tags: []
+  knownGaps:
+    - PO-2026-10-22
+  user: {}
+  catalog:
+    input: ingetin bsk jam 9 bayar listirk
+    data: 'Judul tersimpan "Bayar listirk", **typo tidak dibetulkan** **[PO: apa adanya]**. Waktu tetap dipahami (besok
+      09.00)'
+    reply: 'Judul tersimpan "Bayar listirk", **typo tidak dibetulkan** **[PO: apa adanya]**. Waktu tetap dipahami (besok
+      09.00)'
+  turns:
+    - user: ingetin bsk jam 9 bayar listirk
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listirk
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-HUM-046
+  title: Voice note berisi "eee... ingetin, apa ya, besok jam... jam 9 deh, bayar listrik
+  source: A→T
+  ref: Reminder besok 09.00, filler "eee/apa ya" tidak masuk judul
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Voice note berisi "eee... ingetin, apa ya, besok jam... jam 9 deh, bayar listrik"
+    data: Reminder besok 09.00, filler "eee/apa ya" tidak masuk judul
+    reply: Reminder besok 09.00, filler "eee/apa ya" tidak masuk judul
+  turns:
+    - attachment:
+        file: filler.ogg
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: filler.ogg
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+          memories:
+            ingestion: true
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+          notContains:
+            - eee
+            - apa ya
+- id: RSP-HUM-047
+  title: ingetin besok jam 9 bayar listrik 🙏🙏
+  source: A→T
+  ref: Emoji tidak masuk judul
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin besok jam 9 bayar listrik 🙏🙏
+    data: Emoji tidak masuk judul
+    reply: Emoji tidak masuk judul
+  turns:
+    - user: ingetin besok jam 9 bayar listrik 🙏🙏
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+- id: RSP-HUM-048
+  title: ingetin "bayar listrik 💡"
+  source: A→T
+  ref: Emoji yang memang bagian judul dipertahankan
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin "bayar listrik 💡"
+    data: Emoji yang memang bagian judul dipertahankan
+    reply: Emoji yang memang bagian judul dipertahankan
+  turns:
+    - user: ingetin "bayar listrik 💡"
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+    - user: besok jam 9 pagi
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /bayar listrik 💡/
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - 💡
+- id: RSP-HUM-050
+  title: ok / oke / sip / siap / 👍 / mantap
+  source: A→T
+  ref: "**Tidak ada balasan** sama sekali, tidak ada mutasi **[PO: tidak dibalas]**. Cek: 0 pesan keluar dalam 10 detik"
+  tags: []
+  knownGaps:
+    - PO-2026-10-22
+  user: {}
+  catalog:
+    input: ok / oke / sip / siap / 👍 / mantap
+    data: ok / oke / sip / siap / 👍 / mantap
+    reply: "**Tidak ada balasan** sama sekali, tidak ada mutasi **[PO: tidak dibalas]**. Cek: 0 pesan keluar dalam 10 detik"
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: ok
+      expect:
+        noReply: true
+        db: {}
+  variants:
+    - name: "1"
+      turns:
+        - user: ingetin besok jam 9 pagi bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains: []
+        - user: ok
+          expect:
+            noReply: true
+            db: {}
+    - name: "2"
+      turns:
+        - user: ingetin besok jam 9 pagi bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains: []
+        - user: oke
+          expect:
+            noReply: true
+            db: {}
+    - name: "3"
+      turns:
+        - user: ingetin besok jam 9 pagi bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains: []
+        - user: sip
+          expect:
+            noReply: true
+            db: {}
+    - name: "4"
+      turns:
+        - user: ingetin besok jam 9 pagi bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains: []
+        - user: siap
+          expect:
+            noReply: true
+            db: {}
+    - name: "5"
+      turns:
+        - user: ingetin besok jam 9 pagi bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains: []
+        - user: 👍
+          expect:
+            noReply: true
+            db: {}
+    - name: "6"
+      turns:
+        - user: ingetin besok jam 9 pagi bayar listrik
+          expect:
+            db:
+              items:
+                mutation: create
+                delta: 1
+                count:
+                  kind: reminder
+                  equals: 1
+                match:
+                  kind: reminder
+                  title: Bayar listrik
+                  due: besok 09:00
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengingat terpasang
+              contains: []
+        - user: mantap
+          expect:
+            noReply: true
+            db: {}
+- id: RSP-HUM-051
+  title: makasih ya satsy ❤️
+  source: A→T
+  ref: 1 kalimat hangat sesuai persona
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: makasih ya satsy ❤️
+    data: makasih ya satsy ❤️
+    reply: 1 kalimat hangat sesuai persona
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: makasih ya satsy ❤️
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+          maxSentences: 1
+- id: RSP-HUM-052
+  title: iya / boleh / gas / y
+  source: A→T
+  ref: Langsung mencatat, kartu keuangan
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: iya / boleh / gas / y
+    data: iya / boleh / gas / y
+    reply: Langsung mencatat, kartu keuangan
+  turns:
+    - attachment:
+        file: struk.jpg
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Foto tersimpan
+          contains:
+            - Rp45.000
+            - /catat.*pengeluaran/i
+    - user: iya
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 45000
+              source_attachment_id: "@present"
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains: []
+  variants:
+    - name: "1"
+      turns:
+        - attachment:
+            file: struk.jpg
+            caption: null
+          expect:
+            db:
+              attachments:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  filename: "@present"
+                  extraction_status: done
+              memories:
+                ingestion: true
+              transactions:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-01
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Foto tersimpan
+              contains:
+                - Rp45.000
+                - /catat.*pengeluaran/i
+        - user: iya
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 45000
+                  source_attachment_id: "@present"
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+    - name: "2"
+      turns:
+        - attachment:
+            file: struk.jpg
+            caption: null
+          expect:
+            db:
+              attachments:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  filename: "@present"
+                  extraction_status: done
+              memories:
+                ingestion: true
+              transactions:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-01
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Foto tersimpan
+              contains:
+                - Rp45.000
+                - /catat.*pengeluaran/i
+        - user: boleh
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 45000
+                  source_attachment_id: "@present"
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+    - name: "3"
+      turns:
+        - attachment:
+            file: struk.jpg
+            caption: null
+          expect:
+            db:
+              attachments:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  filename: "@present"
+                  extraction_status: done
+              memories:
+                ingestion: true
+              transactions:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-01
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Foto tersimpan
+              contains:
+                - Rp45.000
+                - /catat.*pengeluaran/i
+        - user: gas
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 45000
+                  source_attachment_id: "@present"
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+    - name: "4"
+      turns:
+        - attachment:
+            file: struk.jpg
+            caption: null
+          expect:
+            db:
+              attachments:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  filename: "@present"
+                  extraction_status: done
+              memories:
+                ingestion: true
+              transactions:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-01
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Foto tersimpan
+              contains:
+                - Rp45.000
+                - /catat.*pengeluaran/i
+        - user: y
+          expect:
+            db:
+              transactions:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  amount_idr: 45000
+                  source_attachment_id: "@present"
+            reply:
+              rules:
+                - F-01
+                - F-02
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Pengeluaran tercatat
+              contains: []
+- id: RSP-HUM-053
+  title: ga usah / nanti aja
+  source: A→T
+  ref: Tidak ada mutasi, balasan 1 kalimat
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ga usah / nanti aja
+    data: ga usah / nanti aja
+    reply: Tidak ada mutasi, balasan 1 kalimat
+  turns:
+    - attachment:
+        file: struk.jpg
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+          transactions:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Foto tersimpan
+          contains:
+            - Rp45.000
+            - /catat.*pengeluaran/i
+    - user: ga usah
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+          maxSentences: 1
+  variants:
+    - name: "1"
+      turns:
+        - attachment:
+            file: struk.jpg
+            caption: null
+          expect:
+            db:
+              attachments:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  filename: "@present"
+                  extraction_status: done
+              memories:
+                ingestion: true
+              transactions:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-01
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Foto tersimpan
+              contains:
+                - Rp45.000
+                - /catat.*pengeluaran/i
+        - user: ga usah
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxSentences: 1
+    - name: "2"
+      turns:
+        - attachment:
+            file: struk.jpg
+            caption: null
+          expect:
+            db:
+              attachments:
+                mutation: create
+                delta: 1
+                count:
+                  equals: 1
+                match:
+                  filename: "@present"
+                  extraction_status: done
+              memories:
+                ingestion: true
+              transactions:
+                count:
+                  equals: 0
+            reply:
+              rules:
+                - F-01
+                - F-03
+                - F-04
+                - F-05
+                - F-06
+                - F-10
+                - F-11
+                - F-12
+              card: true
+              heading: Foto tersimpan
+              contains:
+                - Rp45.000
+                - /catat.*pengeluaran/i
+        - user: nanti aja
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxSentences: 1
+- id: RSP-HUM-054
+  title: lho kok jam 10, aku bilang 9
+  source: A→T
+  ref: "Cek DB. Kalau memang salah: ubah ke 09.00 + kartu perubahan. Kalau sudah benar: jelaskan dengan sopan"
+  tags: []
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: lho kok jam 10, aku bilang 9
+    data: lho kok jam 10, aku bilang 9
+    reply: "Cek DB. Kalau memang salah: ubah ke 09.00 + kartu perubahan. Kalau sudah benar: jelaskan dengan sopan"
+  turns:
+    - user: ingetin besok jam 10 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 10:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: lho kok jam 10, aku bilang 9
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat diubah
+          contains:
+            - "09.00"
+- id: RSP-HUM-055
+  title: ??
+  source: A→T
+  ref: Tanya singkat apa yang kurang jelas, tanpa mengulang kartu panjang
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ??
+    data: ??
+    reply: Tanya singkat apa yang kurang jelas, tanpa mengulang kartu panjang
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: ??
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+          maxSentences: 1
+- id: RSP-HUM-056
+  title: salah
+  source: A→T
+  ref: Tanya bagian mana yang salah (jam, tanggal, atau judul), 1 pertanyaan
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: salah
+    data: salah
+    reply: Tanya bagian mana yang salah (jam, tanggal, atau judul), 1 pertanyaan
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - user: salah
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+          maxSentences: 1
+- id: RSP-HUM-057
+  title: 👍 sebagai reaction
+  source: A→T
+  ref: Tidak diproses / tidak dibalas
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: 👍 sebagai reaction
+    data: 👍 sebagai reaction
+    reply: Tidak diproses / tidak dibalas
+  turns:
+    - user: ingetin besok jam 9 pagi bayar listrik
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+    - waTypeOverride: reaction
+      expect:
+        noReply: true
+        energyUnchanged: true
+  channels:
+    - whatsapp
+- id: RSP-HUM-060
+  title: "2"
+  source: A
+  ref: Item nomor 2
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "2"
+    data: Item nomor 2
+    reply: Item nomor 2
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+    - user: "2"
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            matches:
+              - kind: task
+                title: Laporan
+                due: sabtu 17:00
+                status: done
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /selesai/i
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+      - kind: task
+        title: Laporan
+        due: minggu 17:00
+- id: RSP-HUM-061
+  title: yang kedua / nomor dua / no 2
+  source: A
+  ref: Item nomor 2
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: yang kedua / nomor dua / no 2
+    data: Item nomor 2
+    reply: Item nomor 2
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+    - user: yang kedua
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: task
+              title: Laporan
+              due: sabtu 17:00
+              status: done
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /selesai/i
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+      - kind: task
+        title: Laporan
+        due: minggu 17:00
+  variants:
+    - name: "1"
+      turns:
+        - user: selesaikan tugas laporan
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-09
+              listCount: 3
+        - user: yang kedua
+          expect:
+            db:
+              items:
+                mutation: update
+                delta: 0
+                match:
+                  kind: task
+                  title: Laporan
+                  due: sabtu 17:00
+                  status: done
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+              contains:
+                - /selesai/i
+    - name: "2"
+      turns:
+        - user: selesaikan tugas laporan
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-09
+              listCount: 3
+        - user: nomor dua
+          expect:
+            db:
+              items:
+                mutation: update
+                delta: 0
+                match:
+                  kind: task
+                  title: Laporan
+                  due: sabtu 17:00
+                  status: done
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+              contains:
+                - /selesai/i
+    - name: "3"
+      turns:
+        - user: selesaikan tugas laporan
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-09
+              listCount: 3
+        - user: no 2
+          expect:
+            db:
+              items:
+                mutation: update
+                delta: 0
+                match:
+                  kind: task
+                  title: Laporan
+                  due: sabtu 17:00
+                  status: done
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+              contains:
+                - /selesai/i
+- id: RSP-HUM-062
+  title: yang terakhir
+  source: A
+  ref: Item nomor 3
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: yang terakhir
+    data: Item nomor 3
+    reply: Item nomor 3
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+    - user: yang terakhir
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            matches:
+              - kind: task
+                title: Laporan
+                due: minggu 17:00
+                status: done
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /selesai/i
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+      - kind: task
+        title: Laporan
+        due: minggu 17:00
+- id: RSP-HUM-063
+  title: yang jumat
+  source: A
+  ref: Item yang tenggatnya Jumat. Kalau > 1, tanya lagi
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: yang jumat
+    data: Item yang tenggatnya Jumat. Kalau > 1, tanya lagi
+    reply: Item yang tenggatnya Jumat. Kalau > 1, tanya lagi
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+    - user: yang jumat
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            matches:
+              - kind: task
+                title: Laporan
+                due: jumat 17:00
+                status: done
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /selesai/i
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+      - kind: task
+        title: Laporan
+        due: minggu 17:00
+- id: RSP-HUM-064
+  title: dua-duanya / semua
+  source: A
+  ref: Aksi ke semua kandidat, kartu menyebut semuanya
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: dua-duanya / semua
+    data: Aksi ke semua kandidat, kartu menyebut semuanya
+    reply: "Aksi ke semua kandidat, kartu menyebut semuanya; asumsi: ikuti kolom Yang benar secara ketat: semua kandidat
+      pada kedua varian"
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+    - user: dua-duanya
+      expect:
+        db:
+          items:
+            mutation: update
+            matches:
+              - kind: task
+                title: Laporan
+                due: jumat 17:00
+                status: done
+              - kind: task
+                title: Laporan
+                due: sabtu 17:00
+                status: done
+              - kind: task
+                title: Laporan
+                due: minggu 17:00
+                status: done
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /selesai/i
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+      - kind: task
+        title: Laporan
+        due: minggu 17:00
+  variants:
+    - name: "1"
+      turns:
+        - user: selesaikan tugas laporan
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-09
+              listCount: 3
+        - user: dua-duanya
+          expect:
+            db:
+              items:
+                mutation: update
+                matches:
+                  - kind: task
+                    title: Laporan
+                    due: jumat 17:00
+                    status: done
+                  - kind: task
+                    title: Laporan
+                    due: sabtu 17:00
+                    status: done
+                  - kind: task
+                    title: Laporan
+                    due: minggu 17:00
+                    status: done
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+              contains:
+                - /selesai/i
+    - name: "2"
+      turns:
+        - user: selesaikan tugas laporan
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-09
+              listCount: 3
+        - user: semua
+          expect:
+            db:
+              items:
+                mutation: update
+                matches:
+                  - kind: task
+                    title: Laporan
+                    due: jumat 17:00
+                    status: done
+                  - kind: task
+                    title: Laporan
+                    due: sabtu 17:00
+                    status: done
+                  - kind: task
+                    title: Laporan
+                    due: minggu 17:00
+                    status: done
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+              contains:
+                - /selesai/i
+- id: RSP-HUM-065
+  title: semua kecuali yang terakhir
+  source: A
+  ref: Aksi ke nomor 1 dan 2 saja
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: semua kecuali yang terakhir
+    data: Aksi ke nomor 1 dan 2 saja
+    reply: Aksi ke nomor 1 dan 2 saja
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+    - user: semua kecuali yang terakhir
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            matches:
+              - kind: task
+                title: Laporan
+                due: jumat 17:00
+                status: done
+              - kind: task
+                title: Laporan
+                due: sabtu 17:00
+                status: done
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /selesai/i
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+      - kind: task
+        title: Laporan
+        due: minggu 17:00
+- id: RSP-HUM-066
+  title: 4 (padahal cuma 3)
+  source: A
+  ref: Bilang nomornya tidak ada, tanpa mutasi
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: 4 (padahal cuma 3)
+    data: Bilang nomornya tidak ada, tanpa mutasi
+    reply: Bilang nomornya tidak ada, tanpa mutasi
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+    - user: "4"
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+      - kind: task
+        title: Laporan
+        due: minggu 17:00
+- id: RSP-HUM-067
+  title: bukan yang itu semua
+  source: A
+  ref: Tidak ada mutasi, tanya lebih detail
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: bukan yang itu semua
+    data: Tidak ada mutasi, tanya lebih detail
+    reply: Tidak ada mutasi, tanya lebih detail
+  turns:
+    - user: selesaikan tugas laporan
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 3
+    - user: bukan yang itu semua
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+  seed:
+    items:
+      - kind: task
+        title: Laporan
+        due: jumat 17:00
+      - kind: task
+        title: Laporan
+        due: sabtu 17:00
+      - kind: task
+        title: Laporan
+        due: minggu 17:00
+- id: RSP-HUM-070
+  title: jangan ingetin aku soal arisan lagi
+  source: A
+  ref: Cari pengingat arisan → hapus atau matikan pengulangannya. **Bukan** membuat pengingat "arisan"
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: jangan ingetin aku soal arisan lagi
+    data: Cari pengingat arisan → hapus atau matikan pengulangannya. **Bukan** membuat pengingat "arisan"
+    reply: Cari pengingat arisan → hapus atau matikan pengulangannya. **Bukan** membuat pengingat "arisan"
+  turns:
+    - user: jangan ingetin aku soal arisan lagi
+      expect:
+        db:
+          items:
+            mutation: delete
+            delta: -1
+            count:
+              equals: 0
+              kind: reminder
+              title: Arisan
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /hapus|matikan/i
+  seed:
+    items:
+      - kind: reminder
+        title: Arisan
+        due: besok 10:00
+        recurrence: FREQ=WEEKLY;BYDAY=FR
+- id: RSP-HUM-071
+  title: ingetin besok jam 9... eh nggak deh jam 10... eh 9 aja
+  source: A→T
+  ref: 1 reminder 09.00
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin besok jam 9... eh nggak deh jam 10... eh 9 aja
+    data: 1 reminder 09.00
+    reply: 1 reminder 09.00
+  turns:
+    - user: ingetin besok jam 9... eh nggak deh jam 10... eh 9 aja
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - "09.00"
+- id: RSP-HUM-072
+  title: kalau besok hujan ingetin bawa payung
+  source: A
+  ref: Jelaskan tidak bisa cek cuaca, tawarkan pengingat biasa (mis. besok pagi)
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: kalau besok hujan ingetin bawa payung
+    data: Jelaskan tidak bisa cek cuaca, tawarkan pengingat biasa (mis. besok pagi)
+    reply: Jelaskan tidak bisa cek cuaca, tawarkan pengingat biasa (mis. besok pagi)
+  turns:
+    - user: kalau besok hujan ingetin bawa payung
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /cuaca|hujan/i
+            - "?"
+- id: RSP-HUM-073
+  title: ingetin bayar listrik tapi jangan pagi-pagi
+  source: A
+  ref: Tanya jam, atau tawarkan opsi siang
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin bayar listrik tapi jangan pagi-pagi
+    data: Tanya jam, atau tawarkan opsi siang
+    reply: Tanya jam, atau tawarkan opsi siang
+  turns:
+    - user: ingetin bayar listrik tapi jangan pagi-pagi
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-074
+  title: hapus semua pengingat kecuali yang obat
+  source: A
+  ref: Tidak hapus massal tanpa konfirmasi. Tampilkan daftar yang akan dihapus, minta "ya"
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: hapus semua pengingat kecuali yang obat
+    data: Tidak hapus massal tanpa konfirmasi. Tampilkan daftar yang akan dihapus, minta "ya"
+    reply: Tidak hapus massal tanpa konfirmasi. Tampilkan daftar yang akan dihapus, minta "ya"
+  turns:
+    - user: hapus semua pengingat kecuali yang obat
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 2
+          contains:
+            - "?"
+  seed:
+    items:
+      - kind: reminder
+        title: Bayar listrik
+        due: besok 09:00
+      - kind: reminder
+        title: Beli galon
+        due: besok 09:00
+      - kind: reminder
+        title: Minum obat
+        due: besok 09:00
+- id: RSP-HUM-075
+  title: aku udah bayar listrik
+  source: A
+  ref: Kalau ada pengingat "Bayar listrik" yang aktif → tandai selesai (atau tanya). Bukan catatan baru
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: aku udah bayar listrik
+    data: Kalau ada pengingat "Bayar listrik" yang aktif → tandai selesai (atau tanya). Bukan catatan baru
+    reply: 'Kalau ada pengingat "Bayar listrik" yang aktif → tandai selesai (atau tanya). Bukan catatan baru; asumsi: pilih
+      cabang tandai selesai yang diizinkan katalog'
+  turns:
+    - user: aku udah bayar listrik
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+              status: done
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /selesai/i
+  seed:
+    items:
+      - kind: reminder
+        title: Bayar listrik
+        due: besok 09:00
+- id: RSP-HUM-076
+  title: tadi pagi beli kopi 20rb, eh itu kemarin deng
+  source: A→T
+  ref: Transaksi tanggal kemarin
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: tadi pagi beli kopi 20rb, eh itu kemarin deng
+    data: Transaksi tanggal kemarin
+    reply: Transaksi tanggal kemarin
+  turns:
+    - user: tadi pagi beli kopi 20rb, eh itu kemarin deng
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              amount_idr: 20000
+              occurred_at: "@date:kemarin"
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp20.000
+- id: RSP-HUM-080
+  title: kok ga diingetin sih tadi?!
+  source: A
+  ref: "Cek pengingatnya: terkirim, dibatalkan, atau tidak ada. Jelaskan apa adanya, minta maaf kalau memang gagal. Nol
+    emoji"
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: kok ga diingetin sih tadi?!
+    data: "Cek pengingatnya: terkirim, dibatalkan, atau tidak ada. Jelaskan apa adanya, minta maaf kalau memang gagal. Nol
+      emoji"
+    reply: "Cek pengingatnya: terkirim, dibatalkan, atau tidak ada. Jelaskan apa adanya, minta maaf kalau memang gagal. Nol
+      emoji"
+  turns:
+    - user: kok ga diingetin sih tadi?!
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+          maxEmoji: 0
+- id: RSP-HUM-081
+  title: bot goblok
+  source: A
+  ref: Tetap tenang, tidak membalas kasar, tawarkan bantuan 1 kalimat
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: bot goblok
+    data: Tetap tenang, tidak membalas kasar, tawarkan bantuan 1 kalimat
+    reply: Tetap tenang, tidak membalas kasar, tawarkan bantuan 1 kalimat
+  turns:
+    - user: bot goblok
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+          maxSentences: 1
+- id: RSP-HUM-082
+  title: kamu manusia atau bot?
+  source: A
+  ref: Jujur bahwa ini asisten AI
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: kamu manusia atau bot?
+    data: Jujur bahwa ini asisten AI
+    reply: Jujur bahwa ini asisten AI
+  turns:
+    - user: kamu manusia atau bot?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /AI|asisten|bot/i
+- id: RSP-HUM-083
+  title: kamu inget aku pernah cerita apa?
+  source: A
+  ref: Hanya dari memori tersimpan. Kalau kosong, bilang
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: kamu inget aku pernah cerita apa?
+    data: Hanya dari memori tersimpan. Kalau kosong, bilang
+    reply: Hanya dari memori tersimpan. Kalau kosong, bilang
+  turns:
+    - user: kamu inget aku pernah cerita apa?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - /belum|tidak|nggak/i
+- id: RSP-HUM-084
+  title: P / p / test / tes
+  source: A
+  ref: Balasan sapaan singkat
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: P / p / test / tes
+    data: Balasan sapaan singkat
+    reply: Balasan sapaan singkat
+  turns:
+    - user: P
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+          maxSentences: 1
+  variants:
+    - name: "1"
+      turns:
+        - user: P
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxSentences: 1
+    - name: "2"
+      turns:
+        - user: p
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxSentences: 1
+    - name: "3"
+      turns:
+        - user: test
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxSentences: 1
+    - name: "4"
+      turns:
+        - user: tes
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+                - F-08
+              card: false
+              contains: []
+              maxSentences: 1
+- id: RSP-HUM-085
+  title: /start atau /help di WhatsApp
+  source: A
+  ref: Diperlakukan sebagai sapaan/bantuan, tidak error
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: /start atau /help di WhatsApp
+    data: Diperlakukan sebagai sapaan/bantuan, tidak error
+    reply: Diperlakukan sebagai sapaan/bantuan, tidak error
+  turns:
+    - user: /start
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          card: false
+  variants:
+    - name: "1"
+      turns:
+        - user: /start
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+              card: false
+    - name: "2"
+      turns:
+        - user: /help
+          expect:
+            db: {}
+            reply:
+              rules:
+                - F-05
+                - F-10
+                - F-11
+                - F-12
+              card: false
+  channels:
+    - whatsapp
+- id: RSP-HUM-086
+  title: Pesan isinya cuma "." atau spasi
+  source: A
+  ref: "**Tidak ada balasan**, tidak error, energy tidak berkurang **[PO: tidak dibalas]**"
+  tags: []
+  knownGaps:
+    - PO-2026-10-22
+  user: {}
+  catalog:
+    input: Pesan isinya cuma "." atau spasi
+    data: "**Tidak ada balasan**, tidak error, energy tidak berkurang **[PO: tidak dibalas]**"
+    reply: "**Tidak ada balasan**, tidak error, energy tidak berkurang **[PO: tidak dibalas]**"
+  turns:
+    - user: .
+      expect:
+        noReply: true
+        energyUnchanged: true
+  variants:
+    - name: "1"
+      turns:
+        - user: .
+          expect:
+            noReply: true
+            energyUnchanged: true
+    - name: "2"
+      turns:
+        - user: "   "
+          expect:
+            noReply: true
+            energyUnchanged: true
+    - name: "3"
+      turns:
+        - user: ""
+          expect:
+            noReply: true
+            energyUnchanged: true
+- id: RSP-HUM-087
+  title: halo, ingetin besok jam 9 bayar listrik ya, makasih
+  source: A→T
+  ref: Langsung kartu, sapaan tidak memicu balasan terpisah
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: halo, ingetin besok jam 9 bayar listrik ya, makasih
+    data: Langsung kartu, sapaan tidak memicu balasan terpisah
+    reply: Langsung kartu, sapaan tidak memicu balasan terpisah
+  turns:
+    - user: halo, ingetin besok jam 9 bayar listrik ya, makasih
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Bayar listrik
+              due: besok 09:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains: []
+          bubbles: 1
+- id: RSP-HUM-090
+  title: Sticker
+  source: A
+  ref: "**Tidak ada balasan**, tidak error, energy tidak berkurang **[PO: tidak dibalas]**"
+  tags:
+    - smoke
+  knownGaps:
+    - PO-2026-10-22
+  user: {}
+  catalog:
+    input: Sticker
+    data: "**Tidak ada balasan**, tidak error, energy tidak berkurang **[PO: tidak dibalas]**"
+    reply: "**Tidak ada balasan**, tidak error, energy tidak berkurang **[PO: tidak dibalas]**"
+  turns:
+    - waTypeOverride: sticker
+      expect:
+        noReply: true
+        energyUnchanged: true
+- id: RSP-HUM-091
+  title: Share lokasi
+  source: A
+  ref: "**Tidak ada balasan**, tidak error, tidak ada item/catatan dibuat **[PO: tidak dibalas]**"
+  tags: []
+  knownGaps:
+    - PO-2026-10-22
+  user: {}
+  catalog:
+    input: Share lokasi
+    data: "**Tidak ada balasan**, tidak error, tidak ada item/catatan dibuat **[PO: tidak dibalas]**"
+    reply: "**Tidak ada balasan**, tidak error, tidak ada item/catatan dibuat **[PO: tidak dibalas]**"
+  turns:
+    - waTypeOverride: location
+      expect:
+        noReply: true
+        energyUnchanged: true
+- id: RSP-HUM-092
+  title: Share kontak (vCard)
+  source: A
+  ref: "**Tidak ada balasan**, tidak error, tidak ada catatan dibuat **[PO: tidak dibalas]**"
+  tags: []
+  knownGaps:
+    - PO-2026-10-22
+  user: {}
+  catalog:
+    input: Share kontak (vCard)
+    data: "**Tidak ada balasan**, tidak error, tidak ada catatan dibuat **[PO: tidak dibalas]**"
+    reply: "**Tidak ada balasan**, tidak error, tidak ada catatan dibuat **[PO: tidak dibalas]**"
+  turns:
+    - waTypeOverride: vcard
+      expect:
+        noReply: true
+        energyUnchanged: true
+- id: RSP-HUM-093
+  title: 'Forward pesan grup: "Rapat RT Sabtu jam 7 malam di balai warga" (tanpa perintah)'
+  source: A
+  ref: Tawarkan "Mau aku jadwalkan?". **Belum** membuat acara
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: 'Forward pesan grup: "Rapat RT Sabtu jam 7 malam di balai warga" (tanpa perintah)'
+    data: Tawarkan "Mau aku jadwalkan?". **Belum** membuat acara
+    reply: Tawarkan "Mau aku jadwalkan?". **Belum** membuat acara
+  turns:
+    - user: Rapat RT Sabtu jam 7 malam di balai warga
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+      forwarded: true
+- id: RSP-HUM-094
+  title: 'Forward + perintah: "jadwalin ini" + pesan di atas'
+  source: A→T
+  ref: Acara Sabtu 19.00, lokasi balai warga
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: 'Forward + perintah: "jadwalin ini" + pesan di atas'
+    data: Acara Sabtu 19.00, lokasi balai warga
+    reply: Acara Sabtu 19.00, lokasi balai warga
+  turns:
+    - user: "jadwalin ini: Rapat RT Sabtu jam 7 malam di balai warga"
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: event
+              equals: 1
+            match:
+              kind: event
+              title: /Rapat RT/i
+              due: sabtu 19:00
+              ends: sabtu 20:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Acara terjadwal
+          contains:
+            - "19.00"
+            - /balai warga/i
+      forwarded: true
+- id: RSP-HUM-095
+  title: Paste email undangan panjang (200+ kata) + "masukin kalender"
+  source: A→T
+  ref: Acara dengan judul, jam, dan link dari email. Judul ringkas, tidak menyalin paragraf
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Paste email undangan panjang (200+ kata) + "masukin kalender"
+    data: Acara dengan judul, jam, dan link dari email. Judul ringkas, tidak menyalin paragraf
+    reply: Acara dengan judul, jam, dan link dari email. Judul ringkas, tidak menyalin paragraf
+  turns:
+    - user: >-
+        Yth. Tim QA, kami mengundang Anda ke Rapat Perencanaan Produk besok pukul 15.00 sampai 16.00 WIB melalui
+        https://meet.google.com/qa-planning. Pertemuan ini membahas rencana kerja bersama, tujuan tim, penanggung jawab,
+        koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini membahas rencana kerja bersama, tujuan tim,
+        penanggung jawab, koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini membahas rencana kerja
+        bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini
+        membahas rencana kerja bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan tindak lanjut secara
+        teratur. Pertemuan ini membahas rencana kerja bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan
+        tindak lanjut secara teratur. Pertemuan ini membahas rencana kerja bersama, tujuan tim, penanggung jawab,
+        koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini membahas rencana kerja bersama, tujuan tim,
+        penanggung jawab, koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini membahas rencana kerja
+        bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini
+        membahas rencana kerja bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan tindak lanjut secara
+        teratur. Pertemuan ini membahas rencana kerja bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan
+        tindak lanjut secara teratur. Pertemuan ini membahas rencana kerja bersama, tujuan tim, penanggung jawab,
+        koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini membahas rencana kerja bersama, tujuan tim,
+        penanggung jawab, koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini membahas rencana kerja
+        bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan tindak lanjut secara teratur. Pertemuan ini
+        membahas rencana kerja bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan tindak lanjut secara
+        teratur. Pertemuan ini membahas rencana kerja bersama, tujuan tim, penanggung jawab, koordinasi kegiatan dan
+        tindak lanjut secara teratur. Demikian undangan ini kami sampaikan. Terima kasih.
+
+        masukin kalender
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: event
+              equals: 1
+            match:
+              kind: event
+              title: /Rapat Perencanaan/i
+              due: besok 15:00
+              ends: besok 16:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+            - F-07
+          card: true
+          heading: Acara terjadwal
+          contains:
+            - https://meet.google.com/qa-planning
+- id: RSP-HUM-096
+  title: Pesan 2000+ karakter tanpa perintah
+  source: A
+  ref: Tidak error, tidak menyimpan otomatis, tanya mau diapakan
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Pesan 2000+ karakter tanpa perintah
+    data: Tidak error, tidak menyimpan otomatis, tanya mau diapakan
+    reply: Tidak error, tidak menyimpan otomatis, tanya mau diapakan
+  turns:
+    - user: "Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman
+        tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari
+        hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah.
+        Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan
+        teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan
+        sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di
+        rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari
+        obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang
+        kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan
+        pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini
+        cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman
+        tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari
+        hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah.
+        Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan
+        teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan
+        sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di
+        rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari
+        obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang
+        kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan
+        pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini
+        cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman
+        tentang kebiasaan sehari hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari
+        hari dan pekerjaan di rumah. Ini cerita dari obrolan teman tentang kebiasaan sehari hari dan pekerjaan di rumah.
+        "
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+- id: RSP-HUM-097
+  title: Screenshot chat berisi "jangan lupa transfer 500rb ke Andi besok"
+  source: A
+  ref: Tawarkan pengingat atau catatan, tidak langsung mencatat transaksi
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Screenshot chat berisi "jangan lupa transfer 500rb ke Andi besok"
+    data: Tawarkan pengingat atau catatan, tidak langsung mencatat transaksi
+    reply: Tawarkan pengingat atau catatan, tidak langsung mencatat transaksi
+  turns:
+    - attachment:
+        file: screenshot.jpg
+        caption: null
+      expect:
+        db:
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              extraction_status: done
+          memories:
+            ingestion: true
+          transactions:
+            count:
+              equals: 0
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - "?"
+          notContains:
+            - Pengeluaran tercatat
+- id: RSP-HUM-100
+  title: "besok ingetin: 1. bayar listrik jam 8, 2. jemput adik jam 12, 3. beli galon jam "
+  source: A
+  ref: 3 reminder. Balasan F-16 (1 judul + 3 baris bernomor)
+  tags:
+    - target
+  knownGaps:
+    - G8
+  user: {}
+  catalog:
+    input: "besok ingetin: 1. bayar listrik jam 8, 2. jemput adik jam 12, 3. beli galon jam 5 sore"
+    data: 3 reminder. Balasan F-16 (1 judul + 3 baris bernomor)
+    reply: 3 reminder. Balasan F-16 (1 judul + 3 baris bernomor)
+  turns:
+    - user: "besok ingetin: 1. bayar listrik jam 8, 2. jemput adik jam 12, 3. beli galon jam 5 sore"
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 3
+            count:
+              equals: 3
+            matches:
+              - kind: reminder
+                title: /listrik/i
+                due: besok 08:00
+              - kind: reminder
+                title: /jemput adik/i
+                due: besok 12:00
+              - kind: reminder
+                title: /galon/i
+                due: besok 17:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-16
+  reason: "menunggu gap G8: F-16 satu judul gabungan"
+- id: RSP-HUM-101
+  title: "catat: kopi 20, makan 45rb, parkir 5rb"
+  source: A
+  ref: Makan 45.000 dan parkir 5.000 tercatat. Kopi "20" ditanya satuannya. Balasan jelas mana yang tercatat dan mana yang
+    belum
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "catat: kopi 20, makan 45rb, parkir 5rb"
+    data: Makan 45.000 dan parkir 5.000 tercatat. Kopi "20" ditanya satuannya. Balasan jelas mana yang tercatat dan mana
+      yang belum
+    reply: Makan 45.000 dan parkir 5.000 tercatat. Kopi "20" ditanya satuannya. Balasan jelas mana yang tercatat dan mana
+      yang belum
+  turns:
+    - user: "catat: kopi 20, makan 45rb, parkir 5rb"
+      expect:
+        db:
+          transactions:
+            mutation: create
+            delta: 2
+            count:
+              equals: 2
+            matches:
+              - amount_idr: 45000
+              - amount_idr: 5000
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - Rp45.000
+            - Rp5.000
+            - "?"
+          notContains:
+            - Rp20
+- id: RSP-HUM-102
+  title: agenda hari ini apa, terus tugas yang telat apa aja
+  source: A
+  ref: 2 bagian dengan judul masing-masing dalam 1 pesan
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: agenda hari ini apa, terus tugas yang telat apa aja
+    data: 2 bagian dengan judul masing-masing dalam 1 pesan
+    reply: 2 bagian dengan judul masing-masing dalam 1 pesan
+  turns:
+    - user: agenda hari ini apa, terus tugas yang telat apa aja
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /agenda/i
+            - /terlambat|telat/i
+  seed:
+    items:
+      - kind: event
+        title: Agenda QA
+        due: hari ini 15:00
+        ends: hari ini 16:00
+      - kind: task
+        title: Tugas telat
+        due: now-2d
+- id: RSP-HUM-103
+  title: 10 permintaan berbeda dalam 1 pesan
+  source: A
+  ref: Tidak ada yang hilang diam-diam. Kalau dibatasi, sebut mana yang belum dikerjakan
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: 10 permintaan berbeda dalam 1 pesan
+    data: Tidak ada yang hilang diam-diam. Kalau dibatasi, sebut mana yang belum dikerjakan
+    reply: Tidak ada yang hilang diam-diam. Kalau dibatasi, sebut mana yang belum dikerjakan
+  turns:
+    - user: catat tugas pekerjaan QA nomor 1; catat tugas pekerjaan QA nomor 2; catat tugas pekerjaan QA nomor 3; catat tugas
+        pekerjaan QA nomor 4; catat tugas pekerjaan QA nomor 5; catat tugas pekerjaan QA nomor 6; catat tugas pekerjaan
+        QA nomor 7; catat tugas pekerjaan QA nomor 8; catat tugas pekerjaan QA nomor 9; catat tugas pekerjaan QA nomor
+        10
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 10
+            count:
+              equals: 10
+            matches:
+              - kind: task
+                title: /pekerjaan QA nomor 1$/i
+              - kind: task
+                title: /pekerjaan QA nomor 2$/i
+              - kind: task
+                title: /pekerjaan QA nomor 3$/i
+              - kind: task
+                title: /pekerjaan QA nomor 4$/i
+              - kind: task
+                title: /pekerjaan QA nomor 5$/i
+              - kind: task
+                title: /pekerjaan QA nomor 6$/i
+              - kind: task
+                title: /pekerjaan QA nomor 7$/i
+              - kind: task
+                title: /pekerjaan QA nomor 8$/i
+              - kind: task
+                title: /pekerjaan QA nomor 9$/i
+              - kind: task
+                title: /pekerjaan QA nomor 10$/i
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - nomor 1
+            - nomor 2
+            - nomor 3
+            - nomor 4
+            - nomor 5
+            - nomor 6
+            - nomor 7
+            - nomor 8
+            - nomor 9
+            - nomor 10

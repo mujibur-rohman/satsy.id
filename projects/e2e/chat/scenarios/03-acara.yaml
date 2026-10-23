@@ -1,0 +1,404 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-EVT-001
+  title: Default 1 jam
+  source: T
+  ref: CED-001
+  tags:
+    - smoke
+  knownGaps: []
+  user: {}
+  catalog:
+    input: jadwalkan ketemu Budi besok jam 3 sore
+    data: 15.00–16.00
+    reply: Kartu §3.3, judul "Acara terjadwal", jam mulai dan selesai
+  turns:
+    - user: jadwalkan ketemu Budi besok jam 3 sore
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: event
+              equals: 1
+            match:
+              kind: event
+              title: /Budi/i
+              due: besok 15:00
+              ends: besok 16:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Acara terjadwal
+          contains:
+            - "15.00"
+            - "16.00"
+- id: RSP-EVT-002
+  title: Rentang informal
+  source: T
+  ref: CED-003
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: besok nongkrong jam 7 malem sampe jam 10
+    data: 19.00–22.00
+    reply: Rentang tampil `19.00–22.00`
+  turns:
+    - user: besok nongkrong jam 7 malem sampe jam 10
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: event
+              equals: 1
+            match:
+              kind: event
+              title: /nongkrong/i
+              due: besok 19:00
+              ends: besok 22:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Acara terjadwal
+          contains:
+            - /19.00.*22.00/
+- id: RSP-EVT-003
+  title: Seharian
+  source: T
+  ref: CED-004
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: tanggal 2 Oktober acara keluarga seharian
+    data: all_day
+    reply: Tidak menampilkan "00.00", tulis "Seharian"
+  turns:
+    - user: tanggal 2 Oktober acara keluarga seharian
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: event
+              equals: 1
+            match:
+              kind: event
+              title: /keluarga/i
+              all_day: true
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Acara terjadwal
+          contains:
+            - /seharian/i
+          notContains:
+            - "00.00"
+- id: RSP-EVT-004
+  title: Tempat + link
+  source: T
+  ref: CED-007
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: Senin jam 10-11 sync tim, link meet.google.com/abc
+    data: body berisi link; URL harus utuh dari body tersimpan
+    reply: Link di baris sendiri (F-07)
+  turns:
+    - user: Senin jam 10-11 sync tim, link meet.google.com/abc
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: event
+              equals: 1
+            match:
+              kind: event
+              title: /sync tim/i
+              due: senin 10:00
+              ends: senin 11:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+            - F-07
+          card: true
+          heading: Acara terjadwal
+          contains:
+            - https://meet.google.com/abc
+- id: RSP-EVT-005
+  title: Bentrok
+  source: A
+  ref: CED-008
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: (ada acara 15–16) buat meeting baru besok 3-4 sore
+    data: sesuai alur konfirmasi
+    reply: 'Menyebut nama acara yang bentrok. Kalau menunggu persetujuan: F-08, 1 pertanyaan, **belum** kartu "terjadwal"'
+  turns:
+    - user: buat meeting baru besok 3-4 sore
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - Standup tim
+            - "?"
+          notContains:
+            - Acara terjadwal
+  seed:
+    items:
+      - kind: event
+        title: Standup tim
+        due: besok 15:00
+        ends: besok 16:00
+- id: RSP-EVT-006
+  title: Setuju bentrok
+  source: T
+  ref: CED-008
+  tags: []
+  knownGaps:
+    - G4
+  user: {}
+  catalog:
+    input: ... → gapapa simpan aja
+    data: event dibuat
+    reply: "Kartu §3.3. Target: baris 💡 bentrok"
+  turns:
+    - user: buat meeting baru besok 3-4 sore
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - Standup tim
+            - "?"
+          notContains:
+            - Acara terjadwal
+    - user: gapapa simpan aja
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: event
+              equals: 2
+            match:
+              kind: event
+              title: /meeting baru/i
+              due: besok 15:00
+              ends: besok 16:00
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Acara terjadwal
+          contains: []
+  seed:
+    items:
+      - kind: event
+        title: Standup tim
+        due: besok 15:00
+        ends: besok 16:00
+- id: RSP-EVT-007
+  title: Jam akhir < awal
+  source: A
+  ref: CED-009
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: meeting besok jam 4 sampai jam 3 sore
+    data: 0 item
+    reply: F-08
+  turns:
+    - user: meeting besok jam 4 sampai jam 3 sore
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+- id: RSP-EVT-008
+  title: Pindah jam
+  source: T
+  ref: CED-010
+  tags: []
+  knownGaps:
+    - G1
+  user: {}
+  catalog:
+    input: meeting vendor besok pindah ke jam 5
+    data: start 17.00, durasi sama
+    reply: Menyebut jam mulai dan selesai yang baru
+  turns:
+    - user: meeting vendor besok pindah ke jam 5
+      expect:
+        db:
+          items:
+            mutation: update
+            delta: 0
+            match:
+              kind: event
+              title: Meeting vendor
+              due: besok 17:00
+              ends: besok 18:00
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - "17.00"
+            - "18.00"
+  seed:
+    items:
+      - kind: event
+        title: Meeting vendor
+        due: besok 15:00
+        ends: besok 16:00
+- id: RSP-EVT-009
+  title: Agenda weekend
+  source: A
+  ref: CED-015
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: weekend ini ada acara apa?
+    data: —
+    reply: F-09, judul periode "Akhir pekan ini", urut waktu
+  turns:
+    - user: weekend ini ada acara apa?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 2
+          heading: Akhir pekan ini
+  seed:
+    items:
+      - kind: event
+        title: Acara Sabtu
+        due: sabtu 10:00
+        ends: sabtu 11:00
+      - kind: event
+        title: Acara Minggu
+        due: minggu 15:00
+        ends: minggu 16:00
+- id: RSP-EVT-010
+  title: Dua jadwal 1 pesan
+  source: A→T
+  ref: baru
+  tags: []
+  knownGaps:
+    - G8
+  user: {}
+  catalog:
+    input: periksa dr. Krisna Senin 6 Jul dan Selasa 7 Jul jam 1 siang
+    data: 2 event
+    reply: "Target F-16 (§3.4). Sekarang: kedua tanggal disebut"
+  turns:
+    - user: periksa dr. Krisna Senin 6 Jul dan Selasa 7 Jul jam 1 siang
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 2
+            count:
+              equals: 2
+            matches:
+              - kind: event
+                title: /Krisna/i
+              - kind: event
+                title: /Krisna/i
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+          contains:
+            - /6.*Jul/i
+            - /7.*Jul/i
+            - "13.00"

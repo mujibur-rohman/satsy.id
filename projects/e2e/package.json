@@ -10,15 +10,25 @@
     "report": "node scripts/report.mjs",
     "coverage": "node scripts/coverage.mjs",
     "catalog": "python3 scripts/export-catalog.py",
-    "stack": "node scripts/prepare.mjs && node scripts/stack.mjs"
+    "stack": "node scripts/prepare.mjs && node scripts/stack.mjs",
+    "test:chat": "node scripts/prepare-chat.mjs && playwright test -c playwright.chat.config.ts",
+    "test:chat:smoke": "node scripts/prepare-chat.mjs && playwright test -c playwright.chat.config.ts --grep @smoke",
+    "test:chat:unit": "playwright test -c playwright.chat-unit.config.ts",
+    "catalog:chat": "node scripts/chat-catalog.mjs",
+    "report:chat": "node chat/report.mjs",
+    "fixtures:chat": "node scripts/chat-fixtures.mjs --voice"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "1.64.1",
+    "@types/luxon": "^3.7.6",
     "@types/node": "^24",
     "@types/pg": "^8.11.10",
     "ioredis": "^5.11.1",
+    "luxon": "^3.7.2",
     "pg": "^8.13.1",
-    "typescript": "^5"
+    "typescript": "^5",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   }
 }

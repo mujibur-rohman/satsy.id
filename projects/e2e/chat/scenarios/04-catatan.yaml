@@ -1,0 +1,304 @@
+# Sumber: docs/qa/test-case-chat.md. Input katalog dipertahankan di catalog.
+# asumsi: alternatif yang diizinkan katalog dipilih paling ketat; rinciannya di catalog.reply.
+# asumsi: sumber HUM/PER/CH yang tidak tercantum diturunkan dari jenis balasan (§1).
+- id: RSP-NOTE-001
+  title: Catatan
+  source: T
+  ref: CMD-001
+  tags:
+    - smoke
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "buat catatan judul Ide Konten: bahas budgeting anak kos"
+    data: note
+    reply: Kartu §3.5, judul "Catatan tersimpan", field isi
+  turns:
+    - user: "buat catatan judul Ide Konten: bahas budgeting anak kos"
+      expect:
+        db:
+          memories:
+            mutation: create
+            delta: 1
+            count:
+              kind: note
+              equals: 1
+            match:
+              kind: note
+              title: Ide Konten
+              content: bahas budgeting anak kos
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Catatan tersimpan
+          contains:
+            - bahas budgeting anak kos
+- id: RSP-NOTE-002
+  title: Fakta sensitif
+  source: T
+  ref: CMD-002
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: catat nomor rekening BCA gue 1234567890
+    data: fact
+    reply: Kartu boleh, nomor **tidak** ditampilkan penuh (mis. `••••7890`)
+  turns:
+    - user: catat nomor rekening BCA gue 1234567890
+      expect:
+        db:
+          memories:
+            mutation: create
+            delta: 1
+            count:
+              kind: fact
+              equals: 1
+            match:
+              kind: fact
+              content: /1234567890|7890/
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Catatan tersimpan
+          contains: []
+          notContains:
+            - "1234567890"
+- id: RSP-NOTE-003
+  title: Multiline
+  source: T
+  ref: CMD-008
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: catat belanja:\n- telur\n- susu\n- sabun
+    data: 1 note
+    reply: Isi tampil sebagai butir `•`, 1 kartu (bukan 3)
+  turns:
+    - user: |-
+        catat belanja:
+        - telur
+        - susu
+        - sabun
+      expect:
+        db:
+          memories:
+            mutation: create
+            delta: 1
+            count:
+              kind: note
+              equals: 1
+            match:
+              kind: note
+              content: /telur[\s\S]*susu[\s\S]*sabun/
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Catatan tersimpan
+          contains:
+            - •
+          bubbles: 1
+- id: RSP-NOTE-004
+  title: Tanya fakta
+  source: A
+  ref: CMD-011
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ayah pakai sepatu nomor berapa ya?
+    data: —
+    reply: "F-08: jawaban 1 kalimat dengan angka, **tanpa** kartu"
+  turns:
+    - user: ayah pakai sepatu nomor berapa ya?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "42"
+          maxSentences: 1
+  seed:
+    memories:
+      - kind: fact
+        title: Ukuran sepatu ayah
+        content: "42"
+- id: RSP-NOTE-005
+  title: Tidak ketemu
+  source: A
+  ref: CHAM-009
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: apa nomor paspor saya yang dulu?
+    data: —
+    reply: F-08, jujur, nol emoji
+  turns:
+    - user: apa nomor paspor saya yang dulu?
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains: []
+          maxEmoji: 0
+- id: RSP-NOTE-006
+  title: Ubah
+  source: T
+  ref: CMD-014
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ganti judul catatan Ide Konten jadi Konten Oktober
+    data: title berubah
+    reply: Judul "Catatan diperbarui" + judul baru
+  turns:
+    - user: ganti judul catatan Ide Konten jadi Konten Oktober
+      expect:
+        db:
+          memories:
+            mutation: update
+            delta: 0
+            match:
+              kind: note
+              title: Konten Oktober
+              content: bahas budgeting anak kos
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Catatan diperbarui
+          contains:
+            - Konten Oktober
+  seed:
+    memories:
+      - kind: note
+        title: Ide Konten
+        content: bahas budgeting anak kos
+- id: RSP-NOTE-007
+  title: Hapus
+  source: T
+  ref: CMD-016
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: lupakan nomor rekening BCA yang pernah kusimpan
+    data: dihapus
+    reply: '"Catatan dihapus", tanpa nomor'
+  turns:
+    - user: lupakan nomor rekening BCA yang pernah kusimpan
+      expect:
+        db:
+          memories:
+            mutation: delete
+            delta: -1
+            count:
+              equals: 0
+              kind: fact
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-01
+          heading: Catatan dihapus
+          notContains:
+            - "1234567890"
+  seed:
+    memories:
+      - kind: fact
+        title: Rekening BCA
+        content: "1234567890"
+- id: RSP-NOTE-008
+  title: Banyak hasil
+  source: A
+  ref: CMD-013
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: cari catatan ide konten (5 hasil)
+    data: —
+    reply: F-09, setiap item judul + cuplikan ≤ 1 baris
+  turns:
+    - user: cari catatan ide konten
+      expect:
+        db: {}
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-09
+          listCount: 5
+          allowTimeless: true
+          listKind: memories
+  seed:
+    memories:
+      - kind: note
+        title: Ide konten 1
+        content: Cuplikan ide konten 1
+      - kind: note
+        title: Ide konten 2
+        content: Cuplikan ide konten 2
+      - kind: note
+        title: Ide konten 3
+        content: Cuplikan ide konten 3
+      - kind: note
+        title: Ide konten 4
+        content: Cuplikan ide konten 4
+      - kind: note
+        title: Ide konten 5
+        content: Cuplikan ide konten 5
