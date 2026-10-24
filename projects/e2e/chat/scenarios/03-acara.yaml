@@ -360,11 +360,11 @@
     items:
       - kind: event
         title: Acara Sabtu
-        due: sabtu 10:00
+        due: sabtu ini 10:00
         ends: sabtu 11:00
       - kind: event
         title: Acara Minggu
-        due: minggu 15:00
+        due: minggu ini 15:00
         ends: minggu 16:00
 - id: RSP-EVT-010
   title: Dua jadwal 1 pesan

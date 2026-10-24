@@ -147,6 +147,21 @@ describe('UpdateItemTool field changes', () => {
     expect(update).toHaveBeenCalledWith(user, completedTask.id, { dueAt: '2026-09-27T10:00:00.000Z' });
   });
 
+  it('changes only the clock with new_time, keeping the stored date and duration', async () => {
+    const stored = { ...completedTask, kind: 'event', dueAt: new Date('2026-10-25T03:00:00.000Z'), endsAt: new Date('2026-10-25T04:00:00.000Z') } as Item;
+    const update = vi.fn().mockResolvedValue(stored);
+    const findOne = vi.fn().mockResolvedValue(stored);
+    const conflictsFor = vi.fn().mockResolvedValue([]);
+    const tool = new UpdateItemTool({ update, findOne, conflictsFor } as unknown as ItemsService);
+
+    await tool.run({ id: completedTask.id, new_time: '17:00', due_at: '2026-10-26T17:00:00+07:00' },
+      { user, now: new Date('2026-10-24T00:00:00.000Z') });
+
+    expect(update).toHaveBeenCalledWith(user, completedTask.id, {
+      dueAt: '2026-10-25T10:00:00.000Z', endsAt: '2026-10-25T11:00:00.000Z',
+    });
+  });
+
   it('updates priority using the application priority scale', async () => {
     const updated = { ...completedTask, priority: 1 } as Item;
     const update = vi.fn().mockResolvedValue(updated);

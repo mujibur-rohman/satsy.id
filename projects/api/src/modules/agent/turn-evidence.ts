@@ -62,7 +62,12 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
     const target = candidates.find(({ row }) => row.id === args.id);
     if (!target) return false;
     const entity = ['search_financial_transactions', 'search_financial_transactions_by_time'].includes(target.tool) ? 'finance' : target.tool === 'list_financial_budgets' ? 'budget' : target.tool === 'search_memory' ? 'memory' : target.tool === 'search_files' ? 'file' : target.row.kind;
-    if (!intent.actions.some((a) => a.entity === entity && toolsForAction(a).includes(name))) return false;
+    // "bukan pengingat, itu tugas aja": update_item may change the item's kind,
+    // and the router may name either the old or the new kind for that update.
+    const kindChange = name === 'update_item' && typeof args.kind === 'string' && args.kind !== entity &&
+      ['reminder', 'task', 'event'].includes(String(entity)) && ['reminder', 'task', 'event'].includes(args.kind);
+    const entities = kindChange ? [entity, args.kind as string] : [entity];
+    if (!intent.actions.some((a) => entities.includes(a.entity) && toolsForAction(a).includes(name))) return false;
     const targetOperation = {
       update_item: 'update',
       delete_item: 'delete',
@@ -80,9 +85,9 @@ export function permitsCall(intent: Intent, name: string, args: Record<string, u
       delete_financial_budget: 'delete',
     }[name];
     if (targetOperation) {
-      if (args.kind && args.kind !== entity) return false;
+      if (args.kind && args.kind !== entity && !kindChange) return false;
       const requested = intent.actions.filter((a) =>
-        a.entity === entity && a.operation === targetOperation && a.explicitMutation).length;
+        entities.includes(a.entity) && a.operation === targetOperation && a.explicitMutation).length;
       const completed = evidence.filter((entry) => entry.name === name &&
         entry.result.ok === true && candidates.some(({ row, tool }) =>
           row.id === entry.args.id && (tool === 'search_memory'
@@ -279,6 +284,9 @@ export function itemCreateReceipt(
   }
   if (typeof row.recurrence === 'string' && row.recurrence) fields.push(responseField(english ? 'Repeats' : 'Berulang',
     recurrenceText(row.recurrence, typeof row.recurrence_until === 'string' ? row.recurrence_until : null, english, timezone), '🔁', persona));
+  // A task without a deadline still says where it stands (and keeps the card's
+  // second visual cue, F-06).
+  if (kind === 'task' && !due) fields.push(responseField('Status', english ? 'Not started' : 'Belum dimulai', '📋', persona));
   const priorities: Record<number, string> = english
     ? { 1: 'Urgent', 2: 'High', 3: 'Normal', 4: 'Low' }
     : { 1: 'Mendesak', 2: 'Tinggi', 3: 'Normal', 4: 'Rendah' };
@@ -318,7 +326,14 @@ export function memoryMutationReceipt(
   if (writes.length !== 1 || evidence.some((entry) => entry.result.ok !== true)) return undefined;
   const entry = writes[0]!;
   if (!['save_memory', 'update_memory', 'delete_memory'].includes(entry.name)) return undefined;
-  const title = typeof entry.result.title === 'string' ? entry.result.title.trim() : '';
+  // A deleted fact has no title in the result; the search row that found it
+  // still has its summary or the label at the start of its content.
+  const found = evidence.filter((e) => e.result.ok === true && readTools.has(e.name))
+    .flatMap((e) => rows(e.result)).find((row) => row.id === entry.args.id);
+  const foundContent = typeof found?.content === 'string' ? found.content : '';
+  const title = [entry.result.title, found?.summary, found?.title,
+    foundContent.includes(':') ? foundContent.slice(0, foundContent.indexOf(':')) : undefined]
+    .find((value): value is string => typeof value === 'string' && !!value.trim())?.trim() ?? '';
   if (!title) return undefined;
   const label = entry.name === 'save_memory' ? (english ? 'Note saved' : 'Catatan tersimpan')
     : entry.name === 'update_memory' ? (english ? 'Note updated' : 'Catatan diperbarui')
@@ -637,7 +652,8 @@ export function groundedReply(
           ].filter(Boolean).join(', ')
         : undefined;
       const changedTime = e.name === 'update_item' &&
-        ((typeof e.args.due_at === 'string' && e.args.due_at !== 'none') || typeof e.args.ends_at === 'string')
+        ((typeof e.args.due_at === 'string' && e.args.due_at !== 'none') || typeof e.args.ends_at === 'string' ||
+          typeof e.args.new_time === 'string' || (typeof e.args.shift_minutes === 'number' && e.args.shift_minutes !== 0))
         ? [date(e.result.due_at), clock(e.result.ends_at)].filter(Boolean).join('–')
         : undefined;
       const changedBody = e.name === 'update_item' && typeof e.args.body === 'string'
@@ -740,10 +756,13 @@ export function groundedReply(
           ? (english ? 'completed' : 'selesai')
           : first.name === 'snooze_item'
             ? (english ? 'snoozed' : 'ditunda')
-            : (english ? 'updated' : 'diperbarui');
+            : first.name === 'update_item'
+              ? (english ? 'changed' : 'diubah')
+              : (english ? 'updated' : 'diperbarui');
     const deleted = first.name.startsWith('delete_');
     const icon = deleted ? '🗑️'
       : first.name === 'complete_item' ? '✅'
+        : first.name === 'update_item' ? '✏️'
         : first.name.endsWith('_memory') ? '📝'
           : firstKind === 'reminder' ? '⏰'
             : firstKind === 'event' ? '📅'

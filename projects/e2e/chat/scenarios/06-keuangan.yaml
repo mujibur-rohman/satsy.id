@@ -497,6 +497,12 @@
     - user: iya catat
       expect:
         db:
+          # The receipt file is linked to the new transaction and filed in a folder.
+          attachments:
+            mutation: update
+            match:
+              filename: "@present"
+              folder_id: "@present"
           transactions:
             mutation: create
             delta: 1

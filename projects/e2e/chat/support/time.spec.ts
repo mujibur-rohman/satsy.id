@@ -43,3 +43,11 @@ test("nearest picks the earliest of h and h+12 still ahead today", () => {
   expect(resolveTime("nearest 08:00", tz, at("2026-10-22T23:00:00Z")).toISOString()).toBe("2026-10-23T01:00:00.000Z")
   expect(resolveTime("nearest 08:00", tz, at("2026-10-23T14:00:00Z")).toISOString()).toBe("2026-10-24T01:00:00.000Z")
 })
+
+test("weekday ini includes today and, on Sunday, yesterday's Saturday", () => {
+  const tz = "Asia/Jakarta"
+  const saturday = new Date("2026-10-24T00:30:00Z")
+  expect(resolveTime("sabtu ini 10:00", tz, saturday).toISOString()).toBe("2026-10-24T03:00:00.000Z")
+  const sunday = new Date("2026-10-25T00:30:00Z")
+  expect(resolveTime("sabtu ini 10:00", tz, sunday).toISOString()).toBe("2026-10-24T03:00:00.000Z")
+})

@@ -46,7 +46,7 @@ export function resolveTime(expression: string, timezone: string, now = new Date
       .toJSDate()
   }
   const match =
-    /^(hari ini|besok|lusa|kemarin|akhir bulan|awal bulan depan|akhir desember|(?:senin|selasa|rabu|kamis|jumat|sabtu|minggu)(?: depan)?)(?: (\d{2}):(\d{2}))?$/.exec(
+    /^(hari ini|besok|lusa|kemarin|akhir bulan|awal bulan depan|akhir desember|(?:senin|selasa|rabu|kamis|jumat|sabtu|minggu)(?: depan| ini)?)(?: (\d{2}):(\d{2}))?$/.exec(
       expression.toLowerCase()
     )
   if (match) {
@@ -60,7 +60,14 @@ export function resolveTime(expression: string, timezone: string, now = new Date
     else if (weekdays[day.split(" ")[0]]) {
       const target = weekdays[day.split(" ")[0]]
       let delta = (target - at.weekday + 7) % 7
-      if (day.endsWith(" depan") || delta === 0) delta ||= 7
+      // "sabtu ini" is this week's day, today included; on Sunday the weekend
+      // already began yesterday (api local-time.ts currentWeekendRange).
+      if (day.endsWith(" ini")) {
+        if (at.weekday === 7 && target === 6) delta = -1
+      } else if (day.endsWith(" depan")) delta ||= 7
+      // A plain weekday that is today means today if its time is still
+      // ahead (the product's nearest occurrence), otherwise next week.
+      else if (delta === 0 && !(match[2] && at.set({ hour: Number(match[2]), minute: Number(match[3]) }) > at)) delta = 7
       at = at.plus({ days: delta })
     }
     const result = at.set({

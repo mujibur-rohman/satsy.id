@@ -26,6 +26,7 @@ import {
   pendingCancellationReply,
   quickReplyFor,
   isSilentAcknowledgement,
+  languageChange,
   reminderDayPeriodQuestion,
   reminderTimeQuestion,
   requiresProductTool,
@@ -446,7 +447,7 @@ export class AgentService {
           hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
           dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
         };
-        const text = itemCreateReceipt(evidence, locale === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah');
+        const text = itemCreateReceipt(evidence, locale === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah', now);
         if (text) return { text, model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
           conversationState: stateFromEvidence(intent, evidence, text, now) };
       }
@@ -573,6 +574,24 @@ export class AgentService {
           'next_week_thursday', 'next_week_friday', 'next_week_saturday',
         ].indexOf(intent.mutationDatePreset))
       : undefined;
+    // "change language to English" is a plain settings switch: apply it in code
+    // and confirm in the new language, without a model round trip.
+    const requestedLocale = languageChange(authoredText);
+    const preferencesTool = this.tools.find((tool) => tool.definition.name === 'update_preferences');
+    if (requestedLocale && preferencesTool && intent?.actions.some((a) => a.entity === 'settings')) {
+      const result = decodeResult(await preferencesTool.run(
+        { persona: null, timezone: null, locale: requestedLocale, primary_channel: null },
+        { user: request.user, now, messageId: request.messageId },
+      ));
+      if (result.ok === true) {
+        return {
+          text: requestedLocale === 'en-US'
+            ? 'Done, I’ll reply in English from now on.'
+            : 'Siap, mulai sekarang aku pakai Bahasa Indonesia.',
+          model: 'deterministic', usage: classifierUsage, toolCalls: 1,
+        };
+      }
+    }
     // "ingetin tadi jam 8": a moment already gone is never scheduled, whatever
     // the clock says right now. Ask for a new time instead of guessing one.
     if (intent?.actions.some((a) => a.entity === 'reminder' && a.operation === 'create') &&
@@ -724,7 +743,7 @@ export class AgentService {
         text: financeReceipt,
         conversationState: stateFromEvidence(intent, evidence, financeReceipt, now),
       };
-      const createdItem = itemCreateReceipt(evidence, locale === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah');
+      const createdItem = itemCreateReceipt(evidence, locale === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah', now);
       if (createdItem) return { text: createdItem,
         conversationState: stateFromEvidence(intent, evidence, createdItem, now) };
       const memoryReceipt = memoryMutationReceipt(evidence, locale === 'en-US', request.preference?.persona ?? 'ramah');
@@ -1454,10 +1473,9 @@ export class AgentService {
       const result = decodeResult(await update.run({ id, caption: caption.caption }, context));
       evidence.push({ name: 'caption_file', args: { id, caption: caption.caption }, result });
       reply = result.ok === true
-        ? english ? responseCard(responseHeading('Photo updated', '🖼️', request.preference?.persona ?? 'ramah'), caption.filename,
-            [responseField('Caption', caption.caption, '📝', request.preference?.persona ?? 'ramah')])
-          : responseCard(responseHeading('Foto diperbarui', '🖼️', request.preference?.persona ?? 'ramah'), caption.filename,
-            [responseField('Keterangan', caption.caption, '📝', request.preference?.persona ?? 'ramah')])
+        // Catalog RSP-HUM-006: a short confirmation, not a second file card.
+        ? english ? `Caption “${caption.caption}” saved to ${caption.filename}.`
+          : `Keterangan “${caption.caption}” sudah aku simpan di ${caption.filename}.`
         : english ? 'I understood the photo description, but could not save it yet.' : 'Aku paham keterangan fotonya, tapi belum berhasil menyimpannya.';
     } else {
       reply = found.ok !== true

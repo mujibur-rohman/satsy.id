@@ -40,3 +40,17 @@ describe('asksForAll', () => {
     expect(asksForAll('tugas gue apa aja')).toBe(false);
   });
 });
+
+describe('tidyReplyFormat card cleanup', () => {
+  it('unbolds the item name and drops a repeated label inside a field', () => {
+    expect(tidyReplyFormat('*📝 Catatan tersimpan*\n\n*Nomor rekening BCA*\n📄 Isi: Nomor rekening BCA: ••••7890'))
+      .toBe('*📝 Catatan tersimpan*\n\nNomor rekening BCA\n📄 Isi: ••••7890');
+  });
+});
+
+describe('tidyReplyFormat nested bold heading', () => {
+  it('keeps a heading with an inner bold word as one bold line', () => {
+    expect(tidyReplyFormat('*Ada dua tugas *Laporan* yang belum selesai*\n\n1. Laporan — 17.00\n2. Laporan — 18.00'))
+      .toBe('*Ada dua tugas Laporan yang belum selesai*\n\n1. Laporan — 17.00\n2. Laporan — 18.00');
+  });
+});

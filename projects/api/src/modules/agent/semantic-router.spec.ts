@@ -1322,7 +1322,7 @@ describe('semantic agent integration', () => {
       query: 'Audit invoice', kind: 'task', status: null,
     }), expect.anything());
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: 'active' }), expect.anything());
-    expect(reply.text).toBe('*📌 Tugas diperbarui*\n\n📄 Oke, tugas “Audit invoice” sudah aku ubah dengan status belum mulai.');
+    expect(reply.text).toBe('*✏️ Tugas diubah*\n\n📄 Oke, tugas “Audit invoice” sudah aku ubah dengan status belum mulai.');
   });
   it('routes "udah kelar" through lookup and complete_item', async () => {
     const client = { isConfigured: true, create: vi.fn()

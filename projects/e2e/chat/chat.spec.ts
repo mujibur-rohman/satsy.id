@@ -120,6 +120,9 @@ function extraRules(
 // E2E_CHAT_PROFILE=core runs one representative per behavior (chat/core.yaml):
 // WhatsApp only unless the group asks for Telegram, first variant, once.
 const core = process.env.E2E_CHAT_PROFILE === "core"
+// E2E_CHAT_PROFILE=quick: every catalog case, WhatsApp only, first variant,
+// once. Combine with --grep (e.g. npm run test:chat:cards).
+const quick = process.env.E2E_CHAT_PROFILE === "quick"
 const coreGroups = core ? loadCoreGroups() : []
 if (core) validateCoreGroups(coreGroups, scenarios)
 const coreReps = new Map(coreGroups.map((g) => [g.rep, g]))
@@ -128,13 +131,13 @@ const coreRepeat = Number(process.env.E2E_CHAT_REPEAT ?? 1)
 for (const scenario of scenarios) {
   const group = coreReps.get(scenario.id)
   if (core && !group) continue
-  const channels = !core || group?.telegram
+  const channels = !(core || quick) || group?.telegram
     ? scenario.channels
     : [scenario.channels.includes("whatsapp") ? "whatsapp" : scenario.channels[0]!]
   for (const channel of channels) {
-    const repeat = core ? coreRepeat : scenario.repeat ?? (scenario.source === "T" ? 1 : 3)
+    const repeat = core || quick ? coreRepeat : scenario.repeat ?? (scenario.source === "T" ? 1 : 3)
     const variants = scenario.variants ?? [{ name: "", turns: scenario.turns }]
-    for (const variant of core ? variants.slice(0, 1) : variants) {
+    for (const variant of core || quick ? variants.slice(0, 1) : variants) {
       for (let run = 1; run <= repeat; run++) {
         test(`${scenario.id} [${channel}] #${run} ${scenario.title}${variant.name ? ` (${variant.name})` : ""} ${scenario.tags.map((t) => `@${t}`).join(" ")}`, async ({
           browserName: _browserName
@@ -145,8 +148,10 @@ for (const scenario of scenarios) {
           )
           for (const gap of scenario.knownGaps)
             info.annotations.push({ type: "known-gap", description: gap })
+          // E2E_CHAT_INCLUDE_TARGET=1 runs @target cases to see how far the
+          // product is from the target; they still count as failures.
           const skip = scenario.tags.some((t) =>
-            ["target", "later", "manual"].includes(t)
+            (process.env.E2E_CHAT_INCLUDE_TARGET === "1" ? ["later", "manual"] : ["target", "later", "manual"]).includes(t)
           )
           if (skip)
             info.annotations.push({

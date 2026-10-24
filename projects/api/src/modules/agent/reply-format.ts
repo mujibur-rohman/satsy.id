@@ -67,6 +67,27 @@ function pageList(lines: string[], english: boolean): string[] {
   return [...lines.slice(0, cut), '', note, ...lines.slice(resume)];
 }
 
+/**
+ * A model-written card sometimes bolds the item name or repeats it inside a
+ * field ("Isi: Nomor rekening BCA: ••••7890"). Line 3 is the name, plain.
+ */
+function tidyCard(input: string[]): string[] {
+  // "*Ada dua tugas *Laporan* yang belum selesai*" is one heading, not three
+  // bold runs: drop the inner asterisks so channels render it as bold.
+  const lines = [...input];
+  const heading = /^\*(.+)\*$/u.exec(lines[0] ?? '');
+  if (heading && heading[1]!.includes('*')) lines[0] = `*${heading[1]!.replaceAll('*', '')}*`;
+  if (!/^\*[^*]+\*$/u.test(lines[0] ?? '') || lines[1] !== '' || !lines[2]) return lines;
+  const out = [...lines];
+  out[2] = out[2]!.replace(/^\*([^*]+)\*$/u, '$1');
+  const name = out[2]!.trim().toLocaleLowerCase('id-ID');
+  for (let i = 3; i < out.length; i += 1) {
+    const field = /^(.*?:\s)(.+?):\s(.+)$/u.exec(out[i]!);
+    if (field && field[2]!.trim().toLocaleLowerCase('id-ID') === name) out[i] = `${field[1]}${field[3]}`;
+  }
+  return out;
+}
+
 export interface ReplyFormatOptions {
   locale?: string | null;
   /** The user asked for everything (or an explicit count), so no paging. */
@@ -76,10 +97,11 @@ export interface ReplyFormatOptions {
 export function tidyReplyFormat(text: string, options: ReplyFormatOptions = {}): string {
   if (!text.trim()) return text;
   const english = options.locale === 'en-US';
-  let lines = text.split('\n');
+  let lines = text.split('\n').map((line) => line.replace(/[ \t]+$/u, ''));
   lines = numberLists(lines);
   if (!english) lines = lines.map(indonesianClock);
   lines = headingForList(lines);
+  lines = tidyCard(lines);
   if (!options.showAll) lines = pageList(lines, english);
   return lines.join('\n').replace(/\n{3,}/gu, '\n\n');
 }

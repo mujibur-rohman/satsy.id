@@ -957,7 +957,7 @@ describe('durable file replies', () => {
       { name: 'search_files', args: { query: description } },
       { name: 'caption_file', args: { id, caption: 'poster human' } },
     ]);
-    expect(reply.text).toBe('*🖼️ Foto diperbarui*\n\nimage.jpg\n📝 Keterangan: poster human');
+    expect(reply.text).toBe('Keterangan “poster human” sudah aku simpan di image.jpg.');
     expect(client.requests).toHaveLength(0);
   });
   it('deletes the only matching file when requested by a partial name', async () => {

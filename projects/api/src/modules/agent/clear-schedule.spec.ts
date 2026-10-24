@@ -39,7 +39,7 @@ describe('clear local schedules', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       kind: 'reminder', title: 'Jemput adik', due_at: '2026-09-30T20:00:00+07:00',
     }), expect.anything());
-    expect(reply.text).toContain('*⏰ Pengingat terpasang*\n\nJemput adik\n🗓️ Waktu:');
+    expect(reply.text).toContain('*⏰ Pengingat terpasang*\n\nJemput adik\n🗓️ Hari ini, Rabu 30 Sep · 20.00');
     expect(reply.text).toContain('20.00');
     expect(client.create).not.toHaveBeenCalled();
   });

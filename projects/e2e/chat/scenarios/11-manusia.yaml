@@ -273,7 +273,8 @@
             delta: 0
             match:
               filename: "@present"
-              description: /KTP|adikku/i
+              # The user's caption is stored in source_caption.
+              source_caption: /KTP|adikku/i
         reply:
           rules:
             - F-05
@@ -2394,6 +2395,12 @@
     - user: iya
       expect:
         db:
+          # The receipt file is linked to the new transaction and filed in a folder.
+          attachments:
+            mutation: update
+            match:
+              filename: "@present"
+              folder_id: "@present"
           transactions:
             mutation: create
             delta: 1
@@ -2455,6 +2462,12 @@
         - user: iya
           expect:
             db:
+              # The receipt file is linked to the new transaction and filed in a folder.
+              attachments:
+                mutation: update
+                match:
+                  filename: "@present"
+                  folder_id: "@present"
               transactions:
                 mutation: create
                 delta: 1
@@ -2515,6 +2528,12 @@
         - user: boleh
           expect:
             db:
+              # The receipt file is linked to the new transaction and filed in a folder.
+              attachments:
+                mutation: update
+                match:
+                  filename: "@present"
+                  folder_id: "@present"
               transactions:
                 mutation: create
                 delta: 1
@@ -2575,6 +2594,12 @@
         - user: gas
           expect:
             db:
+              # The receipt file is linked to the new transaction and filed in a folder.
+              attachments:
+                mutation: update
+                match:
+                  filename: "@present"
+                  folder_id: "@present"
               transactions:
                 mutation: create
                 delta: 1
@@ -2635,6 +2660,12 @@
         - user: y
           expect:
             db:
+              # The receipt file is linked to the new transaction and filed in a folder.
+              attachments:
+                mutation: update
+                match:
+                  filename: "@present"
+                  folder_id: "@present"
               transactions:
                 mutation: create
                 delta: 1

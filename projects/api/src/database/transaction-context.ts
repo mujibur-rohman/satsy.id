@@ -28,6 +28,11 @@ export async function inTransaction<T>(
   source: DataSource,
   work: (manager: EntityManager) => Promise<T>,
 ): Promise<T> {
+  // Already inside a transaction (the conversation worker holds the user's row
+  // lock while the agent runs): join it. A second connection would wait on
+  // that lock forever, e.g. update_preferences changing the user's locale.
+  const outer = transactions.getStore();
+  if (outer) return work(outer.manager);
   const afterCommit = new Map<string, () => Promise<void>>();
   const result = await source.transaction((manager) =>
     transactions.run({ manager, afterCommit }, () => work(manager)),

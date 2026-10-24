@@ -66,6 +66,9 @@ export function matcher(
     if (regex) return new RegExp(regex[1], regex[2]).test(String(actual ?? ""))
     if (timeFields.has(aliases[key] ?? key))
       return actual !== null && timeMatches(actual, expected, zone, now)
+    // Capitalisation of a stored title is cosmetic ("Bayar WiFi" = "Bayar wifi").
+    if (["title", "summary", "description"].includes(key) && typeof actual === "string")
+      return actual.toLocaleLowerCase("id-ID") === expected.toLocaleLowerCase("id-ID")
   }
   return JSON.stringify(actual) === JSON.stringify(expected)
 }

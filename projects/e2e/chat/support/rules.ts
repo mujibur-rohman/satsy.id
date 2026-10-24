@@ -76,9 +76,12 @@ export const rules: Record<string, Rule> = {
   "F-02": (reply, ctx) => {
     const lines = textOf(reply, ctx).split("\n")
     const titles = (ctx.rows ?? [])
-      // Budgets have no title; their card names the category.
-      .map((r) => r.title ?? r.summary ?? r.description ?? r.merchant ?? r.filename ?? r.category)
-      .filter((t): t is string => typeof t === "string" && !!t)
+      // Budgets have no title; their card names the category. A fact memory keeps
+      // its label inside content ("Nomor rekening BCA: …"); a transaction card
+      // may name the merchant or the description.
+      .flatMap((r) => [r.title ?? r.summary ?? r.description ?? r.filename ?? r.category,
+        r.merchant, typeof r.content === "string" && !r.summary ? r.content.split(":")[0] : undefined])
+      .filter((t): t is string => typeof t === "string" && !!t.trim())
     if (lines[1] !== "") return fail("F-02", "baris kedua harus kosong")
     if (!titles.length)
       return fail("F-02", "tidak ada judul dari DB untuk memverifikasi kartu")

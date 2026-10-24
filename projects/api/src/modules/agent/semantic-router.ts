@@ -5,7 +5,7 @@ import { withoutIngestedBlocks } from '../ingest/media.js';
 import { addDay, localDay } from '../finance/finance-period.js';
 import { toOffsetIso } from './local-time.js';
 import type { ResponsesClient, ResponseUsage, ToolDefinition } from './responses-client.js';
-import { GREETING_REPLY, SAFETY_REPLY, isImperativeCapture } from './conversation-intent.js';
+import { GREETING_REPLY, SAFETY_REPLY, isImperativeCapture, hasExplicitTime, languageChange } from './conversation-intent.js';
 
 export const intentSchema = z.object({
   scope: z.enum(['in_scope', 'unclear', 'out_of_scope']),
@@ -210,11 +210,25 @@ const isSupportedAction = (action: Action): boolean =>
   SUPPORTED_OPERATIONS[action.entity].has(action.operation);
 
 /** Marks create actions explicit when the user's own words are a plain command. */
+/** A plain language switch is settings/update whatever the classifier said. */
+export function withLanguageChange(value: unknown, text: string): unknown {
+  if (!languageChange(text)) return value;
+  const parsed = intentSchema.safeParse(value);
+  const base = parsed.success ? parsed.data : unclearIntent();
+  return { ...base, scope: 'in_scope', confidence: 1, needsClarification: false, conversation: 'none',
+    actions: [{ entity: 'settings', operation: 'update', explicitMutation: true }], readMode: 'none' };
+}
+
 export function withImperativeCapture(value: unknown, text: string): unknown {
   const parsed = intentSchema.safeParse(value);
   if (!parsed.success || !isImperativeCapture(text)) return value;
-  return { ...parsed.data, actions: parsed.data.actions.map((action) =>
-    action.operation === 'create' ? { ...action, explicitMutation: true } : action) };
+  const actions = parsed.data.actions.map((action) =>
+    action.operation === 'create' ? { ...action, explicitMutation: true } : action);
+  // A plain command that already names its time, or that carries a doable
+  // capture (a note), is not a reason to ask first.
+  const settled = actions.length > 0 && (hasExplicitTime(text) ||
+    actions.some((action) => action.entity === 'memory' && action.operation === 'create'));
+  return { ...parsed.data, actions, ...(settled ? { needsClarification: false, scope: 'in_scope' as const } : {}) };
 }
 
 export function acceptedIntent(value: unknown): Intent {
@@ -396,7 +410,7 @@ The verbs "ubah", "ganti", "pindahkan", "change", "set", "move", and equivalent 
 Relative changes to an existing event, such as "tambah 30 menit", are event/update with explicitMutation=true and needsClarification=false when the named event is identifiable. The executor must search the stored event first and calculate the new value from its returned start/end time; never ask the user to repeat schedule data already stored.
 Removing an existing item's deadline is an update, not deletion or creation. For example, "revisi deck ga usah pake deadline" is exactly one task/update with explicitMutation=true. Changing an existing task's priority, such as "ubah prioritas revisi deck jadi paling tinggi", is also exactly one task/update with explicitMutation=true. The executor must search for the named item before updating it.
 Tags, labels, and categories are fields on existing items. An imperative request to add or remove one can NEVER be a read, create, or memory action; it is an update with explicitMutation=true. For example, "tambahin tag kantor ke tugas proposal" and "tambahin tag revisi di task revisi deck" are each exactly one task/update. The text after "tag" names the tag, while the text after "task/tugas" identifies the existing task. The executor must search for that task and update its tags. Apply the same rule to reminders and events. Only questions such as "task ini tag-nya apa?" are reads.
-"Besok meeting jam 9, ingetin 30 menit sebelumnya" or "remind me 30 min before" asks for ONE reminder with a lead time: exactly one reminder/create, never an extra event/create. Unusual characters or symbols in a title ("cek <tag> & data > angka") are not a reason to clarify; the title is taken as written. A plain command to capture something — "ingetin besok jam 9 bayar listrik", "buat tugas beli tinta", "jadwalkan ketemu Budi", "catat makan 30rb", "set budget makan 1 juta" — is a requested change: explicitMutation=true. Negated/cancelled/hypothetical actions are not authorization. 'Jangan simpan, cuma lihat' is read only. explicitMutation is true only for a requested change or a clear answer completing an earlier requested change. If a target or permission is ambiguous, needsClarification=true.
+"Besok meeting jam 9, ingetin 30 menit sebelumnya" or "remind me 30 min before" asks for ONE reminder with a lead time: exactly one reminder/create, never an extra event/create. Unusual characters or symbols in a title ("cek <tag> & data > angka") are not a reason to clarify; the title is taken as written. A question about a personal fact the user may have saved ("ayah pakai sepatu nomor berapa?", "nomor rekening BCA gue berapa?") is memory/read with needsMemory=true and readMode=detail, never unclear. A create request without a title ("buat meeting baru besok 3-4 sore") is still a complete request: explicitMutation=true and needsClarification=false; the executor uses a generic title such as "Meeting". A short kind correction right after an item was created ("bukan pengingat, itu tugas aja") changes that same item: one update of the entity that was just created, never a new create. A message mixing one impossible part and one doable part ("buat reminder masa lalu dan catat nomor meja 12") keeps the doable part as an explicit action (memory/create) and the impossible part as its own action so it can be declined. A plain command to capture something — "ingetin besok jam 9 bayar listrik", "buat tugas beli tinta", "jadwalkan ketemu Budi", "catat makan 30rb", "set budget makan 1 juta" — is a requested change: explicitMutation=true. Negated/cancelled/hypothetical actions are not authorization. 'Jangan simpan, cuma lihat' is read only. explicitMutation is true only for a requested change or a clear answer completing an earlier requested change. If a target or permission is ambiguous, needsClarification=true.
 Missing reminder time is still in_scope/create but needsClarification=true. The same applies to event creation: "ada meeting sama client besok" is event/create with needsClarification=true because tomorrow supplies the day but no start time. Ask only for the missing time; never assume midnight or an all-day event. Use all_day only when the user explicitly requests an all-day event. No invented time or morning/evening; use history for time already agreed. Ambiguous ordinal deletion requires clarification unless the exact displayed target is unambiguous.
 A clock without morning/evening ("besok jam 9", "jam 8") is NOT ambiguous: the product uses the nearest sensible time, given in resolvedClocks when present. Treat it as an explicit time; never set needsClarification for AM/PM. Likewise "10 menit lagi", "jam 9 pagi", and a named weekday are complete; do not ask to confirm them.
 An answer such as "jam 10 pagi ya" to a scheduling question continues the original create request, retaining its entity, activity and link. It is not a new activity named after the time. "Nanti malam" or "malam ini" plus "jam 8" is already 20:00 on the current local date when still in the future; never ask AM/PM, date, or confirmation again. A "benar" reply to an unnecessary confirmation of that complete schedule authorizes the original create. A pending question can appear anywhere in the previous assistant reply, not just at its end. An assistant's suggested date is not a user-confirmed date: if the user only confirms the hour and "next week/minggu depan" still lacks a day, keep needsClarification=true and ask only for the missing day. Do not switch reminder/create to event/create merely because the activity is a meeting.
@@ -534,7 +548,7 @@ export async function classify(
     );
     return {
       intent: financeTimeCorrectionIntent(request.text,
-        financeCaptureIntent(request.text, acceptedIntent(withImperativeCapture(raw, request.text)), request.state),
+        financeCaptureIntent(request.text, acceptedIntent(withLanguageChange(withImperativeCapture(raw, request.text), request.text)), request.state),
         request.state, request.now, request.timezone),
       usage,
       failed: !parsed.success || unsupported,

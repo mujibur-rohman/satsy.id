@@ -148,7 +148,10 @@ export class OpenAiResponsesClient extends ResponsesClient {
   }): ResponseResult {
     const output = response.output ?? [];
     const toolCalls: FunctionCallInput[] = [];
-    const textParts: string[] = [];
+    // Newer models can emit several message items (commentary, then the final
+    // answer, sometimes a repeat). Only one answer is sent: the item marked
+    // final_answer, or else the last message that has text.
+    const messages: { phase?: string; text: string }[] = [];
     let refusal: string | null = null;
 
     // Every item's type is checked. Reading the first item's text blindly is
@@ -161,6 +164,7 @@ export class OpenAiResponsesClient extends ResponsesClient {
         arguments?: string;
         refusal?: string;
         content?: { type?: string; text?: string; refusal?: string }[];
+        phase?: string;
       };
 
       if (item.type === 'function_call' && item.call_id && item.name) {
@@ -174,13 +178,15 @@ export class OpenAiResponsesClient extends ResponsesClient {
         continue;
       }
 
+      const parts: string[] = [];
       for (const part of item.content ?? []) {
         if (part.type === 'refusal' && part.refusal) {
           refusal = part.refusal;
         } else if (part.text) {
-          textParts.push(part.text);
+          parts.push(part.text);
         }
       }
+      if (parts.length) messages.push({ phase: item.phase, text: parts.join('\n') });
 
       if (item.type === 'refusal' && item.refusal) {
         refusal = item.refusal;
@@ -188,7 +194,7 @@ export class OpenAiResponsesClient extends ResponsesClient {
     }
 
     return {
-      text: textParts.length > 0 ? textParts.join('\n').trim() : null,
+      text: (messages.find((m) => m.phase === 'final_answer') ?? messages.at(-1))?.text.trim() || null,
       refusal,
       toolCalls,
       usage: {

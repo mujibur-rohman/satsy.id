@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Intent } from './semantic-router.js';
-import { replyIssues, stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
+import { itemCreateReceipt, permitsCall, replyIssues, stateFromEvidence, type ToolEvidence } from './turn-evidence.js';
 
 const createTaskIntent: Intent = {
   scope: 'in_scope',
@@ -153,5 +153,30 @@ describe('stateFromEvidence', () => {
     expect(state.pendingQuestion).toBe(
       '“Meeting BOD” bentrok dengan “Meeting Tim”. Tetap buat acaranya?',
     );
+  });
+});
+
+describe('itemCreateReceipt target card (G4/G5)', () => {
+  it('shows compact time, location, link, and the conflict insight from stored data', () => {
+    const evidence = [{ name: 'create_item', args: {}, result: {
+      ok: true, kind: 'event', title: 'Meeting vendor', body: 'Lokasi: Zoom https://zoom.us/j/123',
+      due_at: '2026-10-23T15:00:00+07:00', ends_at: '2026-10-23T16:00:00+07:00', all_day: false,
+      conflicts: [{ title: 'Standup tim', due_at: '2026-10-23T15:30:00+07:00', ends_at: '2026-10-23T16:00:00+07:00' }],
+    } }];
+    expect(itemCreateReceipt(evidence as never, false, 'Asia/Jakarta', 'ramah', new Date('2026-10-22T03:00:00Z'))).toBe(
+      '*📅 Acara terjadwal*\n\nMeeting vendor\n🗓️ Besok, Jumat 23 Okt · 15.00–16.00\n📍 Zoom\n🔗 Tautan\nhttps://zoom.us/j/123\n\n💡 Bentrok dengan “Standup tim” (15.30).',
+    );
+  });
+});
+
+describe('permitsCall kind change', () => {
+  it('lets update_item turn a just-created reminder into a task', () => {
+    const intent = { scope: 'in_scope', confidence: 0.9, needsClarification: false, conversation: 'none', effort: 'simple',
+      needsMemory: false, hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+      dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
+      actions: [{ entity: 'task', operation: 'update', explicitMutation: true }] };
+    const evidence = [{ name: 'search_items', args: {}, result: { ok: true, items: [{ id: 'r1', kind: 'reminder', title: 'Bayar listrik' }] } }];
+    expect(permitsCall(intent as never, 'update_item', { id: 'r1', kind: 'task' }, evidence as never)).toBe(true);
+    expect(permitsCall(intent as never, 'update_item', { id: 'r1', kind: 'note' }, evidence as never)).toBe(false);
   });
 });

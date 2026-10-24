@@ -73,7 +73,8 @@ const fieldNames = {
     "description",
     "source_caption",
     "deleted_at",
-    "source_message_id"
+    "source_message_id",
+    "folder_id"
   ],
   preferences: ["persona"],
   users: ["locale", "timezone"]

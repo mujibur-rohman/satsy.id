@@ -13,6 +13,7 @@
     "stack": "node scripts/prepare.mjs && node scripts/stack.mjs",
     "test:chat": "node scripts/prepare-chat.mjs && playwright test -c playwright.chat.config.ts",
     "test:chat:core": "node scripts/prepare-chat.mjs && E2E_CHAT_PROFILE=core playwright test -c playwright.chat.config.ts",
+    "test:chat:cards": "node scripts/prepare-chat.mjs && E2E_CHAT_PROFILE=quick playwright test -c playwright.chat.config.ts --grep \"RSP-(REM-001|REM-002|REM-003|REM-004|REM-005|REM-006|REM-007|REM-008|REM-009|REM-010|REM-012|REM-014|REM-015|TSK-001|TSK-002|TSK-004|TSK-007|TSK-011|EVT-001|EVT-002|EVT-003|EVT-004|EVT-006|EVT-009|NOTE-001|NOTE-002|NOTE-003|NOTE-006|NOTE-007|FILE-001|FILE-002|FILE-003|FILE-004|FILE-010|FIN-001|FIN-002|FIN-003|FIN-005|FIN-007|FIN-011|FIN-013|MIX-004|MIX-006|PER-001|PER-002|PER-003|PER-004|PER-005|CH-001|CH-002|HUM-001|HUM-002|HUM-006|HUM-011|HUM-012|HUM-014|HUM-023|HUM-025|HUM-026|HUM-030|HUM-031|HUM-032|HUM-033|HUM-036|HUM-037|HUM-040|HUM-041|HUM-042|HUM-045|HUM-046|HUM-047|HUM-048|HUM-050|HUM-051|HUM-052|HUM-053|HUM-054|HUM-055|HUM-056|HUM-057|HUM-071|HUM-076|HUM-087|HUM-094|HUM-095) \"",
     "test:chat:smoke": "node scripts/prepare-chat.mjs && playwright test -c playwright.chat.config.ts --grep @smoke",
     "test:chat:unit": "playwright test -c playwright.chat-unit.config.ts",
     "catalog:chat": "node scripts/chat-catalog.mjs",

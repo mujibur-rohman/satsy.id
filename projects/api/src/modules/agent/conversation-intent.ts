@@ -42,13 +42,24 @@ const DIRECT_CAPTURE =
   /(?:\b(?:catat|catatkan|tulis|tuliskan|write\s+down|note\s+down)\b|\b(?:simpan|simpankan|save)\s+(?:sebagai\s+)?(?:catatan|note)\b|\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|create|add)\s+(?:sebuah\s+|a\s+)?(?:tugas|task)\b)/i;
 
 const SCHEDULED_EVENT_CAPTURE =
-  /\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|jadwalkan|create|add|schedule)\s+(?:sebuah\s+|an?\s+)?(?:acara|event)\b/i;
+  /\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|jadwalkan|create|add|schedule)\s+(?:sebuah\s+|an?\s+)?(?:acara|event|meeting|rapat|janji)\b/i;
 
 /**
  * An imperative capture ("ingetin besok jam 9 …", "buat tugas …", "jadwalkan
  * …", "catat …") is a requested change even when the router forgets to say so.
  * Negated or hypothetical wording is left to the router.
  */
+/** "change language to English", "ganti bahasa ke Inggris": a settings change, never a question. */
+export function languageChange(text: string): 'en-US' | 'id-ID' | undefined {
+  const match = /\b(?:change|switch|set|ganti|ubah|pakai|gunakan)\b.{0,20}\b(?:language|bahasa)\b.{0,20}\b(english|inggris|indonesian|indonesia)\b/iu.exec(text);
+  if (!match) return undefined;
+  return /^(?:english|inggris)$/iu.test(match[1]!) ? 'en-US' : 'id-ID';
+}
+
+export function hasExplicitTime(text: string): boolean {
+  return EXPLICIT_REMINDER_TIME.test(text) || /\b\d{1,2}\s*[-–]\s*\d{1,2}\s*(?:pagi|siang|sore|malam)?\b/iu.test(text);
+}
+
 export function isImperativeCapture(text: string): boolean {
   // Negated, hypothetical, or past-time wording ("tadi jam 8") stays with the router.
   if (/\b(?:jangan|nggak\s+usah|ga\s+usah|gak\s+usah|tidak\s+usah|don'?t|kalau|seandainya|misalnya|tadi|kemarin|barusan|yesterday|ago)\b/iu.test(text)) return false;

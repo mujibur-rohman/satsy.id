@@ -614,6 +614,7 @@ export class UpdateItemTool implements AgentTool {
         'kind',
         'status',
         'shift_minutes',
+        'new_time',
       ],
       properties: {
         id: ID_PARAM,
@@ -625,6 +626,13 @@ export class UpdateItemTool implements AgentTool {
             'Move the stored deadline/start (and event end) by this many minutes, e.g. ' +
             '"mundurin 2 hari" = 2880, "majuin 1 jam" = -60. The server reads the stored ' +
             'time and adds it; leave due_at null when using this. null means no shift.',
+        },
+        new_time: {
+          type: ['string', 'null'],
+          description:
+            'New clock time "HH:MM" (24-hour, user timezone) when ONLY the time changes, ' +
+            'e.g. "pindah ke jam 5" for an afternoon meeting = "17:00". The server keeps the ' +
+            'stored date and the event duration; leave due_at and ends_at null. null = unchanged.',
         },
         title: { type: ['string', 'null'] },
         body: { type: ['string', 'null'] },
@@ -722,7 +730,22 @@ export class UpdateItemTool implements AgentTool {
       }
       // Relative moves are computed from the stored time, never by the model.
       let shifted: { dueAt?: string; endsAt?: string } = {};
-      if (typeof args.shift_minutes === 'number' && args.shift_minutes !== 0) {
+      const clock = typeof args.new_time === 'string' ? /^([01]?\d|2[0-3])[:.]([0-5]\d)$/u.exec(args.new_time.trim()) : null;
+      if (clock) {
+        // Only the clock changes: same local date, same duration.
+        const current = await this.items.findOne(context.user.id, id);
+        if (!current.dueAt) {
+          return JSON.stringify({ ok: false, reason: 'Item ini belum punya tanggal, jadi jamnya tidak bisa diganti sendiri.' });
+        }
+        const local = toOffsetIso(current.dueAt, context.user.timezone);
+        const dueAt = new Date(`${local.slice(0, 10)}T${clock[1]!.padStart(2, '0')}:${clock[2]}:00${local.slice(19)}`);
+        const delta = dueAt.getTime() - current.dueAt.getTime();
+        shifted = {
+          dueAt: dueAt.toISOString(),
+          ...(current.endsAt ? { endsAt: new Date(current.endsAt.getTime() + delta).toISOString() } : {}),
+        };
+      }
+      if (!clock && typeof args.shift_minutes === 'number' && args.shift_minutes !== 0) {
         const current = await this.items.findOne(context.user.id, id);
         const move = (value: Date | null | undefined) =>
           value ? new Date(value.getTime() + (args.shift_minutes as number) * 60_000).toISOString() : undefined;
