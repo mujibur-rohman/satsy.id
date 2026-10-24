@@ -22,8 +22,8 @@ const request: ResponseRequest = {
   maxOutputTokens: 4096, promptCacheKey: 'private', reasoningEffort: 'low',
 };
 const call = { type: 'function_call', call_id: 'c2', name: 'save', arguments: '{}' };
-function client(provider = 'kie', kieApiKey = 'kie-test') {
-  return new OpenAiResponsesClient(new ConfigService({ agent: { provider, apiKey: 'official-test', kieApiKey } }));
+function client(provider = 'kie', kieApiKey = 'kie-test', kieFallbackOpenai?: boolean) {
+  return new OpenAiResponsesClient(new ConfigService({ agent: { provider, apiKey: 'official-test', kieApiKey, kieFallbackOpenai } }));
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -35,7 +35,7 @@ describe('provider connectors', () => {
   it('isolates credentials and sends only documented Kie fields', async () => {
     const signal = new AbortController().signal;
     const result = await client().create({ ...request, signal, timeoutMs: 5000 });
-    expect(constructors.mock.calls).toEqual([[{ apiKey: 'official-test' }], [{ apiKey: 'kie-test', baseURL: 'https://api.kie.ai/codex/v1' }]]);
+    expect(constructors.mock.calls).toEqual([[{ apiKey: 'official-test' }], [{ apiKey: 'kie-test', baseURL: 'https://api.kie.ai/codex/v1', timeout: 60_000, maxRetries: 0 }]]);
     expect(kie).toHaveBeenCalledWith({
       model: 'gpt-5-6-luna', stream: false,
       input: [{ role: 'developer', content: 'profile' }, ...request.input.slice(1)],
@@ -73,27 +73,29 @@ describe('provider connectors', () => {
     await client().create({ ...request, toolChoice: 'required' });
     expect(kie.mock.calls[0][0].tool_choice).toBe('required');
   });
-  it('rejects prose when an action requires a tool', async () => {
-    await expect(client().create({ ...request, toolChoice: 'required' })).rejects.toThrow('required tool call');
+  it('rejects prose when an action requires a tool and fallback is disabled', async () => {
+    await expect(client('kie', 'kie-test', false).create({ ...request, toolChoice: 'required' })).rejects.toThrow('required tool call');
+    expect(official).not.toHaveBeenCalled();
   });
-  it('rejects multiple calls when only one is allowed', async () => {
+  it('rejects multiple calls when only one is allowed and fallback is disabled', async () => {
     kie.mockResolvedValue({ output: [call, { ...call, call_id: 'c3' }] });
-    await expect(client().create({ ...request, parallelToolCalls: false })).rejects.toThrow('multiple tool calls');
+    await expect(client('kie', 'kie-test', false).create({ ...request, parallelToolCalls: false })).rejects.toThrow('multiple tool calls');
+    expect(official).not.toHaveBeenCalled();
   });
   it('preserves refusals', async () => {
     kie.mockResolvedValue({ output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'Cannot help' }] }] });
     expect((await client().create({ ...request, toolChoice: 'required' })).refusal).toBe('Cannot help');
   });
-  it('never substitutes the official key for a missing Kie key', async () => {
-    const adapter = client('kie', '');
+  it('rejects a missing Kie key when fallback is disabled', async () => {
+    const adapter = client('kie', '', false);
     expect(adapter.isConfigured).toBe(false);
     await expect(adapter.create(request)).rejects.toThrow();
     expect(official).not.toHaveBeenCalled();
     expect(kie).not.toHaveBeenCalled();
   });
-  it('propagates provider errors without switching providers', async () => {
+  it('propagates provider errors without switching providers when fallback is disabled', async () => {
     kie.mockRejectedValue(new Error('rate limited'));
-    await expect(client().create(request)).rejects.toThrow('rate limited');
+    await expect(client('kie', 'kie-test', false).create(request)).rejects.toThrow('rate limited');
     expect(official).not.toHaveBeenCalled();
   });
 });
