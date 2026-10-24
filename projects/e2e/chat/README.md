@@ -31,11 +31,29 @@ E2E_CHAT_REAL_AI=1 npm run test:chat -- --grep 'RSP-FIN-002'
 E2E_CHAT_REAL_AI=1 npm run test:chat:core
 ```
 
-Mode core menjalankan 63 test, bukan 1.146. Isinya satu perwakilan per perilaku dari [core.yaml](core.yaml): channel WhatsApp saja (Telegram ikut hanya untuk grup bertanda `telegram: true`), varian pertama, dan satu kali jalan. `E2E_CHAT_REPEAT=3` mengulang setiap test. Setiap grup mencatat case lain yang memakai jalur kode yang sama, jadi kalau perwakilannya lulus, case di grup itu diharapkan ikut lulus. Pastikan dengan satu run penuh `npm run test:chat` sebelum rilis. `test:chat:unit` memastikan setiap case katalog yang bisa dijalankan masuk ke tepat satu grup.
+Mode core menjalankan 65 test, bukan 1.146 (termasuk `RSP-CH-005` yang selalu jalan di grup). Isinya satu perwakilan per perilaku dari [core.yaml](core.yaml): channel WhatsApp saja (Telegram ikut hanya untuk grup bertanda `telegram: true`), varian pertama, dan satu kali jalan. `E2E_CHAT_REPEAT=3` mengulang setiap test. Setiap grup mencatat case lain yang memakai jalur kode yang sama, jadi kalau perwakilannya lulus, case di grup itu diharapkan ikut lulus. Pastikan dengan satu run penuh `npm run test:chat` sebelum rilis. `test:chat:unit` memastikan setiap case katalog yang bisa dijalankan masuk ke tepat satu grup.
+
+## Mode grup (replay skenario pribadi di grup)
+
+```sh
+E2E_CHAT_REAL_AI=1 npm run test:chat:group:core   # perwakilan core, di grup
+E2E_CHAT_REAL_AI=1 npm run test:chat:group        # semua skenario, di grup
+npm run report:chat:group                         # reports/chat-group/index.html
+```
+
+`E2E_CHAT_GROUP=1` menjalankan ulang setiap skenario pribadi di dalam grup yang sudah aktif. Skenario baru otomatis ikut tanpa perlu ditulis ulang. Setiap test membuat owner berpaket Max, grup aktif, dan workspace grup (`account_kind = 'group'`) dengan baris yang sama seperti hasil `/sambunggrup`. Aktivasinya sendiri tidak dites di sini. Pesan dikirim owner ke chat grup dengan panggilan `/satsy` (WhatsApp) atau mention `@satsy_e2e_bot` (Telegram). Sticker, lokasi, dan kontak dikirim tanpa panggilan, sama seperti anggota grup biasa.
+
+Perbedaan dibanding mode pribadi:
+- DB dan `agent_turns` diperiksa di workspace grup. Energy (`energyEmpty`, `energyUnchanged`) diperiksa di owner, karena owner yang membayar.
+- Balasan tidak boleh memuat nama pribadi owner.
+- Batas 5 panggilan per anggota per hari di-reset sebelum setiap turn, agar skenario panjang tidak terpotong.
+- `plan` di skenario diabaikan karena grup selalu memakai Max.
+
+Case yang tidak berlaku di grup diberi `groupSkip: <alasan>`. Case yang memang selalu berjalan di grup, seperti `RSP-CH-005`, diberi `chatType: group`. Laporan grup disimpan terpisah di `reports/chat-group/`.
 
 Ada 185 ID katalog di 11 file YAML, 13 ditandai smoke. Varian input/persona, channel, dan repeat menghasilkan 1.146 test terdaftar. Sumber `T` default 1 kali; `A` dan `A→T` 3 kali. Setiap varian memakai user, channel ID, dan seed sendiri. Semua ID harus muncul tepat sekali di YAML; varian berada di bawah ID yang sama.
 
-`target`, `later`, dan `manual` memerlukan alasan. Gap G1–G8 dan keputusan PO dicatat sebagai metadata, bukan alasan mengubah hasil menjadi lulus. Ada 11 ID yang ditunda: aksi quote/tombol F-14/F-15, dua target F-16, grup, fault injection, konteks 3 jam, dan prasyarat hari Senin. Lihat `npm run catalog:chat` dan laporan untuk alasan per ID. Energy habis dijalankan melalui seed `energy_usage`, bukan tabel lama `usage_counters` yang sudah dihapus migrasi.
+`target`, `later`, dan `manual` memerlukan alasan. Gap G1–G8 dan keputusan PO dicatat sebagai metadata, bukan alasan mengubah hasil menjadi lulus. Ada 10 ID yang ditunda: aksi quote/tombol F-14/F-15, dua target F-16, fault injection, konteks 3 jam, dan prasyarat hari Senin. Lihat `npm run catalog:chat` dan laporan untuk alasan per ID. Energy habis dijalankan melalui seed `energy_usage`, bukan tabel lama `usage_counters` yang sudah dihapus migrasi.
 
 Tanggal dihitung saat test di timezone user dengan Luxon. Jam tetap dibandingkan persis; `now+Nm` memiliki toleransi 2 menit. `@date:kemarin` membandingkan tanggal lokal ketika katalog tidak menentukan jam. `next 09:00` adalah kejadian 09.00 berikutnya. Case dengan tanggal relatif dilewati dalam 15 menit sebelum tengah malam zona user.
 

@@ -206,6 +206,10 @@ groups:
   - name: Escape HTML Telegram
     rep: RSP-CH-002
     covers: []
+  - name: Chat grup (kartu sama, tanpa nama pribadi)
+    rep: RSP-CH-005
+    telegram: true
+    covers: []
 
   # --- Perilaku pesan ---
   - name: Pesan beruntun / dobel

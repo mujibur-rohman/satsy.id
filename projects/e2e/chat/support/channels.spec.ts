@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test"
 import {
+  addressed,
   whatsAppEvent,
   waitForReply,
   type CapturedMessage
@@ -26,6 +27,28 @@ test("WhatsApp sticker carries media so an adapter that processes it cannot fals
       media: { mimetype: "image/webp", url: "/api/files/sticker.webp" }
     }
   })
+})
+const groupCtx: ChatContext = {
+  ...ctx,
+  chatId: "120363000000000001@g.us",
+  group: {
+    owner: { id: "owner", email: "owner@satsy.test", displayName: "QA owner" },
+    senderId: "6289900000001@c.us"
+  }
+}
+test("group turns are sent by the owner into the group and call the bot", () => {
+  expect(
+    whatsAppEvent(groupCtx, { user: "ingetin besok jam 9" }, "id", 1).payload
+  ).toMatchObject({
+    from: "120363000000000001@g.us",
+    participant: "6289900000001@c.us",
+    body: "/satsy ingetin besok jam 9"
+  })
+  expect(addressed(groupCtx, { attachment: { file: "struk.jpg" } }, "")).toBe("/satsy")
+  expect(addressed({ ...groupCtx, channel: "telegram" }, {}, "halo")).toBe("@satsy_e2e_bot halo")
+  // Stickers stay unaddressed, like a member who just posts one.
+  expect(addressed(groupCtx, { waTypeOverride: "sticker" }, "")).toBe("")
+  expect(addressed(ctx, {}, "halo")).toBe("halo")
 })
 test("WhatsApp location and vCard carry native data", () => {
   expect(

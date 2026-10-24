@@ -6,7 +6,7 @@ import { E2E_ROOT, URLS } from "../../support/env.ts"
 import { mintSessionToken, SESSION_COOKIE } from "../../support/session.ts"
 import { seedRows } from "./db-expect.ts"
 import type { Scenario } from "./scenario.ts"
-import type { ChatContext } from "./chat-user.ts"
+import { energyUserId, type ChatContext } from "./chat-user.ts"
 import { chatEnv } from "./env.ts"
 
 export async function seedScenario(ctx: ChatContext, seed: Scenario["seed"], now: Date) {
@@ -47,14 +47,16 @@ export async function seedScenario(ctx: ChatContext, seed: Scenario["seed"], now
     )
   }
   if (seed.energyEmpty) {
+    // A group spends its owner's energy, so the owner is the one emptied.
+    const payer = energyUserId(ctx)
     const response = await fetch(`${URLS.api}/energy`, {
-      headers: { cookie: `${SESSION_COOKIE}=${mintSessionToken(ctx.user.id)}` }
+      headers: { cookie: `${SESSION_COOKIE}=${mintSessionToken(payer)}` }
     })
     if (!response.ok) throw new Error(`Cannot read energy cycle: ${response.status}`)
     const summary = await response.json()
     await sql(
       "insert into energy_usage(user_id,period,spent) values($1,$2,$3) on conflict(user_id,period) do update set spent=excluded.spent",
-      [ctx.user.id, summary.period, summary.limit + summary.purchased]
+      [payer, summary.period, summary.limit + summary.purchased]
     )
   }
 }

@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test"
 import { setTimeout as pause } from "node:timers/promises"
-import { deleteUser, sql } from "../support/db.ts"
-import { createChatUser } from "./support/chat-user.ts"
+import { sql } from "../support/db.ts"
+import {
+  createChatUser,
+  deleteChatUser,
+  energyUserId
+} from "./support/chat-user.ts"
+import { GROUP_MODE } from "./support/env.ts"
 import {
   asReply,
   clearOutbox,
@@ -134,12 +139,13 @@ for (const scenario of scenarios) {
   const channels = !(core || quick) || group?.telegram
     ? scenario.channels
     : [scenario.channels.includes("whatsapp") ? "whatsapp" : scenario.channels[0]!]
+  const inGroup = GROUP_MODE || scenario.chatType === "group"
   for (const channel of channels) {
     const repeat = core || quick ? coreRepeat : scenario.repeat ?? (scenario.source === "T" ? 1 : 3)
     const variants = scenario.variants ?? [{ name: "", turns: scenario.turns }]
     for (const variant of core || quick ? variants.slice(0, 1) : variants) {
       for (let run = 1; run <= repeat; run++) {
-        test(`${scenario.id} [${channel}] #${run} ${scenario.title}${variant.name ? ` (${variant.name})` : ""} ${scenario.tags.map((t) => `@${t}`).join(" ")}`, async ({
+        test(`${scenario.id} [${channel}]${inGroup ? " [grup]" : ""} #${run} ${scenario.title}${variant.name ? ` (${variant.name})` : ""} ${scenario.tags.map((t) => `@${t}`).join(" ")}`, async ({
           browserName: _browserName
         }, info) => {
           info.annotations.push(
@@ -159,12 +165,20 @@ for (const scenario of scenarios) {
               description: scenario.reason
             })
           test.skip(skip, scenario.reason)
+          const groupSkip = inGroup ? scenario.groupSkip : undefined
+          if (groupSkip)
+            info.annotations.push({ type: "skip-reason", description: groupSkip })
+          test.skip(!!groupSkip, groupSkip)
           const midnight = midnightReason(
             variant.turns,
             scenario.user.timezone ?? "Asia/Jakarta"
           )
           test.skip(!!midnight, midnight)
-          const ctx = await createChatUser({ ...scenario.user, channel })
+          const ctx = await createChatUser({
+            ...scenario.user,
+            channel,
+            group: inGroup
+          })
           const transcript = new Transcript(
             scenario,
             channel,
@@ -194,10 +208,16 @@ for (const scenario of scenarios) {
                 continue
               }
               if (turn.delayMs && !turn.burst) await pause(turn.delayMs)
+              // A member may call the bot 5 times a day; scenarios can be longer.
+              if (ctx.group)
+                await sql(
+                  "delete from group_member_usage where group_id = (select id from groups where workspace_user_id = $1)",
+                  [ctx.user.id]
+                )
               const before = await snapshot(ctx.user.id)
               const [energyBefore] = await sql(
                 "select coalesce(sum(spent),0)::int as spent from energy_usage where user_id=$1",
-                [ctx.user.id]
+                [energyUserId(ctx)]
               )
               const afterCursor = await cursor(ctx)
               const now = new Date()
@@ -270,7 +290,7 @@ for (const scenario of scenarios) {
               if (turn.expect.energyUnchanged) {
                 const [energyAfter] = await sql(
                   "select coalesce(sum(spent),0)::int as spent from energy_usage where user_id=$1",
-                  [ctx.user.id]
+                  [energyUserId(ctx)]
                 )
                 if (energyAfter.spent !== energyBefore.spent)
                   saved.dbDiff.push({
@@ -347,6 +367,16 @@ for (const scenario of scenarios) {
                   ...extraRules(reply, expected, channel)
                 )
               }
+              // Group replies are read by every member: never the owner's own name.
+              const ownerName = ctx.group?.owner.displayName.toLowerCase()
+              if (
+                ownerName &&
+                reply.texts.some((t) => t.toLowerCase().includes(ownerName))
+              )
+                saved.failures.push({
+                  rule: "group",
+                  message: "Balasan grup memuat nama pribadi pemilik"
+                })
               const createdIds = ["items", "memories", "transactions"].flatMap(
                 (table) =>
                   after[table as keyof Snapshot]
@@ -380,7 +410,7 @@ for (const scenario of scenarios) {
               )
               await transcript.attach(info)
             } finally {
-              await deleteUser(ctx.user.id)
+              await deleteChatUser(ctx)
               await clearOutbox(ctx)
             }
           }

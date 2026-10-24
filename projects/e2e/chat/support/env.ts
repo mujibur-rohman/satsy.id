@@ -47,6 +47,9 @@ export const chatEnv: Record<string, string> = {
   TELEGRAM_BOT_TOKEN: "e2e-telegram-token",
   TELEGRAM_API_URL: `${URLS.mail}/telegram`,
   WAHA_HOOK_HMAC_KEY: "e2e-waha-hmac",
+  // Group chats stay off in production until confirmed; E2E_CHAT_GROUP needs them on.
+  WHATSAPP_GROUPS_ENABLED: "true",
+  TELEGRAM_GROUP_PRIVACY_CONFIRMED: "true",
   GATEWAY_PORT: String(CHAT_PORTS.gateway),
   AGENT_AI_PROVIDER: value("AGENT_AI_PROVIDER", "openai"),
   OPENAI_API_KEY: value("OPENAI_API_KEY"),
@@ -63,3 +66,6 @@ export const chatEnv: Record<string, string> = {
 export const chatModelInfo = Object.fromEntries(
   Object.entries(chatEnv).filter(([key]) => key === "AGENT_AI_PROVIDER" || /MODEL/.test(key))
 )
+
+/** E2E_CHAT_GROUP=1 replays every private scenario inside an active group chat. */
+export const GROUP_MODE = process.env.E2E_CHAT_GROUP === "1"

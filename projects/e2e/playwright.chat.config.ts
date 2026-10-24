@@ -1,8 +1,10 @@
 import { defineConfig } from "@playwright/test"
 import { API_DIR, E2E_ROOT, URLS, fakeServicesEnv } from "./support/env.ts"
-import { assertChatEnvironment, CHAT_PORTS, chatEnv } from "./chat/support/env.ts"
+import { assertChatEnvironment, CHAT_PORTS, chatEnv, GROUP_MODE } from "./chat/support/env.ts"
 
 assertChatEnvironment()
+// Group runs keep their own report so they never overwrite the private one.
+const reports = GROUP_MODE ? "reports/chat-group" : "reports/chat"
 const workers = Number(process.env.E2E_CHAT_WORKERS ?? 2)
 if (!Number.isInteger(workers) || workers < 1)
   throw new Error("E2E_CHAT_WORKERS must be a positive integer")
@@ -20,12 +22,12 @@ const logged = (name: string, entry: string, ready?: string, port?: number) => (
 export default defineConfig({
   testDir: "./chat",
   testMatch: "chat.spec.ts",
-  outputDir: "./reports/chat/artifacts",
+  outputDir: `./${reports}/artifacts`,
   fullyParallel: true,
   workers,
   retries: 0,
   timeout: 180_000,
-  reporter: [["list"], ["json", { outputFile: "reports/chat/results.json" }]],
+  reporter: [["list"], ["json", { outputFile: `${reports}/results.json` }]],
   webServer: [
     {
       name: "chat-fakes",

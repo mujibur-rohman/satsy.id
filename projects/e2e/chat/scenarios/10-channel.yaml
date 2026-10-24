@@ -311,18 +311,30 @@
   title: Grup
   source: A
   ref: "Kartu sama, tanpa nama pribadi user. Ref: sheet 34"
-  tags:
-    - later
+  tags: []
   knownGaps: []
   user: {}
+  # Selalu jalan di grup aktif. Harness menambahkan /satsy (WA) atau @bot (TG)
+  # di depan pesan, jadi input di bawah adalah teks setelah panggilan.
+  chatType: group
   catalog:
     input: Grup
     data: ""
     reply: "Kartu sama, tanpa nama pribadi user. Ref: sheet 34"
   turns:
-    - user: "@satsy ingetin besok rapat jam 9"
+    - user: ingetin besok rapat jam 9
       expect:
-        db: {}
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: Rapat
+              due: besok 09:00
         reply:
           rules:
             - F-01
@@ -337,4 +349,3 @@
           card: true
           heading: Pengingat terpasang
           contains: []
-  reason: chat grup memerlukan seed workspace/owner/max/member dan aktivasi grup; di luar harness private fase ini

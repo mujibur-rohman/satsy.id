@@ -231,6 +231,10 @@ export const scenarioSchema = z
       .min(1)
       .default(["whatsapp", "telegram"]),
     repeat: z.number().int().min(1).max(10).optional(),
+    // Always runs inside an active group chat, even without E2E_CHAT_GROUP.
+    chatType: z.literal("group").optional(),
+    // Why the case cannot be replayed in a group (E2E_CHAT_GROUP=1).
+    groupSkip: z.string().min(1).optional(),
     knownGaps: z.array(z.string()).default([]),
     user: z
       .object({

@@ -32,6 +32,25 @@ export interface SendTurn {
   forwarded?: boolean
   waTypeOverride?: "sticker" | "location" | "vcard" | "reaction" | "empty"
 }
+/** The fake Telegram bot's username (support/fake-services.mjs). */
+export const TELEGRAM_BOT_USERNAME = "satsy_e2e_bot"
+
+/**
+ * In a group the bot only answers messages addressed to it, so every group
+ * turn is called the way a member would: /satsy on WhatsApp, a mention on
+ * Telegram. The API strips the call before the agent sees the text.
+ * Stickers, locations and other non-text turns stay unaddressed.
+ */
+export function addressed(ctx: ChatContext, turn: SendTurn, text: string): string {
+  if (!ctx.group || turn.waTypeOverride) return text
+  const call = ctx.channel === "whatsapp" ? "/satsy" : `@${TELEGRAM_BOT_USERNAME}`
+  return text ? `${call} ${text}` : call
+}
+const mentionEntities = (ctx: ChatContext, text: string) =>
+  ctx.group && text.startsWith(`@${TELEGRAM_BOT_USERNAME}`)
+    ? [{ type: "mention", offset: 0, length: TELEGRAM_BOT_USERNAME.length + 1 }]
+    : undefined
+
 const mimeOf = (name: string) =>
   ({
     jpg: "image/jpeg",
@@ -109,8 +128,9 @@ export function whatsAppEvent(
     payload: {
       id,
       from: ctx.chatId,
+      ...(ctx.group ? { participant: ctx.group.senderId } : {}),
       fromMe: false,
-      body: turn.user ?? turn.attachment?.caption ?? "",
+      body: addressed(ctx, turn, turn.user ?? turn.attachment?.caption ?? ""),
       timestamp,
       hasMedia: !!file,
       ...(file
@@ -134,7 +154,7 @@ export async function send(ctx: ChatContext, turn: SendTurn): Promise<string> {
   if (file && (file.includes("/") || file.includes("\\") || file === ".."))
     throw new Error("Attachment must name a fixture")
   const mime = file ? mimeOf(file) : undefined
-  const text = turn.user ?? turn.attachment?.caption ?? ""
+  const text = addressed(ctx, turn, turn.user ?? turn.attachment?.caption ?? "")
   const timestamp = Math.floor(Date.now() / 1000)
   let id: string
   if (ctx.channel === "whatsapp") {
@@ -200,11 +220,13 @@ export async function send(ctx: ChatContext, turn: SendTurn): Promise<string> {
         message: {
           message_id: numericId,
           from: {
-            id: Number(ctx.chatId),
+            id: Number(ctx.group?.senderId ?? ctx.chatId),
             is_bot: false,
-            first_name: ctx.user.displayName
+            first_name: ctx.group?.owner.displayName ?? ctx.user.displayName
           },
-          chat: { id: Number(ctx.chatId), type: "private" },
+          chat: ctx.group
+            ? { id: Number(ctx.chatId), type: "supergroup", title: ctx.user.displayName }
+            : { id: Number(ctx.chatId), type: "private" },
           date: timestamp,
           ...(turn.forwarded
             ? {
@@ -218,6 +240,9 @@ export async function send(ctx: ChatContext, turn: SendTurn): Promise<string> {
           ...(file
             ? {
                 caption: text,
+                ...(mentionEntities(ctx, text)
+                  ? { caption_entities: mentionEntities(ctx, text) }
+                  : {}),
                 ...(mime?.startsWith("image/")
                   ? { photo: [media] }
                   : mime?.startsWith("audio/")
@@ -225,7 +250,12 @@ export async function send(ctx: ChatContext, turn: SendTurn): Promise<string> {
                     : { document: media })
               }
             : text
-              ? { text }
+              ? {
+                  text,
+                  ...(mentionEntities(ctx, text)
+                    ? { entities: mentionEntities(ctx, text) }
+                    : {})
+                }
               : {}),
           ...(turn.replyTo
             ? {
