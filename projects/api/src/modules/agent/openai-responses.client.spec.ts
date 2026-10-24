@@ -1,4 +1,5 @@
-import { toApiInput } from './openai-responses.client.js';
+import { vi } from 'vitest';
+import { OpenAiResponsesClient, toApiInput } from './openai-responses.client.js';
 
 /**
  * The one thing no other test can catch: everything else in this codebase
@@ -52,5 +53,55 @@ describe('What actually goes to OpenAI', () => {
     const item = { role: 'user', content: 'halo' };
 
     expect(toApiInput(item)).toBe(item);
+  });
+});
+
+describe('Kie fallback to OpenAI', () => {
+  const request = {
+    model: 'gpt-5.6-luna',
+    input: [{ role: 'user', content: 'halo' }],
+    tools: [],
+    maxOutputTokens: 100,
+  } as never;
+  const reply = { output: [{ type: 'message', content: [{ type: 'output_text', text: 'hai' }] }] };
+
+  function build(kieFallbackOpenai?: boolean) {
+    const config = {
+      getOrThrow: () => ({ provider: 'kie', apiKey: 'sk', kieApiKey: 'kie', kieFallbackOpenai }),
+    };
+    const client = new OpenAiResponsesClient(config as never);
+    const kie = vi.fn().mockRejectedValue(new Error('502 Bad Gateway'));
+    const openai = vi.fn().mockResolvedValue(reply);
+    Object.assign(client as never, {
+      kieClient: { responses: { create: kie } },
+      client: { responses: { create: openai } },
+    });
+    return { client, kie, openai };
+  }
+
+  it('answers from OpenAI when Kie fails', async () => {
+    const { client, kie, openai } = build();
+
+    await expect(client.create(request)).resolves.toMatchObject({ text: 'hai' });
+    expect(kie).toHaveBeenCalledTimes(1);
+    expect(openai.mock.calls[0][0]).toMatchObject({ model: 'gpt-5.6-luna' });
+  });
+
+  it('surfaces the Kie error when the fallback is off', async () => {
+    const { client, openai } = build(false);
+
+    await expect(client.create(request)).rejects.toThrow('502');
+    expect(openai).not.toHaveBeenCalled();
+  });
+
+  it('does not retry a request the caller already aborted', async () => {
+    const { client, openai } = build();
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      client.create({ ...(request as object), signal: controller.signal } as never),
+    ).rejects.toThrow();
+    expect(openai).not.toHaveBeenCalled();
   });
 });

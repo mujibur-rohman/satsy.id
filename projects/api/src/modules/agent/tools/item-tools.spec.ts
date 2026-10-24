@@ -134,6 +134,19 @@ describe('UpdateItemTool field changes', () => {
     expect(tool.definition.description).toContain('due_at "none"');
   });
 
+  it('shifts the stored deadline by minutes instead of trusting a model-computed date', async () => {
+    const stored = { ...completedTask, dueAt: new Date('2026-09-25T10:00:00.000Z'), endsAt: null } as Item;
+    const update = vi.fn().mockResolvedValue({ ...stored, dueAt: new Date('2026-09-27T10:00:00.000Z') });
+    const findOne = vi.fn().mockResolvedValue(stored);
+    const conflictsFor = vi.fn().mockResolvedValue([]);
+    const tool = new UpdateItemTool({ update, findOne, conflictsFor } as unknown as ItemsService);
+
+    await tool.run({ id: completedTask.id, shift_minutes: 2880, due_at: '2026-09-21T07:00:00+07:00' },
+      { user, now: new Date('2026-09-21T00:00:00.000Z') });
+
+    expect(update).toHaveBeenCalledWith(user, completedTask.id, { dueAt: '2026-09-27T10:00:00.000Z' });
+  });
+
   it('updates priority using the application priority scale', async () => {
     const updated = { ...completedTask, priority: 1 } as Item;
     const update = vi.fn().mockResolvedValue(updated);

@@ -25,6 +25,14 @@ Runner menggunakan 2 worker, tanpa retries, timeout 180 detik/test. `E2E_CHAT_WO
 E2E_CHAT_REAL_AI=1 npm run test:chat -- --grep 'RSP-FIN-002'
 ```
 
+## Mode core (untuk fixing harian)
+
+```sh
+E2E_CHAT_REAL_AI=1 npm run test:chat:core
+```
+
+Mode core menjalankan 63 test, bukan 1.146. Isinya satu perwakilan per perilaku dari [core.yaml](core.yaml): channel WhatsApp saja (Telegram ikut hanya untuk grup bertanda `telegram: true`), varian pertama, dan satu kali jalan. `E2E_CHAT_REPEAT=3` mengulang setiap test. Setiap grup mencatat case lain yang memakai jalur kode yang sama, jadi kalau perwakilannya lulus, case di grup itu diharapkan ikut lulus. Pastikan dengan satu run penuh `npm run test:chat` sebelum rilis. `test:chat:unit` memastikan setiap case katalog yang bisa dijalankan masuk ke tepat satu grup.
+
 Ada 185 ID katalog di 11 file YAML, 13 ditandai smoke. Varian input/persona, channel, dan repeat menghasilkan 1.146 test terdaftar. Sumber `T` default 1 kali; `A` dan `A→T` 3 kali. Setiap varian memakai user, channel ID, dan seed sendiri. Semua ID harus muncul tepat sekali di YAML; varian berada di bawah ID yang sama.
 
 `target`, `later`, dan `manual` memerlukan alasan. Gap G1–G8 dan keputusan PO dicatat sebagai metadata, bukan alasan mengubah hasil menjadi lulus. Ada 11 ID yang ditunda: aksi quote/tombol F-14/F-15, dua target F-16, grup, fault injection, konteks 3 jam, dan prasyarat hari Senin. Lihat `npm run catalog:chat` dan laporan untuk alasan per ID. Energy habis dijalankan melalui seed `energy_usage`, bukan tabel lama `usage_counters` yang sudah dihapus migrasi.

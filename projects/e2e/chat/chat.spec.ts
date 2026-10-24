@@ -32,6 +32,7 @@ import {
   type ReplyExpectation
 } from "./support/scenario.ts"
 import { midnightReason } from "./support/time.ts"
+import { loadCoreGroups, validateCoreGroups } from "./support/core.ts"
 import { seedScenario, ageHistory } from "./support/seed.ts"
 import { Transcript } from "./support/transcript.ts"
 
@@ -116,12 +117,24 @@ function extraRules(
   return errors
 }
 
+// E2E_CHAT_PROFILE=core runs one representative per behavior (chat/core.yaml):
+// WhatsApp only unless the group asks for Telegram, first variant, once.
+const core = process.env.E2E_CHAT_PROFILE === "core"
+const coreGroups = core ? loadCoreGroups() : []
+if (core) validateCoreGroups(coreGroups, scenarios)
+const coreReps = new Map(coreGroups.map((g) => [g.rep, g]))
+const coreRepeat = Number(process.env.E2E_CHAT_REPEAT ?? 1)
+
 for (const scenario of scenarios) {
-  for (const channel of scenario.channels) {
-    const repeat = scenario.repeat ?? (scenario.source === "T" ? 1 : 3)
-    for (const variant of scenario.variants ?? [
-      { name: "", turns: scenario.turns }
-    ]) {
+  const group = coreReps.get(scenario.id)
+  if (core && !group) continue
+  const channels = !core || group?.telegram
+    ? scenario.channels
+    : [scenario.channels.includes("whatsapp") ? "whatsapp" : scenario.channels[0]!]
+  for (const channel of channels) {
+    const repeat = core ? coreRepeat : scenario.repeat ?? (scenario.source === "T" ? 1 : 3)
+    const variants = scenario.variants ?? [{ name: "", turns: scenario.turns }]
+    for (const variant of core ? variants.slice(0, 1) : variants) {
       for (let run = 1; run <= repeat; run++) {
         test(`${scenario.id} [${channel}] #${run} ${scenario.title}${variant.name ? ` (${variant.name})` : ""} ${scenario.tags.map((t) => `@${t}`).join(" ")}`, async ({
           browserName: _browserName

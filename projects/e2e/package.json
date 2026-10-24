@@ -12,6 +12,7 @@
     "catalog": "python3 scripts/export-catalog.py",
     "stack": "node scripts/prepare.mjs && node scripts/stack.mjs",
     "test:chat": "node scripts/prepare-chat.mjs && playwright test -c playwright.chat.config.ts",
+    "test:chat:core": "node scripts/prepare-chat.mjs && E2E_CHAT_PROFILE=core playwright test -c playwright.chat.config.ts",
     "test:chat:smoke": "node scripts/prepare-chat.mjs && playwright test -c playwright.chat.config.ts --grep @smoke",
     "test:chat:unit": "playwright test -c playwright.chat-unit.config.ts",
     "catalog:chat": "node scripts/chat-catalog.mjs",

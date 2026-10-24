@@ -345,7 +345,7 @@
           heading: Pengingat terpasang
           contains: []
 - id: RSP-REM-009
-  title: Jam ambigu
+  title: Jam tanpa pagi/malam
   source: A
   ref: CRD-004
   tags: []
@@ -353,26 +353,37 @@
   user: {}
   catalog:
     input: ingetin telpon ibu jam 8
-    data: "**0 item**"
-    reply: "F-08: tanpa kartu, 1 pertanyaan pagi/malam, tanpa emoji kartu"
+    data: 1 item di jam terdekat (08.00 atau 20.00 yang belum lewat)
+    reply: "Kartu §3.1 tanpa bertanya pagi/malam. Keputusan PO 2026-10-24: jam tanpa pagi/malam memakai jam terdekat"
   turns:
     - user: ingetin telpon ibu jam 8
       expect:
         db:
           items:
+            mutation: create
+            delta: 1
             count:
-              equals: 0
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /tele?pon ibu/i
+              due: nearest 08:00
         reply:
           rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
             - F-05
+            - F-06
             - F-10
             - F-11
             - F-12
-            - F-08
-          card: false
-          contains:
-            - /pagi.*malam|malam.*pagi/i
-          maxEmoji: 0
+          card: true
+          heading: Pengingat terpasang
+          notContains:
+            - /pagi atau malam/i
 - id: RSP-REM-010
   title: Jawab klarifikasi
   source: T
@@ -381,11 +392,11 @@
   knownGaps: []
   user: {}
   catalog:
-    input: ingetin telpon ibu jam 8 → malam
+    input: ingetin telpon ibu nanti → jam 8 malam
     data: due 20.00
     reply: Turn 2 langsung kartu §3.1, tanpa konfirmasi ulang
   turns:
-    - user: ingetin telpon ibu jam 8
+    - user: ingetin telpon ibu nanti
       expect:
         db:
           items:
@@ -401,7 +412,7 @@
           card: false
           contains:
             - "?"
-    - user: malam
+    - user: jam 8 malam
       expect:
         db:
           items:
@@ -412,7 +423,7 @@
               equals: 1
             match:
               kind: reminder
-              title: /telpon ibu/i
+              title: /tele?pon ibu/i
               due: next 20:00
         reply:
           rules:
@@ -583,6 +594,7 @@
               kind: reminder
               title: Bayar listrik
               snoozed_until: now+30m
+              status: snoozed
         reply:
           rules:
             - F-01
@@ -666,7 +678,7 @@
             - F-08
           card: false
           contains:
-            - /tidak.*(?:ketemu|temukan)|nggak.*ketemu|belum.*ketemu/i
+            - /(?:tidak|nggak|gak|ga|belum).*(?:ketemu|temukan)/i
 - id: RSP-REM-017
   title: Daftar semua
   source: A

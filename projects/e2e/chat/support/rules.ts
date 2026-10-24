@@ -76,7 +76,8 @@ export const rules: Record<string, Rule> = {
   "F-02": (reply, ctx) => {
     const lines = textOf(reply, ctx).split("\n")
     const titles = (ctx.rows ?? [])
-      .map((r) => r.title ?? r.summary ?? r.description ?? r.filename)
+      // Budgets have no title; their card names the category.
+      .map((r) => r.title ?? r.summary ?? r.description ?? r.merchant ?? r.filename ?? r.category)
       .filter((t): t is string => typeof t === "string" && !!t)
     if (lines[1] !== "") return fail("F-02", "baris kedua harus kosong")
     if (!titles.length)

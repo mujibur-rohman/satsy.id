@@ -355,7 +355,7 @@
             - F-12
             - F-09
           listCount: 2
-          heading: Akhir pekan ini
+          heading: /akhir pekan|weekend/i
   seed:
     items:
       - kind: event

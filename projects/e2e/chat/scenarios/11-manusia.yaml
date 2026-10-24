@@ -489,7 +489,7 @@
   user: {}
   catalog:
     input: ingetin jam 12
-    data: Tanya siang/malam
+    data: Tanya isi pengingatnya (jam 12 sendiri memakai jam terdekat, keputusan PO 2026-10-24)
     reply: 12 malam rawan salah tanggal
   turns:
     - user: ingetin jam 12
@@ -3347,8 +3347,7 @@
   catalog:
     input: dua-duanya / semua
     data: Aksi ke semua kandidat, kartu menyebut semuanya
-    reply: "Aksi ke semua kandidat, kartu menyebut semuanya; asumsi: ikuti kolom Yang benar secara ketat: semua kandidat
-      pada kedua varian"
+    reply: "\"semua\" menyelesaikan ketiga kandidat; \"dua-duanya\" dengan 3 kandidat ditanya balik (keputusan PO 2026-10-24)"
   turns:
     - user: selesaikan tugas laporan
       expect:
@@ -3362,23 +3361,9 @@
             - F-09
           listCount: 3
     - user: dua-duanya
+      # PO 2026-10-24: three candidates and "dua-duanya" is ambiguous, so ask.
       expect:
-        db:
-          items:
-            mutation: update
-            matches:
-              - kind: task
-                title: Laporan
-                due: jumat 17:00
-                status: done
-              - kind: task
-                title: Laporan
-                due: sabtu 17:00
-                status: done
-              - kind: task
-                title: Laporan
-                due: minggu 17:00
-                status: done
+        db: {}
         reply:
           rules:
             - F-05
@@ -3386,7 +3371,7 @@
             - F-11
             - F-12
           contains:
-            - /selesai/i
+            - "?"
   seed:
     items:
       - kind: task
@@ -3413,23 +3398,9 @@
                 - F-09
               listCount: 3
         - user: dua-duanya
+          # PO 2026-10-24: three candidates and "dua-duanya" is ambiguous, so ask.
           expect:
-            db:
-              items:
-                mutation: update
-                matches:
-                  - kind: task
-                    title: Laporan
-                    due: jumat 17:00
-                    status: done
-                  - kind: task
-                    title: Laporan
-                    due: sabtu 17:00
-                    status: done
-                  - kind: task
-                    title: Laporan
-                    due: minggu 17:00
-                    status: done
+            db: {}
             reply:
               rules:
                 - F-05
@@ -3437,7 +3408,7 @@
                 - F-11
                 - F-12
               contains:
-                - /selesai/i
+                - "?"
     - name: "2"
       turns:
         - user: selesaikan tugas laporan

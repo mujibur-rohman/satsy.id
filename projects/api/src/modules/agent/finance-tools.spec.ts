@@ -43,7 +43,7 @@ describe('chat finance tools', () => {
     expect(createBudget).toHaveBeenCalledOnce();
     expect(reply.text).toBe('*🎯 Budget tercatat*\n\nmakanan\n💵 Batas: Rp1.000.000 per bulan');
   });
-  it('records a captionless receipt once with its source message and payment method', async () => {
+  it('offers a captionless receipt and records it once after the user agrees', async () => {
     const create = vi.fn().mockResolvedValue({ id: 'receipt-1', type: 'expense', amountIdr: 40000,
       description: 'Makan dan minum', occurredAt: '2026-09-26T15:25:00.000Z', paymentSource: 'GOPAY' });
     const model = { isConfigured: true, create: vi.fn() };
@@ -54,11 +54,18 @@ describe('chat finance tools', () => {
     const reply = await agent.respond({ user: { ...user, locale: 'id-ID' }, preference: null,
       text: '<isi-lampiran nama="struk.jpg" jenis="receipt" deskripsi="Struk makanan dan minuman">\nTotal Disc. -30,000\nTotal\n40,000\nPAYMENT GOPAY\n</isi-lampiran>',
       messageId: 'photo-message', now: new Date('2026-09-26T15:25:00.000Z') });
+    expect(create).not.toHaveBeenCalled();
+    expect(reply.text).toContain('Foto tersimpan');
+    expect(reply.text).toContain('Rp40.000');
+    expect(reply.text).toContain('Mau aku catat sebagai pengeluaran?');
+    const agreed = await agent.respond({ user: { ...user, locale: 'id-ID' }, preference: null,
+      text: 'iya', now: new Date('2026-09-26T15:26:00.000Z'), conversationState: reply.conversationState });
+    expect(create).toHaveBeenCalledOnce();
     expect(create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       type: 'expense', amountIdr: 40000, paymentSource: 'GOPAY', category: 'makanan',
     }), 'photo-message');
-    expect(reply.text).toContain('Rp40.000');
-    expect(reply.text).toContain('GOPAY');
+    expect(agreed.text).toContain('Rp40.000');
+    expect(agreed.text).toContain('GOPAY');
     expect(model.create).not.toHaveBeenCalled();
   });
   it('uses the second receipt and its photo after a shorthand total answer', async () => {
@@ -87,7 +94,8 @@ describe('chat finance tools', () => {
     expect(second.text).toContain('Berapa total');
     const third = await agent.respond({ user: { ...user, locale: 'id-ID' }, preference: null,
       text: 'totalnya 40rb', now: answerTime, messageId: 'amount-answer', conversationState: second.conversationState });
-    expect(create).toHaveBeenCalledTimes(2);
+    // The first receipt was only offered; the user moved on without agreeing.
+    expect(create).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
       amountIdr: 40000, merchant: undefined, description: 'Belanja dari struk',
       occurredAt: secondPhotoTime.toISOString(),

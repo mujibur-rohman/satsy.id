@@ -25,6 +25,7 @@ import {
   pendingClockCreateEntity,
   pendingCancellationReply,
   quickReplyFor,
+  isSilentAcknowledgement,
   reminderDayPeriodQuestion,
   reminderTimeQuestion,
   requiresProductTool,
@@ -37,6 +38,8 @@ import {
   turnMessage,
   userProfile,
 } from './prompt.js';
+import { asksForAll, tidyReplyFormat } from './reply-format.js';
+import { clockHintText, resolveBareClocks } from './clock-hint.js';
 import {
   ResponsesClient,
   type ResponseInput,
@@ -44,11 +47,11 @@ import {
   type ToolDefinition,
 } from './responses-client.js';
 import { classify, cohort, allowedTools, divergenceOf, financeRecentCorrection, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, isMutation, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
-import { permitsCall, decodeResult, financialBudgetReceipt, financialCreateReceipt, financialUpdateReceipt, itemCreateReceipt, memoryMutationReceipt, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
+import { maskLongNumbers, permitsCall, decodeResult, financialBudgetReceipt, financialCreateReceipt, financialUpdateReceipt, itemCreateReceipt, memoryMutationReceipt, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 import { currentWeekendRange, nextCalendarWeekday, offsetMinutes, toOffsetIso } from './local-time.js';
 import { addDay, dayStart } from '../finance/finance-period.js';
-import { attachmentOnlyBlock, receiptAmount, receiptAnswerAmount, storedAttachmentReply } from './attachment-reply.js';
+import { voiceNoteTranscript, attachmentOnlyBlock, receiptAmount, receiptAnswerAmount, storedAttachmentReply } from './attachment-reply.js';
 import { responseCard, responseField, responseHeading } from './response-heading.js';
 import { clearSchedule, confirmsSchedule } from './clear-schedule.js';
 import { matchesRequestedFile, requestedFileName } from './file-request.js';
@@ -121,6 +124,13 @@ export interface AgentReply {
  * helper, and for a handful of tools a loop we can read is easier to debug
  * than an orchestration framework (§5).
  */
+/** A confirmation of a just-saved note never echoes long account/ID numbers in full. */
+function maskSavedNumbers(reply: AgentReply, text: string): string {
+  const saved = reply.conversationState?.successfulMutations?.some((name) =>
+    name === 'save_memory' || name === 'update_memory');
+  return saved ? maskLongNumbers(text) : text;
+}
+
 @Injectable()
 export class AgentService {
   private readonly logger = new Logger(AgentService.name);
@@ -147,7 +157,10 @@ export class AgentService {
     return {
       ...reply,
       text: enforcePersonaPronouns(
-        reply.text,
+        maskSavedNumbers(reply, tidyReplyFormat(reply.text, {
+          locale: request.user.locale,
+          showAll: asksForAll(request.text),
+        })),
         request.preference?.persona ?? 'ramah',
         request.user.locale,
       ),
@@ -155,6 +168,8 @@ export class AgentService {
   }
 
   private async respondRaw(request: AgentRequest): Promise<AgentReply> {
+    const spoken = voiceNoteTranscript(request.text);
+    if (spoken) request = { ...request, text: spoken };
     const now = request.now ?? new Date();
     const locale = supportedLocale(request.user.locale);
     const privilegedReply = privilegedRequestReply(request.text, locale);
@@ -188,11 +203,26 @@ export class AgentService {
       ? String(pendingAmountCorrection)
       : pending ? normalizeClockShorthand(collapsedText) : collapsedText;
     const untrustedReadOnly = readOnlyUntrustedRequest(routedText);
+    // Bare clocks ("jam 9") are resolved here, once, so neither model asks
+    // morning-or-evening. Attachment text is data and is not interpreted.
+    const clockHint = clockHintText(
+      resolveBareClocks(
+        withoutIngestedBlocks(routedText), now, request.user.timezone,
+        pending ? [...(request.history ?? [])].reverse().find((m) => m.role === 'user')?.content ?? '' : '',
+      ),
+      locale === 'en-US',
+    );
 
     if (freshState?.pendingReceipt) {
       const answer = withoutIngestedBlocks(request.text).trim();
-      if (/^(?:batal|cancel|ga jadi|gak jadi|nggak jadi|tidak jadi)[.!]?$/iu.test(answer)) {
-        return { text: locale === 'en-US' ? 'Okay, the receipt was not recorded as an expense.' : 'Oke, struknya tidak aku catat sebagai pengeluaran.', model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
+      if (/^(?:batal|cancel|no|nope|tidak|nggak|enggak|gak|ga|jangan|(?:ga|gak|nggak|tidak|ndak)\s+(?:jadi|usah|perlu)|nanti\s+(?:aja|saja))(?:\s+(?:dulu|deh|ya|aja))?[.!]?$/iu.test(answer)) {
+        return { text: locale === 'en-US' ? 'Okay, the receipt was not recorded as an expense.' : 'Oke, struknya nggak aku catat sebagai pengeluaran.', model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
+      }
+      // The total was read from the receipt and offered; a plain yes records it.
+      const offered = freshState.pendingReceipt.amount;
+      if (offered && /^(?:ya|iya|iyah|y|yes|yup|ok|oke|okay|boleh|gas|sip|siap|mau|catat|catat\s+aja|iya\s+catat|ya\s+catat|lanjut)(?:\s+(?:dong|ya|aja|deh|sebagai\s+pengeluaran))?[.!]?$/iu.test(answer)) {
+        const saved = await this.recordReceiptExpense(request, offered, freshState.pendingReceipt.description, now, freshState.pendingReceipt.messageId, freshState.pendingReceipt.paymentSource, freshState.pendingReceipt.occurredAt);
+        if (saved) return saved;
       }
       const amount = receiptAnswerAmount(answer);
       if (amount) {
@@ -309,9 +339,13 @@ export class AgentService {
     if (receiptBlock?.detectedType === 'receipt' &&
         this.tools.some((entry) => entry.definition.name === 'create_financial_transaction')) {
       const amount = receiptAmount(receiptBlock.text) ?? receiptAmount(receiptBlock.description ?? '');
-      if (amount) {
-        const saved = await this.recordReceiptExpense(request, amount, receiptBlock.description ?? 'Struk belanja', now, request.messageId, receiptPaymentSource(receiptBlock.text));
-        if (saved) return saved;
+      // Product decision (2026-10-24): a captionless receipt is stored as a
+      // file and the expense is offered, not recorded, until the user agrees.
+      const offer = amount ? storedAttachmentReply(routedText, request.user.locale, request.preference?.persona ?? 'ramah') : undefined;
+      if (amount && offer) {
+        return { text: offer, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
+          conversationState: { version: 1, at: now.toISOString(), actions: [{ entity: 'finance', operation: 'create', explicitMutation: true }],
+            pendingQuestion: offer, pendingReceipt: { messageId: request.messageId, description: receiptBlock.description ?? 'Struk belanja', paymentSource: receiptPaymentSource(receiptBlock.text), occurredAt: now.toISOString(), amount }, successfulMutations: [], results: [] } };
       }
       const reply = locale === 'en-US' ? 'I can record this receipt as an expense. What is the total paid?' : 'Struknya bisa aku catat sebagai pengeluaran. Berapa total yang dibayar?';
       return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
@@ -429,7 +463,8 @@ export class AgentService {
     // into confirmation for more work.
     if (!pending && isConversationClose(request.text)) {
       return {
-        text: quickReplyFor(request.user.locale),
+        // An empty reply is not sent (conversation worker).
+        text: isSilentAcknowledgement(request.text) ? '' : quickReplyFor(request.user.locale),
         model: 'deterministic',
         usage: emptyUsage(),
         toolCalls: 0,
@@ -460,7 +495,7 @@ export class AgentService {
       const started = Date.now();
       let classified = await classify(this.client, this.config, {
         userId: request.user.id, text: routedText, history: request.history, state: freshState,
-        now, timezone: request.user.timezone,
+        now, timezone: request.user.timezone, ...(clockHint ? { clockHint } : {}),
       });
       accumulate(classifierUsage, classified.usage);
       // A transient/invalid classifier response must be decided by the AI
@@ -468,7 +503,7 @@ export class AgentService {
       if (classified.failed && !(pending && isExplicitClockAnswer(routedText))) {
         classified = await classify(this.client, this.config, {
           userId: request.user.id, text: routedText, history: request.history, state: freshState,
-          now, timezone: request.user.timezone,
+          now, timezone: request.user.timezone, ...(clockHint ? { clockHint } : {}),
         });
         accumulate(classifierUsage, classified.usage);
       }
@@ -538,6 +573,21 @@ export class AgentService {
           'next_week_thursday', 'next_week_friday', 'next_week_saturday',
         ].indexOf(intent.mutationDatePreset))
       : undefined;
+    // "ingetin tadi jam 8": a moment already gone is never scheduled, whatever
+    // the clock says right now. Ask for a new time instead of guessing one.
+    if (intent?.actions.some((a) => a.entity === 'reminder' && a.operation === 'create') &&
+      /\b(?:tadi|kemarin|barusan|yesterday)\b/iu.test(authoredText) &&
+      !/\b(?:nanti|besok|lusa|lagi|minggu\s+depan|tomorrow|later)\b/iu.test(authoredText)) {
+      const persona = request.preference?.persona ?? 'ramah';
+      const text = locale === 'en-US'
+        ? 'That time has already passed, so I haven’t set anything. When should I remind you?'
+        : persona === 'ringkas'
+          ? 'Waktu itu sudah lewat, jadi belum saya pasang. Mau diingatkan kapan?'
+          : persona === 'tegas'
+            ? 'Jamnya udah lewat, jadi belum gue pasang. Mau diingetin kapan?'
+            : 'Jamnya udah lewat, jadi belum aku pasang. Mau diingetin kapan?';
+      return { text, model: 'deterministic', usage: classifierUsage, toolCalls: 0 };
+    }
     if (scopedReply) {
       return {
         text: scopedReply,
@@ -549,7 +599,7 @@ export class AgentService {
 
     if (!intent) {
       const answeringTimeQuestion = pending !== undefined && /\b(?:jam|waktu|time)\b/i.test(pending);
-      const ambiguousClock = ambiguousReminderClock(routedText, answeringTimeQuestion);
+      const ambiguousClock = clockHint ? undefined : ambiguousReminderClock(routedText, answeringTimeQuestion);
       const text = ambiguousClock
         ? reminderDayPeriodQuestion(
             ambiguousClock,
@@ -610,6 +660,7 @@ export class AgentService {
         timezone: request.user.timezone,
         locale,
         text: routedText,
+        ...(clockHint ? { clockHint } : {}),
         memories: await this.recall(request, intent),
         ...(repeated && pending ? { unansweredQuestion: pending } : {}),
       }),
@@ -1105,22 +1156,33 @@ export class AgentService {
       timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric',
     });
     const transactions = rows(result);
-    const lines = transactions.map((row) => {
+    let sum = 0;
+    const lines = transactions.map((row, index) => {
       const amount = Number(row.amountIdr);
       const value = Number.isSafeInteger(amount) ? `Rp${new Intl.NumberFormat('id-ID').format(amount)}` : '';
-      const title = [row.merchant, row.description, row.category].find((part) => typeof part === 'string' && part.trim()) ??
+      if (Number.isSafeInteger(amount)) sum += row.type === 'income' ? -amount : amount;
+      const title = [row.description, row.merchant, row.category].find((part) => typeof part === 'string' && part.trim()) ??
         (locale === 'en-US' ? 'Untitled transaction' : 'Transaksi tanpa judul');
       const time = typeof row.occurredAt === 'string' && Number.isFinite(Date.parse(row.occurredAt))
         ? toOffsetIso(new Date(row.occurredAt), timezone).slice(11, 16).replace(':', '.') : '';
       const kind = row.type === 'income' ? (locale === 'en-US' ? 'Income' : 'Pemasukan')
         : (locale === 'en-US' ? 'Expense' : 'Pengeluaran');
-      return `• ${kind} ${value} — ${title}${time ? `, ${time}` : ''}`;
+      return `${index + 1}. ${title} · ${kind} ${value}${time ? `, ${time}` : ''}`;
     });
     const total = typeof result.total === 'number' ? result.total : lines.length;
+    const spent = transactions.every((row) => row.type !== 'income') && sum > 0
+      ? `${locale === 'en-US' ? 'Total' : 'Total'}: Rp${new Intl.NumberFormat('id-ID').format(sum)}`
+      : '';
     const text = !lines.length
       ? locale === 'en-US' ? `No transactions recorded on ${date}.` : `Belum ada transaksi pada ${date}.`
-      : `${responseHeading(`${locale === 'en-US' ? 'Transactions on' : 'Transaksi'} ${date}`, '💳', request.preference?.persona ?? 'ramah')}\n${lines.join('\n')}${total > lines.length
-        ? locale === 'en-US' ? `\nShowing ${lines.length} of ${total}.` : `\nMenampilkan ${lines.length} dari ${total} transaksi.` : ''}`;
+      : [
+          responseHeading(`${locale === 'en-US' ? 'Transactions on' : 'Transaksi'} ${date}`, '💳', request.preference?.persona ?? 'ramah'),
+          '',
+          ...lines,
+          ...(total > lines.length
+            ? [locale === 'en-US' ? `Showing ${lines.length} of ${total}.` : `Menampilkan ${lines.length} dari ${total} transaksi.`]
+            : spent ? ['', spent] : []),
+        ].join('\n');
     const intent: Intent = {
       scope: 'in_scope', confidence: 1,
       actions: [{ entity: 'finance', operation: 'read', explicitMutation: false }],

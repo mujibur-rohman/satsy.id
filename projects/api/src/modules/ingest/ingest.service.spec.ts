@@ -66,19 +66,18 @@ describe('Ingest readiness', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
-  it('refuses an inspection request without enqueueing or querying files', async () => {
+  // PO decision 2026-10-24: a question about a new upload is answered, so
+  // the file is stored and read like any other.
+  it('ingests an upload that comes with a question about its content', async () => {
     const { service, enqueue } = setup([]);
     const incoming = message({
       content: 'tanggal berakhirnya kapan?',
       mediaRefs: [{ id: 'photo-1', kind: 'image' }],
     });
 
-    expect(IngestService.needsIngest(incoming)).toBe(false);
-    expect(await service.prepare(incoming, accepted, accepted)).toEqual({
-      state: 'failed',
-      reply: INGEST_COPY.contentRequestRefused,
-    });
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(IngestService.needsIngest(incoming)).toBe(true);
+    expect(await service.prepare(incoming, accepted, accepted)).toEqual({ state: 'waiting' });
+    expect(enqueue).toHaveBeenCalled();
   });
 
   it('queues the work and waits when nothing has been read yet', async () => {

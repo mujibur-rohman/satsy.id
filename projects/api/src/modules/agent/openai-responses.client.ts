@@ -21,16 +21,26 @@ export class OpenAiResponsesClient extends ResponsesClient {
   private readonly client: OpenAI | null;
   private readonly kieClient: OpenAI | null;
   private readonly provider: 'openai' | 'kie';
+  private readonly fallbackToOpenai: boolean;
 
   constructor(config: ConfigService) {
     super();
 
-    const { apiKey, kieApiKey, provider = 'openai' } = config.getOrThrow<AgentConfig>('agent');
+    const {
+      apiKey,
+      kieApiKey,
+      provider = 'openai',
+      kieFallbackOpenai = true,
+    } = config.getOrThrow<AgentConfig>('agent');
     this.provider = provider;
+    this.fallbackToOpenai = kieFallbackOpenai;
     this.client = apiKey ? new OpenAI({ apiKey }) : null;
     this.kieClient = kieApiKey ? new OpenAI({
       apiKey: kieApiKey,
       baseURL: 'https://api.kie.ai/codex/v1',
+      // Fail fast so the OpenAI fallback kicks in instead of a 10-minute hang.
+      timeout: 60_000,
+      maxRetries: kieFallbackOpenai && apiKey ? 0 : 2,
     }) : null;
 
     if (!this.client) {
@@ -41,13 +51,31 @@ export class OpenAiResponsesClient extends ResponsesClient {
   }
 
   get isConfigured(): boolean {
-    return (this.provider === 'kie' ? this.kieClient : this.client) !== null;
+    if (this.provider === 'kie') {
+      return this.kieClient !== null || (this.fallbackToOpenai && this.client !== null);
+    }
+    return this.client !== null;
   }
 
   async create(request: ResponseRequest): Promise<ResponseResult> {
     if (this.provider === 'kie' && KIE_MODELS[request.model]) {
-      return this.createKie(request);
+      try {
+        return await this.createKie(request);
+      } catch (error) {
+        // The caller gave up; retrying elsewhere would answer nobody.
+        if (!this.fallbackToOpenai || !this.client || request.signal?.aborted) {
+          throw error;
+        }
+        this.logger.warn(
+          `Kie failed for ${request.model}, retrying on OpenAI: ${(error as Error).message}`,
+        );
+        return this.createOpenAi(request);
+      }
     }
+    return this.createOpenAi(request);
+  }
+
+  private async createOpenAi(request: ResponseRequest): Promise<ResponseResult> {
     if (!this.client) {
       throw new ServiceUnavailableException(API_ERRORS.agentNotConfigured);
     }

@@ -188,9 +188,11 @@ const setup = (
 
 const job = { userId: 'user-1', messageId: 'message-1' };
 
-describe('rejected content requests', () => {
-  it('does not fetch, store, read, or index the attachment even if queued', async () => {
-    const { worker, attachments, messages, fetchMedia, put, read, save } = setup();
+describe('content questions on a new upload', () => {
+  // PO decision 2026-10-24: "ini isinya apa?" with a photo is answered, so the
+  // file is fetched and stored like any other upload.
+  it('fetches and stores the attachment', async () => {
+    const { worker, messages, fetchMedia, put } = setup();
     messages.findOne.mockResolvedValue(message({
       content: 'ini isinya apa?',
       mediaRefs: [{ id: 'photo-1', kind: 'image', mimeType: 'image/jpeg' }],
@@ -198,12 +200,8 @@ describe('rejected content requests', () => {
 
     await worker.run(job);
 
-    expect(attachments.rows).toHaveLength(0);
-    expect(fetchMedia).not.toHaveBeenCalled();
-    expect(put).not.toHaveBeenCalled();
-    expect(read).not.toHaveBeenCalled();
-    expect(save).not.toHaveBeenCalled();
-    expect(messages.update).not.toHaveBeenCalled();
+    expect(fetchMedia).toHaveBeenCalled();
+    expect(put).toHaveBeenCalled();
   });
 });
 

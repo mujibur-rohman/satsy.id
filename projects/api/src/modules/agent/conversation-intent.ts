@@ -44,6 +44,18 @@ const DIRECT_CAPTURE =
 const SCHEDULED_EVENT_CAPTURE =
   /\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|jadwalkan|create|add|schedule)\s+(?:sebuah\s+|an?\s+)?(?:acara|event)\b/i;
 
+/**
+ * An imperative capture ("ingetin besok jam 9 …", "buat tugas …", "jadwalkan
+ * …", "catat …") is a requested change even when the router forgets to say so.
+ * Negated or hypothetical wording is left to the router.
+ */
+export function isImperativeCapture(text: string): boolean {
+  // Negated, hypothetical, or past-time wording ("tadi jam 8") stays with the router.
+  if (/\b(?:jangan|nggak\s+usah|ga\s+usah|gak\s+usah|tidak\s+usah|don'?t|kalau|seandainya|misalnya|tadi|kemarin|barusan|yesterday|ago)\b/iu.test(text)) return false;
+  return CREATE_REMINDER.test(text) || DIRECT_CAPTURE.test(text) || SCHEDULED_EVENT_CAPTURE.test(text) ||
+    /\b(?:jadwalkan|jadwalin|set\s+budget|pasang\s+budget)\b/iu.test(text);
+}
+
 const IN_SCOPE =
   /(?:<isi-lampiran>|<attachment-content>|\b(?:pengingat|reminders?|ingatkan|ingetin|tugas|tasks?|assignments?|to-?do|kerjaan|acara|events?|jadwal|schedule|agenda|kalender|calendar|catat|catatan|notes?|memori|memor(?:y|ies)|simpan|nyimpen|save|tulis|tuliskan|write\s+down|note\s+down|telepon|nomor|norek|rekening|email|perusahaan|company|files?|berkas|dokumen|ktp|paspor|passport|ijazah|sertifikat|documents?|foto|photos?|gambar|images?|pdf|voice|audio|lampiran|attachments?|selesai|complete|done|tunda|snooze|hapus|delete|ubah|update|prioritas|priority|deadline|akun|account|paket|plan|kuota|quota|energi|energy|langganan|subscription|bahasa|language|persona|gaya\s+bicara|timezone|zona\s+waktu|kanal|channel|telegram|whatsapp|hari\s+ini|besok|lusa|tanggal|today|tomorrow|kemampuan|bisa\s+kamu\s+lakukan|bisa\s+bantu\s+apa)\b)/i;
 
@@ -160,16 +172,24 @@ export function pendingCancellationReply(
 ): string {
   if (locale?.toLowerCase().startsWith('en')) {
     return persona === 'ringkas'
-      ? 'Cancelled. No changes were made.'
+      ? 'Cancelled, no changes were made.'
       : persona === 'tegas'
-        ? 'Cool, cancelled. Nothing changed.'
-        : 'Okay, cancelled. I haven’t changed anything.';
+        ? 'Cool, cancelled, nothing changed.'
+        : 'Okay, cancelled, I haven’t changed anything.';
   }
   return persona === 'ringkas'
-    ? 'Baik, dibatalkan. Tidak ada perubahan.'
+    ? 'Baik, dibatalkan tanpa perubahan.'
     : persona === 'tegas'
-      ? 'Sip, batal. Belum ada yang gue ubah.'
-      : 'Oke, nggak jadi. Belum ada yang aku ubah.';
+      ? 'Sip, batal, belum ada yang gue ubah.'
+      : 'Oke, nggak jadi, belum ada yang aku ubah.';
+}
+
+/**
+ * PO decision 2026-10-22: a bare "ok/sip/👍" after a finished reply gets no
+ * answer at all. Thanks and other closings still get a short reply.
+ */
+export function isSilentAcknowledgement(text: string): boolean {
+  return /^(?:ok(?:e+|ay|ey)?|okey|sip+|siap|mantap|mantul|noted|👍(?:🏻|🏼|🏽|🏾|🏿)?)+[.!]*$/iu.test(text.trim());
 }
 
 export function quickReplyFor(locale: string | undefined): string {

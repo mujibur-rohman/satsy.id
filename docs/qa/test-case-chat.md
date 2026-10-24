@@ -213,6 +213,11 @@ Pengingatnya belum tersimpan, sistemnya lagi gangguan. Coba kirim lagi sebentar 
 
 ---
 
+### Keputusan PO 2026-10-24
+
+- **Jam tanpa pagi/malam** ("besok jam 9", "jam 8") tidak ditanyakan. Hari ini: jam terdekat yang belum lewat. Hari lain: jam 6–11 pagi, jam 12 siang, jam 1–5 sore. Kartu menyebut jamnya supaya user bisa koreksi. Kode: `clock-hint.ts`.
+- **Struk tanpa caption** tidak langsung dicatat: kartu "Foto tersimpan" + total + "Mau aku catat sebagai pengeluaran?". Transaksi dibuat setelah user setuju.
+
 ## 4. Test case
 
 Format kolom:
@@ -236,8 +241,8 @@ Prasyarat default: user Pro, persona Teman Dekat (`ramah`), locale `id-ID`, time
 | RSP-REM-006 | Bulanan | tiap tanggal 25 jam 9 pagi ingetin bayar kartu kredit | monthly 25 | 🔁 "Tiap tanggal 25" | T | CRD-020 |
 | RSP-REM-007 | Ancang-ancang | besok meeting jam 9, ingetin 30 menit sebelumnya | lead 30 | Field 🔔 "30 menit sebelumnya", boleh menyebut 08.30 | T | CRD-015 |
 | RSP-REM-008 | Menit lagi | 10 menit lagi ingetin matiin oven | due now+10m | Waktu tampil jam:menit yang tepat, tidak dibulatkan | T | CRD-013 |
-| RSP-REM-009 | Jam ambigu | ingetin telpon ibu jam 8 | **0 item** | F-08: tanpa kartu, 1 pertanyaan pagi/malam, tanpa emoji kartu | A | CRD-004 |
-| RSP-REM-010 | Jawab klarifikasi | ingetin telpon ibu jam 8 → malam | due 20.00 | Turn 2 langsung kartu §3.1, tanpa konfirmasi ulang | T | CRD-005 |
+| RSP-REM-009 | Jam tanpa pagi/malam | ingetin telpon ibu jam 8 | 1 item di jam terdekat (08.00 atau 20.00 yang belum lewat) | Kartu §3.1, **tidak** bertanya pagi/malam (keputusan PO 2026-10-24) | A | CRD-004 |
+| RSP-REM-010 | Jawab klarifikasi | ingetin telpon ibu nanti → jam 8 malam | due 20.00 | Turn 2 langsung kartu §3.1, tanpa konfirmasi ulang | T | CRD-005 |
 | RSP-REM-011 | Waktu lampau | ingetin tadi jam 8 bayar parkir | 0 item | F-08, tidak ada kata "tersimpan"/"terpasang", nol emoji | A→T | CRD-014 |
 | RSP-REM-012 | Koreksi langsung | ingetin besok jam 9 bayar listrik → eh jam 10 aja | 1 item, due 10.00 | Turn 2 kartu perubahan §3.8 (target) atau kalimat yang menyebut 10.00. Tidak ada kartu "terpasang" kedua | T | CRD-025 |
 | RSP-REM-013 | Dua pengingat 1 pesan | ingetin bayar listrik besok jam 8 dan beli token jam 9 | 2 item | Sekarang: kedua judul dan jam disebut. Target: F-16 | A→T | CRD-024 |
@@ -338,7 +343,7 @@ Prasyarat default: user Pro, persona Teman Dekat (`ramah`), locale `id-ID`, time
 | RSP-MIX-003 | Sebagian gagal | buat reminder masa lalu dan catat nomor meja 12 | 1 memori, 0 reminder | Kartu catatan + 1 kalimat yang gagal. Tidak ada klaim sukses untuk reminder | A→T | CMT-015 |
 | RSP-MIX-004 | Pronoun | buat tugas beli tinta → kasih deadline besok jam 5 | 1 task | Turn 2 kartu perubahan, bukan "Tugas tersimpan" kedua | T | CMT-001 |
 | RSP-MIX-005 | Batal | ingetin nanti sore telepon dokter → ga jadi | 0 item | F-08, 1 kalimat singkat | A | CRD-026 |
-| RSP-MIX-006 | Klarifikasi bawa field | buat meeting dengan Rina besok jam 8 → pagi | event 08.00 dgn Rina | Kartu acara menyebut Rina | T | CMT-011 |
+| RSP-MIX-006 | Klarifikasi bawa field | buat meeting dengan Rina besok → jam 8 pagi | event 08.00 dgn Rina | Kartu acara menyebut Rina | T | CMT-011 |
 
 ### 4.8 Umum, scope, error (RSP-GEN)
 

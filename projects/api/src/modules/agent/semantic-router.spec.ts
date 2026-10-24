@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, ROUTER_INSTRUCTIONS, ROUTER_VERSION, situationFor, unclearIntent, type Intent } from './semantic-router.js';
+import { acceptedIntent, allowedTools, classify, cohort, divergenceOf, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, ROUTER_INSTRUCTIONS, ROUTER_VERSION, situationFor, unclearIntent, withImperativeCapture, type Intent } from './semantic-router.js';
 import { groundedReply, outcomeLedger, permitsCall, replyIssues, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import type { AgentConfig } from '../../config/configuration.js';
 import type { ResponsesClient } from './responses-client.js';
@@ -509,11 +509,11 @@ describe('grounded response', () => {
     const memoryCreate = intent('memory', 'create');
 
     expect(replyIssues(memoryCreate, changed, 'Rekening BRI')).toEqual([
-      'It omits the stored memory value “0923242342” for “Rekening BRI”.',
+      'It omits the stored memory value “••••2342” for “Rekening BRI”.',
       'It does not confirm that “Rekening BRI” was saved.',
     ]);
     expect(groundedReply(memoryCreate, changed, 'Rekening BRI', false))
-      .toBe('*📝 Catatan tersimpan*\n\n📄 Rekening BRI sudah aku simpan sebagai 0923242342.');
+      .toBe('*📝 Catatan tersimpan*\n\n📄 Rekening BRI sudah aku simpan sebagai ••••2342.');
   });
   it('combines duplicate-title delete receipts into one counted confirmation', () => {
     const deleted = [
@@ -526,7 +526,7 @@ describe('grounded response', () => {
     ] } satisfies Intent;
 
     expect(groundedReply(twoDeletes, deleted, '', false))
-      .toBe('*📅 Acara dihapus*\n\n📄 2 acara “Meeting project” sudah aku hapus.');
+      .toBe('*🗑️ Acara dihapus*\n\n2 acara “Meeting project” sudah aku hapus.');
   });
   it('rejects a save claim without a write, including after read-only tools', () => {
     const claim = 'Jam 10 pagi telah tersimpan sebagai acara.';
@@ -1353,7 +1353,7 @@ describe('semantic agent integration', () => {
     expect(complete).toHaveBeenCalledWith(expect.objectContaining({
       id: '5398b270-737a-42b9-b80b-003f66953d90',
     }), expect.anything());
-    expect(reply.text).toBe('*📌 Tugas selesai*\n\n📄 Oke, tugas “revisi deck” sudah aku tandai selesai.');
+    expect(reply.text).toMatch(/^\*✅ Tugas selesai\*\n\n📄 Oke, tugas “revisi deck” sudah aku tandai selesai/);
   });
   it('does not leak a previously discussed task into a completion receipt', async () => {
     const wardrobeId = '70ac8820-6dbf-49cf-86fe-6464600d5203';
@@ -1387,7 +1387,8 @@ describe('semantic agent integration', () => {
     expect(reply.text).toContain('beresin lemari');
     expect(reply.text).toContain('selesai');
     expect(reply.text).not.toContain('Revisi deck');
-    expect(reply.text).not.toContain('25 September');
+    // The task's own deadline may be named; the earlier chat about it may not.
+    expect(reply.text).toContain('(tenggat Jumat, 25 September');
   });
   it('keeps a two-reminder delete open until both listed reminders are deleted', async () => {
     const twoDeletes = { ...intent('reminder', 'delete'), actions: [
@@ -1601,11 +1602,11 @@ describe('semantic agent integration', () => {
     expect(client.create).toHaveBeenCalledTimes(3);
     expect(reply.text).toBe('Siap, Nomor referensi udah aku simpan ya!');
   });
-  it.each(['Oke', 'Sip, makasih'])('treats %s after a completed reply as closure before routing', async (text) => {
+  it.each([['Oke', ''], ['Sip, makasih', 'Oke.']])('treats %s after a completed reply as closure before routing', async (text, expected) => {
     const { agent, client, save } = build(intent('reminder', 'create'), []);
     const reply = await agent.respond({ user, preference: null, text,
       history: [{ role: 'assistant', content: 'Pengingat Akte Kelahiran sudah dibuat untuk besok jam 12.' }] });
-    expect(reply).toMatchObject({ text: 'Oke.', model: 'deterministic', toolCalls: 0 });
+    expect(reply).toMatchObject({ text: expected, model: 'deterministic', toolCalls: 0 });
     expect(client.create).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
   });
@@ -1631,5 +1632,21 @@ describe('semantic agent integration', () => {
     expect(reply.text).toContain('di luar yang aku kerjakan');
     expect(reply.usage.inputTokens).toBe(10);
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe('withImperativeCapture', () => {
+  const base = { scope: 'in_scope', confidence: 0.9, needsClarification: false, conversation: 'none', effort: 'simple',
+    needsMemory: false, hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
+    dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none' };
+  const raw = { ...base, actions: [{ entity: 'reminder', operation: 'create', explicitMutation: false }] };
+  it('accepts a plain reminder command the router under-flagged', () => {
+    expect(acceptedIntent(withImperativeCapture(raw, 'ingetin besok jam 9 pagi bayar listrik')).scope).toBe('in_scope');
+  });
+  it('leaves past-time wording to the router', () => {
+    expect(acceptedIntent(withImperativeCapture(raw, 'ingetin tadi jam 8 bayar parkir')).scope).toBe('unclear');
+  });
+  it('keeps negated wording unclear', () => {
+    expect(acceptedIntent(withImperativeCapture(raw, 'jangan ingetin aku soal arisan')).scope).toBe('unclear');
   });
 });

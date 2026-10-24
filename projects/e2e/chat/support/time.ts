@@ -25,6 +25,17 @@ export function resolveTime(expression: string, timezone: string, now = new Date
     if (next <= at) next = next.plus({ days: 1 })
     return next.toJSDate()
   }
+  // Product rule for a bare 1–12 clock today: the earliest of h and h+12
+  // still ahead, else tomorrow at h (api clock-hint.ts).
+  const bare = /^nearest (\d{2}):(\d{2})$/.exec(expression)
+  if (bare) {
+    const hour = Number(bare[1]) % 12
+    const base = at.set({ minute: Number(bare[2]), second: 0, millisecond: 0 })
+    const options = [base.set({ hour: hour === 0 ? 12 : hour }), base.set({ hour: hour === 0 ? 0 : hour + 12 })]
+      .filter((t) => t > at)
+      .sort((a, b) => a.toMillis() - b.toMillis())
+    return (options[0] ?? base.set({ hour: hour === 0 ? 12 : hour }).plus({ days: 1 })).toJSDate()
+  }
   const relative = /^now([+-])(\d+)(m|h|d)$/.exec(expression)
   if (relative) {
     const amount = Number(relative[2]) * (relative[1] === "+" ? 1 : -1)

@@ -35,3 +35,11 @@ test("invalid expressions and zones fail", () => {
   expect(() => resolveTime("sometime", "Asia/Jakarta", now)).toThrow("Unsupported")
   expect(() => resolveTime("besok 09:00", "Invalid/Zone", now)).toThrow("timezone")
 })
+
+test("nearest picks the earliest of h and h+12 still ahead today", () => {
+  const tz = "Asia/Jakarta"
+  const at = (iso: string) => new Date(iso)
+  expect(resolveTime("nearest 08:00", tz, at("2026-10-23T08:00:00Z")).toISOString()).toBe("2026-10-23T13:00:00.000Z")
+  expect(resolveTime("nearest 08:00", tz, at("2026-10-22T23:00:00Z")).toISOString()).toBe("2026-10-23T01:00:00.000Z")
+  expect(resolveTime("nearest 08:00", tz, at("2026-10-23T14:00:00Z")).toISOString()).toBe("2026-10-24T01:00:00.000Z")
+})

@@ -147,6 +147,12 @@ export const envSchema = z
     OPENAI_API_KEY: z.string().optional(),
     AGENT_AI_PROVIDER: z.enum(['openai', 'kie']).default('openai'),
     KIE_API_KEY: z.string().trim().optional(),
+    // When Kie fails (down, 5xx, timeout, bad reply), retry the same turn on
+    // OpenAI. Needs OPENAI_API_KEY.
+    KIE_FALLBACK_OPENAI: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
     // Model ids live in config, not in code: 04-desain-ai-agent.md §1 leaves
     // the routing choice open pending a quality test of Terra, and that is a
     // business decision that should not need a deploy.

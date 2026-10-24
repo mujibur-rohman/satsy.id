@@ -7,7 +7,6 @@ import { gatewayCopy } from '../gateway/gateway.copy.js';
 import { ingestCopy } from './ingest.copy.js';
 import { IngestQueue } from './ingest-queue.service.js';
 import { findLinks, onlyLink } from './links.js';
-import { isAttachmentContentRequest } from './attachment-content-request.js';
 import { isIngestible, mediaRefsOf, withoutIngestedBlocks } from './media.js';
 
 /**
@@ -55,7 +54,7 @@ export class IngestService {
   static needsIngest(message: Pick<Message, 'mediaRefs' | 'content'>): boolean {
     if (!mediaRefsOf(message).length && onlyLink(message.content)) return false;
     return (
-      (!isAttachmentContentRequest(message) && mediaRefsOf(message).some(isIngestible)) ||
+      mediaRefsOf(message).some(isIngestible) ||
       findLinks(withoutIngestedBlocks(message.content)).length > 0
     );
   }
@@ -67,9 +66,6 @@ export class IngestService {
     locale?: string,
   ): Promise<IngestOutcome> {
     if (!mediaRefsOf(message).length && onlyLink(message.content)) return { state: 'ready' };
-    if (isAttachmentContentRequest(message)) {
-      return { state: 'failed', reply: ingestCopy(locale).contentRequestRefused };
-    }
     const gateway = gatewayCopy(locale);
     const copy = ingestCopy(locale);
     const media = mediaRefsOf(message);
@@ -172,7 +168,9 @@ function replyFor(attachment: Attachment, locale?: string, webFilesUrl = ''): st
   const gateway = gatewayCopy(locale);
 
   if (attachment.extractionStatus === 'failed') {
-    return image ? copy.imageUnreadable : copy.transcriptionFailed;
+    return image ? copy.imageUnreadable
+      : attachment.mimeType?.startsWith('audio/') ? copy.transcriptionFailed
+        : copy.documentUnreadable;
   }
 
   switch (attachment.extractionError) {

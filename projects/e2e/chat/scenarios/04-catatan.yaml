@@ -26,7 +26,7 @@
             match:
               kind: note
               title: Ide Konten
-              content: bahas budgeting anak kos
+              content: /bahas budgeting anak kos/i
         reply:
           rules:
             - F-01
@@ -41,7 +41,7 @@
           card: true
           heading: Catatan tersimpan
           contains:
-            - bahas budgeting anak kos
+            - /bahas budgeting anak kos/i
 - id: RSP-NOTE-002
   title: Fakta sensitif
   source: T

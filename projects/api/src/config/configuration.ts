@@ -61,6 +61,8 @@ export type ReasoningEffort =
 export interface AgentConfig {
   provider?: 'openai' | 'kie';
   kieApiKey?: string;
+  /** Retry on OpenAI when a Kie request fails. */
+  kieFallbackOpenai?: boolean;
   routerMode?: 'off' | 'shadow' | 'enforce';
   routerPercent?: number;
   routerUsers?: string[];
@@ -221,6 +223,7 @@ export const configuration = (): Configuration => {
       apiKey: env.OPENAI_API_KEY,
       provider: env.AGENT_AI_PROVIDER,
       kieApiKey: env.KIE_API_KEY,
+      kieFallbackOpenai: env.KIE_FALLBACK_OPENAI,
       degradedModel: env.OPENAI_MODEL_DEGRADED,
       complexModel: env.OPENAI_MODEL_COMPLEX,
       simpleTurnEffort: env.OPENAI_EFFORT_SIMPLE,

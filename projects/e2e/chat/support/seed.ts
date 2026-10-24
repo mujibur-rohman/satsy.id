@@ -7,11 +7,13 @@ import { mintSessionToken, SESSION_COOKIE } from "../../support/session.ts"
 import { seedRows } from "./db-expect.ts"
 import type { Scenario } from "./scenario.ts"
 import type { ChatContext } from "./chat-user.ts"
+import { chatEnv } from "./env.ts"
 
 export async function seedScenario(ctx: ChatContext, seed: Scenario["seed"], now: Date) {
   if (!seed) return
   for (const table of ["items", "memories", "transactions"] as const)
     await seedRows(ctx.user.id, table, seed[table] ?? [], ctx.timezone, now)
+  if (seed.memories?.length) await embedSeededMemories(ctx.user.id)
   for (const attachment of seed.attachments ?? []) {
     const bytes = await readFile(resolve(E2E_ROOT, "chat/fixtures", attachment.file))
     const key = `${ctx.user.id}/e2e/${randomUUID()}/${attachment.file}`
@@ -66,4 +68,30 @@ export async function ageHistory(userId: string, hours: number) {
     "update agent_turns set created_at=created_at-($2 * interval '1 hour'), completed_at=completed_at-($2 * interval '1 hour') where user_id=$1",
     [userId, hours]
   )
+}
+
+/**
+ * Memories inserted straight into SQL have no embedding, so the product's
+ * semantic search could never find them. Embed them the way the API does
+ * (memories.service.ts: `${title}\n${content}`, 1024 dimensions).
+ */
+async function embedSeededMemories(userId: string) {
+  const rows = await sql(
+    "select id, summary, content from memories where user_id = $1 and embedding is null and deleted_at is null",
+    [userId]
+  )
+  for (const row of rows) {
+    const response = await fetch(`${chatEnv.OPENAI_BASE_URL}/embeddings`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${chatEnv.OPENAI_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: chatEnv.OPENAI_EMBEDDING_MODEL || "text-embedding-3-large",
+        input: `${row.summary ?? ""}\n${row.content}`,
+        dimensions: 1024
+      })
+    })
+    if (!response.ok) throw new Error(`Cannot embed seeded memory: ${response.status}`)
+    const { data } = (await response.json()) as { data: { embedding: number[] }[] }
+    await sql("update memories set embedding = $2::vector where id = $1", [row.id, `[${data[0]!.embedding.join(",")}]`])
+  }
 }

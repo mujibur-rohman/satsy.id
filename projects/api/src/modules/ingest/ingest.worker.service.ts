@@ -35,7 +35,6 @@ import { chunk } from './chunks.js';
 import { FileReader, type FileReadResult } from './file-reader.js';
 import { LinkReader } from './link-reader.js';
 import { findLinks, onlyLink } from './links.js';
-import { isAttachmentContentRequest } from './attachment-content-request.js';
 import { Transcriber } from './transcriber.js';
 import { contentImageFilename } from './image-filename.js';
 
@@ -87,10 +86,6 @@ export class IngestWorker {
     });
 
     if (!message) return;
-
-    // A queued job may predate the gateway check. Never download or persist
-    // the rejected upload, even if an old queue entry is retried.
-    if (isAttachmentContentRequest(message)) return;
 
     // A URL without context waits for the user's description before any row
     // is created. This also protects jobs queued before the gateway changed.

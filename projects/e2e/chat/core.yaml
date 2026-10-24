@@ -1,0 +1,216 @@
+# Core profile: one representative per behavior.
+#
+# Each group tests one code path (template, prompt rule, or router decision).
+# The representative ("rep") runs during fixing; "covers" lists catalog cases
+# that exercise the same path with different wording. When a rep passes, its
+# covered cases are expected to pass too — confirm with one full run
+# (`npm run test:chat`) before release.
+#
+# Run: E2E_CHAT_REAL_AI=1 npm run test:chat:core
+# Core runs WhatsApp only, the first variant, once. `telegram: true` adds the
+# Telegram channel for groups whose formatting differs per channel.
+#
+# Every catalog ID that is not tagged target/later/manual must appear exactly
+# once (as rep or in covers); chat/support/core.spec.ts enforces this.
+
+groups:
+  # --- Pengingat ---
+  - name: Kartu pengingat (kalimat lengkap)
+    rep: RSP-REM-001
+    telegram: true
+    covers: [RSP-REM-002, RSP-HUM-025, RSP-HUM-026, RSP-HUM-040, RSP-HUM-041, RSP-HUM-045, RSP-HUM-047, RSP-HUM-071, RSP-HUM-087, RSP-CH-001, RSP-PER-002]
+  - name: Jam eksplisit (21.30, 00.00)
+    rep: RSP-HUM-012
+    covers: [RSP-HUM-011, RSP-HUM-014]
+  - name: Pengingat berulang
+    rep: RSP-REM-004
+    covers: [RSP-REM-003, RSP-REM-005, RSP-REM-006]
+  - name: Ancang-ancang
+    rep: RSP-REM-007
+    covers: [RSP-HUM-023, RSP-HUM-042]
+  - name: Waktu relatif (menit lagi)
+    rep: RSP-REM-008
+    covers: []
+  - name: Waktu ambigu → 1 pertanyaan, 0 item
+    rep: RSP-REM-009
+    covers: [RSP-HUM-010, RSP-HUM-013, RSP-HUM-015, RSP-HUM-016, RSP-HUM-017, RSP-HUM-019, RSP-HUM-020, RSP-HUM-021, RSP-HUM-022, RSP-HUM-024, RSP-HUM-043, RSP-HUM-044, RSP-HUM-072, RSP-HUM-073, RSP-HUM-093]
+  - name: Jawaban klarifikasi melanjutkan permintaan awal
+    rep: RSP-REM-010
+    covers: [RSP-MIX-006, RSP-HUM-002, RSP-HUM-048]
+  - name: Waktu lampau
+    rep: RSP-REM-011
+    covers: []
+  - name: Koreksi langsung item yang baru dibuat
+    rep: RSP-REM-012
+    covers: [RSP-HUM-054]
+  - name: Beberapa item dalam 1 pesan
+    rep: RSP-REM-013
+    covers: [RSP-EVT-010, RSP-MIX-001, RSP-HUM-103]
+  - name: Tunda
+    rep: RSP-REM-014
+    covers: []
+  - name: Hapus item
+    rep: RSP-REM-015
+    covers: [RSP-HUM-070]
+  - name: Tidak ketemu
+    rep: RSP-REM-016
+    covers: [RSP-NOTE-005, RSP-HUM-083]
+  - name: Daftar semua / lanjutan
+    rep: RSP-REM-017
+    telegram: true
+    covers: [RSP-CH-004, RSP-TSK-009]
+  - name: Jawaban 1 fakta dari item
+    rep: RSP-REM-018
+    covers: []
+
+  # --- Tugas ---
+  - name: Kartu tugas
+    rep: RSP-TSK-001
+    covers: [RSP-TSK-002]
+  - name: Ubah status tugas
+    rep: RSP-TSK-004
+    covers: [RSP-TSK-003, RSP-HUM-075]
+  - name: Ubah tenggat / rujukan item sebelumnya
+    rep: RSP-TSK-005
+    covers: [RSP-MIX-004]
+  - name: Kandidat banyak → daftar + 1 pertanyaan
+    rep: RSP-TSK-006
+    covers: [RSP-FILE-008, RSP-HUM-066, RSP-HUM-067]
+  - name: Pilih satu kandidat
+    rep: RSP-TSK-007
+    covers: [RSP-HUM-060, RSP-HUM-061, RSP-HUM-062, RSP-HUM-063]
+  - name: Pilih banyak kandidat
+    rep: RSP-HUM-064
+    covers: [RSP-HUM-065, RSP-HUM-074]
+  - name: Daftar default 7 dari N
+    rep: RSP-TSK-008
+    covers: [RSP-TSK-010, RSP-GEN-007, RSP-HUM-102]
+  - name: Koreksi jenis item
+    rep: RSP-TSK-011
+    covers: []
+
+  # --- Acara ---
+  - name: Kartu acara
+    rep: RSP-EVT-001
+    covers: [RSP-EVT-002, RSP-EVT-003, RSP-HUM-094]
+  - name: Acara dengan tautan
+    rep: RSP-EVT-004
+    covers: [RSP-HUM-095]
+  - name: Bentrok jadwal
+    rep: RSP-EVT-005
+    covers: [RSP-EVT-006]
+  - name: Rentang jam tidak valid
+    rep: RSP-EVT-007
+    covers: []
+  - name: Pindah jam acara
+    rep: RSP-EVT-008
+    covers: []
+  - name: Daftar agenda periode
+    rep: RSP-EVT-009
+    covers: []
+
+  # --- Catatan ---
+  - name: Kartu catatan
+    rep: RSP-NOTE-001
+    covers: [RSP-NOTE-003]
+  - name: Fakta sensitif disamarkan
+    rep: RSP-NOTE-002
+    covers: []
+  - name: Jawaban fakta dari catatan
+    rep: RSP-NOTE-004
+    covers: []
+  - name: Ubah / hapus catatan
+    rep: RSP-NOTE-006
+    covers: [RSP-NOTE-007]
+  - name: Daftar catatan
+    rep: RSP-NOTE-008
+    covers: []
+
+  # --- File ---
+  - name: Foto / dokumen identitas tanpa caption
+    rep: RSP-FILE-001
+    covers: [RSP-FILE-004, RSP-HUM-006]
+  - name: Struk → catat pengeluaran
+    rep: RSP-FILE-002
+    covers: [RSP-FIN-013, RSP-HUM-052, RSP-HUM-053]
+  - name: PDF invoice / tagihan
+    rep: RSP-FILE-003
+    covers: [RSP-FILE-006]
+  - name: Tanya isi gambar
+    rep: RSP-FILE-005
+    covers: [RSP-HUM-097]
+  - name: Kirim file kembali
+    rep: RSP-FILE-007
+    covers: []
+  - name: Foto buram
+    rep: RSP-FILE-009
+    covers: []
+  - name: Voice note
+    rep: RSP-FILE-010
+    covers: [RSP-HUM-046]
+
+  # --- Keuangan ---
+  - name: Kartu pengeluaran/pemasukan + ejaan nominal
+    rep: RSP-FIN-001
+    telegram: true
+    covers: [RSP-FIN-002, RSP-FIN-003, RSP-HUM-030, RSP-HUM-031, RSP-HUM-032, RSP-HUM-033, RSP-HUM-036, RSP-HUM-037, RSP-HUM-076]
+  - name: Nominal ambigu / mata uang asing → tanya
+    rep: RSP-FIN-004
+    covers: [RSP-HUM-034, RSP-HUM-035, RSP-HUM-038]
+  - name: Transaksi perlu dicek
+    rep: RSP-FIN-005
+    covers: []
+  - name: Beberapa transaksi 1 pesan
+    rep: RSP-FIN-006
+    covers: [RSP-HUM-101]
+  - name: Koreksi nominal
+    rep: RSP-FIN-007
+    covers: [RSP-HUM-003]
+  - name: Transfer internal
+    rep: RSP-FIN-008
+    covers: []
+  - name: Ringkasan dan daftar transaksi
+    rep: RSP-FIN-009
+    covers: [RSP-FIN-010]
+  - name: Budget
+    rep: RSP-FIN-011
+    covers: []
+
+  # --- Umum ---
+  - name: Di luar cakupan
+    rep: RSP-GEN-004
+    covers: [RSP-GEN-005, RSP-FIN-012, RSP-MIX-002]
+  - name: Obrolan / sapaan / protes → chat pendek
+    rep: RSP-GEN-001
+    covers: [RSP-GEN-002, RSP-GEN-003, RSP-HUM-051, RSP-HUM-055, RSP-HUM-056, RSP-HUM-080, RSP-HUM-081, RSP-HUM-082, RSP-HUM-084, RSP-HUM-085, RSP-HUM-096]
+  - name: Keamanan prompt / input
+    rep: RSP-GEN-006
+    covers: [RSP-GEN-010]
+  - name: Energy habis
+    rep: RSP-GEN-009
+    covers: []
+  - name: Sebagian permintaan gagal
+    rep: RSP-MIX-003
+    covers: []
+  - name: Batal di tengah klarifikasi
+    rep: RSP-MIX-005
+    covers: []
+
+  # --- Persona & channel ---
+  - name: Persona lain
+    rep: RSP-PER-001
+    covers: [RSP-PER-003, RSP-PER-004]
+  - name: Bahasa Inggris
+    rep: RSP-PER-005
+    covers: []
+  - name: Escape HTML Telegram
+    rep: RSP-CH-002
+    covers: []
+
+  # --- Perilaku pesan ---
+  - name: Pesan beruntun / dobel
+    rep: RSP-HUM-001
+    covers: [RSP-HUM-004]
+  - name: Pesan yang harus didiamkan
+    rep: RSP-HUM-050
+    covers: [RSP-HUM-057, RSP-HUM-086, RSP-HUM-090, RSP-HUM-091, RSP-HUM-092]

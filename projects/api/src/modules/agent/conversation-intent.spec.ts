@@ -7,6 +7,7 @@ import {
   continuesProductContext,
   eventStartQuestion,
   isConversationClose,
+  isSilentAcknowledgement,
   isExplicitClockAnswer,
   isPendingCancellation,
   isRedundantSaveConfirmation,
@@ -93,7 +94,7 @@ describe('pending clarification cancellation', () => {
 
   it('answers without implying that stored data was deleted', () => {
     expect(pendingCancellationReply('id-ID')).toBe(
-      'Oke, nggak jadi. Belum ada yang aku ubah.',
+      'Oke, nggak jadi, belum ada yang aku ubah.',
     );
   });
 });
@@ -356,5 +357,12 @@ describe('personal document retrieval regression', () => {
   });
   it('keeps unrelated chat outside the product scope', () => {
     expect(strictScopeReply('kirimin resep nasi goreng dong', 'id')).toContain('di luar');
+  });
+});
+
+describe('isSilentAcknowledgement', () => {
+  it('stays silent only for bare ok/sip/👍', () => {
+    for (const text of ['ok', 'oke', 'sip', 'siap', '👍', 'mantap', 'Oke!']) expect(isSilentAcknowledgement(text)).toBe(true);
+    for (const text of ['makasih ya', 'ok makasih', 'oke, besok jam 9']) expect(isSilentAcknowledgement(text)).toBe(false);
   });
 });

@@ -411,6 +411,15 @@ export class ConversationWorker {
         );
         return 'done';
       }
+      // A deliberately silent reply ("ok" after a card) sends nothing.
+      if (!turn.reply.text.trim() && !turn.reply.attachmentIds?.length) {
+        await this.turns.update(
+          turn.userId,
+          { id: turn.id },
+          { completedAt: new Date() },
+        );
+        return 'done';
+      }
       const adapter = this.channels.get(turn.channel);
       if (!adapter)
         throw new Error(`No adapter registered for ${turn.channel}`);

@@ -27,7 +27,7 @@ export function storedAttachmentReply(
   const casual = persona === 'tegas';
   const subject = block.filename?.toLocaleLowerCase().endsWith('.pdf')
     ? 'PDF'
-    : block.detectedType === 'photo'
+    : block.detectedType === 'photo' || /\.(?:png|jpe?g|webp|heic|heif|gif)$/iu.test(block.filename ?? '')
       ? english
         ? 'Photo'
         : 'Foto'
@@ -62,6 +62,18 @@ export function storedAttachmentReply(
 
   return [responseCard(heading, undefined, [filename, ...detail].filter((line): line is string => !!line)), offer]
     .filter(Boolean).join('\n\n');
+}
+
+/**
+ * A WhatsApp PTT or Telegram voice note (ogg/opus) is the user speaking, so its
+ * transcript is handled as the message itself. A named audio file (mp3, m4a)
+ * stays a file and gets the stored-file reply.
+ */
+export function voiceNoteTranscript(input: string): string | undefined {
+  const block = attachmentOnlyBlock(input);
+  if (!block || block.detectedType !== 'audio' || !/\.(?:ogg|oga|opus)$/iu.test(block.filename ?? '')) return undefined;
+  const transcript = block.text.trim();
+  return transcript || undefined;
 }
 
 export function attachmentOnlyBlock(input: string): AttachmentBlock | undefined {

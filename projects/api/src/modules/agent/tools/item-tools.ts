@@ -69,6 +69,7 @@ function describeItem(item: Item, timezone: string): Record<string, unknown> {
     recurrence_until: item.recurrenceUntil
       ? toOffsetIso(item.recurrenceUntil, timezone)
       : null,
+    snoozed_until: item.snoozedUntil ? toOffsetIso(item.snoozedUntil, timezone) : null,
     lead_minutes: item.leadMinutes,
     priority: item.priority,
     tags: item.tags,
@@ -612,9 +613,19 @@ export class UpdateItemTool implements AgentTool {
         'remove_tags',
         'kind',
         'status',
+        'shift_minutes',
       ],
       properties: {
         id: ID_PARAM,
+        shift_minutes: {
+          type: ['integer', 'null'],
+          minimum: -525600,
+          maximum: 525600,
+          description:
+            'Move the stored deadline/start (and event end) by this many minutes, e.g. ' +
+            '"mundurin 2 hari" = 2880, "majuin 1 jam" = -60. The server reads the stored ' +
+            'time and adds it; leave due_at null when using this. null means no shift.',
+        },
         title: { type: ['string', 'null'] },
         body: { type: ['string', 'null'] },
         due_at: {
@@ -709,13 +720,26 @@ export class UpdateItemTool implements AgentTool {
           });
         }
       }
+      // Relative moves are computed from the stored time, never by the model.
+      let shifted: { dueAt?: string; endsAt?: string } = {};
+      if (typeof args.shift_minutes === 'number' && args.shift_minutes !== 0) {
+        const current = await this.items.findOne(context.user.id, id);
+        const move = (value: Date | null | undefined) =>
+          value ? new Date(value.getTime() + (args.shift_minutes as number) * 60_000).toISOString() : undefined;
+        const dueAt = move(current.dueAt);
+        if (!dueAt) {
+          return JSON.stringify({ ok: false, reason: 'Item ini belum punya waktu, jadi tidak bisa digeser.' });
+        }
+        shifted = { dueAt, ...(move(current.endsAt) ? { endsAt: move(current.endsAt)! } : {}) };
+      }
       const item = await this.items.update(context.user, id, {
+        ...shifted,
         ...(typeof args.title === 'string' && { title: args.title }),
         ...(typeof args.body === 'string' && { body: args.body }),
-        ...(typeof args.due_at === 'string' && {
+        ...(typeof args.due_at === 'string' && !shifted.dueAt && {
           dueAt: args.due_at === 'none' ? null : args.due_at,
         }),
-        ...(typeof args.ends_at === 'string' && { endsAt: args.ends_at }),
+        ...(typeof args.ends_at === 'string' && !shifted.endsAt && { endsAt: args.ends_at }),
         ...(typeof args.all_day === 'boolean' && { allDay: args.all_day }),
         ...(typeof args.recurrence === 'string' && {
           recurrence: args.recurrence === 'none' ? null : args.recurrence,

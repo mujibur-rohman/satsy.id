@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { receiptAmount, receiptAnswerAmount, storedAttachmentReply } from './attachment-reply.js';
+import { receiptAmount, receiptAnswerAmount, storedAttachmentReply, voiceNoteTranscript } from './attachment-reply.js';
 
 describe('storedAttachmentReply', () => {
   it('reads the paid total while ignoring item amounts and discount totals', () => {
@@ -30,7 +30,7 @@ Total : 43,500
 </isi-lampiran>`;
 
     expect(storedAttachmentReply(input, 'id-ID', 'ramah')).toBe(
-      '*📎 File tersimpan*\n\n📄 Nama: image.jpg\n📝 Isi: Struk pembelian di BreadTalk dengan rincian item dan total pembayaran.\n💵 Total: Rp43.500\n\nMau aku catat sebagai pengeluaran?',
+      '*📎 Foto tersimpan*\n\n📄 Nama: image.jpg\n📝 Isi: Struk pembelian di BreadTalk dengan rincian item dan total pembayaran.\n💵 Total: Rp43.500\n\nMau aku catat sebagai pengeluaran?',
     );
   });
 
@@ -57,7 +57,7 @@ Total : 43,500
       'simpen ini dong\n\n<isi-lampiran nama="image.jpg" jenis="identity_document" deskripsi="Kartu identitas milik dua orang">NIK dan alamat</isi-lampiran>',
       'id-ID',
       'ramah',
-    )).toBe('*📎 File tersimpan*\n\n📄 Nama: image.jpg');
+    )).toBe('*📎 Foto tersimpan*\n\n📄 Nama: image.jpg');
   });
 
   it.each([
@@ -68,5 +68,13 @@ Total : 43,500
       'id-ID',
       'ramah',
     )).toContain('tersimpan');
+  });
+});
+
+describe('voiceNoteTranscript', () => {
+  it('treats an ogg voice note as the spoken message but keeps named audio files as files', () => {
+    expect(voiceNoteTranscript('<isi-lampiran nama="pengingat.ogg" jenis="audio">\ningetin besok jam 9 bayar listrik\n</isi-lampiran>'))
+      .toBe('ingetin besok jam 9 bayar listrik');
+    expect(voiceNoteTranscript('<isi-lampiran nama="Gang Masjid 48.mp3" jenis="audio">\nlirik lagu\n</isi-lampiran>')).toBeUndefined();
   });
 });

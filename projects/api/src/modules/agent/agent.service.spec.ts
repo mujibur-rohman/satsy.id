@@ -303,7 +303,7 @@ describe('AgentService', () => {
     });
 
     expect(reply).toMatchObject({
-      text: 'Oke, nggak jadi. Belum ada yang aku ubah.',
+      text: 'Oke, nggak jadi, belum ada yang aku ubah.',
       model: 'deterministic',
       toolCalls: 0,
     });
@@ -337,9 +337,9 @@ describe('AgentService', () => {
     expect(reply.text).toBe('Maaf, yang itu nggak bisa gue bantu.');
   });
 
-  it('asks whether a 1-12 clock is morning or evening before saving', async () => {
-    const { agent, client, invocations } = build([
-      { text: 'Jam 8 pagi sudah aku simpan.' },
+  it('resolves a bare 1-12 clock instead of asking morning or evening', async () => {
+    const { agent, client } = build([
+      { text: 'Pengingat pawai besok 08.00 sudah aku pasang.' },
     ]);
 
     const reply = await agent.respond({
@@ -355,13 +355,8 @@ describe('AgentService', () => {
       ],
     });
 
-    expect(reply).toMatchObject({
-      text: 'Jam 8 pagi atau malam?',
-      model: 'deterministic',
-      toolCalls: 0,
-    });
-    expect(client.requests).toHaveLength(0);
-    expect(invocations).toHaveLength(0);
+    expect(reply.text).not.toMatch(/pagi atau malam/i);
+    expect(JSON.stringify(client.requests)).toContain('\\"jam 8\\" = 08.00');
   });
 
   it('asks for an event start before calling the model or a tool', async () => {
@@ -1280,7 +1275,7 @@ describe('durable file replies', () => {
 
   it('keeps the correct stored-file acknowledgement for a captionless receipt', async () => {
     const expected =
-      '*📎 File tersimpan*\n\n📄 Nama: image.jpg\n📝 Isi: Ini struk BreadTalk dengan total Rp43.500.\n\nMau aku catat sebagai pengeluaran?';
+      '*📎 Foto tersimpan*\n\n📄 Nama: image.jpg\n📝 Isi: Ini struk BreadTalk dengan total Rp43.500.\n\nMau aku catat sebagai pengeluaran?';
     const client = new ScriptedClient([]);
     const tool = stubTool('search_files', [], async () =>
       JSON.stringify({
@@ -1338,7 +1333,7 @@ describe('durable file replies', () => {
       'simpen ini dong\n\n<isi-lampiran nama="image.jpg" jenis="identity_document" deskripsi="Kartu identitas milik dua orang">Data identitas</isi-lampiran>',
     );
 
-    expect(reply.text).toBe('*📎 File tersimpan*\n\n📄 Nama: image.jpg');
+    expect(reply.text).toBe('*📎 Foto tersimpan*\n\n📄 Nama: image.jpg');
     expect(reply.model).toBe('deterministic');
     expect(reply.toolCalls).toBe(0);
     expect(reply.conversationState?.actions).toEqual([

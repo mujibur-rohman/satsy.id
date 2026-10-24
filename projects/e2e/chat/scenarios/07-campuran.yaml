@@ -225,11 +225,11 @@
   knownGaps: []
   user: {}
   catalog:
-    input: buat meeting dengan Rina besok jam 8 → pagi
+    input: buat meeting dengan Rina besok → jam 8 pagi
     data: event 08.00 dgn Rina
     reply: Kartu acara menyebut Rina
   turns:
-    - user: buat meeting dengan Rina besok jam 8
+    - user: buat meeting dengan Rina besok
       expect:
         db:
           items:
@@ -245,7 +245,7 @@
           card: false
           contains:
             - "?"
-    - user: pagi
+    - user: jam 8 pagi
       expect:
         db:
           items:
