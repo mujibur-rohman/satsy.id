@@ -1,5 +1,6 @@
 "use client"
 
+import { WorkspaceFilters } from "./workspace-filters"
 import { useDroppable } from "@dnd-kit/core"
 import { cn } from "cn"
 import {
@@ -94,8 +95,8 @@ export function FileToolbar({
           <h1 className="text-h1 text-foreground">{t("File", "Files")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Kelola semua file yang kamu kirim lewat chat. Semua file tersimpan dengan rapi.",
-              "Manage files sent through chat. Everything stays neatly organized."
+              "File dan foto dari chat, tersimpan rapi.",
+              "Files and photos from your chats, neatly organized."
             )}
           </p>
         </div>
@@ -145,7 +146,9 @@ export function FileToolbar({
               )}
             />
           </InputGroup>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <WorkspaceFilters
+            count={Number(sort !== "newest") + Number(kind !== "all")}
+          >
             <Button
               variant={selecting ? "light" : "outlined"}
               className="min-h-12"
@@ -229,7 +232,7 @@ export function FileToolbar({
                 <ListIcon />
               </ToggleGroupItem>
             </ToggleGroup>
-          </div>
+          </WorkspaceFilters>
         </div>
       )}
     </div>

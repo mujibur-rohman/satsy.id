@@ -101,6 +101,7 @@ export const ProgressBar = React.forwardRef<HTMLDivElement, ProgressBarProps>(
     const track = (
       <ProgressBarBase
         value={clamped}
+        aria-hidden="true"
         color={color}
         className={isHorizontal ? "min-w-px flex-1" : undefined}
       />
@@ -115,7 +116,7 @@ export const ProgressBar = React.forwardRef<HTMLDivElement, ProgressBarProps>(
         aria-valuenow={clamped}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label={typeof label === "string" ? label : undefined}
+        aria-label={props["aria-label"] ?? (typeof label === "string" ? label : undefined)}
         className={cn(
           "flex w-full",
           isHorizontal ? "items-center gap-2" : "flex-col items-start gap-1",

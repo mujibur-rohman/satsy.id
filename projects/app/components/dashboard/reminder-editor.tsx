@@ -193,6 +193,7 @@ export function ReminderEditor({
       }}
     >
       <DialogContent
+        mobileLayout="sheet"
         className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
         showCloseButton={false}
       >
@@ -449,7 +450,7 @@ export function ReminderEditor({
               />
             </Field>
           </FieldGroup>
-          <div className="flex justify-end gap-2">
+          <div data-slot="editor-actions" className="flex justify-end gap-2">
             <Button
               type="button"
               variant="outlined"

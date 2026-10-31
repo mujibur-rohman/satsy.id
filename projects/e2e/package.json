@@ -21,7 +21,8 @@
     "catalog:chat": "node scripts/chat-catalog.mjs",
     "report:chat": "node chat/report.mjs",
     "report:chat:group": "node chat/report.mjs reports/chat-group/results.json reports/chat-group/index.html",
-    "fixtures:chat": "node scripts/chat-fixtures.mjs --voice"
+    "fixtures:chat": "node scripts/chat-fixtures.mjs --voice",
+    "test:mobile-ui": "playwright test -c playwright.mobile.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

@@ -1,4 +1,24 @@
-# Landing chat mockups
+# Current landing hero: WhatsApp light and dark
+
+`whatsapp-light.webp` and `whatsapp-dark.webp` are AI-generated illustrative
+conversations for the revamped landing page, optimized to 820px-wide WebP.
+The hero switches between them with the site's `.dark` theme class.
+They are examples, not screenshots of a live account.
+
+The reminder copy follows the `ramah` persona examples in
+`projects/api/src/modules/agent/prompt.ts`: bill payment tomorrow at 09.00,
+with the option to be reminded earlier. The second exchange records a
+Rp25.000 coffee expense. Both variants use the same conversation.
+
+The interactive feature examples use `LandingWhatsappChat`, composed from real
+`Message` and `Bubble` components. All six examples share WhatsApp light/dark
+tokens, a contact header, timestamps, and a decorative composer. All examples
+use the fixed Teman Dekat (`ramah`) voice; persona switching is disabled.
+
+## Earlier assets (retained)
+
+The following assets belong to the earlier landing page and are retained for
+reuse. Its phone-building script does not generate the current hero assets.
 
 Generated with the built-in image generation tool. PNG files are the original
 selected outputs. The landing page uses `phone-*.webp`: the phone cut out of its

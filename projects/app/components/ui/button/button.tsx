@@ -274,6 +274,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     return (
       <button
+        data-slot="button"
+        data-variant={variant ?? "filled"}
+        data-color={color ?? "primary"}
         ref={ref}
         disabled={isDisabled}
         aria-busy={!!loading}

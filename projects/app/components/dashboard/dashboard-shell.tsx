@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect } from "react"
+import Link from "next/link"
+import { DashboardMobileNav } from "./dashboard-mobile-nav"
 import { usePathname } from "next/navigation"
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
 import { DashboardSearch } from "@/components/dashboard/dashboard-search"
@@ -24,6 +26,36 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n()
 
   useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const update = () => {
+      const root = document.documentElement
+      const inset = Math.max(
+        0,
+        window.innerHeight - viewport.height - viewport.offsetTop
+      )
+      root.style.setProperty(
+        "--workspace-viewport-height",
+        `${viewport.height}px`
+      )
+      root.style.setProperty("--workspace-keyboard-inset", `${inset}px`)
+      root.dataset.workspaceKeyboard = String(inset > 150)
+    }
+    update()
+    viewport.addEventListener("resize", update)
+    return () => {
+      viewport.removeEventListener("resize", update)
+      document.documentElement.style.removeProperty(
+        "--workspace-viewport-height"
+      )
+      document.documentElement.style.removeProperty(
+        "--workspace-keyboard-inset"
+      )
+      delete document.documentElement.dataset.workspaceKeyboard
+    }
+  }, [])
+
+  useEffect(() => {
     const titles: Record<string, string> = {
       [ROUTES.dashboard]: t("Hari Ini", "Today"),
       [ROUTES.reminders]: t("Pengingat", "Reminders"),
@@ -45,28 +77,36 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }, [pathname, t])
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="workspace-shell">
       <DashboardSidebar />
 
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background px-4">
-          <SidebarTrigger className="min-h-11 min-w-11" />
-          <span className="font-heading text-h3 text-foreground md:sr-only">
+      <SidebarInset className="workspace-inset">
+        <header className="workspace-header">
+          <SidebarTrigger
+            className="hidden min-h-11 min-w-11 md:inline-flex"
+            aria-label={t("Buka navigasi", "Open navigation")}
+          />
+          <Link
+            href={ROUTES.dashboard}
+            className="workspace-brand md:hidden"
+            aria-label={t("Satsy, hari ini", "Satsy, today")}
+          >
             Satsy
-          </span>
+          </Link>
           <DashboardSearch />
           <ThemeToggle />
         </header>
 
         <div
           className={cn(
-            "flex flex-1 flex-col gap-8 px-4 py-6 sm:px-8 sm:py-8",
+            "workspace-content flex min-w-0 flex-1 flex-col gap-6",
             pathname === ROUTES.finance && "md:px-5 md:py-5"
           )}
         >
           {children}
         </div>
       </SidebarInset>
+      <DashboardMobileNav />
     </SidebarProvider>
   )
 }

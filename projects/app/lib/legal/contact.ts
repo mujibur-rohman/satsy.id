@@ -7,7 +7,7 @@ export const LEGAL_CONTACT = {
   /** Badan hukum yang mengelola layanan Satsy. */
   operator: "PT Alunika Merdeka Digital",
   address:
-    "Karang Tengah, RT.03/10, Pusaka Rakyat, Tarumajaya, Kab. Bekasi, Jawa Barat 17214",
+    "Kp. Karang Tengah, RT.03/10, Desa Pusaka Rakyat, Kec. Tarumajaya, Kab. Bekasi, Jawa Barat 17211",
   email: "halo@satsy.id",
   website: "https://satsy.id",
 } as const

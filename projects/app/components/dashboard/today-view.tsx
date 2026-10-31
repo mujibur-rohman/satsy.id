@@ -10,10 +10,9 @@ import {
   CheckCheckIcon,
   CircleCheckIcon,
   ListTodoIcon,
+  NotebookPenIcon,
   PlusIcon,
   RefreshCwIcon,
-  SendIcon,
-  Settings2Icon,
 } from "lucide-react"
 import { useSession } from "@/hooks/use-session"
 import { useChannels } from "@/hooks/use-channels"
@@ -43,6 +42,8 @@ import {
   CardContent,
   CardAction,
 } from "@/components/ui/card"
+import { NoteEditor } from "./note-editor"
+import { WorkspaceDisclosure } from "./workspace-disclosure"
 import { LinkedChannels } from "./linked-channels"
 import { ReminderEditor } from "./reminder-editor"
 import { TaskEditor } from "./task-editor"
@@ -96,9 +97,9 @@ export function TodayView() {
   const [now, setNow] = useState<Date | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [filter, setFilter] = useState("all")
-  const [editing, setEditing] = useState<Item | "reminder" | "task" | null>(
-    null
-  )
+  const [editing, setEditing] = useState<
+    Item | "reminder" | "task" | "note" | null
+  >(null)
   useEffect(() => {
     const tick = () => setNow(new Date())
     tick()
@@ -135,9 +136,6 @@ export function TodayView() {
   )
   const overdue = open.filter(
     (item) => scheduledAt(item) && dayOf(scheduledAt(item)) < today
-  )
-  const activeChannel = channels.data?.find(
-    (channel) => channel.channel === user?.primaryChannel && channel.linkedAt
   )
   const selectedAgenda = open.filter((item) => dayOf(scheduledAt(item)) === day)
   const filtered = (
@@ -225,8 +223,8 @@ export function TodayView() {
   ]
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <header className="flex flex-col gap-6 rounded-2xl bg-secondary/60 p-5 sm:p-7">
+    <div className="workspace-today mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <header className="workspace-welcome flex flex-col gap-6 rounded-2xl bg-secondary/60 p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-2">
             <CalendarDaysIcon className="size-3.5" />
@@ -250,17 +248,13 @@ export function TodayView() {
             </h1>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Beri ruang untuk yang penting, selesaikan satu per satu dengan tenang.",
-                "Make room for what matters. Take it one step at a time."
+                "Satu per satu, harimu lebih teratur.",
+                "A little order, one thing at a time."
               )}
             </p>
           </div>
-          <Button onClick={() => setEditing("reminder")}>
-            <PlusIcon data-icon="inline-start" />
-            {t("Tambah pengingat", "Add reminder")}
-          </Button>
         </div>
-        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="workspace-welcome-meta flex items-center justify-between gap-3 text-xs text-muted-foreground">
           <span>
             {t(
               "Ruang harianmu, dalam satu pandangan.",
@@ -270,23 +264,58 @@ export function TodayView() {
           <Button
             variant="text"
             size="sm"
+            aria-label={t("Muat ulang dashboard", "Refresh dashboard")}
             disabled={result.isFetching || !today}
             onClick={() => void result.refetch()}
           >
             <RefreshCwIcon data-icon="inline-start" />
-            {result.isFetching
-              ? t("Memuat…", "Loading…")
-              : result.dataUpdatedAt
-                ? t(
-                    `Diperbarui ${new Date(result.dataUpdatedAt).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })}`,
-                    `Updated ${new Date(result.dataUpdatedAt).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })}`
-                  )
-                : t("Muat ulang", "Refresh")}
+            <span className="workspace-refresh-label">
+              {result.isFetching
+                ? t("Memuat…", "Loading…")
+                : result.dataUpdatedAt
+                  ? t(
+                      `Diperbarui ${new Date(result.dataUpdatedAt).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })}`,
+                      `Updated ${new Date(result.dataUpdatedAt).toLocaleTimeString(locale, { timeZone: zone, hour: "2-digit", minute: "2-digit" })}`
+                    )
+                  : t("Muat ulang", "Refresh")}
+            </span>
           </Button>
         </div>
       </header>
+      <div
+        className="workspace-quick-actions"
+        aria-label={t("Aksi cepat", "Quick actions")}
+      >
+        <Button
+          variant="outlined"
+          disabled={!now}
+          aria-label={t("Tambah pengingat", "Add reminder")}
+          onClick={() => setEditing("reminder")}
+        >
+          <BellRingIcon data-icon="inline-start" />
+          {t("Pengingat", "Reminder")}
+        </Button>
+        <Button
+          variant="outlined"
+          disabled={!now}
+          aria-label={t("Tambah tugas", "Add task")}
+          onClick={() => setEditing("task")}
+        >
+          <ListTodoIcon data-icon="inline-start" />
+          {t("Tugas", "Task")}
+        </Button>
+        <Button
+          variant="outlined"
+          disabled={!now}
+          aria-label={t("Tambah catatan", "Add note")}
+          onClick={() => setEditing("note")}
+        >
+          <NotebookPenIcon data-icon="inline-start" />
+          {t("Catatan", "Note")}
+        </Button>
+      </div>
       <section
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        className="workspace-today-stats grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         aria-label={t("Ringkasan dashboard", "Dashboard summary")}
       >
         {stats.map((stat) => (
@@ -442,193 +471,204 @@ export function TodayView() {
               </CardContent>
             </Card>
           )}
-          <Card>
-            <Heading
-              icon={<ListTodoIcon className={iconClass} />}
-              title={t("Manajemen tugas", "Task management")}
-              description={t(
-                "Fokus kecil untuk kemajuan setiap hari.",
-                "Small steps. Steady progress."
-              )}
-              action={
-                <SeeAll href={ROUTES.tasks}>
-                  {t("Buka papan", "Open board")}
-                </SeeAll>
-              }
-            />
-            <CardContent>
-              {result.isPending || !today ? (
-                <AgendaLoading />
-              ) : result.isError ? (
-                <AgendaError retry={() => void result.refetch()} />
-              ) : (
-                <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
-                  {(["active", "in_progress", "done"] as const).map(
-                    (status) => {
-                      const column = (status === "done" ? done : tasks)
-                        .filter(
-                          (item) =>
-                            item.kind === "task" && item.status === status
-                        )
-                        .toSorted(
-                          (a, b) => (a.priority ?? 3) - (b.priority ?? 3)
-                        )
-                      const label =
-                        status === "active"
-                          ? t("Perlu tindakan", "To do")
-                          : status === "in_progress"
-                            ? t("Sedang berjalan", "In progress")
-                            : t("Selesai hari ini", "Done today")
-                      return (
-                        <section
-                          key={status}
-                          className="flex flex-col gap-3 rounded-xl bg-secondary/40 p-3"
-                          aria-label={label}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="flex items-center gap-2 text-xs font-medium">
-                              <span
-                                className={cn(
-                                  "size-1.5 rounded-full",
-                                  status === "done"
-                                    ? "bg-success"
-                                    : "bg-primary"
-                                )}
-                              />
-                              {label}
-                            </h3>
-                            <span className="text-xs text-muted-foreground">
-                              {column.length}
-                            </span>
-                          </div>
-                          {column.slice(0, 3).map((item) => (
-                            <button
-                              key={item.id}
-                              onClick={() => setEditing(item)}
-                              className="flex flex-col gap-3 rounded-lg bg-card p-3 text-left shadow-xs transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring"
-                            >
-                              <Badge variant="light">
-                                {status === "done"
-                                  ? t("Selesai", "Done")
-                                  : (item.priority ?? 3) <= 2
-                                    ? t("Prioritas tinggi", "High priority")
-                                    : t("Normal", "Normal")}
-                              </Badge>
-                              <span
-                                className={cn(
-                                  "text-sm font-medium break-words",
-                                  status === "done" &&
-                                    "text-muted-foreground line-through"
-                                )}
-                              >
-                                {item.title}
-                              </span>
-                              {item.body && (
-                                <span className="line-clamp-2 text-xs text-muted-foreground">
-                                  {item.body}
-                                </span>
-                              )}
-                              <span className="text-xs text-muted-foreground">
-                                {item.dueAt
-                                  ? displayTime(item.dueAt, zone, locale)
-                                  : t("Tanpa tenggat", "No deadline")}
-                              </span>
-                            </button>
-                          ))}
-                          {!column.length && (
-                            <Empty className="p-3">
-                              <EmptyHeader>
-                                <EmptyDescription>
-                                  {t(
-                                    "Belum ada tugas di sini.",
-                                    "No tasks here yet."
-                                  )}
-                                </EmptyDescription>
-                              </EmptyHeader>
-                            </Empty>
-                          )}
-                          {column.length > 3 && (
-                            <Link
-                              className="text-xs text-primary-text underline-offset-4 hover:underline"
-                              href={ROUTES.tasks}
-                            >
-                              {t(
-                                `+${column.length - 3} tugas lainnya`,
-                                `+${column.length - 3} more tasks`
-                              )}
-                            </Link>
-                          )}
-                        </section>
-                      )
-                    }
-                  )}
-                </div>
-              )}
-              <Button
-                variant="text"
-                size="sm"
-                onClick={() => setEditing("task")}
-                className="mt-4"
-              >
-                <PlusIcon data-icon="inline-start" />
-                {t("Tambah tugas", "Add task")}
-              </Button>
-            </CardContent>
-          </Card>
-          <DashboardNotes zone={zone} />
-        </div>
-        <aside className="flex min-w-0 flex-col gap-6">
-          {today && ready ? (
-            <DashboardCalendar
-              key={`${zone}:${today}`}
-              items={open}
-              today={today}
-              selectedDay={day}
-              zone={zone}
-              onEdit={setEditing}
-              onSelectDay={(value) => {
-                setSelected(value)
-                setFilter("all")
-              }}
-            />
-          ) : (
+          <WorkspaceDisclosure title={t("Ringkasan tugas", "Task overview")}>
             <Card>
+              <Heading
+                icon={<ListTodoIcon className={iconClass} />}
+                title={t("Manajemen tugas", "Task management")}
+                description={t(
+                  "Fokus kecil untuk kemajuan setiap hari.",
+                  "Small steps. Steady progress."
+                )}
+                action={
+                  <SeeAll href={ROUTES.tasks}>
+                    {t("Buka papan", "Open board")}
+                  </SeeAll>
+                }
+              />
               <CardContent>
-                {result.isError ? (
+                {result.isPending || !today ? (
+                  <AgendaLoading />
+                ) : result.isError ? (
                   <AgendaError retry={() => void result.refetch()} />
                 ) : (
-                  <AgendaLoading />
+                  <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
+                    {(["active", "in_progress", "done"] as const).map(
+                      (status) => {
+                        const column = (status === "done" ? done : tasks)
+                          .filter(
+                            (item) =>
+                              item.kind === "task" && item.status === status
+                          )
+                          .toSorted(
+                            (a, b) => (a.priority ?? 3) - (b.priority ?? 3)
+                          )
+                        const label =
+                          status === "active"
+                            ? t("Perlu tindakan", "To do")
+                            : status === "in_progress"
+                              ? t("Sedang berjalan", "In progress")
+                              : t("Selesai hari ini", "Done today")
+                        return (
+                          <section
+                            key={status}
+                            className="flex flex-col gap-3 rounded-xl bg-secondary/40 p-3"
+                            aria-label={label}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="flex items-center gap-2 text-xs font-medium">
+                                <span
+                                  className={cn(
+                                    "size-1.5 rounded-full",
+                                    status === "done"
+                                      ? "bg-success"
+                                      : "bg-primary"
+                                  )}
+                                />
+                                {label}
+                              </h3>
+                              <span className="text-xs text-muted-foreground">
+                                {column.length}
+                              </span>
+                            </div>
+                            {column.slice(0, 3).map((item) => (
+                              <button
+                                key={item.id}
+                                onClick={() => setEditing(item)}
+                                className="flex flex-col gap-3 rounded-lg bg-card p-3 text-left shadow-xs transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring"
+                              >
+                                <Badge variant="light">
+                                  {status === "done"
+                                    ? t("Selesai", "Done")
+                                    : (item.priority ?? 3) <= 2
+                                      ? t("Prioritas tinggi", "High priority")
+                                      : t("Normal", "Normal")}
+                                </Badge>
+                                <span
+                                  className={cn(
+                                    "text-sm font-medium break-words",
+                                    status === "done" &&
+                                      "text-muted-foreground line-through"
+                                  )}
+                                >
+                                  {item.title}
+                                </span>
+                                {item.body && (
+                                  <span className="line-clamp-2 text-xs text-muted-foreground">
+                                    {item.body}
+                                  </span>
+                                )}
+                                <span className="text-xs text-muted-foreground">
+                                  {item.dueAt
+                                    ? displayTime(item.dueAt, zone, locale)
+                                    : t("Tanpa tenggat", "No deadline")}
+                                </span>
+                              </button>
+                            ))}
+                            {!column.length && (
+                              <Empty className="p-3">
+                                <EmptyHeader>
+                                  <EmptyDescription>
+                                    {t(
+                                      "Belum ada tugas di sini.",
+                                      "No tasks here yet."
+                                    )}
+                                  </EmptyDescription>
+                                </EmptyHeader>
+                              </Empty>
+                            )}
+                            {column.length > 3 && (
+                              <Link
+                                className="text-xs text-primary-text underline-offset-4 hover:underline"
+                                href={ROUTES.tasks}
+                              >
+                                {t(
+                                  `+${column.length - 3} tugas lainnya`,
+                                  `+${column.length - 3} more tasks`
+                                )}
+                              </Link>
+                            )}
+                          </section>
+                        )
+                      }
+                    )}
+                  </div>
                 )}
+                <Button
+                  variant="text"
+                  size="sm"
+                  onClick={() => setEditing("task")}
+                  className="mt-4"
+                >
+                  <PlusIcon data-icon="inline-start" />
+                  {t("Tambah tugas", "Add task")}
+                </Button>
               </CardContent>
             </Card>
-          )}
-          <Card>
-            <Heading
-              icon={<CheckCheckIcon className={iconClass} />}
-              title={t("Pusat integrasi", "Connections")}
-              action={
-                <SeeAll href={ROUTES.settings}>{t("Kelola", "Manage")}</SeeAll>
-              }
-            />
-            <CardContent className="flex flex-col gap-5">
-              <LinkedChannels />
-              <div className="rounded-xl bg-secondary/50 p-4">
-                <p className="flex items-center gap-2 text-sm font-medium">
-                  <BellRingIcon className="size-4 text-primary-text" />
-                  {t("Ritme kamu, waktu kamu", "Your rhythm, your time")}
-                </p>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  {t(
-                    "Atur jeda pengingat di masing-masing agenda. Pengingat yang ditunda mengikuti jadwal barunya.",
-                    "Set advance reminders for each item. Snoozed reminders follow their new schedule."
+          </WorkspaceDisclosure>
+          <DashboardNotes zone={zone} />
+        </div>
+        <WorkspaceDisclosure
+          title={t("Kalender & koneksi", "Calendar & connections")}
+        >
+          <aside className="flex min-w-0 flex-col gap-6">
+            {today && ready ? (
+              <DashboardCalendar
+                key={`${zone}:${today}`}
+                items={open}
+                today={today}
+                selectedDay={day}
+                zone={zone}
+                onEdit={setEditing}
+                onSelectDay={(value) => {
+                  setSelected(value)
+                  setFilter("all")
+                }}
+              />
+            ) : (
+              <Card>
+                <CardContent>
+                  {result.isError ? (
+                    <AgendaError retry={() => void result.refetch()} />
+                  ) : (
+                    <AgendaLoading />
                   )}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </aside>
+                </CardContent>
+              </Card>
+            )}
+            <Card>
+              <Heading
+                icon={<CheckCheckIcon className={iconClass} />}
+                title={t("Pusat integrasi", "Connections")}
+                action={
+                  <SeeAll href={ROUTES.settings}>
+                    {t("Kelola", "Manage")}
+                  </SeeAll>
+                }
+              />
+              <CardContent className="flex flex-col gap-5">
+                <LinkedChannels />
+                <div className="rounded-xl bg-secondary/50 p-4">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <BellRingIcon className="size-4 text-primary-text" />
+                    {t("Ritme kamu, waktu kamu", "Your rhythm, your time")}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    {t(
+                      "Atur jeda pengingat di masing-masing agenda. Pengingat yang ditunda mengikuti jadwal barunya.",
+                      "Set advance reminders for each item. Snoozed reminders follow their new schedule."
+                    )}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </aside>
+        </WorkspaceDisclosure>
       </div>
-      {editing &&
+      {editing === "note" ? (
+        <NoteEditor onClose={() => setEditing(null)} />
+      ) : (
+        editing &&
         (editing === "task" ||
         (typeof editing === "object" && editing.kind === "task") ? (
           <TaskEditor
@@ -650,7 +690,8 @@ export function TodayView() {
             zone={zone}
             onClose={() => setEditing(null)}
           />
-        ))}
+        ))
+      )}
     </div>
   )
 }

@@ -8,6 +8,7 @@ import {
   LightbulbIcon,
   NotebookPenIcon,
   SearchIcon,
+  XIcon,
 } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
@@ -23,6 +24,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogClose,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -108,7 +110,7 @@ export function DashboardSearch() {
       <Button
         type="button"
         variant="outlined"
-        className="ml-auto h-9 min-w-9 gap-2 text-muted-foreground sm:min-w-52 sm:justify-start"
+        className="ml-auto min-h-11 min-w-11 gap-2 text-muted-foreground sm:min-w-52 sm:justify-start"
         onClick={() => changeOpen(true)}
         aria-label={t("Buka pencarian", "Open search")}
         aria-haspopup="dialog"
@@ -123,6 +125,7 @@ export function DashboardSearch() {
 
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent
+          mobileLayout="search"
           className="top-[25%] w-full max-w-[calc(100%-2rem)] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl"
           showCloseButton={false}
         >
@@ -135,6 +138,12 @@ export function DashboardSearch() {
               )}
             </DialogDescription>
           </DialogHeader>
+          <div className="workspace-search-heading">
+            <span>{t("Cari di Satsy", "Search Satsy")}</span>
+            <DialogClose aria-label={t("Tutup pencarian", "Close search")}>
+              <XIcon size={20} aria-hidden="true" />
+            </DialogClose>
+          </div>
           <Command shouldFilter={false}>
             <CommandInput
               value={typed}

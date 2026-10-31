@@ -13,10 +13,11 @@ npm run db:migrate
 npm run dev          # all five processes, one terminal
 ```
 
-`npm run dev` builds once, then keeps a single compiler watching while each
-process reloads from `dist/` — five `nest start --watch` would be five
-TypeScript compilers watching the same files. Output is prefixed per process,
-and a subset works too:
+`npm run dev` starts a single compiler in watch mode and waits for its first
+successful compilation before launching the processes. Each process then
+reloads from `dist/` — five `nest start --watch` would be five TypeScript
+compilers watching the same files. Output is prefixed per process, and a subset
+works too:
 
 ```bash
 npm run dev api gateway      # only what the work at hand needs

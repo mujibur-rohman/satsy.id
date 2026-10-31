@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { LandingMobileMenu } from "@/components/landing/landing-mobile-menu"
 
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
 import { SignInCta } from "@/components/landing/sign-in-cta"
@@ -23,20 +24,20 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
   ]
 
   return (
-    <header className="sticky top-0 z-10 border-b border-border bg-background">
-      <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-4 px-4 sm:gap-6 sm:px-6">
-        <Link
-          href={ROUTES.landing}
-          className="font-heading text-h3 text-foreground"
-        >
+    <header className="landing-header">
+      <a className="landing-skip" href="#konten">
+        {translate(locale, "Lewati ke konten", "Skip to content")}
+      </a>
+      <div className="landing-container landing-header-inner">
+        <Link href={ROUTES.landing} className="landing-wordmark">
           Satsy
         </Link>
 
         <nav
           aria-label={translate(locale, "Bagian halaman", "Page sections")}
-          className="hidden flex-1 lg:block"
+          className="landing-header-nav"
         >
-          <ul className="flex items-center gap-6">
+          <ul className="flex items-center gap-7">
             {links.map((link) => (
               <li key={link.href}>
                 <a
@@ -50,10 +51,13 @@ export function LandingHeader({ locale }: { locale: SupportedLocale }) {
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 lg:ml-0">
-          <PublicLanguageSwitcher />
-          <ThemeToggle />
+        <div className="landing-header-controls">
+          <div className="landing-desktop-preferences">
+            <PublicLanguageSwitcher />
+            <ThemeToggle />
+          </div>
           <SignInCta compact />
+          <LandingMobileMenu locale={locale} links={links} />
         </div>
       </div>
     </header>

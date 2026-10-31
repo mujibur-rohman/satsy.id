@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { ZapIcon } from "lucide-react"
 
 import { ENERGY_INDICATOR } from "@/components/dashboard/energy-meter"
+import { useSidebar } from "@/components/ui/sidebar"
 import { useI18n } from "@/components/locale-provider"
 import { ProgressBarBase } from "@/components/ui/progress-bar"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -20,6 +21,7 @@ import { cn } from "cn"
 export function EnergyPill() {
   const { locale, t } = useI18n()
   const pathname = usePathname()
+  const { setOpenMobile } = useSidebar()
   const { data: energy, isPending, isError } = useEnergy()
 
   if (isError) return null
@@ -34,6 +36,7 @@ export function EnergyPill() {
   return (
     <Link
       href={ROUTES.settingsEnergy}
+      onClick={() => setOpenMobile(false)}
       aria-current={pathname === ROUTES.settingsEnergy ? "page" : undefined}
       className="mx-2 mb-2 flex min-h-11 flex-col gap-2 rounded-xl border border-sidebar-border px-3 py-2.5 transition-colors duration-200 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >

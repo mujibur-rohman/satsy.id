@@ -107,7 +107,10 @@ export function FinanceTransactionDialog({
         if (!open && !pending) onClose()
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        mobileLayout="sheet"
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+      >
         <DialogHeader>
           <DialogTitle>
             {transaction
@@ -208,7 +211,7 @@ export function FinanceTransactionDialog({
               {error}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter data-slot="editor-actions">
             <Button
               type="button"
               variant="text"
@@ -281,7 +284,10 @@ export function FinanceBudgetDialog({
         if (!open && !pending) onClose()
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        mobileLayout="sheet"
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+      >
         <DialogHeader>
           <DialogTitle>
             {budget
@@ -372,7 +378,7 @@ export function FinanceBudgetDialog({
               {error}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter data-slot="editor-actions">
             <Button
               variant="text"
               type="button"

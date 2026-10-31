@@ -75,6 +75,7 @@ import {
 } from "@/lib/finance"
 import { localInput } from "@/lib/agenda"
 import { cn } from "@/lib/utils"
+import { WorkspaceDisclosure } from "./workspace-disclosure"
 import { FinanceReportCharts } from "./finance-report-charts"
 import {
   FinanceSelect,
@@ -379,7 +380,7 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
           <Skeleton className="h-40 w-full" />
         ) : (
           summary && (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="workspace-finance-summary grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <FinanceMetric
                 title={t("Pengeluaran tercatat", "Recorded spending")}
                 amount={summary.expense}
@@ -460,7 +461,11 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
           />
         )}
         {summary && summary.transactionCount > 0 && (
-          <FinanceReportCharts summary={summary} />
+          <WorkspaceDisclosure
+            title={t("Arus kas & kategori", "Cash flow & categories")}
+          >
+            <FinanceReportCharts summary={summary} />
+          </WorkspaceDisclosure>
         )}
       </section>
 
@@ -472,7 +477,11 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
         )}
       >
         {summary && summary.transactionCount > 0 && (
-          <FinanceReportCharts summary={summary} section="sources" />
+          <WorkspaceDisclosure
+            title={t("Sumber pembayaran", "Payment sources")}
+          >
+            <FinanceReportCharts summary={summary} section="sources" />
+          </WorkspaceDisclosure>
         )}
         <Card id="finance-budgets" className="min-w-0 scroll-mt-20 bg-card">
           <CardHeader className="sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -500,16 +509,12 @@ function FinanceWorkspace({ timezone }: { timezone: string }) {
             ) : finance.budgets.isError ? (
               <FinanceError onRetry={() => void finance.budgets.refetch()} />
             ) : !budgets.length ? (
-              <FinanceEmpty
-                title={t(
-                  "Beri pengeluaran sebuah batas",
-                  "Give spending a limit"
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  "Belum ada budget aktif. Mulai dari batas pengeluaran bulananmu.",
+                  "No active budget yet. Start with a monthly spending limit."
                 )}
-                description={t(
-                  "Mulai dari budget total bulanan atau kategori yang sering kamu pakai.",
-                  "Start with a monthly total or a frequently used category."
-                )}
-              />
+              </p>
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
                 {budgets.map((budget) => {
@@ -1121,12 +1126,12 @@ function FinanceMetric({
 }) {
   return (
     <div className="flex min-w-0 items-start gap-3 rounded-xl bg-card p-4 ring-1 ring-border sm:p-5">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-text [&_svg]:size-5">
+      <span className="workspace-finance-metric-icon flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-text [&_svg]:size-5">
         {icon ?? <WalletCardsIcon />}
       </span>
       <div className="min-w-0">
         <p className="text-sm text-muted-foreground">{title}</p>
-        <p className="mt-1 min-w-0 text-xl font-semibold break-words tabular-nums">
+        <p className="workspace-finance-amount mt-1 min-w-0 text-xl font-semibold tabular-nums">
           {money.format(amount)}
         </p>
         {caption && (

@@ -15,14 +15,18 @@
  *   npm run dev api gateway  # only what the work at hand needs
  */
 import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { resolve } from 'node:path';
 
 const ESC = String.fromCharCode(27) + '[';
 const paint = (color, text) => `${ESC}${color}m${text}${ESC}0m`;
 
 const PROCESSES = {
   api: { entry: 'main', color: 36, about: 'the REST API on :3100' },
-  gateway: { entry: 'gateway', color: 33, about: 'receives Telegram and WAHA webhooks on :3101' },
+  gateway: {
+    entry: 'gateway',
+    color: 33,
+    about: 'receives Telegram and WAHA webhooks on :3101',
+  },
   agent: { entry: 'agent-worker', color: 35, about: 'answers conversations' },
   ingest: {
     entry: 'ingest-worker',
@@ -44,9 +48,10 @@ if (unknown.length > 0) {
 const selected = asked.length > 0 ? asked : Object.keys(PROCESSES);
 const children = [];
 let stopping = false;
+let processesStarted = false;
 
 /** Names every line, because five outputs arrive as one stream. */
-function prefixed(name, color, stream, target) {
+function prefixed(name, color, stream, target, onLine) {
   let rest = '';
 
   stream.on('data', (chunk) => {
@@ -55,11 +60,12 @@ function prefixed(name, color, stream, target) {
 
     for (const line of lines) {
       target.write(`${paint(color, name.padEnd(9))} ${line}\n`);
+      onLine?.(line);
     }
   });
 }
 
-function start(command, args, name, color) {
+function start(command, args, name, color, onLine) {
   // Its own process group, so shutting down can take the grandchildren with
   // it. `node --watch` is a supervisor that spawns the real process, and it
   // does not pass a signal on — without this, Ctrl+C leaves a gateway still
@@ -69,7 +75,7 @@ function start(command, args, name, color) {
     detached: true,
   });
 
-  prefixed(name, color, child.stdout, process.stdout);
+  prefixed(name, color, child.stdout, process.stdout, onLine);
   prefixed(name, color, child.stderr, process.stderr);
   child.on('exit', (code) => {
     if (stopping) return;
@@ -77,36 +83,15 @@ function start(command, args, name, color) {
     // One process dying is no reason to kill the rest: a gateway that falls
     // over on a bad token must not take down the API somebody is using.
     console.log(`${paint(color, name.padEnd(9))} stopped (${code})`);
+    if (name === 'build' && !processesStarted) process.exit(code || 1);
+  });
+  child.on('error', (error) => {
+    console.error(`${name}: ${error.message}`);
+    process.exitCode = 1;
   });
   children.push(child);
 
   return child;
-}
-
-// Build once, to completion: `dist/` has to exist before anything loads from
-// it, and a TypeScript error should appear once at the start rather than five
-// times in five places.
-console.log('Building once first…');
-
-const build = spawn('npx', ['nest', 'build'], { stdio: 'inherit' });
-const [code] = await once(build, 'exit');
-
-if (code !== 0) {
-  process.exit(code ?? 1);
-}
-
-start('npx', ['nest', 'build', '--watch'], 'build', 90);
-
-for (const name of selected) {
-  const { entry, color, about } = PROCESSES[name];
-
-  console.log(`${paint(color, name.padEnd(9))} ${about}`);
-  start(
-    'node',
-    ['--watch', '--env-file-if-exists=.env', `dist/${entry}.js`],
-    name,
-    color,
-  );
 }
 
 /** Kills a whole group, and does not mind one that is already gone. */
@@ -146,3 +131,41 @@ setInterval(() => {
     process.exit(0);
   }
 }, 200).unref();
+
+// Watch mode deletes dist on startup (deleteOutDir). Starting it after a
+// separate build races with the workers loading those same files. Let the
+// single compiler finish its first successful build before starting workers.
+console.log(
+  'Building in watch mode; waiting for the first successful compile…',
+);
+start(
+  process.execPath,
+  [
+    resolve('node_modules/@nestjs/cli/bin/nest.js'),
+    'build',
+    '--watch',
+    '--preserveWatchOutput',
+  ],
+  'build',
+  90,
+  (line) => {
+    if (
+      stopping ||
+      processesStarted ||
+      !/Found 0 errors\. Watching for file changes\./.test(line)
+    )
+      return;
+    processesStarted = true;
+
+    for (const name of selected) {
+      const { entry, color, about } = PROCESSES[name];
+      console.log(`${paint(color, name.padEnd(9))} ${about}`);
+      start(
+        process.execPath,
+        ['--watch', '--env-file-if-exists=.env', `dist/${entry}.js`],
+        name,
+        color,
+      );
+    }
+  },
+);

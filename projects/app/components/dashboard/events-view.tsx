@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useI18n } from "@/components/locale-provider"
 import { useItems, useUpdateItem } from "@/hooks/use-items"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useSession } from "@/hooks/use-session"
 import type { Item } from "@/lib/api/types"
 import { messageForUser } from "@/lib/api/error"
@@ -30,8 +31,7 @@ import { DayAgendaPanel } from "./day-agenda-panel"
 import { EventEditor } from "./event-editor"
 
 type Editing =
-  | { mode: "edit"; item: Item }
-  | { mode: "new"; range: CalendarRange }
+  { mode: "edit"; item: Item } | { mode: "new"; range: CalendarRange }
 
 export function EventsView() {
   const { locale, t } = useI18n()
@@ -39,7 +39,9 @@ export function EventsView() {
   const zone = user?.timezone ?? "Asia/Jakarta"
   const today = dayKey(new Date(), zone)
 
-  const [view, setView] = useState<CalendarView>("month")
+  const isMobile = useIsMobile()
+  const [selectedView, setView] = useState<CalendarView | null>(null)
+  const view = selectedView ?? (isMobile ? "agenda" : "month")
   /** The day a view is drawn around; the selected day is the one being read. */
   const [anchor, setAnchor] = useState(today)
   const [selected, setSelected] = useState(today)
@@ -109,14 +111,16 @@ export function EventsView() {
             <h1 className="text-h1">{t("Acara & jadwal", "Events")}</h1>
             <p className="max-w-[60ch] text-muted-foreground">
               {t(
-                "Geser acara untuk memindahkannya, tarik di kolom kosong untuk membuat yang baru.",
-                "Drag an event to move it, or drag across empty slots to make a new one."
+                "Jadwalmu hari ini dan yang akan datang.",
+                "Your plans for today and the days ahead."
               )}
             </p>
           </div>
           <Button
             className="min-h-12 w-full sm:w-auto"
-            onClick={() => setEditing({ mode: "new", range: draftFor(selected) })}
+            onClick={() =>
+              setEditing({ mode: "new", range: draftFor(selected) })
+            }
           >
             <PlusIcon data-icon="inline-start" />
             {t("Tambah acara", "Add event")}

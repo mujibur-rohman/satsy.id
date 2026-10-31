@@ -72,8 +72,8 @@ export function NotesView() {
           <h1 className="text-h1">{t("Catatan", "Notes")}</h1>
           <p className="max-w-[70ch] text-muted-foreground">
             {t(
-              "Simpan ide dan detail kecil agar gampang ditemukan lagi.",
-              "Keep ideas and small details easy to find later."
+              "Ide dan catatanmu, gampang dicari lagi.",
+              "Your ideas and notes, easy to find again."
             )}
           </p>
         </div>
@@ -117,7 +117,7 @@ export function NotesView() {
 
       {labels.length > 0 && (
         <div
-          className="-mt-3 flex flex-wrap gap-2"
+          className="workspace-label-filters -mt-3 flex gap-2"
           role="group"
           aria-label={t("Saring menurut label", "Filter by label")}
         >

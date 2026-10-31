@@ -61,6 +61,9 @@ import { queryKeys } from "@/lib/query/keys"
 import { loadTasks } from "@/lib/query/tasks"
 import { taskStatuses, moveTask, changedTaskMoves } from "@/lib/task-board"
 import { cn } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { WorkspaceFilters } from "./workspace-filters"
+import { WorkspaceDisclosure } from "./workspace-disclosure"
 import { DashboardSelect } from "./dashboard-select"
 import { TaskCard, priorityLabel } from "./task-card"
 import { TaskEditor } from "./task-editor"
@@ -121,7 +124,9 @@ export function TasksView() {
   const [priority, setPriority] = useState("all")
   const [tag, setTag] = useState("all")
   const [sort, setSort] = useState("manual")
-  const [view, setView] = useState("board")
+  const isMobile = useIsMobile()
+  const [view, setView] = useState<string | null>(null)
+  const activeView = view ?? (isMobile ? "list" : "board")
   const [editing, setEditing] = useState<Item | "new" | null>(null)
   const [newTaskStatus, setNewTaskStatus] = useState<TaskBoardStatus>("active")
   const [announcement, setAnnouncement] = useState("")
@@ -231,15 +236,15 @@ export function TasksView() {
   return (
     <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-4">
       <CompoundTabs
-        value={view}
+        value={activeView}
         onValueChange={(value) => {
           if (!dragging) setView(String(value))
         }}
         className="gap-4"
       >
-        <header className="flex flex-wrap items-start justify-between gap-4">
+        <header className="workspace-page-heading flex flex-wrap items-start justify-between gap-4">
           <div className="flex max-w-2xl flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="workspace-task-meta flex flex-wrap items-center gap-2">
               <Badge variant="light">
                 {t("Ruang pribadi", "Personal workspace")}
               </Badge>
@@ -260,12 +265,12 @@ export function TasksView() {
             </h1>
             <p className="mb-3 text-sm text-muted-foreground">
               {t(
-                "Atur prioritas, lacak progres, dan jalani hari satu tugas pada satu waktu.",
-                "Set priorities, track progress, and take your day one task at a time."
+                "Atur prioritas dan tuntaskan satu per satu.",
+                "Set priorities and get things done, one at a time."
               )}
             </p>
           </div>
-          <CompoundTabsList className="my-3 h-11">
+          <CompoundTabsList className="workspace-task-view my-3 h-11">
             <CompoundTabsTrigger value="board">
               <Columns3Icon />
               {t("Papan Kanban", "Kanban")}
@@ -276,7 +281,7 @@ export function TasksView() {
             </CompoundTabsTrigger>
           </CompoundTabsList>
         </header>
-        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-border">
+        <div className="workspace-task-toolbar flex flex-wrap items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-border">
           <InputGroup className="min-h-11 min-w-48 flex-1">
             <InputGroupAddon>
               <SearchIcon />
@@ -284,55 +289,60 @@ export function TasksView() {
             <InputGroupInput
               ref={searchRef}
               aria-label={t("Cari tugas atau tag", "Search tasks or tags")}
-              placeholder={t(
-                "Cari tugas atau tag… (⌘/Ctrl+F)",
-                "Search tasks or tags… (⌘/Ctrl+F)"
-              )}
+              placeholder={t("Cari tugas atau tag…", "Search tasks or tags…")}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               disabled={!!dragging}
             />
           </InputGroup>
-          <DashboardSelect
-            className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
-            label={t("Prioritas", "Priority")}
-            hideLabel
-            value={priority}
-            onChange={setPriority}
-            disabled={!!dragging}
-            options={[
-              ["all", t("Semua prioritas", "All priorities")],
-              ...[1, 2, 3, 4].map((p): [string, string] => [
-                String(p),
-                priorityLabel(p, locale),
-              ]),
-            ]}
-          />
-          <DashboardSelect
-            className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
-            label={t("Tag", "Tag")}
-            hideLabel
-            value={tag}
-            onChange={setTag}
-            disabled={!!dragging}
-            options={[
-              ["all", t("Semua tag", "All tags")],
-              ...tags.map((value): [string, string] => [value, `#${value}`]),
-            ]}
-          />
-          <DashboardSelect
-            className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
-            label={t("Urutan", "Sort order")}
-            hideLabel
-            value={sort}
-            onChange={setSort}
-            disabled={!!dragging}
-            options={[
-              ["manual", t("Urutan manual", "Manual order")],
-              ["due", t("Tenggat terdekat", "Nearest deadline")],
-              ["priority", t("Prioritas tertinggi", "Highest priority")],
-            ]}
-          />
+          <WorkspaceFilters
+            count={
+              Number(priority !== "all") +
+              Number(tag !== "all") +
+              Number(sort !== "manual")
+            }
+          >
+            <DashboardSelect
+              className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
+              label={t("Prioritas", "Priority")}
+              hideLabel
+              value={priority}
+              onChange={setPriority}
+              disabled={!!dragging}
+              options={[
+                ["all", t("Semua prioritas", "All priorities")],
+                ...[1, 2, 3, 4].map((p): [string, string] => [
+                  String(p),
+                  priorityLabel(p, locale),
+                ]),
+              ]}
+            />
+            <DashboardSelect
+              className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
+              label={t("Tag", "Tag")}
+              hideLabel
+              value={tag}
+              onChange={setTag}
+              disabled={!!dragging}
+              options={[
+                ["all", t("Semua tag", "All tags")],
+                ...tags.map((value): [string, string] => [value, `#${value}`]),
+              ]}
+            />
+            <DashboardSelect
+              className="w-full sm:w-40 [&_button[data-slot=select-trigger]]:h-11"
+              label={t("Urutan", "Sort order")}
+              hideLabel
+              value={sort}
+              onChange={setSort}
+              disabled={!!dragging}
+              options={[
+                ["manual", t("Urutan manual", "Manual order")],
+                ["due", t("Tenggat terdekat", "Nearest deadline")],
+                ["priority", t("Prioritas tertinggi", "Highest priority")],
+              ]}
+            />
+          </WorkspaceFilters>
           <Button
             className="w-full sm:w-auto"
             disabled={busy || !!dragging}
@@ -486,7 +496,11 @@ export function TasksView() {
                 </div>
               </CompoundTabsContent>
             </div>
-            <TaskInsights items={cards} zone={zone} />
+            <WorkspaceDisclosure
+              title={t("Progres & catatan cepat", "Progress & quick notes")}
+            >
+              <TaskInsights items={cards} zone={zone} />
+            </WorkspaceDisclosure>
           </div>
         )}
       </CompoundTabs>
@@ -585,7 +599,7 @@ function SortableTask({
             {...listeners}
             disabled={dragDisabled}
             aria-label={t(`Seret ${item.title}`, `Drag ${item.title}`)}
-            className="flex size-7 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30"
+            className="flex size-11 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30"
           >
             <GripVerticalIcon className="size-4" />
           </button>

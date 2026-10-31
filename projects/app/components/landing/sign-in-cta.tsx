@@ -32,14 +32,17 @@ export function SignInCta({
   variant = "filled",
   className,
   compact = false,
+  guestLabel,
 }: {
   variant?: "filled" | "outlined"
   className?: string
   compact?: boolean
+  guestLabel?: string
 }) {
   const { user, isPending } = useSession()
   const { locale, t } = useI18n()
   const shape = cn(
+    "satsy-sign-in",
     compact ? "min-h-10 px-3 text-sm sm:px-4" : "min-h-12 px-5 text-label",
     className
   )
@@ -59,6 +62,7 @@ export function SignInCta({
     return (
       <Dialog>
         <DialogTrigger
+          data-cta-variant={variant}
           className={buttonVariants({ variant, className: shape })}
         >
           {compact ? (
@@ -70,7 +74,8 @@ export function SignInCta({
             </>
           ) : (
             <>
-              {t("Yuk, mulai bareng Satsy", "Let's get started with Satsy")}
+              {guestLabel ??
+                t("Yuk, mulai bareng Satsy", "Let's get started with Satsy")}
               <ArrowRightIcon data-icon="inline-end" />
             </>
           )}
@@ -91,7 +96,8 @@ export function SignInCta({
             href={googleSignInUrl(undefined, locale)}
             className={buttonVariants({
               variant: "outlined",
-              className: "min-h-12 w-full gap-3 px-4 text-label",
+              className:
+                "min-h-12 w-full gap-3 px-4 text-label text-primary-text",
             })}
           >
             <Image src="/google-logo.svg" alt="" width={20} height={20} />
@@ -105,6 +111,7 @@ export function SignInCta({
   if (!user.onboardedAt) {
     return (
       <Link
+        data-cta-variant={variant}
         href={ROUTES.onboarding}
         className={buttonVariants({ variant, className: shape })}
       >
@@ -118,6 +125,7 @@ export function SignInCta({
 
   return (
     <Link
+      data-cta-variant={variant}
       href={ROUTES.dashboard}
       className={buttonVariants({ variant, className: shape })}
     >

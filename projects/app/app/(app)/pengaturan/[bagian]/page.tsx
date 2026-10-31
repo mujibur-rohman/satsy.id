@@ -1,6 +1,7 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 import { notFound, redirect } from "next/navigation"
 
+import { SettingsNavigation } from "@/components/dashboard/settings-navigation"
 import { SettingsEnergyView } from "@/components/dashboard/settings-energy-view"
 import { SettingsGroupsView } from "@/components/dashboard/settings-groups-view"
 import {
@@ -31,8 +32,8 @@ const GROUPS = {
     group: "preferences",
     title: ["Preferensi Satsy", "Satsy preferences"],
     description: [
-      "Atur gaya bicara, waktu, pengingat, dan bahasa Satsy.",
-      "Set Satsy's voice, time, reminders, and language.",
+      "Atur zona waktu, pengingat, dan bahasa Satsy.",
+      "Set Satsy's timezone, reminders, and language.",
     ],
   },
   koneksi: {
@@ -117,6 +118,8 @@ export default async function Page({
           <Localized id={config.description[0]} en={config.description[1]} />
         </p>
       </header>
+
+      <SettingsNavigation />
 
       {config.group === "energy" ? (
         <SettingsEnergyView />

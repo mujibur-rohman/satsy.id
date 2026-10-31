@@ -1,86 +1,87 @@
-import { CheckIcon } from "lucide-react"
-
+import { CheckIcon, ZapIcon } from "lucide-react"
+import { SignInCta } from "@/components/landing/sign-in-cta"
+import { LandingReveal } from "@/components/landing/landing-reveal"
 import { translate, type SupportedLocale } from "@/lib/i18n"
-import { energyExplainer, plansFor, type PlanCopy } from "@/lib/plans"
+import { energyExplainer, plansFor } from "@/lib/plans"
 import { cn } from "@/lib/utils"
 
 export function LandingPricing({ locale }: { locale: SupportedLocale }) {
+  const t = (id: string, en: string) => translate(locale, id, en)
   const plans = plansFor(locale)
-
   return (
     <section
       id="paket"
-      aria-labelledby="paket-judul"
-      className="border-t border-border"
+      aria-label={t("Paket", "Plans")}
+      className="landing-section landing-pricing-section"
     >
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12 sm:py-16">
-        <div className="flex flex-col gap-3">
-          <h2 id="paket-judul" className="text-h1 text-foreground">
-            {translate(locale, "Paket", "Plans")}
-          </h2>
-          <p className="max-w-[60ch] text-body text-pretty text-muted-foreground">
-            {translate(
-              locale,
-              "Mulai gratis selamanya. Setiap paket dapat jatah energy bulanan yang terisi lagi tiap tanggal siklus paketmu, dan paketnya bisa diganti kapan saja.",
-              "Start free forever. Every plan gets a monthly energy allowance that refills on your own cycle day, and you can change plans at any time."
-            )}
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <PlanSummary plan={plans.free} />
-          <PlanSummary plan={plans.small} />
-          <PlanSummary plan={plans.pro} highlighted />
-          <PlanSummary plan={plans.max} />
-        </div>
-
-        <p className="max-w-[70ch] text-caption text-pretty text-muted-foreground">
-          {energyExplainer(locale)}
+      <LandingReveal className="landing-container">
+        <h2 className="landing-section-title">
+          {t(
+            "Mulai gratis. Naik kalau perlu.",
+            "Start free. Grow when you need to."
+          )}
+        </h2>
+        <p className="landing-section-intro">
+          {t(
+            "Semua fitur, di setiap paket. Pilih ruang yang pas buat harimu.",
+            "Every feature, in every plan. Pick the room your day needs."
+          )}
         </p>
-      </div>
-    </section>
-  )
-}
-
-function PlanSummary({
-  plan,
-  highlighted = false,
-}: {
-  plan: PlanCopy
-  highlighted?: boolean
-}) {
-  return (
-    <article
-      className={cn(
-        "flex flex-col gap-4 rounded-xl border p-6",
-        highlighted ? "border-primary bg-secondary" : "border-border bg-card"
-      )}
-    >
-      <div className="flex flex-col gap-1">
-        <h3 className="text-h3 text-foreground">{plan.name}</h3>
-        <p className="text-4xl font-bold text-foreground" data-numeric>
-          {plan.price}
-        </p>
-        <p className="text-caption text-muted-foreground">{plan.priceNote}</p>
-        {plan.yearly ? (
-          <p className="text-caption text-muted-foreground">{plan.yearly}</p>
-        ) : null}
-      </div>
-
-      <ul className="flex flex-col gap-2">
-        {plan.features.map((feature) => (
-          <li key={feature} className="flex items-start gap-2 text-label">
-            <CheckIcon
+        <div className="landing-plans">
+          {[plans.free, plans.small, plans.pro, plans.max].map((plan) => (
+            <article
+              key={plan.tier}
               className={cn(
-                "mt-1 size-4 shrink-0",
-                highlighted ? "text-primary-text" : "text-muted-foreground"
+                "landing-plan",
+                plan.tier === "pro" && "landing-plan-featured"
               )}
-              aria-hidden="true"
-            />
-            <span>{feature}</span>
-          </li>
-        ))}
-      </ul>
-    </article>
+            >
+              <div className="landing-plan-name">
+                <h3>{plan.name}</h3>
+                {plan.tier === "pro" && (
+                  <ZapIcon size={20} aria-hidden="true" />
+                )}
+              </div>
+              <p className="landing-plan-price" data-numeric>
+                {plan.price}
+              </p>
+              <p className="landing-plan-note">{plan.priceNote}</p>
+              <SignInCta
+                variant={plan.tier === "pro" ? "filled" : "outlined"}
+                guestLabel={
+                  plan.tier === "free"
+                    ? t("Mulai gratis", "Start free")
+                    : t("Mulai sekarang", "Get started")
+                }
+                className="w-full"
+              />
+              <ul>
+                {plan.features.map((feature) => (
+                  <li key={feature}>
+                    <CheckIcon size={16} aria-hidden="true" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              {plan.yearly && (
+                <p className="landing-plan-yearly">
+                  {plan.yearly.replace(" — ", " · ")}
+                </p>
+              )}
+            </article>
+          ))}
+        </div>
+        <p className="landing-energy">
+          <ZapIcon size={17} aria-hidden="true" />
+          <span>
+            {energyExplainer(locale)}{" "}
+            {t(
+              "Jatah terisi ulang tiap bulan sesuai tanggal siklus paketmu.",
+              "Your allowance refills monthly on your plan's cycle day."
+            )}
+          </span>
+        </p>
+      </LandingReveal>
+    </section>
   )
 }

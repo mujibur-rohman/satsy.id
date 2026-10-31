@@ -21,21 +21,21 @@ export function LandingFooter({ locale }: { locale: SupportedLocale }) {
   ]
 
   return (
-    <footer className="border-t border-border">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8 sm:flex-row sm:items-start sm:justify-between">
+    <footer className="landing-footer">
+      <div className="landing-container flex flex-col gap-6 py-9 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <p className="font-heading text-h3 text-foreground">Satsy</p>
+          <p className="landing-wordmark">Satsy</p>
           <p className="max-w-[60ch] text-caption text-muted-foreground">
             {translate(
               locale,
-              "Asisten AI personal di chat yang membantu mengingat, mengatur keuangan, dan menemukan kembali hal penting.",
-              "A personal AI assistant in chat that helps you remember, organize your finances, and find what matters."
+              "Teman satset untuk urusan sehari-hari.",
+              "Your everyday get-things-done companion."
             )}
           </p>
           <address className="max-w-[52ch] text-caption leading-relaxed text-muted-foreground not-italic">
-            {/* <span className="block font-semibold text-foreground">
-              {LEGAL_CONTACT?.operator}
-            </span> */}
+            <span className="block font-semibold text-foreground">
+              {LEGAL_CONTACT.operator}
+            </span>
             {LEGAL_CONTACT.address}
           </address>
           <p className="text-caption text-muted-foreground" data-numeric>

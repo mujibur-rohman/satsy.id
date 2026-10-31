@@ -84,6 +84,7 @@ export function NoteEditor({
       }}
     >
       <DialogContent
+        mobileLayout="sheet"
         className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
         showCloseButton={false}
       >
@@ -169,7 +170,10 @@ export function NoteEditor({
               )}
             </Field>
           </FieldGroup>
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+          <div
+            data-slot="editor-actions"
+            className="grid grid-cols-2 gap-2 sm:flex sm:justify-end"
+          >
             <Button
               type="button"
               variant="outlined"

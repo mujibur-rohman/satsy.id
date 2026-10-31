@@ -1,58 +1,104 @@
-import { ArrowDownRightIcon } from "lucide-react"
-
-import { LandingAssistantDemo } from "@/components/landing/landing-assistant-demo"
+import Image from "next/image"
+import {
+  ArrowDownRightIcon,
+  MessageCircleIcon,
+  SparklesIcon,
+} from "lucide-react"
+import { Mascot } from "@/components/mascot"
+import { LandingReveal } from "@/components/landing/landing-reveal"
 import { SignInCta } from "@/components/landing/sign-in-cta"
 import { translate, type SupportedLocale } from "@/lib/i18n"
 
 export function LandingHero({ locale }: { locale: SupportedLocale }) {
   const t = (id: string, en: string) => translate(locale, id, en)
-
   return (
-    <section className="relative overflow-hidden bg-background">
-      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 px-5 py-10 sm:gap-12 sm:px-6 sm:py-16 lg:min-h-[680px] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16 lg:py-20">
-        <div className="relative z-1 flex min-w-0 flex-col items-start">
-          <p className="mb-4 text-label text-primary-text sm:mb-6">
+    <section className="landing-hero">
+      <div className="landing-container landing-hero-grid">
+        <LandingReveal className="landing-hero-copy">
+          <p className="landing-eyebrow">
+            <MessageCircleIcon size={17} aria-hidden="true" />
             {t(
-              "Asisten AI personal di chat kamu",
-              "Your personal AI assistant in chat"
+              "Asisten pribadi, lewat chat.",
+              "Your own assistant. Just a chat away."
             )}
           </p>
-          <h1 className="max-w-[16ch] text-[clamp(2.5rem,10vw,3.25rem)] leading-[1.05] font-bold tracking-[-0.045em] text-balance text-foreground sm:text-[clamp(3.25rem,5vw,4.75rem)] sm:leading-[0.98]">
-            {t("Butuh apa? Chat Satsy aja", "Need something? Chat Satsy")}
+          <h1 className="landing-display">
+            {t("Banyak urusan?", "A lot on your mind?")}
+            <br />
+            <span className="landing-highlight">
+              {t("Chat-in aja.", "Just chat it.")}
+            </span>
           </h1>
-          <p className="mt-5 max-w-[44ch] text-body text-pretty text-muted-foreground sm:mt-7 sm:text-[19px]">
+          <p className="landing-hero-description">
             {t(
-              "Ceritakan lewat chat, Satsy bakal bantu dengan satset",
-              "Tell Satsy in chat, and it’ll help you get things done fast."
+              "Dari ingetin tagihan sampai nyatet pengeluaran. Kirim pesan, biar Satsy yang urus.",
+              "From bill reminders to tracking expenses. Send a message and let Satsy handle it."
             )}
           </p>
-          <div className="mt-6 sm:mt-8">
-            <SignInCta />
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <a
-              href="#fitur"
-              className="hidden min-h-11 items-center gap-2 text-label text-primary-text underline-offset-4 hover:underline md:inline-flex"
-            >
-              {t("Jelajahi fiturnya", "Explore the features")}
-              <ArrowDownRightIcon className="size-4" aria-hidden="true" />
-            </a>
-            <a
-              href="#fitur-mobile"
-              className="inline-flex min-h-11 items-center gap-2 text-label text-primary-text underline-offset-4 hover:underline md:hidden"
-            >
-              {t("Jelajahi fitur", "Explore features")}
-              <ArrowDownRightIcon className="size-4" aria-hidden="true" />
+          <div className="landing-hero-actions">
+            <SignInCta className="landing-primary-cta" />
+            <a href="#fitur" className="landing-text-link">
+              {t("Lihat Fitur Satsy", "See Satsy Features")}
+              <ArrowDownRightIcon size={18} aria-hidden="true" />
             </a>
           </div>
-          <p className="mt-4 text-caption text-muted-foreground">
-            {t(
-              "Hubungkan Satsy dengan Whatsapp atau Telegram.",
-              "Connect Satsy with Whatsapp or Telegram."
-            )}
-          </p>
-        </div>
-        <LandingAssistantDemo locale={locale} />
+        </LandingReveal>
+        <LandingReveal className="landing-hero-visual" delay={0.12}>
+          <div className="landing-chat-orbit" aria-hidden="true" />
+          <SparklesIcon
+            className="landing-hero-spark"
+            size={42}
+            strokeWidth={1.4}
+            aria-hidden="true"
+          />
+          <div className="landing-phone">
+            <div className="landing-phone-status" aria-hidden="true">
+              <span>9:41</span>
+              <span>● ▰</span>
+            </div>
+            <div className="landing-phone-screen">
+              <Image
+                src="/landing/whatsapp-light.webp"
+                alt={t(
+                  "Contoh chat WhatsApp: Satsy memasang pengingat bayar listrik besok pukul 09.00 dan mencatat pengeluaran kopi Rp25.000.",
+                  "WhatsApp example: Satsy sets a bill reminder for tomorrow at 9 AM and records a Rp25,000 coffee expense."
+                )}
+                width={1024}
+                height={1280}
+                priority
+                sizes="(max-width: 640px) 280px, 330px"
+                className="landing-chat-light"
+              />
+              <Image
+                src="/landing/whatsapp-dark.webp"
+                loading="eager"
+                alt={t(
+                  "Contoh chat WhatsApp Satsy dalam mode gelap: pengingat tagihan dan catatan pengeluaran.",
+                  "Satsy's WhatsApp example in dark mode: a bill reminder and expense tracking."
+                )}
+                width={1024}
+                height={1280}
+                sizes="(max-width: 640px) 280px, 330px"
+                className="landing-chat-dark"
+              />
+            </div>
+            <div className="landing-phone-home" aria-hidden="true" />
+          </div>
+          <div className="landing-hero-mascot">
+            <Mascot pose="chatting" size={188} priority decorative />
+          </div>
+        </LandingReveal>
+      </div>
+      <div className="landing-container landing-platform-note">
+        <span>
+          {t(
+            "Pikiran lebih lega. Harimu lebih satset.",
+            "A clearer mind. A lighter day."
+          )}
+        </span>
+        <span>
+          WhatsApp & Telegram <span aria-hidden="true">↗</span>
+        </span>
       </div>
     </section>
   )

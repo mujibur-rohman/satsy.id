@@ -46,6 +46,7 @@ export function CalendarToolbar({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <ToggleGroup
+        className="workspace-calendar-views"
         variant="outline"
         value={[view]}
         onValueChange={(value) =>
@@ -63,7 +64,7 @@ export function CalendarToolbar({
               className="min-h-11 px-3"
             >
               <Icon data-icon="inline-start" />
-              <span className="hidden sm:inline">{labels[key]}</span>
+              <span className="text-xs sm:text-sm">{labels[key]}</span>
             </ToggleGroupItem>
           )
         })}

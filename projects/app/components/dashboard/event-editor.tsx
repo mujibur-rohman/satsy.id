@@ -147,6 +147,7 @@ export function EventEditor({
       }}
     >
       <DialogContent
+        mobileLayout="sheet"
         className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
         showCloseButton={false}
       >
@@ -243,7 +244,10 @@ export function EventEditor({
             </Field>
           </FieldGroup>
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+          <div
+            data-slot="editor-actions"
+            className="grid grid-cols-2 gap-2 sm:flex sm:justify-end"
+          >
             <Button
               type="button"
               variant="outlined"

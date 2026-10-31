@@ -73,6 +73,7 @@ export function TaskCard({
             {dragHandle}
             <button
               type="button"
+              data-complete={item.status === "done"}
               disabled={disabled}
               aria-label={
                 item.status === "done"
@@ -86,14 +87,14 @@ export function TaskCard({
                 onMove(item.id, item.status === "done" ? "active" : "done")
               }
               className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                "workspace-task-check flex size-11 shrink-0 items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                 item.status === "done"
                   ? "border-success bg-success text-success-foreground"
                   : "border-border-strong bg-card hover:border-primary"
               )}
             >
               {item.status === "done" && (
-                <CheckIcon className="size-3" aria-hidden="true" />
+                <CheckIcon className="size-4" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -141,7 +142,7 @@ export function TaskCard({
                   variant="text"
                   disabled={disabled}
                   iconOnly
-                  className="size-8 shrink-0"
+                  className="min-h-11 min-w-11 shrink-0"
                   aria-label={t(
                     `Aksi: ${item.title}`,
                     `Actions: ${item.title}`

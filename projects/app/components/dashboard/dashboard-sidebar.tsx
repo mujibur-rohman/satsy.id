@@ -16,11 +16,13 @@ import {
   SettingsIcon,
   WalletCardsIcon,
   ChevronRightIcon,
+  XIcon,
   type LucideIcon,
 } from "lucide-react"
 
 import {
   Sidebar,
+  useSidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
@@ -34,6 +36,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
+import { Button } from "@/components/ui/button"
 import { DashboardUser } from "@/components/dashboard/dashboard-user"
 import { EnergyPill } from "@/components/dashboard/energy-pill"
 import { useI18n } from "@/components/locale-provider"
@@ -129,6 +132,7 @@ export function DashboardSidebar() {
   const pathname = usePathname()
   const { locale, t } = useI18n()
   const { user } = useSession()
+  const { setOpenMobile } = useSidebar()
   const { data: counts } = useItemNavigationCounts()
   const badges: Partial<Record<NavBadge, string | number>> = {
     today: counts?.today,
@@ -141,14 +145,24 @@ export function DashboardSidebar() {
     : WORK
 
   return (
-    <Sidebar collapsible="offcanvas">
-      <SidebarHeader className="px-3 py-4">
+    <Sidebar collapsible="offcanvas" className="workspace-sidebar">
+      <SidebarHeader className="flex-row items-center justify-between px-4 py-5">
         <Link
           href={ROUTES.landing}
-          className="font-heading text-h3 text-sidebar-foreground"
+          onClick={() => setOpenMobile(false)}
+          className="font-heading text-3xl font-bold text-sidebar-foreground"
         >
           Satsy
         </Link>
+        <Button
+          variant="text"
+          iconOnly
+          className="min-h-11 min-w-11 md:hidden"
+          aria-label={t("Tutup navigasi", "Close navigation")}
+          onClick={() => setOpenMobile(false)}
+        >
+          <XIcon />
+        </Button>
       </SidebarHeader>
 
       <SidebarContent>
@@ -212,6 +226,7 @@ function NavMenuItem({
   badges: Partial<Record<NavBadge, string | number>>
 }) {
   const { t } = useI18n()
+  const { setOpenMobile } = useSidebar()
   const { label, icon: Icon, href, badge, children } = item
   const childActive =
     children?.some((child) => child.href === pathname) ?? false
@@ -254,8 +269,14 @@ function NavMenuItem({
         </SidebarMenuButton>
       ) : href ? (
         <SidebarMenuButton
-          isActive={pathname === href}
-          render={<Link href={href} />}
+          isActive={pathname === href || pathname.startsWith(href + "/")}
+          render={
+            <Link
+              href={href}
+              aria-current={pathname === href ? "page" : undefined}
+              onClick={() => setOpenMobile(false)}
+            />
+          }
         >
           <Icon aria-hidden="true" />
           <span>{t(...label)}</span>
@@ -297,7 +318,13 @@ function NavMenuItem({
             <SidebarMenuSubItem key={child.href}>
               <SidebarMenuSubButton
                 isActive={pathname === child.href}
-                render={<Link href={child.href} />}
+                render={
+                  <Link
+                    href={child.href}
+                    aria-current={pathname === child.href ? "page" : undefined}
+                    onClick={() => setOpenMobile(false)}
+                  />
+                }
               >
                 <span>{t(...child.label)}</span>
               </SidebarMenuSubButton>

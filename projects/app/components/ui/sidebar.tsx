@@ -187,7 +187,10 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          className={cn(
+            "w-(--sidebar-width) max-w-[calc(100vw-24px)] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden",
+            className
+          )}
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -316,10 +319,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
   )
 }
 
-function SidebarInput({
-  className,
-  ...props
-}: React.ComponentProps<"input">) {
+function SidebarInput({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       data-slot="sidebar-input"
@@ -508,7 +508,14 @@ function SidebarMenuButton({
 }: useRender.ComponentProps<"button"> &
   React.ComponentProps<"button"> & {
     isActive?: boolean
-    tooltip?: string | { children?: React.ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; className?: string }
+    tooltip?:
+      | string
+      | {
+          children?: React.ReactNode
+          side?: "top" | "right" | "bottom" | "left"
+          align?: "start" | "center" | "end"
+          className?: string
+        }
   } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar()
   const comp = useRender({
@@ -532,8 +539,12 @@ function SidebarMenuButton({
     return comp
   }
 
-  const { children: tooltipContent, side = "right", align = "center", ...tooltipProps } =
-    typeof tooltip === "string" ? { children: tooltip } : tooltip
+  const {
+    children: tooltipContent,
+    side = "right",
+    align = "center",
+    ...tooltipProps
+  } = typeof tooltip === "string" ? { children: tooltip } : tooltip
 
   const showTooltip = state === "collapsed" && !isMobile
 

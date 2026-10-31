@@ -24,3 +24,15 @@ the helpers — is in the Claude skill at `.claude/skills/qa-web/SKILL.md`.
 In Claude Code: `/qa-web`.
 
 Suite chat WhatsApp/Telegram dengan AI asli memakai konfigurasi terpisah dan opt-in berbayar. Lihat [chat/README.md](chat/README.md) untuk skenario, pemeriksaan offline, menjalankan suite, serta laporan bubble chat.
+
+
+## Mobile workspace UI
+
+`npm run test:mobile-ui` runs the populated workspace at 360, 390, 768, and
+1280 pixels in both themes, plus navigation, mobile filters, short-viewport
+forms, creating a task, and accessibility checks. It builds and starts a separate production web
+server on 3002 and an in-memory synthetic API on 3190. No database, real
+account, messages, or payments are used. This suite complements the real
+API end-to-end suite; it does not verify backend integrations.
+
+The ports can be changed with `MOBILE_UI_WEB_PORT` and `MOBILE_UI_API_PORT`.

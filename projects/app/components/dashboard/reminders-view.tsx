@@ -110,8 +110,8 @@ export function RemindersView() {
           <h1 className="text-h1">{t("Pengingat", "Reminders")}</h1>
           <p className="text-muted-foreground">
             {t(
-              "Biar Satsy yang ingetin, kamu bisa fokus ke yang lain.",
-              "Let Satsy remember so you can focus on everything else."
+              "Pengingat penting, di waktu yang tepat.",
+              "The right reminder, at the right time."
             )}
           </p>
         </div>
@@ -182,10 +182,11 @@ export function RemindersView() {
               aria-label={t(...f.label)}
               aria-busy={result.isFetching}
             >
-              <div className="grid grid-cols-[20px_minmax(0,1fr)_44px] items-center gap-4 border-b border-border px-4 py-4 text-sm text-muted-foreground sm:px-6 lg:grid-cols-[20px_minmax(0,1fr)_minmax(7rem,0.25fr)_minmax(7rem,0.25fr)_44px]">
+              <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-4 border-b border-border px-4 py-4 text-sm text-muted-foreground sm:px-6 lg:grid-cols-[44px_minmax(0,1fr)_minmax(7rem,0.25fr)_minmax(7rem,0.25fr)_44px]">
                 <div className="flex items-center">
                   {items.length > 0 && (
                     <Checkbox
+                      className="min-h-11 min-w-11 items-center justify-center"
                       color="primary"
                       size="sm"
                       checked={allSelected}
@@ -404,12 +405,13 @@ function ReminderTableRow({
   return (
     <li
       className={cn(
-        "grid grid-cols-[20px_minmax(0,1fr)_44px] items-center gap-4 rounded-xl px-2 py-4 transition-colors hover:bg-muted/40 sm:px-3 lg:grid-cols-[20px_minmax(0,1fr)_minmax(7rem,0.25fr)_minmax(7rem,0.25fr)_44px]",
+        "grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-4 rounded-xl px-2 py-4 transition-colors hover:bg-muted/40 sm:px-3 lg:grid-cols-[44px_minmax(0,1fr)_minmax(7rem,0.25fr)_minmax(7rem,0.25fr)_44px]",
         selected && "bg-primary/5"
       )}
     >
       <div className="self-start pt-1">
         <Checkbox
+                      className="min-h-11 min-w-11 items-center justify-center"
           color="primary"
           size="sm"
           checked={selected}

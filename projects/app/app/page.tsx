@@ -10,7 +10,6 @@ import { LandingHero } from "@/components/landing/landing-hero"
 import { LandingHowItWorks } from "@/components/landing/landing-how-it-works"
 import { LandingFeatureShowcase } from "@/components/landing/landing-feature-showcase"
 import { LandingPricing } from "@/components/landing/landing-pricing"
-import { LandingMobileFeatures } from "@/components/landing/landing-mobile-features"
 import { LandingSecurity } from "@/components/landing/landing-security"
 import { LandingFaq } from "@/components/landing/landing-faq"
 import { LandingStructuredData } from "@/components/landing/landing-structured-data"
@@ -62,14 +61,13 @@ export default async function Page({
         <LandingStructuredData locale={locale} />
         <LandingHeader locale={locale} />
 
-        <main>
+        <main id="konten">
           {authError ? (
             <AuthErrorNotice reason={authError} locale={locale} />
           ) : null}
           <LandingHero locale={locale} />
-          <LandingMobileFeatures locale={locale} />
-          <LandingHowItWorks locale={locale} />
           <LandingFeatureShowcase locale={locale} />
+          <LandingHowItWorks locale={locale} />
           <LandingPricing locale={locale} />
           <LandingSecurity locale={locale} />
           <LandingFaq locale={locale} />
