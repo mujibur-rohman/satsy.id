@@ -56,3 +56,19 @@ waha.satsy.id {
 
 	reverse_proxy waha:3000
 }
+
+# ---- Sainsfera (sainsfera.web.id) ---------------------------------------------
+# A separate project on this VPS (/srv/sainsfera, compose project "sainsfera").
+# Its app container joins the "satsy" network under the alias "sainsfera-app".
+# Add "www.sainsfera.web.id" here once its A record points to this VPS.
+sainsfera.web.id {
+	import keamanan
+	encode zstd gzip
+
+	# Large product files go straight to R2. Admin uploads through the app stop at 32 MB.
+	request_body {
+		max_size 40MB
+	}
+
+	reverse_proxy sainsfera-app:3000
+}
