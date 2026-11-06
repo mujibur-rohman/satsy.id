@@ -137,14 +137,8 @@ test("Dashboard quick actions open usable mobile forms", async ({ page }) => {
     await dialog.getByRole("button", { name: "Batal", exact: true }).click()
     await expect(dialog).not.toBeVisible()
   }
-  const taskSummary = page.getByRole("button", {
-    name: "Ringkasan tugas",
-    exact: true
-  })
-  await expect(taskSummary).toHaveAttribute("aria-expanded", "false")
-  await taskSummary.click()
   await expect(
-    page.getByRole("region", { name: "Perlu tindakan" })
+    page.getByRole("region", { name: "Ringkasan dashboard" })
   ).toBeVisible()
 })
 

@@ -371,7 +371,7 @@
   "priority": "P1",
   "precondition": "Pengguna login, onboarding selesai, koneksi API normal",
   "data": "Reminder prioritas, task aktif, event mendatang",
-  "steps": "Uji Semua agenda, Pengingat prioritas, Tugas aktif, Acara mendatang",
+  "steps": "Uji tab Hari ini, Prioritas, Tugas, Acara",
   "expected": "Setiap tab hanya menampilkan tipe/filter yang benar dan urut waktu",
   "platform": "Web",
   "sheet": "03 Dashboard"
@@ -398,7 +398,7 @@
   "precondition": "Pengguna login, onboarding selesai, koneksi API normal",
   "data": "Revisi proposal",
   "steps": "Klik Tambah tugas; simpan",
-  "expected": "Tugas muncul pada kolom/status benar dan halaman Tugas",
+  "expected": "Tugas muncul di tab Tugas dashboard dan halaman Tugas",
   "platform": "Web",
   "sheet": "03 Dashboard"
  },

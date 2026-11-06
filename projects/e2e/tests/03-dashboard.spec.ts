@@ -60,16 +60,16 @@ test.describe("03 Dashboard", () => {
     const tab = (name: RegExp) => page.getByRole("tab", { name })
     const panel = () => page.getByRole("tabpanel")
 
-    await tab(/^Semua agenda/).click()
+    await tab(/^Hari ini/).click()
     await expect(panel()).toContainText("Biasa saja")
     await expect(panel()).not.toContainText("Penting sekali")
 
-    await tab(/^Pengingat prioritas/).click()
+    await tab(/^Prioritas/).click()
     await expect(panel()).toContainText("Penting sekali")
     await expect(panel()).not.toContainText("Biasa saja")
     await expect(panel()).not.toContainText("Tugas A")
 
-    await tab(/^Tugas aktif/).click()
+    await tab(/^Tugas/).click()
     await expect(panel()).toContainText("Tugas A")
     await expect(panel()).toContainText("Tugas B")
     await expect(panel()).not.toContainText("Rapat")
@@ -77,7 +77,7 @@ test.describe("03 Dashboard", () => {
     const text = await panel().innerText()
     expect(text.indexOf("Tugas B")).toBeLessThan(text.indexOf("Tugas A"))
 
-    await tab(/^Acara mendatang/).click()
+    await tab(/^Acara/).click()
     await expect(panel()).toContainText("Rapat")
     await expect(panel()).not.toContainText("Tugas")
   })
@@ -94,7 +94,7 @@ test.describe("03 Dashboard", () => {
     await expect(dialog).toBeHidden()
 
     await page.reload()
-    await page.getByRole("tab", { name: /^Pengingat prioritas/ }).waitFor()
+    await page.getByRole("tab", { name: /^Prioritas/ }).waitFor()
     const [item] = (await listItems(await apiAs(user), { kind: "reminder" })).data
     expect(item.title).toBe("Bayar listrik")
     expect(item.dueAt).toBe(at.toISOString())
@@ -110,7 +110,8 @@ test.describe("03 Dashboard", () => {
     await dialog.getByRole("button", { name: "Simpan tugas" }).click()
     await expect(dialog).toBeHidden()
 
-    await expect(page.getByRole("region", { name: "Perlu tindakan" })).toContainText("Revisi proposal")
+    await page.getByRole("tab", { name: /^Tugas/ }).click()
+    await expect(page.getByRole("tabpanel")).toContainText("Revisi proposal")
     const [task] = (await listItems(await apiAs(user), { kind: "task" })).data
     expect(task.status).toBe("active")
     await page.goto("/tugas")
@@ -119,11 +120,11 @@ test.describe("03 Dashboard", () => {
 
   test("DASH-005 Aksi cepat agenda @P0", async ({ page, user, apiAs }) => {
     const api = await apiAs(user)
-    // High priority, so it stays on the "Pengingat prioritas" tab whatever the
+    // High priority, so it stays on the "Prioritas" tab whatever the
     // hour: snoozing near midnight would otherwise push it out of "today".
     const item = await createItem(api, { kind: "reminder", title: "Ambil jahitan", dueAt: hoursFromNow(3), priority: 1 })
     await page.goto("/dashboard")
-    await page.getByRole("tab", { name: /^Pengingat prioritas/ }).click()
+    await page.getByRole("tab", { name: /^Prioritas/ }).click()
     const panel = page.getByRole("tabpanel")
     await expect(panel).toContainText("Ambil jahitan")
     const act = async (action: string) => {
@@ -208,7 +209,6 @@ test.describe("03 Dashboard", () => {
     await page.goto("/dashboard")
     await expect(page.getByText("Ada ruang untuk bernapas")).toBeVisible()
     await expect(page.getByRole("tabpanel").getByRole("button", { name: "Tambah pengingat" })).toBeVisible()
-    await expect(page.getByRole("region", { name: "Perlu tindakan" })).toContainText("Belum ada tugas di sini.")
     // Nothing spills sideways.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
@@ -223,8 +223,9 @@ test.describe("03 Dashboard", () => {
     await page.goto("/dashboard")
     await expect(page.getByRole("tabpanel").getByRole("heading", { name: "Agenda belum bisa dimuat" })).toBeVisible({ timeout: 30_000 })
     // The rest of the page is still usable.
-    await expect(page.getByRole("heading", { name: "Catatan cepat" })).toBeVisible()
-    await expect(page.getByRole("textbox", { name: "Isi catatan cepat" })).toBeEditable()
+    const quick = page.getByRole("group", { name: "Aksi cepat" })
+    await expect(quick.getByRole("button", { name: "Tambah catatan" })).toBeEnabled()
+    await expect(quick.getByRole("button", { name: "Tambah tugas" })).toBeEnabled()
 
     fail = false
     await page.getByRole("button", { name: "Coba lagi" }).first().click()
