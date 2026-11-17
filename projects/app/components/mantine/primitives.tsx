@@ -513,10 +513,17 @@ type CheckboxProps = Omit<
   size?: "sm" | "md" | "lg"
 }
 export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
-  function Checkbox({ onCheckedChange, onChange, ...props }, ref) {
+  function Checkbox(
+    { onCheckedChange, onChange, color = "primary", ...props },
+    ref
+  ) {
     return (
       <MantineCheckbox
         {...props}
+        color={colors[color as keyof typeof colors] ?? color}
+        iconColor={
+          color === "primary" ? "var(--primary-foreground)" : undefined
+        }
         ref={ref}
         onChange={(event) => {
           onChange?.(event)
