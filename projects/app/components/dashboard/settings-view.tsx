@@ -22,26 +22,19 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { useI18n } from "@/components/locale-provider"
+} from "@/components/mantine/overlays"
 import {
+  Button,
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox"
+  Input,
+  Skeleton,
+} from "@/components/mantine/primitives"
+import { useI18n } from "@/components/locale-provider"
+import { Select } from "@mantine/core"
 import { useChannels } from "@/hooks/use-channels"
 import { usePreferences, useUpdatePreferences } from "@/hooks/use-preferences"
 import { useSession, useUpdateAccount } from "@/hooks/use-session"
@@ -60,7 +53,6 @@ const LOCALE_OPTIONS: { value: UserPreferences["locale"]; label: string }[] = [
   { value: "en-US", label: "English (United States)" },
 ]
 
-type Option = { value: string; label: string }
 export type SettingsGroup = "account" | "preferences" | "connections"
 
 export function SettingsView({ group }: { group: SettingsGroup }) {
@@ -229,16 +221,6 @@ function SettingsForm({
       })),
     [linkedChannels]
   )
-  // The whole option, not its id: Base UI reads `label` off the selected value
-  // to fill the input, so a bare string leaves "id-ID" where "Bahasa Indonesia"
-  // belongs.
-  const selectedTimezone =
-    timezoneOptions.find((option) => option.value === draft.timezone) ?? null
-  const selectedChannel =
-    channelOptions.find((option) => option.value === draft.primaryChannel) ??
-    null
-  const selectedLocale =
-    LOCALE_OPTIONS.find((option) => option.value === draft.locale) ?? null
 
   function set<K extends keyof UserPreferences>(
     key: K,
@@ -282,41 +264,17 @@ function SettingsForm({
               label={t("Zona waktu", "Timezone")}
               htmlFor="settings-timezone"
             >
-              <Combobox
-                items={timezoneOptions}
-                value={selectedTimezone}
-                onValueChange={(option) =>
-                  option && set("timezone", option.value)
-                }
-                isItemEqualToValue={(option, current) =>
-                  option.value === current.value
-                }
-              >
-                <ComboboxInput
-                  id="settings-timezone"
-                  className="h-12 w-full sm:w-96"
-                  placeholder={t(
-                    "Cari kota atau zona waktu",
-                    "Search city or timezone"
-                  )}
-                />
-                <ComboboxContent>
-                  <ComboboxEmpty>
-                    {t("Zona waktu tidak ditemukan.", "No timezone found.")}
-                  </ComboboxEmpty>
-                  <ComboboxList>
-                    {(zone: Option) => (
-                      <ComboboxItem
-                        key={zone.value}
-                        value={zone}
-                        className="min-h-11"
-                      >
-                        {zone.label}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
+              <Select
+                id="settings-timezone"
+                searchable
+                data={timezoneOptions}
+                value={draft.timezone}
+                onChange={(value) => value && set("timezone", value)}
+                allowDeselect={false}
+                className="w-full sm:w-96"
+                aria-label={t("Pilih opsi", "Select an option")}
+                nothingFoundMessage={t("Tidak ditemukan", "No results")}
+              />
             </SettingRow>
             {timezoneChanged ? (
               <p className="mt-3 rounded-lg bg-warning/15 px-3 py-2 text-caption text-warning-text">
@@ -343,38 +301,17 @@ function SettingsForm({
                 label={t("Kirim melalui", "Send through")}
                 htmlFor="settings-channel"
               >
-                <Combobox
-                  items={channelOptions}
-                  value={selectedChannel}
-                  onValueChange={(option) =>
-                    option && set("primaryChannel", option.value)
-                  }
-                  isItemEqualToValue={(option, current) =>
-                    option.value === current.value
-                  }
-                >
-                  <ComboboxInput
-                    id="settings-channel"
-                    className="h-12 w-full sm:w-72"
-                    placeholder={t("Cari kanal", "Search channel")}
-                  />
-                  <ComboboxContent>
-                    <ComboboxEmpty>
-                      {t("Kanal tidak ditemukan.", "No channel found.")}
-                    </ComboboxEmpty>
-                    <ComboboxList>
-                      {(channel: Option) => (
-                        <ComboboxItem
-                          key={channel.value}
-                          value={channel}
-                          className="min-h-11"
-                        >
-                          {channel.label}
-                        </ComboboxItem>
-                      )}
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
+                <Select
+                  id="settings-channel"
+                  searchable
+                  data={channelOptions}
+                  value={draft.primaryChannel}
+                  onChange={(value) => value && set("primaryChannel", value)}
+                  allowDeselect={false}
+                  className="w-full sm:w-72"
+                  aria-label={t("Pilih opsi", "Select an option")}
+                  nothingFoundMessage={t("Tidak ditemukan", "No results")}
+                />
               </SettingRow>
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -401,38 +338,17 @@ function SettingsForm({
               label={t("Bahasa aplikasi", "App language")}
               htmlFor="settings-language"
             >
-              <Combobox
-                items={LOCALE_OPTIONS}
-                value={selectedLocale}
-                onValueChange={(option) =>
-                  option && set("locale", option.value)
-                }
-                isItemEqualToValue={(option, current) =>
-                  option.value === current.value
-                }
-              >
-                <ComboboxInput
-                  id="settings-language"
-                  className="h-12 w-full sm:w-72"
-                  placeholder={t("Cari bahasa", "Search language")}
-                />
-                <ComboboxContent>
-                  <ComboboxEmpty>
-                    {t("Bahasa tidak ditemukan.", "No language found.")}
-                  </ComboboxEmpty>
-                  <ComboboxList>
-                    {(option: Option) => (
-                      <ComboboxItem
-                        key={option.value}
-                        value={option}
-                        className="min-h-11"
-                      >
-                        {option.label}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
+              <Select
+                id="settings-language"
+                searchable
+                data={LOCALE_OPTIONS}
+                value={draft.locale}
+                onChange={(value) => value && set("locale", value)}
+                allowDeselect={false}
+                className="w-full sm:w-72"
+                aria-label={t("Pilih opsi", "Select an option")}
+                nothingFoundMessage={t("Tidak ditemukan", "No results")}
+              />
             </SettingRow>
             <p className="mt-2 text-caption text-muted-foreground">
               {t(

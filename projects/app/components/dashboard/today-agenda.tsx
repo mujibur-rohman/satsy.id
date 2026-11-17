@@ -5,13 +5,13 @@ import { ArrowRightIcon, TriangleAlertIcon } from "lucide-react"
 import { useI18n } from "@/components/locale-provider"
 import type { Item } from "@/lib/api/types"
 import { ROUTES } from "@/lib/routes"
-import { buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/mantine/primitives"
 import {
   CompoundTabs,
   CompoundTabsList,
   CompoundTabsTrigger,
   CompoundTabsContent,
-} from "@/components/ui/compound-tabs"
+} from "@/components/mantine/overlays"
 import { AgendaRow } from "./agenda-row"
 import { AgendaLoading, AgendaError, AgendaEmpty } from "./agenda-feedback"
 

@@ -4,8 +4,8 @@ Next.js App Router sebagai klien REST API ([02 §3.6](../../docs/02-arsitektur-t
 [F10](../../docs/features/F10-dashboard-web.md)). Tidak ada koneksi database
 dari sisi web — semua data lewat `projects/api`.
 
-Keputusan visual ada di [CLAUDE.md](./CLAUDE.md). Dokumen itu yang menang kalau
-ada konflik.
+Identitas merek mengacu pada [CLAUDE.md](./CLAUDE.md). Untuk area produk,
+ketentuan Mantine dan latar putih pada bagian UI produk di bawah berlaku.
 
 ## Menjalankan
 
@@ -308,3 +308,22 @@ CLAUDE.md. Yang sudah disesuaikan: `text-primary` → `text-primary-text`,
 `ring-border`, radius modal ke 24px, ring fokus jadi 2px, dan hover tombol utama
 memakai `--primary-hover`. **Periksa hal yang sama setiap kali menambah
 komponen baru.**
+
+## UI produk Mantine
+
+Dashboard, onboarding, dan checkout menggunakan Mantine 9. Theme bersama ada
+pada `components/mantine/provider.tsx`; warna utama tetap `#f97a3d`, teks
+`#3d2b1f`, serta warna status Satsy. Area produk selalu memakai latar putih,
+termasuk ketika preferensi browser gelap. Tema halaman publik tetap terpisah.
+
+`components/mantine/primitives.tsx` dan `overlays.tsx` menerjemahkan kontrak
+komponen form yang sudah dipakai ke komponen Mantine. Interaksi, fokus keyboard,
+modal, menu, tab, dan pemilihan tanggal ditangani Mantine, sementara hook data
+dan validasi aplikasi tetap dipakai. Notifikasi mutasi memakai Mantine
+Notifications, termasuk tombol urungkan. Kalender acara mempertahankan drag/drop
+React Big Calendar; grafik keuangan menggunakan Mantine Charts.
+
+Jalankan lint, typecheck, build, dan tes tugas/jadwal/i18n di aplikasi.
+Suite `projects/e2e` melalui `npm run test:mobile-ui` menguji delapan halaman
+pada 360/390/768/1280 px, navigasi, form, aksesibilitas, serta latar putih pada
+preferensi browser terang dan gelap. Suite memakai API sintetis terisolasi.

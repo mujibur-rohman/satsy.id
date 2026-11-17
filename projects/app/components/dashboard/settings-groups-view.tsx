@@ -4,17 +4,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { FieldLegend, FieldSet } from "@/components/ui/field"
-import { RadioGroup } from "@/components/ui/radio"
-import { Skeleton } from "@/components/ui/skeleton"
+  FieldLegend,
+  FieldSet,
+  RadioGroup,
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useChannels } from "@/hooks/use-channels"
 import { useSession } from "@/hooks/use-session"
 import { groupsApi, type Group, type GroupActivation } from "@/lib/api/groups"

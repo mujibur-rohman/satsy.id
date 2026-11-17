@@ -4,7 +4,7 @@ import { ExternalLinkIcon } from "lucide-react"
 
 import { CopyRow } from "@/components/copy-row"
 import { useI18n } from "@/components/locale-provider"
-import { buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/mantine/primitives"
 import type { Payment } from "@/lib/api/types"
 
 /**
@@ -29,7 +29,9 @@ export function PayTarget({
       className={buttonVariants({
         variant: payment.qrUrl || payment.payCode ? "text" : "filled",
         className:
-          payment.qrUrl || payment.payCode ? "h-11 w-fit px-0" : "min-h-12 w-full",
+          payment.qrUrl || payment.payCode
+            ? "h-11 w-fit px-0"
+            : "min-h-12 w-full",
       })}
     >
       {payment.qrUrl || payment.payCode

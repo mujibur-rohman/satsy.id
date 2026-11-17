@@ -1,5 +1,7 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useDraggable, useDroppable } from "@dnd-kit/core"
 import { cn } from "cn"
 import {
@@ -12,14 +14,14 @@ import {
 } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/mantine/overlays"
 import type { Folder } from "@/lib/api/types"
 import {
   FOLDER_ICONS,
@@ -88,7 +90,7 @@ export function FolderTile({
       )}
     >
       {!locked && (
-        <button
+        <UnstyledButton
           type="button"
           aria-label={t(`Pilih folder ${name}`, `Select folder ${name}`)}
           aria-pressed={selected}
@@ -102,9 +104,9 @@ export function FolderTile({
           )}
         >
           <CheckIcon className="size-4" aria-hidden="true" />
-        </button>
+        </UnstyledButton>
       )}
-      <button
+      <UnstyledButton
         ref={dragRef}
         type="button"
         onClick={(event) => {
@@ -141,7 +143,7 @@ export function FolderTile({
               : t(`${folder.fileCount} file`, `${folder.fileCount} files`)}
           </span>
         </span>
-      </button>
+      </UnstyledButton>
 
       {locked ? (
         <span className="shrink-0 pr-1 text-caption text-muted-foreground">

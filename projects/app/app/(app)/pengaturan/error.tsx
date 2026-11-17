@@ -1,6 +1,6 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 
 export default function Error({ reset }: { reset: () => void }) {
   return (

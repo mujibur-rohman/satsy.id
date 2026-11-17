@@ -3,7 +3,7 @@
 import { useRef } from "react"
 import { useDraggable } from "@dnd-kit/core"
 import { cn } from "cn"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 import {
   DownloadIcon,
   EyeIcon,
@@ -19,15 +19,14 @@ import {
 
 import { useI18n } from "@/components/locale-provider"
 import { FileThumbnail } from "@/components/dashboard/file-thumbnail"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { Button, Badge } from "@/components/mantine/primitives"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/mantine/overlays"
 import { useDownloadAttachment } from "@/hooks/use-attachments"
 import { attachmentsApi } from "@/lib/api/attachments"
 import { messageForUser } from "@/lib/api/error"

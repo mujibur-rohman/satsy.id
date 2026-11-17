@@ -3,12 +3,11 @@
 import { useState } from "react"
 import Link from "next/link"
 import { DownloadIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
 import { Mascot } from "@/components/mascot"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Button, Card, CardContent } from "@/components/mantine/primitives"
 import { attachmentsApi } from "@/lib/api/attachments"
 import { messageForUser } from "@/lib/api/error"
 import type { SharedFile } from "@/lib/api/types"
@@ -76,12 +75,21 @@ export function SharedFileCard({
           </div>
         </div>
 
-        <Button onClick={download} loading={busy} leftIcon={<DownloadIcon className="size-4" />}>
+        <Button
+          onClick={download}
+          loading={busy}
+          leftIcon={<DownloadIcon className="size-4" />}
+        >
           {t("Unduh file", "Download file")}
         </Button>
 
         <div className="flex w-full items-center gap-3 border-t border-border pt-6">
-          <Mascot pose="documents" size={64} decorative className="h-12 w-auto" />
+          <Mascot
+            pose="documents"
+            size={64}
+            decorative
+            className="h-12 w-auto"
+          />
           <p className="text-caption text-pretty text-muted-foreground">
             {t("Dibagikan lewat ", "Shared with ")}
             <Link

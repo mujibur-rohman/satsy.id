@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react"
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 
 /** Filters stay discoverable without pushing the list off a phone screen. */

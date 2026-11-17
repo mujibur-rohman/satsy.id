@@ -7,7 +7,7 @@ import {
   ListIcon,
 } from "lucide-react"
 
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/mantine/overlays"
 import { useI18n } from "@/components/locale-provider"
 import { useItemTags } from "@/hooks/use-items"
 import type { CalendarView } from "@/lib/event-calendar"

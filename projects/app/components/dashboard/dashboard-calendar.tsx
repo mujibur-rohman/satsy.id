@@ -1,4 +1,6 @@
 "use client"
+
+import { UnstyledButton } from "@mantine/core"
 import { useState } from "react"
 import {
   CalendarDaysIcon,
@@ -6,16 +8,18 @@ import {
   ChevronRightIcon,
 } from "lucide-react"
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   Card,
   CardHeader,
   CardTitle,
   CardContent,
   CardAction,
-} from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Empty, EmptyHeader, EmptyDescription } from "@/components/ui/empty"
+  Badge,
+  Empty,
+  EmptyHeader,
+  EmptyDescription,
+} from "@/components/mantine/primitives"
 import type { Item } from "@/lib/api/types"
 import { localInput, scheduledAt, displayTime } from "@/lib/agenda"
 import {
@@ -67,7 +71,8 @@ export function DashboardCalendar({
         <CardAction className="flex">
           <Button
             variant="text"
-            iconOnly size="sm"
+            iconOnly
+            size="sm"
             onClick={() => setMonth(moveMonth(month, -1))}
             aria-label={t("Bulan sebelumnya", "Previous month")}
           >
@@ -75,7 +80,8 @@ export function DashboardCalendar({
           </Button>
           <Button
             variant="text"
-            iconOnly size="sm"
+            iconOnly
+            size="sm"
             onClick={() => setMonth(moveMonth(month, 1))}
             aria-label={t("Bulan berikutnya", "Next month")}
           >
@@ -100,7 +106,7 @@ export function DashboardCalendar({
             </span>
           ))}
           {calendarDays(month).map((day) => (
-            <button
+            <UnstyledButton
               key={day.key}
               onClick={() => {
                 onSelectDay(day.key)
@@ -121,7 +127,7 @@ export function DashboardCalendar({
               {counts.has(day.key) && (
                 <span className="absolute bottom-1 size-1 rounded-full bg-current" />
               )}
-            </button>
+            </UnstyledButton>
           ))}
         </div>
         {selectedDay !== today && (
@@ -145,7 +151,7 @@ export function DashboardCalendar({
         {events.length ? (
           <div className="flex flex-col gap-3">
             {events.slice(0, 3).map((item) => (
-              <button
+              <UnstyledButton
                 key={item.id}
                 onClick={() => onEdit(item)}
                 className="flex flex-col gap-2 rounded-lg bg-secondary/50 p-3 text-left transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
@@ -163,7 +169,7 @@ export function DashboardCalendar({
                     {item.body}
                   </span>
                 )}
-              </button>
+              </UnstyledButton>
             ))}
           </div>
         ) : (

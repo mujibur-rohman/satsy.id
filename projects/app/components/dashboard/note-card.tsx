@@ -1,5 +1,7 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useState } from "react"
 import { EllipsisIcon, PencilIcon, Trash2Icon } from "lucide-react"
 
@@ -12,17 +14,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/mantine/overlays"
+import { Button, Badge } from "@/components/mantine/primitives"
 import { useDeleteNote } from "@/hooks/use-notes"
 import { useI18n } from "@/components/locale-provider"
 import type { MemoryNote } from "@/lib/api/types"
@@ -50,14 +49,10 @@ export function NoteCard({
   return (
     <>
       <article className="mb-4 break-inside-avoid overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-        <button
+        <UnstyledButton
           type="button"
           className="block w-full px-5 pt-5 pb-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           onClick={() => onEdit(note)}
-          aria-label={t(
-            `Buka catatan: ${note.title}`,
-            `Open note: ${note.title}`
-          )}
         >
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-h3 break-words">{note.title}</h2>
@@ -96,7 +91,7 @@ export function NoteCard({
               )}
             </p>
           ) : null}
-        </button>
+        </UnstyledButton>
         <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-2">
           <p className="text-xs text-muted-foreground">
             {t("Diperbarui", "Updated")}{" "}

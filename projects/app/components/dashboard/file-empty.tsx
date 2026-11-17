@@ -7,7 +7,7 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@/components/ui/empty"
+} from "@/components/mantine/primitives"
 
 /**
  * Folder kosong dan pencarian nihil adalah dua keadaan berbeda.

@@ -3,7 +3,12 @@
 import { useState } from "react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import {
+  Button,
+  Field,
+  FieldLabel,
+  Input,
+} from "@/components/mantine/primitives"
 import {
   Dialog,
   DialogContent,
@@ -11,9 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Field, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+} from "@/components/mantine/overlays"
 
 /**
  * Satu dialog untuk tiga hal yang bentuknya sama: bikin folder, ganti nama
@@ -84,7 +87,12 @@ export function NameDialog({
             />
           </Field>
           <DialogFooter>
-            <Button type="button" variant="text" onClick={onClose} disabled={busy}>
+            <Button
+              type="button"
+              variant="text"
+              onClick={onClose}
+              disabled={busy}
+            >
               {t("Batal", "Cancel")}
             </Button>
             <Button type="submit" loading={busy} disabled={busy || !trimmed}>

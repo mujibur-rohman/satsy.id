@@ -1,11 +1,14 @@
 "use client"
 
 import { CalendarSyncIcon, RefreshCwIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
-import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import {
   useCalendarConnection,
@@ -25,7 +28,8 @@ export function CalendarSyncCard() {
   const connection = useCalendarConnection()
   const sync = useSyncCalendar()
 
-  if (connection.isPending) return <Skeleton className="h-32 w-full rounded-xl" />
+  if (connection.isPending)
+    return <Skeleton className="h-32 w-full rounded-xl" />
   if (connection.isError || !connection.data?.available) return null
 
   const value = connection.data
@@ -34,10 +38,7 @@ export function CalendarSyncCard() {
     <section className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-h3">
-          <CalendarSyncIcon
-            className="size-5 text-mint"
-            aria-hidden="true"
-          />
+          <CalendarSyncIcon className="size-5 text-mint" aria-hidden="true" />
           {t("Sinkronisasi", "Sync")}
         </h2>
         {value.connected ? (
@@ -53,7 +54,7 @@ export function CalendarSyncCard() {
 
       {value.connected ? (
         <>
-          <p className="mt-3 text-caption text-muted-foreground break-words">
+          <p className="mt-3 text-caption break-words text-muted-foreground">
             {value.accountEmail}
           </p>
           <p className="mt-1 text-caption text-muted-foreground">

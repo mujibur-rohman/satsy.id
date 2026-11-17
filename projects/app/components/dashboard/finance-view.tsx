@@ -1,5 +1,7 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useEffect, useState } from "react"
 import {
   ArrowDownLeftIcon,
@@ -14,26 +16,28 @@ import {
   Trash2Icon,
   WalletCardsIcon,
 } from "lucide-react"
-import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { toast } from "@/components/mantine/notifications"
 import {
+  Badge,
+  Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty"
-import { Input } from "@/components/ui/finance-input"
-import { Field, FieldLabel } from "@/components/ui/field"
-import { Skeleton } from "@/components/ui/skeleton"
+  Input,
+  Field,
+  FieldLabel,
+  Skeleton,
+  CompoundAlert,
+  CompoundAlertDescription,
+  CompoundAlertTitle,
+} from "@/components/mantine/primitives"
 import {
   Dialog,
   DialogContent,
@@ -41,18 +45,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  CompoundAlert,
-  CompoundAlertDescription,
-  CompoundAlertTitle,
-} from "@/components/ui/compound-alert"
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/mantine/overlays"
 import { useI18n } from "@/components/locale-provider"
 import { useFinance } from "@/hooks/use-finance"
 import { useDownloadAttachment } from "@/hooks/use-attachments"
@@ -1032,7 +1029,7 @@ function FinanceAttachment({
 
   if (attachment.kind === "image") {
     return (
-      <button
+      <UnstyledButton
         type="button"
         className="mt-2 flex w-fit items-center gap-2 rounded-lg border border-border bg-muted/40 p-1.5 text-left text-xs hover:bg-muted"
         onClick={() =>
@@ -1066,7 +1063,7 @@ function FinanceAttachment({
             ? t("Foto tidak tersedia", "Photo unavailable")
             : attachment.filename}
         </span>
-      </button>
+      </UnstyledButton>
     )
   }
 

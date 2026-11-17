@@ -3,10 +3,12 @@
 import * as React from "react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
-import { FieldError } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+  Button,
+  FieldError,
+  Input,
+  Label,
+} from "@/components/mantine/primitives"
 
 /**
  * Tempat kode promo. Server belum punya kode promo, jadi setiap kode dijawab

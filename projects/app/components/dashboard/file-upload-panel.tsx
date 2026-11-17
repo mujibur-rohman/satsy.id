@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 import { formatBytes } from "@/lib/format"
 import type { FileUpload } from "./use-file-uploads"
 

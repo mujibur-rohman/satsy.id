@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { CheckIcon } from "lucide-react"
 
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/mantine/primitives"
 import { useChoosePlan } from "@/hooks/use-onboarding"
 import { useI18n } from "@/components/locale-provider"
 import { energyExplainer, plansFor } from "@/lib/plans"

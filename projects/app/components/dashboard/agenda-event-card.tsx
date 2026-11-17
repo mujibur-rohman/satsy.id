@@ -9,8 +9,7 @@ import {
   VideoIcon,
 } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
-import { buttonVariants } from "@/components/ui/button"
+import { Badge, buttonVariants } from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import type { Item } from "@/lib/api/types"
 import { localInput } from "@/lib/agenda"
@@ -54,7 +53,8 @@ export function AgendaEventCard({
   const span = eventSpan(item, zone)
   const multiDay = !!span && span.from !== span.to
 
-  const clock = (value: string) => localInput(new Date(value), zone).slice(11, 16)
+  const clock = (value: string) =>
+    localInput(new Date(value), zone).slice(11, 16)
   const when = item.allDay
     ? t("Sepanjang hari", "All day")
     : item.dueAt
@@ -77,7 +77,10 @@ export function AgendaEventCard({
             {when}
           </span>
           {category && (
-            <Badge variant="outline" className={cn("border-transparent", tone.chip)}>
+            <Badge
+              variant="outline"
+              className={cn("border-transparent", tone.chip)}
+            >
               {category}
             </Badge>
           )}
@@ -101,7 +104,7 @@ export function AgendaEventCard({
           )}
 
           {item.body && !multiDay && (
-            <p className="mt-1 line-clamp-2 text-caption text-muted-foreground break-words">
+            <p className="mt-1 line-clamp-2 text-caption break-words text-muted-foreground">
               {item.body}
             </p>
           )}

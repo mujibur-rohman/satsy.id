@@ -1,20 +1,25 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useState } from "react"
 import Link from "next/link"
 import { ArrowUpRightIcon, NotebookPenIcon } from "lucide-react"
 import { useI18n } from "@/components/locale-provider"
-import { Button, buttonVariants } from "@/components/ui/button"
 import {
+  Button,
+  buttonVariants,
   Card,
   CardHeader,
   CardTitle,
   CardDescription,
   CardContent,
   CardAction,
-} from "@/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Textarea } from "@/components/ui/textarea"
+  Field,
+  FieldGroup,
+  FieldLabel,
+  Textarea,
+} from "@/components/mantine/primitives"
 import { useCreateNote, useNotes } from "@/hooks/use-notes"
 import { ROUTES } from "@/lib/routes"
 import { cn } from "@/lib/utils"
@@ -124,7 +129,7 @@ export function DashboardNotes({
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {notes.data.notes.map((note) => (
-              <button
+              <UnstyledButton
                 key={note.id}
                 onClick={() => setEditing(note)}
                 className="flex min-w-0 flex-col gap-2 rounded-lg bg-secondary/50 p-4 text-left transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
@@ -140,7 +145,7 @@ export function DashboardNotes({
                     month: "short",
                   })}
                 </span>
-              </button>
+              </UnstyledButton>
             ))}
           </div>
         )}

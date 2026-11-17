@@ -1,4 +1,9 @@
+@layer theme, base, mantine, components, utilities;
 @import "tailwindcss";
+@import "@mantine/core/styles.layer.css";
+@import "@mantine/dates/styles.layer.css";
+@import "@mantine/notifications/styles.layer.css";
+@import "@mantine/charts/styles.layer.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -2226,3 +2231,506 @@
 }
 
 .workspace-disclosure-content { animation: none !important; transition: none !important; }
+
+/* Mantine product UI. Keep the public brand theme independent of the white workspace. */
+.workspace-theme {
+  /* Radius dasar untuk komponen yang membacanya langsung (mis. sonner). */
+  --radius: 12px;
+
+  --background: #ffffff;
+  --foreground: #3d2b1f;
+  --card: #ffffff;
+  --card-foreground: #3d2b1f;
+  --popover: #ffffff;
+  --popover-foreground: #3d2b1f;
+
+  /* Oranye tupai. Isi tombol utama, badge aktif, maskot, aksen.
+       Labelnya cokelat: putih di atas oranye ini hanya 2.67:1 dan gagal AA. */
+  --primary: #f97a3d;
+  --primary-foreground: #3d2b1f;
+  --primary-hover: #e8661f;
+  /* Satu-satunya oranye yang boleh jadi teks. #F97A3D tidak pernah boleh. */
+  --primary-text: #b24a16;
+
+  --secondary: #ffe0c7;
+  --secondary-foreground: #3d2b1f;
+  --muted: #ffe0c7;
+  --muted-foreground: #6b5344;
+  --faint-foreground: #9c8574;
+  --accent: #ffe0c7;
+  --accent-foreground: #b24a16;
+
+  --mint: #2fbfa0;
+  --mint-foreground: #0f5c4c;
+
+  --destructive: #db4b4b;
+  --destructive-foreground: #ffffff;
+  --destructive-text: #8e2626;
+  --destructive-tint: #fce9e9;
+  --success: #2e9e6b;
+  --success-foreground: #ffffff;
+  --success-text: #1b5f41;
+  --success-tint: #e3f5ec;
+  --warning: #f0a81e;
+  --warning-foreground: #523503;
+  --warning-text: #7a5407;
+  --warning-tint: #fef3dc;
+
+  --border: #eadccb;
+  --border-strong: #d9c3ab;
+  --input: #eadccb;
+  --ring: #f97a3d;
+
+  --chart-1: #f97a3d;
+  --chart-2: #2fbfa0;
+  --chart-3: #b24a16;
+  --chart-4: #f0a81e;
+  --chart-5: #6b5344;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3d2b1f;
+  --sidebar-primary: #f97a3d;
+  --sidebar-primary-foreground: #3d2b1f;
+  --sidebar-accent: #ffe0c7;
+  --sidebar-accent-foreground: #b24a16;
+  --sidebar-border: #eadccb;
+  --sidebar-ring: #f97a3d;
+
+  --font-heading: var(--font-plus-jakarta-sans);
+  color-scheme: light;
+  color: var(--foreground);
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
+}
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+body:has([data-workspace-ui]) {
+  background: #fff;
+  color: #3d2b1f;
+}
+[data-workspace-ui] {
+  min-height: 100dvh;
+  background: #fff;
+}
+.workspace-shell {
+  background: #fff;
+  --app-shell-border-color: var(--border);
+}
+.workspace-shell .workspace-header {
+  position: fixed;
+  min-height: 76px;
+  padding: 0 32px;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.workspace-shell .workspace-inset {
+  background: #fff;
+}
+.workspace-shell .workspace-content {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 36px 40px 48px;
+  isolation: auto;
+}
+.workspace-content h1 {
+  font-family: var(--font-sans);
+  font-weight: 650;
+  letter-spacing: -1px;
+}
+.workspace-wordmark {
+  font-family: var(--font-baloo-2), sans-serif;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -1.5px;
+  color: var(--foreground);
+}
+.workspace-wordmark > span {
+  color: var(--primary);
+}
+.workspace-sidebar {
+  background: #fff;
+  border-right: 1px solid var(--border);
+}
+.workspace-sidebar-content {
+  background: #fff;
+}
+.workspace-sidebar-brand {
+  border-bottom: 1px solid var(--border);
+}
+.workspace-nav-link {
+  min-height: 44px;
+  border-radius: 9px;
+  padding: 10px 14px;
+}
+.workspace-nav-link .mantine-NavLink-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.workspace-nav-link[data-active] {
+  background: var(--secondary);
+  color: var(--primary-text);
+}
+.workspace-nav-link[data-active] .mantine-NavLink-label {
+  font-weight: 650;
+}
+.workspace-nav-child {
+  border-radius: 8px;
+  min-height: 38px;
+  margin-top: 3px;
+}
+.workspace-drawer-body {
+  height: calc(100dvh - 60px);
+}
+.workspace-drawer-body .workspace-sidebar-brand {
+  display: none;
+}
+.workspace-summary {
+  background: #fff;
+}
+.workspace-summary-progress {
+  align-self: center;
+}
+.workspace-summary-link {
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+}
+.workspace-summary-link:hover {
+  color: var(--primary-text);
+}
+.workspace-summary-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 5px;
+}
+.workspace-theme .mantine-Button-label > svg,
+.workspace-theme .mantine-Button-section > svg,
+.workspace-theme .mantine-Menu-itemLabel > svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.workspace-theme .mantine-Menu-itemLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.workspace-theme .mantine-Button-root {
+  transition:
+    background-color 140ms,
+    border-color 140ms;
+}
+.workspace-theme .mantine-Tabs-tab {
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  border-bottom-width: 2px;
+}
+.workspace-theme .mantine-Tabs-tabLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workspace-theme .mantine-SegmentedControl-root {
+  background: var(--mantine-color-warm-0);
+  border: 1px solid var(--border);
+}
+.workspace-theme .mantine-Input-input:focus {
+  border-color: var(--primary);
+}
+.workspace-theme .mantine-Input-label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.workspace-theme .mantine-Input-description {
+  color: var(--muted-foreground);
+}
+.workspace-theme .mantine-Notification-root {
+  background: #fff;
+  border-color: var(--border);
+}
+.workspace-theme .workspace-dialog {
+  position: relative;
+  inset: auto;
+  transform: none;
+  translate: none;
+  max-height: calc(var(--workspace-viewport-height, 100dvh) - 48px);
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+.workspace-theme .workspace-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 28px;
+}
+.workspace-theme .workspace-dialog-header {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 32px;
+}
+.workspace-theme .workspace-dialog-header.sr-only {
+  padding: 0;
+}
+.workspace-theme .workspace-dialog-close {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  z-index: 1;
+}
+.workspace-theme .mantine-Modal-title {
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.workspace-theme .workspace-dialog-footer {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.workspace-theme .workspace-command-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+}
+.workspace-command-item > svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.workspace-bottom-nav {
+  background: #fff;
+}
+.workspace-theme .workspace-empty {
+  padding: 48px 20px;
+  border-radius: 16px;
+}
+@layer components {
+  .workspace-card {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 0;
+    overflow: hidden;
+  }
+  .workspace-card-header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 16px;
+    padding: 22px 24px 0;
+  }
+  .workspace-card-header > [data-slot="card-description"] {
+    grid-column: 1;
+  }
+  .workspace-card-action {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .workspace-card-title {
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.3px;
+  }
+  .workspace-card-content {
+    padding: 0 24px 24px;
+  }
+  .workspace-card-footer {
+    padding: 0 24px 22px;
+  }
+  .workspace-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .workspace-field[data-orientation="horizontal"] {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  .workspace-input-group {
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    padding-inline: 12px;
+  }
+  .workspace-input-group:focus-within {
+    border-color: var(--primary);
+  }
+  .workspace-input-group .mantine-Input-input {
+    border: 0;
+    box-shadow: none;
+  }
+  .workspace-input-addon {
+    display: flex;
+    align-items: center;
+    color: var(--muted-foreground);
+    padding-inline-end: 10px;
+  }
+  .workspace-input-addon[data-align="inline-start"] {
+    order: -1;
+  }
+  .workspace-input-addon[data-align="inline-end"] {
+    order: 1;
+    padding-inline: 10px 0;
+  }
+  .workspace-input-addon svg {
+    width: 17px;
+    height: 17px;
+  }
+  .workspace-link-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    text-decoration: none;
+    border: 1px solid transparent;
+  }
+  .workspace-link-button--outlined {
+    background: #fff;
+    color: var(--primary-text);
+    border-color: var(--primary);
+  }
+  .workspace-link-button--text {
+    background: transparent;
+    color: var(--primary-text);
+  }
+  .workspace-link-button--light {
+    background: var(--secondary);
+    color: var(--primary-text);
+  }
+  .workspace-link-button--sm {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .workspace-link-button > svg {
+    width: 17px;
+    height: 17px;
+  }
+  .workspace-link-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+}
+@media (max-width: 767px) {
+  .workspace-shell .workspace-header {
+    min-height: 64px;
+    padding-inline: 20px;
+    height: 64px;
+  }
+  .workspace-shell .workspace-inset {
+    padding-top: 64px;
+  }
+  .workspace-shell .workspace-content {
+    padding: 26px 20px calc(98px + env(safe-area-inset-bottom, 0px));
+  }
+  .workspace-content h1 {
+    font-size: 27px;
+  }
+  .workspace-summary-link {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    padding: 18px 0 0;
+  }
+  .workspace-summary-link > .mantine-Stack-root {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    gap: 4px 12px;
+    align-items: center;
+  }
+  .workspace-summary-link > .mantine-Stack-root > .mantine-Group-root {
+    grid-row: span 2;
+  }
+  .workspace-summary-link > .mantine-Stack-root > .mantine-Group-root > svg {
+    display: none;
+  }
+  .workspace-summary-link > .mantine-Stack-root > p {
+    grid-column: 2;
+  }
+  .workspace-theme .workspace-dialog {
+    max-height: calc(var(--workspace-viewport-height, 100dvh) - 24px);
+    max-width: calc(100vw - 24px);
+  }
+  .workspace-theme .workspace-dialog-body {
+    padding: 22px 20px;
+    gap: 18px;
+  }
+  .workspace-theme .workspace-dialog-footer {
+    flex-wrap: nowrap;
+  }
+  .workspace-theme .workspace-dialog-footer > button {
+    flex: 1;
+    min-width: 0;
+  }
+  .workspace-theme .mantine-Input-input {
+    font-size: 16px;
+  }
+  .workspace-theme .mantine-Button-root {
+    min-height: 44px;
+  }
+}
+
+.workspace-theme [data-workspace-modal="sheet"] .workspace-dialog-body {
+  max-height: calc(var(--workspace-viewport-height, 100dvh) - 48px);
+  overflow: hidden;
+}
+.workspace-theme [data-workspace-modal="sheet"] .workspace-dialog-header {
+  flex-shrink: 0;
+}
+.workspace-theme [data-workspace-modal="sheet"] .workspace-dialog-body > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.workspace-theme
+  [data-workspace-modal="sheet"]
+  .workspace-dialog-body
+  > form
+  > [data-slot="field-group"] {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 2px;
+  overscroll-behavior: contain;
+}
+.workspace-theme [data-workspace-modal="sheet"] [data-slot="editor-actions"] {
+  flex-shrink: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 767px) {
+  .workspace-theme [data-workspace-modal="sheet"] .workspace-dialog-body {
+    max-height: calc(var(--workspace-viewport-height, 100dvh) - 24px);
+  }
+  .workspace-theme [data-workspace-modal="sheet"] [data-slot="editor-actions"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.workspace-theme :is(h1, h2, h3, h4, .font-heading) {
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
+}
+.workspace-theme .mantine-Paper-root[data-with-border] {
+  border-color: var(--border);
+}
+
+.workspace-settings-nav a[aria-current="page"] {
+  color: var(--foreground);
+}

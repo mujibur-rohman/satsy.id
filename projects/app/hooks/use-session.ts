@@ -8,7 +8,7 @@ import type { CurrentUser } from "@/lib/api/types"
 import { translate } from "@/lib/i18n"
 import { sessionQuery } from "@/lib/query/options"
 import { queryKeys } from "@/lib/query/keys"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 export function useSession() {
   const { data, isPending, isError } = useQuery(sessionQuery())

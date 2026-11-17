@@ -6,7 +6,7 @@ import { ArrowLeftIcon } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/mantine/primitives"
 import { isWaiting, usePayment } from "@/hooks/use-checkout"
 import { useSession } from "@/hooks/use-session"
 import { ROUTES } from "@/lib/routes"

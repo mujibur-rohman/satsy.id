@@ -9,7 +9,7 @@ import {
 } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 
 /** Status unggah dan bilah aksi untuk pilihan file maupun folder. */
 export function FileManagerStatus({

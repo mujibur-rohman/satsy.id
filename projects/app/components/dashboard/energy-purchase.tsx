@@ -1,19 +1,21 @@
 "use client"
+import { TextInput } from "@mantine/core"
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
-import { ButtonGroup, ButtonGroupButton } from "@/components/ui/button-group"
 import {
+  Button,
+  ButtonGroup,
+  ButtonGroupButton,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
+} from "@/components/mantine/primitives"
 import { useBilling } from "@/hooks/use-billing"
 import { usePaymentChannels } from "@/hooks/use-checkout"
 import { billingApi } from "@/lib/api/billing"
@@ -76,7 +78,7 @@ export function EnergyPurchase() {
           htmlFor="energy-units"
         >
           {t("Jumlah energy", "Energy amount")}
-          <input
+          <TextInput
             id="energy-units"
             type="number"
             min={100}

@@ -8,7 +8,16 @@ import {
   CompoundAlert,
   CompoundAlertDescription,
   CompoundAlertTitle,
-} from "@/components/ui/compound-alert"
+  Badge,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Skeleton,
+  Button,
+  buttonVariants,
+} from "@/components/mantine/primitives"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,16 +27,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/mantine/overlays"
 import {
   useBilling,
   useCancelPlan,
@@ -39,7 +39,6 @@ import type { UpgradeQuote, UserPlan } from "@/lib/api/types"
 import { formatDate, formatRupiah } from "@/lib/format"
 import { planName } from "@/lib/plans"
 import { useI18n } from "@/components/locale-provider"
-import { Button, buttonVariants } from "@/components/ui/button"
 import { checkoutRoute } from "@/lib/routes"
 import Link from "next/link"
 

@@ -15,7 +15,7 @@ import { queryKeys } from "@/lib/query/keys"
 import type { Item } from "@/lib/api/types"
 import { localInput, inputToUtc, scheduledAt } from "@/lib/agenda"
 import { dayLabel } from "@/lib/event-calendar"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 import { NoteEditor } from "./note-editor"
 import { ReminderEditor } from "./reminder-editor"
 import { TaskEditor } from "./task-editor"
@@ -112,7 +112,7 @@ export function TodayView() {
   ]
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-7">
       <header className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">

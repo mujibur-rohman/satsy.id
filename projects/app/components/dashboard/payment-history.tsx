@@ -11,15 +11,13 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { isWaiting, usePayments } from "@/hooks/use-checkout"
 import { useSession } from "@/hooks/use-session"
 import type { Payment } from "@/lib/api/types"

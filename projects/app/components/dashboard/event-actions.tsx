@@ -12,16 +12,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/mantine/overlays"
+import { Button } from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import { useDeleteItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"

@@ -1,8 +1,17 @@
 "use client"
 
-import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import {
+  Badge,
+  Box,
+  Divider,
+  Group,
+  NavLink,
+  ScrollArea,
+  Stack,
+  Text,
+} from "@mantine/core"
 import {
   CalendarCheckIcon,
   CreditCardIcon,
@@ -15,35 +24,16 @@ import {
   PaperclipIcon,
   SettingsIcon,
   WalletCardsIcon,
-  ChevronRightIcon,
-  XIcon,
   type LucideIcon,
 } from "lucide-react"
-
-import {
-  Sidebar,
-  useSidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-} from "@/components/ui/sidebar"
-import { Button } from "@/components/ui/button"
-import { DashboardUser } from "@/components/dashboard/dashboard-user"
-import { EnergyPill } from "@/components/dashboard/energy-pill"
+import { DashboardUser } from "./dashboard-user"
+import { EnergyPill } from "./energy-pill"
 import { useI18n } from "@/components/locale-provider"
 import { useSession } from "@/hooks/use-session"
 import { useItemNavigationCounts } from "@/hooks/use-items"
 import { planName } from "@/lib/plans"
 import { ROUTES } from "@/lib/routes"
+import { useWorkspaceNavigation } from "./workspace-navigation"
 
 type NavBadge = "today" | "reminders" | "tasks" | "plan"
 
@@ -132,7 +122,7 @@ export function DashboardSidebar() {
   const pathname = usePathname()
   const { locale, t } = useI18n()
   const { user } = useSession()
-  const { setOpenMobile } = useSidebar()
+  const { setOpenMobile } = useWorkspaceNavigation()
   const { data: counts } = useItemNavigationCounts()
   const badges: Partial<Record<NavBadge, string | number>> = {
     today: counts?.today,
@@ -140,198 +130,101 @@ export function DashboardSidebar() {
     tasks: counts?.tasks,
     plan: planName(user?.plan, locale),
   }
-  const visibleWork = false
-    ? WORK.filter((item) => item.href !== ROUTES.files)
-    : WORK
-
   return (
-    <Sidebar collapsible="offcanvas" className="workspace-sidebar">
-      <SidebarHeader className="flex-row items-center justify-between px-4 py-5">
-        <Link
+    <Stack h="100%" gap={0} className="workspace-sidebar-content">
+      <Group h={76} px={24} className="workspace-sidebar-brand">
+        <Text
+          component={Link}
           href={ROUTES.landing}
           onClick={() => setOpenMobile(false)}
-          className="font-heading text-3xl font-bold text-sidebar-foreground"
+          className="workspace-wordmark"
         >
           Satsy
-        </Link>
-        <Button
-          variant="text"
-          iconOnly
-          className="min-h-11 min-w-11 md:hidden"
-          aria-label={t("Tutup navigasi", "Close navigation")}
-          onClick={() => setOpenMobile(false)}
-        >
-          <XIcon />
-        </Button>
-      </SidebarHeader>
-
-      <SidebarContent>
-        <NavGroup
-          label={t("Pekerjaan", "Workspace")}
-          items={visibleWork}
-          pathname={pathname}
-          badges={badges}
-        />
-        <NavGroup
-          label={t("Akun", "Account")}
-          items={ACCOUNT}
-          pathname={pathname}
-          badges={badges}
-        />
-      </SidebarContent>
-
-      <EnergyPill />
+        </Text>
+      </Group>
+      <ScrollArea type="hover" flex={1} px={12} py={16}>
+        <Stack gap={24}>
+          {[
+            { label: t("Pekerjaan", "Workspace"), items: WORK },
+            { label: t("Akun", "Account"), items: ACCOUNT },
+          ].map((group) => (
+            <Box key={group.label}>
+              <Text size="xs" fw={600} c="dimmed" px={14} mb={8}>
+                {group.label}
+              </Text>
+              <Stack gap={3}>
+                {group.items.map((item) => {
+                  const active = item.children
+                    ? item.children.some((child) => pathname === child.href)
+                    : !!item.href &&
+                      (pathname === item.href ||
+                        pathname.startsWith(item.href + "/"))
+                  const Icon = item.icon
+                  const value = item.badge ? badges[item.badge] : undefined
+                  const rightSection =
+                    value !== undefined ? (
+                      <Badge
+                        size="sm"
+                        variant="light"
+                        color={item.badge === "plan" ? "mint" : "warm"}
+                      >
+                        {typeof value === "number" && value > 99
+                          ? "99+"
+                          : value}
+                      </Badge>
+                    ) : undefined
+                  const common = {
+                    "aria-label": t(...item.label),
+                    label: t(...item.label),
+                    leftSection: <Icon size={19} strokeWidth={1.7} />,
+                    active,
+                    rightSection,
+                    className: "workspace-nav-link",
+                  }
+                  return item.children ? (
+                    <NavLink
+                      key={item.label[0]}
+                      {...common}
+                      defaultOpened={active}
+                      childrenOffset={28}
+                    >
+                      {item.children.map((child) => (
+                        <NavLink
+                          key={child.href}
+                          component={Link}
+                          href={child.href}
+                          label={t(...child.label)}
+                          active={pathname === child.href}
+                          aria-current={
+                            pathname === child.href ? "page" : undefined
+                          }
+                          onClick={() => setOpenMobile(false)}
+                          className="workspace-nav-child"
+                        />
+                      ))}
+                    </NavLink>
+                  ) : (
+                    <NavLink
+                      key={item.label[0]}
+                      {...common}
+                      component={Link}
+                      href={item.href ?? "#"}
+                      disabled={!item.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setOpenMobile(false)}
+                    />
+                  )
+                })}
+              </Stack>
+            </Box>
+          ))}
+        </Stack>
+      </ScrollArea>
+      <Box p="md">
+        <EnergyPill />
+      </Box>
+      <Divider />
       <DashboardUser />
-    </Sidebar>
-  )
-}
-
-function NavGroup({
-  label,
-  items,
-  pathname,
-  badges,
-}: {
-  label: string
-  items: NavItem[]
-  pathname: string
-  badges: Partial<Record<NavBadge, string | number>>
-}) {
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {items.map((item) => (
-            <NavMenuItem
-              key={item.label[0]}
-              item={item}
-              pathname={pathname}
-              badges={badges}
-            />
-          ))}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
-  )
-}
-
-function NavMenuItem({
-  item,
-  pathname,
-  badges,
-}: {
-  item: NavItem
-  pathname: string
-  badges: Partial<Record<NavBadge, string | number>>
-}) {
-  const { t } = useI18n()
-  const { setOpenMobile } = useSidebar()
-  const { label, icon: Icon, href, badge, children } = item
-  const childActive =
-    children?.some((child) => child.href === pathname) ?? false
-  const [manuallyExpanded, setManuallyExpanded] = useState(false)
-  const [collapsedAtPath, setCollapsedAtPath] = useState<string | null>(null)
-  const expanded =
-    manuallyExpanded || (childActive && collapsedAtPath !== pathname)
-
-  function toggleChildren() {
-    if (expanded) {
-      setManuallyExpanded(false)
-      setCollapsedAtPath(pathname)
-      return
-    }
-
-    setManuallyExpanded(true)
-    setCollapsedAtPath(null)
-  }
-
-  return (
-    <SidebarMenuItem>
-      {children ? (
-        <SidebarMenuButton
-          type="button"
-          isActive={childActive}
-          aria-expanded={expanded}
-          aria-controls="settings-submenu"
-          onClick={toggleChildren}
-        >
-          <Icon aria-hidden="true" />
-          <span>{t(...label)}</span>
-          <ChevronRightIcon
-            aria-hidden="true"
-            className={
-              expanded
-                ? "ml-auto rotate-90 transition-transform duration-200 motion-reduce:transition-none"
-                : "ml-auto transition-transform duration-200 motion-reduce:transition-none"
-            }
-          />
-        </SidebarMenuButton>
-      ) : href ? (
-        <SidebarMenuButton
-          isActive={pathname === href || pathname.startsWith(href + "/")}
-          render={
-            <Link
-              href={href}
-              aria-current={pathname === href ? "page" : undefined}
-              onClick={() => setOpenMobile(false)}
-            />
-          }
-        >
-          <Icon aria-hidden="true" />
-          <span>{t(...label)}</span>
-        </SidebarMenuButton>
-      ) : (
-        <>
-          <SidebarMenuButton disabled>
-            <Icon aria-hidden="true" />
-            <span>{t(...label)}</span>
-          </SidebarMenuButton>
-          <SidebarMenuBadge className="text-muted-foreground">
-            {t("segera", "soon")}
-          </SidebarMenuBadge>
-        </>
-      )}
-
-      {href && badge && badges[badge] !== undefined ? (
-        <SidebarMenuBadge
-          className={
-            badge === "plan"
-              ? "bg-success-tint px-2 text-success-text"
-              : "bg-background/80"
-          }
-          aria-label={
-            badge === "plan"
-              ? t(`Paket ${badges[badge]}`, `${badges[badge]} plan`)
-              : t(`${badges[badge]} item`, `${badges[badge]} items`)
-          }
-        >
-          {typeof badges[badge] === "number" && badges[badge] > 99
-            ? "99+"
-            : badges[badge]}
-        </SidebarMenuBadge>
-      ) : null}
-
-      {children && expanded ? (
-        <SidebarMenuSub id="settings-submenu">
-          {children.map((child) => (
-            <SidebarMenuSubItem key={child.href}>
-              <SidebarMenuSubButton
-                isActive={pathname === child.href}
-                render={
-                  <Link
-                    href={child.href}
-                    aria-current={pathname === child.href ? "page" : undefined}
-                    onClick={() => setOpenMobile(false)}
-                  />
-                }
-              >
-                <span>{t(...child.label)}</span>
-              </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
-          ))}
-        </SidebarMenuSub>
-      ) : null}
-    </SidebarMenuItem>
+    </Stack>
   )
 }

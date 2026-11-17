@@ -3,9 +3,13 @@
 import { useState } from "react"
 import { PlusIcon, XIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  Button,
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "@/components/mantine/primitives"
+import { ToggleGroup, ToggleGroupItem } from "@/components/mantine/overlays"
 import { useI18n } from "@/components/locale-provider"
 import type { EventSchedule } from "@/lib/event-schedule"
 import { DatePicker } from "./date-picker"
@@ -114,7 +118,9 @@ export function EventScheduleFields({
       {!allDay && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field>
-            <FieldLabel htmlFor="event-start">{t("Mulai", "Starts")}</FieldLabel>
+            <FieldLabel htmlFor="event-start">
+              {t("Mulai", "Starts")}
+            </FieldLabel>
             <TimePicker
               id="event-start"
               time={startTime}

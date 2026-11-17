@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { billingApi } from "@/lib/api/billing"
 import { messageForUser } from "@/lib/api/error"

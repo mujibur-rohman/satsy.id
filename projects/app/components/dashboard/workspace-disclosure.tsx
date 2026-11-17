@@ -6,7 +6,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/ui/collapsible"
+} from "@/components/mantine/overlays"
 import { useIsMobile } from "@/hooks/use-mobile"
 
 /** Secondary detail is one tap away on phones and stays open on desktop. */

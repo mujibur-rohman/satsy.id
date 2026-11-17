@@ -13,7 +13,7 @@ const routes = [
 ]
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`Workspace pages fit phones and desktop in ${colorScheme} mode`, async ({
+  test(`White workspace fits phones and desktop with ${colorScheme} browser preference`, async ({
     page
   }) => {
     const errors: string[] = []
@@ -25,6 +25,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.goto(route)
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
         await expect(page.locator(".workspace-shell")).toBeVisible()
+        await expect(page.locator(".workspace-shell")).toHaveCSS("background-color", "rgb(255, 255, 255)")
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth
@@ -34,6 +35,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         const nav = page.getByRole("navigation", { name: "Navigasi utama" })
         if (width < 768) await expect(nav).toBeVisible()
         else await expect(nav).toBeHidden()
+        if (width === 390) {
+          const audit = await new AxeBuilder({ page }).include(".workspace-shell").analyze()
+          expect.soft(audit.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })), `Accessibility on ${route}`).toEqual([])
+        }
       }
     }
     await page.setViewportSize({ width: 390, height: 844 })

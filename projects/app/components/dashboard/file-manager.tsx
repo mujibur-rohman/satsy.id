@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react"
 import { useParams, usePathname, useRouter } from "next/navigation"
 import { cn } from "cn"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 import {
   DndContext,
   DragOverlay,
@@ -32,8 +32,7 @@ import {
   type FileDialog,
 } from "@/components/dashboard/file-manager-dialogs"
 import { FolderTile } from "@/components/dashboard/folder-tile"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button, Skeleton } from "@/components/mantine/primitives"
 import {
   useAttachments,
   useMoveAttachments,

@@ -1,7 +1,7 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
 import { messageForUser } from "@/lib/api/error"
@@ -42,7 +42,10 @@ function useFolderMutation<TVariables, TData>(
 }
 
 export function useCreateFolder() {
-  return useFolderMutation(foldersApi.create, ["Folder dibuat", "Folder created"])
+  return useFolderMutation(foldersApi.create, [
+    "Folder dibuat",
+    "Folder created",
+  ])
 }
 
 export function useRenameFolder() {

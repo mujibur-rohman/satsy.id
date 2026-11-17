@@ -1,5 +1,7 @@
 "use client"
 
+import { UnstyledButton, Select } from "@mantine/core"
+
 import { WorkspaceFilters } from "./workspace-filters"
 import { useDroppable } from "@dnd-kit/core"
 import { cn } from "cn"
@@ -18,21 +20,14 @@ import {
 } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "@/components/ui/input-group"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select"
+} from "@/components/mantine/primitives"
 import type { AttachmentKind, AttachmentSort, Folder } from "@/lib/api/types"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/mantine/overlays"
 import { folderName, type FileViewMode } from "@/lib/files"
 
 const SORTS: { value: AttachmentSort; label: [string, string] }[] = [
@@ -160,52 +155,30 @@ export function FileToolbar({
             </Button>
             <Select
               value={sort}
-              onValueChange={(value) => onSort(value as AttachmentSort)}
-            >
-              <SelectTrigger
-                className="min-h-12 w-36 sm:w-44"
-                aria-label={t("Urutkan", "Sort")}
-              >
-                <ArrowDownUpIcon data-icon="inline-start" />
-                <span className="min-w-0 flex-1 truncate text-left">
-                  {t(...SORTS.find((option) => option.value === sort)!.label)}
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {SORTS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {t(...option.label)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+              data={SORTS.map((option) => ({
+                value: option.value,
+                label: t(...option.label),
+              }))}
+              onChange={(value) => value && onSort(value as AttachmentSort)}
+              allowDeselect={false}
+              leftSection={<ArrowDownUpIcon size={16} />}
+              aria-label={t("Urutkan", "Sort")}
+              className="w-44"
+            />
             <Select
               value={kind}
-              onValueChange={(value) =>
-                onKindChange(value as AttachmentKind | "all")
+              data={KINDS.map((option) => ({
+                value: option.value,
+                label: t(...option.label),
+              }))}
+              onChange={(value) =>
+                value && onKindChange(value as AttachmentKind | "all")
               }
-            >
-              <SelectTrigger
-                className="min-h-12 w-30 sm:w-36"
-                aria-label={t("Filter jenis file", "Filter file type")}
-              >
-                <FilterIcon data-icon="inline-start" />
-                <span className="min-w-0 flex-1 truncate text-left">
-                  {t(...KINDS.find((option) => option.value === kind)!.label)}
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {KINDS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {t(...option.label)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+              allowDeselect={false}
+              leftSection={<FilterIcon size={16} />}
+              aria-label={t("Filter jenis file", "Filter file type")}
+              className="w-40"
+            />
             <ToggleGroup
               value={[view]}
               onValueChange={(value) =>
@@ -310,7 +283,7 @@ function Crumb({
   })
 
   return (
-    <button
+    <UnstyledButton
       ref={setNodeRef}
       type="button"
       onClick={onClick}
@@ -324,6 +297,6 @@ function Crumb({
       )}
     >
       {label}
-    </button>
+    </UnstyledButton>
   )
 }

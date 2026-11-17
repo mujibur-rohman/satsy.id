@@ -3,13 +3,13 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { CheckIcon, LoaderCircleIcon, SendIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { CopyRow } from "@/components/copy-row"
 import { Mascot } from "@/components/mascot"
 import { useI18n } from "@/components/locale-provider"
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
-import { buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/mantine/primitives"
 import { useChannels } from "@/hooks/use-channels"
 import type { Channel, ChannelSelection } from "@/lib/api/types"
 import { ROUTES } from "@/lib/routes"
@@ -85,7 +85,9 @@ export function ChannelHandoff({ selection }: { selection: ChannelSelection }) {
             href={telegram.deepLink}
             target="_blank"
             rel="noreferrer"
-            className={buttonVariants({ className: "min-h-12 w-full sm:w-fit" })}
+            className={buttonVariants({
+              className: "min-h-12 w-full sm:w-fit",
+            })}
           >
             <SendIcon data-icon="inline-start" />
             {t("Buka satsy di Telegram", "Open Satsy in Telegram")}
@@ -160,7 +162,10 @@ function Waiting({ linked }: { linked: boolean }) {
       className="flex items-center gap-2 text-caption text-muted-foreground"
       aria-live="polite"
     >
-      <LoaderCircleIcon className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+      <LoaderCircleIcon
+        className="size-4 shrink-0 animate-spin"
+        aria-hidden="true"
+      />
       {t("Nunggu kamu menyambungkan…", "Waiting for you to connect…")}
     </p>
   )

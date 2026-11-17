@@ -2,9 +2,11 @@
 
 import { PlugZapIcon, TriangleAlertIcon } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
-import { buttonVariants } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Badge,
+  buttonVariants,
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import { useSession } from "@/hooks/use-session"
 import { googleSignInUrl } from "@/lib/api/auth"

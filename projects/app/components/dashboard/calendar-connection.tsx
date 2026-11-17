@@ -1,8 +1,11 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import {
   useCalendarConnection,
@@ -11,7 +14,7 @@ import {
 } from "@/hooks/use-calendar-connection"
 import { googleCalendarConnectUrl } from "@/lib/api/calendar"
 import { messageForUser } from "@/lib/api/error"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 export function CalendarConnection() {
   const { t } = useI18n()
@@ -145,10 +148,7 @@ export function CalendarConnection() {
             )}
       </p>
       {value.entitled ? (
-        <a
-          href={googleCalendarConnectUrl()}
-          className={buttonVariants()}
-        >
+        <a href={googleCalendarConnectUrl()} className={buttonVariants()}>
           {t("Hubungkan Google Calendar", "Connect Google Calendar")}
         </a>
       ) : (

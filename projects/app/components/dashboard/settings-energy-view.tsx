@@ -9,8 +9,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useEnergy } from "@/hooks/use-energy"
 
 export function SettingsEnergyView() {

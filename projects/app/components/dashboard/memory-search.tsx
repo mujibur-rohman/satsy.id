@@ -10,9 +10,9 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+  Input,
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useMemorySearch } from "@/hooks/use-memory-search"
 import { useI18n } from "@/components/locale-provider"
 

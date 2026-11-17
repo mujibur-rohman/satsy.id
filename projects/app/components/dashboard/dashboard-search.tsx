@@ -12,15 +12,14 @@ import {
 } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Badge, Button } from "@/components/mantine/primitives"
 import {
   Command,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
+} from "@/components/mantine/command"
 import {
   Dialog,
   DialogContent,
@@ -28,7 +27,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/mantine/overlays"
 import { useMemorySearch } from "@/hooks/use-memory-search"
 import type { MemoryKind } from "@/lib/api/types"
 import { ROUTES } from "@/lib/routes"

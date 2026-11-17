@@ -1,7 +1,7 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { authApi } from "@/lib/api/auth"
 import { dataPrivacyApi, type DataExportFormat } from "@/lib/api/data-privacy"

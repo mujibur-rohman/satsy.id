@@ -1,25 +1,26 @@
 "use client"
 
 import { useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
-import { Button } from "@/components/ui/button"
+import {
+  Button,
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  Input,
+  Textarea,
+} from "@/components/mantine/primitives"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/components/mantine/overlays"
 import { DateTimePicker } from "./date-time-picker"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import { inputToUtc, localInput } from "@/lib/agenda"

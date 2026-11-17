@@ -1,7 +1,9 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useState } from "react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 import { useCreateItem, useUpdateItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
 import {
@@ -18,23 +20,24 @@ import {
   WEEKDAY_LABELS,
   type Repeat,
 } from "@/lib/agenda"
-import { Button } from "@/components/ui/button"
+import {
+  Button,
+  Field,
+  FieldGroup,
+  FieldLabel,
+  FieldDescription,
+  Input,
+  Textarea,
+} from "@/components/mantine/primitives"
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-} from "@/components/ui/dialog"
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldDescription,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/components/mantine/overlays"
 import { DatePicker } from "./date-picker"
 import { DateTimePicker } from "./date-time-picker"
 import { useI18n } from "@/components/locale-provider"
@@ -315,7 +318,7 @@ export function ReminderEditor({
                       "The date rule from chat stays in place when you edit other details."
                     )}
                   </FieldDescription>
-                  <button
+                  <UnstyledButton
                     type="button"
                     className="w-fit text-sm font-medium text-primary underline underline-offset-2"
                     onClick={() => setShowRepeatChoices((shown) => !shown)}
@@ -323,7 +326,7 @@ export function ReminderEditor({
                     {showRepeatChoices
                       ? t("Batal ubah pengulangan", "Keep current repeat")
                       : t("Ubah pengulangan", "Change repeat")}
-                  </button>
+                  </UnstyledButton>
                   {showRepeatChoices && (
                     <FieldDescription>
                       {t(

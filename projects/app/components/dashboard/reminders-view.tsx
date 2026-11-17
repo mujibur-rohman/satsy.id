@@ -11,9 +11,14 @@ import {
   displayTime,
   scheduledAt,
 } from "@/lib/agenda"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Button,
+  Badge,
+  Checkbox,
+  InputGroup,
+  InputGroupInput,
+  InputGroupAddon,
+} from "@/components/mantine/primitives"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,18 +28,11 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import {
-  InputGroup,
-  InputGroupInput,
-  InputGroupAddon,
-} from "@/components/ui/input-group"
-import {
   CompoundTabs,
   CompoundTabsList,
   CompoundTabsTrigger,
   CompoundTabsContent,
-} from "@/components/ui/compound-tabs"
+} from "@/components/mantine/overlays"
 import { ReminderEditor } from "./reminder-editor"
 import { AgendaActions } from "./agenda-actions"
 import { AgendaLoading, AgendaError, AgendaEmpty } from "./agenda-feedback"
@@ -411,7 +409,7 @@ function ReminderTableRow({
     >
       <div className="self-start pt-1">
         <Checkbox
-                      className="min-h-11 min-w-11 items-center justify-center"
+          className="min-h-11 min-w-11 items-center justify-center"
           color="primary"
           size="sm"
           checked={selected}

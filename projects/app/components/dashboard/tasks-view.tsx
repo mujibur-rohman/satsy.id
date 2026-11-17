@@ -1,5 +1,7 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import {
   useDeferredValue,
   useEffect,
@@ -38,21 +40,23 @@ import {
   SearchIcon,
   GripVerticalIcon,
 } from "lucide-react"
-import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { toast } from "@/components/mantine/notifications"
+import {
+  Button,
+  Badge,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  Empty,
+  EmptyHeader,
+  EmptyDescription,
+} from "@/components/mantine/primitives"
 import {
   CompoundTabs,
   CompoundTabsList,
   CompoundTabsTrigger,
   CompoundTabsContent,
-} from "@/components/ui/compound-tabs"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
-import { Empty, EmptyHeader, EmptyDescription } from "@/components/ui/empty"
+} from "@/components/mantine/overlays"
 import { useReorderTasks } from "@/hooks/use-items"
 import { useSession } from "@/hooks/use-session"
 import { useI18n } from "@/components/locale-provider"
@@ -593,7 +597,7 @@ function SortableTask({
         item={item}
         {...props}
         dragHandle={
-          <button
+          <UnstyledButton
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
@@ -602,7 +606,7 @@ function SortableTask({
             className="flex size-11 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30"
           >
             <GripVerticalIcon className="size-4" />
-          </button>
+          </UnstyledButton>
         }
       />
     </div>

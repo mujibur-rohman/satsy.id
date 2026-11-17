@@ -1,5 +1,7 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useState, type ReactNode } from "react"
 import {
   CalendarClockIcon,
@@ -18,10 +20,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -29,7 +27,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/mantine/overlays"
+import { Badge, Button } from "@/components/mantine/primitives"
 import { useDeleteItem } from "@/hooks/use-items"
 import { displayTime } from "@/lib/agenda"
 import type { Item, TaskBoardStatus } from "@/lib/api/types"
@@ -71,7 +70,7 @@ export function TaskCard({
         <div className="flex items-start gap-2">
           <div className="flex shrink-0 items-center gap-1">
             {dragHandle}
-            <button
+            <UnstyledButton
               type="button"
               data-complete={item.status === "done"}
               disabled={disabled}
@@ -96,7 +95,7 @@ export function TaskCard({
               {item.status === "done" && (
                 <CheckIcon className="size-4" aria-hidden="true" />
               )}
-            </button>
+            </UnstyledButton>
           </div>
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap gap-1">
@@ -118,7 +117,7 @@ export function TaskCard({
                 item.status === "done" && "text-muted-foreground line-through"
               )}
             >
-              <button
+              <UnstyledButton
                 disabled={disabled}
                 onClick={() => onEdit(item)}
                 className={cn(
@@ -127,7 +126,7 @@ export function TaskCard({
                 )}
               >
                 {item.title}
-              </button>
+              </UnstyledButton>
             </h3>
             {item.body && (
               <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">

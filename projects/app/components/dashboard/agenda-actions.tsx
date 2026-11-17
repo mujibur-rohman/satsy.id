@@ -10,7 +10,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import type { Item } from "@/lib/api/types"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -18,7 +18,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/mantine/overlays"
 import { AgendaActionDialog, type AgendaAction } from "./agenda-action-dialog"
 import { useI18n } from "@/components/locale-provider"
 

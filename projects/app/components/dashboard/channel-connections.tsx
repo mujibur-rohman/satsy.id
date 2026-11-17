@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import {
   AlertDialog,
@@ -13,9 +13,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+} from "@/components/mantine/overlays"
+import { Badge, Button, buttonVariants } from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import { useChannels } from "@/hooks/use-channels"
 import { channelsApi } from "@/lib/api/channels"
@@ -227,11 +226,7 @@ export function ChannelConnections({
             >
               {t("Buka chat", "Open chat")}
             </a>
-            <Button
-              type="button"
-              variant="text"
-              onClick={() => setOffer(null)}
-            >
+            <Button type="button" variant="text" onClick={() => setOffer(null)}>
               {t("Batalkan", "Cancel")}
             </Button>
           </div>

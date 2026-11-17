@@ -7,8 +7,8 @@ import {
   CompoundAlert,
   CompoundAlertDescription,
   CompoundAlertTitle,
-} from "@/components/ui/compound-alert"
-import { Skeleton } from "@/components/ui/skeleton"
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useSession } from "@/hooks/use-session"
 import { useI18n } from "@/components/locale-provider"
 import { formatDate } from "@/lib/format"

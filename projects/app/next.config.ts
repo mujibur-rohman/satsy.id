@@ -1,6 +1,14 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  experimental: {
+    optimizePackageImports: [
+      "@mantine/core",
+      "@mantine/hooks",
+      "@mantine/dates",
+      "@mantine/charts",
+    ],
+  },
   // Bundle mandiri berisi hanya dependensi yang benar-benar dipakai runtime,
   // supaya image produksi tidak perlu memuat seluruh node_modules. Wajib untuk
   // deployment kontainer — lihat docs/08-deployment.md bagian 5.

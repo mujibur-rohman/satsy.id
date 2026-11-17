@@ -3,8 +3,7 @@
 import { BatteryLowIcon, ZapIcon, ZapOffIcon } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Badge } from "@/components/ui/badge"
-import { ProgressBarBase } from "@/components/ui/progress-bar"
+import { Badge, ProgressBarBase } from "@/components/mantine/primitives"
 import type { EnergySummary, StorageSummary } from "@/lib/api/types"
 import { energyLevel, energyPercent, formatRefill } from "@/lib/energy"
 import { formatBytes } from "@/lib/format"
@@ -12,9 +11,9 @@ import { cn } from "cn"
 
 /** Warna bar mengikuti status, tapi status selalu juga ditulis — bukan cuma warna. */
 export const ENERGY_INDICATOR = {
-  ok: "[&>div]:bg-primary",
-  low: "[&>div]:bg-warning",
-  empty: "[&>div]:bg-destructive",
+  ok: "primary",
+  low: "warning",
+  empty: "error",
 } as const
 
 /**
@@ -49,7 +48,7 @@ export function EnergyMeter({ energy }: { energy: EnergySummary }) {
 
         <ProgressBarBase
           value={energyPercent(energy)}
-          className={ENERGY_INDICATOR[level]}
+          color={ENERGY_INDICATOR[level]}
           aria-label={t(
             `Sisa energy ${energy.remaining} dari ${energy.limit}`,
             `${energy.remaining} of ${energy.limit} energy left`
@@ -184,9 +183,7 @@ export function StorageMeter({ storage }: { storage: StorageSummary }) {
       </div>
       <ProgressBarBase
         value={percent}
-        className={
-          percent >= 100 ? ENERGY_INDICATOR.empty : ENERGY_INDICATOR.ok
-        }
+        color={percent >= 100 ? ENERGY_INDICATOR.empty : ENERGY_INDICATOR.ok}
         aria-label={t(`Penyimpanan file, ${value}`, `File storage, ${value}`)}
       />
       <p className="text-caption text-faint-foreground">

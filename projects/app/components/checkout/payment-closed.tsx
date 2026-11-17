@@ -2,10 +2,10 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/mantine/primitives"
 import { useCheckout } from "@/hooks/use-checkout"
 import { billingApi } from "@/lib/api/billing"
 import { messageForUser } from "@/lib/api/error"

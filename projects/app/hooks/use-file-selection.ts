@@ -1,7 +1,7 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
 import { attachmentsApi } from "@/lib/api/attachments"

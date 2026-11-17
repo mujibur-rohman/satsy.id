@@ -2,7 +2,7 @@
 
 import { FileTextIcon, LightbulbIcon, ListTodoIcon } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/mantine/primitives"
 import type { MemoryHit as Hit, MemoryKind } from "@/lib/api/types"
 import { formatDate } from "@/lib/format"
 import { useI18n } from "@/components/locale-provider"

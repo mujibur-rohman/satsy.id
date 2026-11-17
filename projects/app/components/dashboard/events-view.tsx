@@ -1,12 +1,13 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useMemo, useState } from "react"
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 import type { View } from "react-big-calendar"
 
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Button, Skeleton } from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import { useItems, useUpdateItem } from "@/hooks/use-items"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -143,13 +144,13 @@ export function EventsView() {
             <div className="min-w-0">
               <h2 className="text-h3 capitalize">{periodLabel}</h2>
               {anchor !== today && (
-                <button
+                <UnstyledButton
                   type="button"
                   className="mt-0.5 text-caption text-primary-text underline-offset-4 hover:underline"
                   onClick={goToday}
                 >
                   {t("Kembali ke hari ini", "Back to today")}
-                </button>
+                </UnstyledButton>
               )}
             </div>
             <div className="flex items-center gap-2">

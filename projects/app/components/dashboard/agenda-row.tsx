@@ -8,7 +8,7 @@ import {
   displayTime,
   scheduledAt,
 } from "@/lib/agenda"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/mantine/primitives"
 import { AgendaActions } from "./agenda-actions"
 import { useI18n } from "@/components/locale-provider"
 

@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { UnstyledButton } from "@mantine/core"
 import { usePathname } from "next/navigation"
 import { useI18n } from "@/components/locale-provider"
 import { ROUTES } from "@/lib/routes"
@@ -21,13 +22,14 @@ export function SettingsNavigation() {
       aria-label={t("Bagian pengaturan", "Settings sections")}
     >
       {links.map(({ href, label }) => (
-        <Link
+        <UnstyledButton
+          component={Link}
           key={href}
           href={href}
           aria-current={pathname === href ? "page" : undefined}
         >
           {label}
-        </Link>
+        </UnstyledButton>
       ))}
     </nav>
   )

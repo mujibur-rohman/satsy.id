@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import { useI18n } from "@/components/locale-provider"
 import { Mascot } from "@/components/mascot"
-import { buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/mantine/primitives"
 import { useSession } from "@/hooks/use-session"
 import type { Payment } from "@/lib/api/types"
 import { tierOfPlan } from "@/lib/checkout"

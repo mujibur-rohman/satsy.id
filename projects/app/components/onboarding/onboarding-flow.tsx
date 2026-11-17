@@ -4,9 +4,11 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 
 import { Mascot } from "@/components/mascot"
-import { buttonVariants } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
+import {
+  buttonVariants,
+  Skeleton,
+  Spinner,
+} from "@/components/mantine/primitives"
 import { useOnboardingState } from "@/hooks/use-onboarding"
 import { googleSignInUrl } from "@/lib/api/auth"
 import { ApiError, messageForUser } from "@/lib/api/error"

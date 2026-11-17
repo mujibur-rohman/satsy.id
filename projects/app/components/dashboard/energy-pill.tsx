@@ -5,10 +5,9 @@ import { usePathname } from "next/navigation"
 import { ZapIcon } from "lucide-react"
 
 import { ENERGY_INDICATOR } from "@/components/dashboard/energy-meter"
-import { useSidebar } from "@/components/ui/sidebar"
+import { useWorkspaceNavigation } from "./workspace-navigation"
 import { useI18n } from "@/components/locale-provider"
-import { ProgressBarBase } from "@/components/ui/progress-bar"
-import { Skeleton } from "@/components/ui/skeleton"
+import { ProgressBarBase, Skeleton } from "@/components/mantine/primitives"
 import { useEnergy } from "@/hooks/use-energy"
 import { energyLevel, energyPercent, formatRefill } from "@/lib/energy"
 import { ROUTES } from "@/lib/routes"
@@ -21,7 +20,7 @@ import { cn } from "cn"
 export function EnergyPill() {
   const { locale, t } = useI18n()
   const pathname = usePathname()
-  const { setOpenMobile } = useSidebar()
+  const { setOpenMobile } = useWorkspaceNavigation()
   const { data: energy, isPending, isError } = useEnergy()
 
   if (isError) return null
@@ -52,7 +51,7 @@ export function EnergyPill() {
       </span>
       <ProgressBarBase
         value={energyPercent(energy)}
-        className={ENERGY_INDICATOR[level]}
+        color={ENERGY_INDICATOR[level]}
         aria-hidden="true"
       />
       {level === "ok" ? null : (

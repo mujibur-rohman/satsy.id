@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/mantine/primitives"
 
 export default function Loading() {
   return (

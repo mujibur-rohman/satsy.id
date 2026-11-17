@@ -2,7 +2,7 @@
 
 import { CheckIcon, TriangleAlertIcon } from "lucide-react"
 
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/mantine/primitives"
 import { usePreferences } from "@/hooks/use-preferences"
 import { useChannels } from "@/hooks/use-channels"
 import type { Channel } from "@/lib/api/types"

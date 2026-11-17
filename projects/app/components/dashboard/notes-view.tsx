@@ -1,24 +1,24 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useDeferredValue, useMemo, useState } from "react"
 import { NotebookPenIcon, PlusIcon, SearchIcon } from "lucide-react"
 
 import { Mascot } from "@/components/mascot"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty"
-import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "@/components/ui/input-group"
-import { Skeleton } from "@/components/ui/skeleton"
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useNotes } from "@/hooks/use-notes"
 import { cn } from "@/lib/utils"
 import type { MemoryNote } from "@/lib/api/types"
@@ -251,7 +251,7 @@ function LabelChip({
   children: React.ReactNode
 }) {
   return (
-    <button
+    <UnstyledButton
       type="button"
       aria-pressed={active}
       onClick={onClick}
@@ -266,6 +266,6 @@ function LabelChip({
       <span className={cn("text-xs", !active && "text-faint-foreground")}>
         {count}
       </span>
-    </button>
+    </UnstyledButton>
   )
 }

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next"
+import { ColorSchemeScript } from "@mantine/core"
 import { Baloo_2, Plus_Jakarta_Sans } from "next/font/google"
 
 import "./globals.css"
@@ -73,6 +74,9 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={cn("antialiased", fontSans.variable, fontHeading.variable)}
     >
+      <head>
+        <ColorSchemeScript forceColorScheme="light" />
+      </head>
       <body>
         <Providers locale={locale}>{children}</Providers>
       </body>

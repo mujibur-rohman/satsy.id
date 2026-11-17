@@ -7,7 +7,7 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-} from "@/components/ui/card"
+} from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import { localInput } from "@/lib/agenda"
 import type { Item } from "@/lib/api/types"

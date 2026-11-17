@@ -1,10 +1,10 @@
 "use client"
 
 import { CopyIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 
 /** Satu nilai yang biasanya diketik ulang di aplikasi lain, dengan tombol salin. */
 export function CopyRow({ label, value }: { label: string; value: string }) {

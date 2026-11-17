@@ -2,19 +2,19 @@
 
 import { useState } from "react"
 import { CalendarDaysIcon, PlusIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
+  Badge,
+  Button,
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
+  Input,
+} from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import { useCreateItem } from "@/hooks/use-items"
 import type { Item } from "@/lib/api/types"
@@ -64,7 +64,10 @@ export function DayAgendaPanel({
       toast.error(
         error instanceof Error
           ? error.message
-          : t("Pilih jam lain untuk acara ini.", "Pick another time for this event.")
+          : t(
+              "Pilih jam lain untuk acara ini.",
+              "Pick another time for this event."
+            )
       )
       return
     }
@@ -97,7 +100,7 @@ export function DayAgendaPanel({
           </p>
           <h2
             id="agenda-day-title"
-            className="mt-1 text-h3 capitalize break-words"
+            className="mt-1 text-h3 break-words capitalize"
           >
             {dayLabel(day, locale)}
           </h2>

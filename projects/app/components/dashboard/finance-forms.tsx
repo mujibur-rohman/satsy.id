@@ -1,14 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/finance-input"
 import {
+  Button,
+  Input,
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-} from "@/components/ui/field"
+} from "@/components/mantine/primitives"
 import {
   Dialog,
   DialogContent,
@@ -16,7 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/mantine/overlays"
 import { useI18n } from "@/components/locale-provider"
 import { inputToUtc, localInput } from "@/lib/agenda"
 import { parseFinanceAmount } from "@/lib/finance"

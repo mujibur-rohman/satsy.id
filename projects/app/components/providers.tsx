@@ -5,7 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 
 import { LocaleProvider } from "@/components/locale-provider"
 import { ThemeProvider } from "@/components/theme-provider"
-import { Toaster } from "@/components/ui/sonner"
+import { ProductUIProvider } from "@/components/mantine/provider"
 import { CompoundTooltipProvider } from "@/components/ui/compound-tooltip"
 import { getQueryClient } from "@/lib/query/client"
 
@@ -31,8 +31,7 @@ export function Providers({
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <CompoundTooltipProvider>
-            {children}
-            <Toaster />
+            <ProductUIProvider>{children}</ProductUIProvider>
           </CompoundTooltipProvider>
         </ThemeProvider>
         {process.env.NODE_ENV === "development" ? (

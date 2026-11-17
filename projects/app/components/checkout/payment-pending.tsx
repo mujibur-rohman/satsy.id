@@ -2,10 +2,10 @@
 
 import Link from "next/link"
 import { RefreshCwIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/mantine/primitives"
 import { useCheckPayment } from "@/hooks/use-checkout"
 import type { Payment } from "@/lib/api/types"
 import { periodOfPlan, planLabel, tierOfPlan } from "@/lib/checkout"

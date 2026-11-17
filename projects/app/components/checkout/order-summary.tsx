@@ -7,8 +7,8 @@ import {
   CompoundAlert,
   CompoundAlertDescription,
   CompoundAlertTitle,
-} from "@/components/ui/compound-alert"
-import { Button } from "@/components/ui/button"
+  Button,
+} from "@/components/mantine/primitives"
 import type {
   BillingPeriod,
   BillingPlan,
@@ -148,7 +148,9 @@ export function OrderSummary({
           <CompoundAlert>
             <FlaskConicalIcon />
             <div>
-              <CompoundAlertTitle>{t("Mode uji", "Test mode")}</CompoundAlertTitle>
+              <CompoundAlertTitle>
+                {t("Mode uji", "Test mode")}
+              </CompoundAlertTitle>
               <CompoundAlertDescription>
                 {t(
                   "Pembayaran belum aktif, jadi paketnya langsung aktif tanpa ditagih.",

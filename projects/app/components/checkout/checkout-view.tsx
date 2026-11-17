@@ -4,11 +4,11 @@ import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeftIcon } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton } from "@/components/mantine/primitives"
 import { useBilling } from "@/hooks/use-billing"
 import {
   useActivatePlan,

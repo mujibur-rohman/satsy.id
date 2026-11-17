@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
+import { toast } from "@/components/mantine/notifications"
 import type { Item } from "@/lib/api/types"
 import { itemsApi } from "@/lib/api/items"
 import { messageForUser } from "@/lib/api/error"
@@ -17,8 +17,9 @@ import {
   AlertDialogFooter,
   AlertDialogAction,
   AlertDialogCancel,
-} from "@/components/ui/alert-dialog"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/components/mantine/overlays"
 import { useI18n } from "@/components/locale-provider"
 
 export type AgendaAction = "complete" | "snooze" | "advance" | "delete"

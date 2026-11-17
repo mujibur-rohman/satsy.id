@@ -1,18 +1,14 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
+import { AppShell, Box, Burger, Drawer, Group, Text } from "@mantine/core"
+import { WorkspaceNavigationContext } from "./workspace-navigation"
 import Link from "next/link"
 import { DashboardMobileNav } from "./dashboard-mobile-nav"
 import { usePathname } from "next/navigation"
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
 import { DashboardSearch } from "@/components/dashboard/dashboard-search"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { useI18n } from "@/components/locale-provider"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
 import { ROUTES } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 
@@ -22,6 +18,8 @@ import { cn } from "@/lib/utils"
  * dalam halaman.
  */
 export function DashboardShell({ children }: { children: React.ReactNode }) {
+  const [openMobile, setOpenMobile] = useState(false)
+  const [openDesktop, setOpenDesktop] = useState(true)
   const pathname = usePathname()
   const { t } = useI18n()
 
@@ -76,37 +74,92 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     document.title = `${titles[pathname] ?? "Satsy"} · Satsy`
   }, [pathname, t])
 
+  const title = pathname.startsWith(ROUTES.settingsRoot)
+    ? t("Pengaturan", "Settings")
+    : ({
+        [ROUTES.dashboard]: t("Hari Ini", "Today"),
+        [ROUTES.reminders]: t("Pengingat", "Reminders"),
+        [ROUTES.tasks]: t("Manajemen Tugas", "Tasks"),
+        [ROUTES.notes]: t("Catatan", "Notes"),
+        [ROUTES.events]: t("Acara", "Events"),
+        [ROUTES.finance]: t("Keuangan", "Finance"),
+        [ROUTES.files]: t("Manajemen File", "Files"),
+        [ROUTES.subscription]: t("Langganan", "Subscription"),
+        [ROUTES.history]: t("Riwayat", "History"),
+        [ROUTES.privacy]: t("Data & Privasi", "Data & Privacy"),
+      }[pathname] ?? "Satsy")
   return (
-    <SidebarProvider className="workspace-shell">
-      <DashboardSidebar />
-
-      <SidebarInset className="workspace-inset">
-        <header className="workspace-header">
-          <SidebarTrigger
-            className="hidden min-h-11 min-w-11 md:inline-flex"
-            aria-label={t("Buka navigasi", "Open navigation")}
-          />
-          <Link
-            href={ROUTES.dashboard}
-            className="workspace-brand md:hidden"
-            aria-label={t("Satsy, hari ini", "Satsy, today")}
+    <WorkspaceNavigationContext.Provider value={{ openMobile, setOpenMobile }}>
+      <AppShell
+        className="workspace-shell"
+        layout="alt"
+        header={{ height: 76 }}
+        navbar={{
+          width: 252,
+          breakpoint: "sm",
+          collapsed: { mobile: true, desktop: !openDesktop },
+        }}
+        padding={0}
+      >
+        <AppShell.Header className="workspace-header">
+          <Group gap="md" wrap="nowrap" w="100%">
+            <Burger
+              size="sm"
+              opened={openDesktop}
+              onClick={() => setOpenDesktop(!openDesktop)}
+              visibleFrom="sm"
+              aria-label={t("Buka navigasi", "Open navigation")}
+            />
+            <Text
+              component={Link}
+              href={ROUTES.dashboard}
+              hiddenFrom="sm"
+              className="workspace-wordmark"
+            >
+              Satsy
+            </Text>
+            <Text
+              size="sm"
+              fw={600}
+              visibleFrom="sm"
+              className="workspace-current-page"
+            >
+              {title}
+            </Text>
+            <Box flex={1} />
+            <DashboardSearch />
+          </Group>
+        </AppShell.Header>
+        <AppShell.Navbar className="workspace-sidebar" visibleFrom="sm">
+          <DashboardSidebar />
+        </AppShell.Navbar>
+        <AppShell.Main className="workspace-inset">
+          <div
+            id="workspace-main"
+            className={cn(
+              "workspace-content flex min-w-0 flex-1 flex-col gap-6",
+              pathname === ROUTES.finance && "workspace-finance-content"
+            )}
           >
-            Satsy
-          </Link>
-          <DashboardSearch />
-          <ThemeToggle />
-        </header>
-
-        <div
-          className={cn(
-            "workspace-content flex min-w-0 flex-1 flex-col gap-6",
-            pathname === ROUTES.finance && "md:px-5 md:py-5"
-          )}
+            {children}
+          </div>
+        </AppShell.Main>
+        <Drawer
+          opened={openMobile}
+          onClose={() => setOpenMobile(false)}
+          size={300}
+          padding={0}
+          withCloseButton
+          closeButtonProps={{
+            "aria-label": t("Tutup navigasi", "Close navigation"),
+          }}
+          title={t("Navigasi Satsy", "Satsy navigation")}
+          classNames={{ body: "workspace-drawer-body" }}
         >
-          {children}
-        </div>
-      </SidebarInset>
-      <DashboardMobileNav />
-    </SidebarProvider>
+          <DashboardSidebar />
+        </Drawer>
+        <DashboardMobileNav />
+      </AppShell>
+    </WorkspaceNavigationContext.Provider>
   )
 }

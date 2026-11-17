@@ -1,11 +1,13 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import { useState } from "react"
 import { cn } from "cn"
 import { CheckIcon } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/mantine/primitives"
 import {
   Dialog,
   DialogContent,
@@ -13,7 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/mantine/overlays"
 import type { Folder } from "@/lib/api/types"
 import {
   FOLDER_ICONS,
@@ -190,7 +192,7 @@ function Choice({
   onSelect: () => void
 }) {
   return (
-    <button
+    <UnstyledButton
       type="button"
       disabled={disabled}
       onClick={onSelect}
@@ -206,6 +208,6 @@ function Choice({
       {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {selected ? <CheckIcon className="size-4 shrink-0" /> : null}
-    </button>
+    </UnstyledButton>
   )
 }

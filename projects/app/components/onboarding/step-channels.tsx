@@ -4,12 +4,13 @@ import * as React from "react"
 import Link from "next/link"
 import { ArrowRightIcon, LockIcon } from "lucide-react"
 
-import { Button, buttonVariants } from "@/components/ui/button"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
+  Button,
+  buttonVariants,
   FieldError,
   FieldGroup,
-} from "@/components/ui/field"
+} from "@/components/mantine/primitives"
+import { ToggleGroup, ToggleGroupItem } from "@/components/mantine/overlays"
 import { useI18n } from "@/components/locale-provider"
 import { useChooseChannels } from "@/hooks/use-onboarding"
 import type { Channel, ChannelSelection } from "@/lib/api/types"
@@ -103,7 +104,9 @@ export function StepChannels({
           aria-label={t("Kanal aktif", "Active channel")}
         >
           <ToggleGroupItem value="telegram">Telegram</ToggleGroupItem>
-          {whatsappAvailable ? <ToggleGroupItem value="whatsapp">WhatsApp</ToggleGroupItem> : null}
+          {whatsappAvailable ? (
+            <ToggleGroupItem value="whatsapp">WhatsApp</ToggleGroupItem>
+          ) : null}
         </ToggleGroup>
         {!whatsappAvailable ? <LockedWhatsApp /> : null}
 

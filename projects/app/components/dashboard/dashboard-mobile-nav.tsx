@@ -1,5 +1,7 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
+
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -9,13 +11,13 @@ import {
   NotebookPenIcon,
   WalletCardsIcon,
 } from "lucide-react"
-import { useSidebar } from "@/components/ui/sidebar"
+import { useWorkspaceNavigation } from "./workspace-navigation"
 import { useI18n } from "@/components/locale-provider"
 import { ROUTES } from "@/lib/routes"
 
 export function DashboardMobileNav() {
   const pathname = usePathname()
-  const { setOpenMobile, openMobile } = useSidebar()
+  const { setOpenMobile, openMobile } = useWorkspaceNavigation()
   const { t } = useI18n()
   const pages = [
     {
@@ -50,7 +52,7 @@ export function DashboardMobileNav() {
           {label}
         </Link>
       ))}
-      <button
+      <UnstyledButton
         type="button"
         aria-label={t("Menu lainnya", "More navigation")}
         aria-haspopup="dialog"
@@ -62,7 +64,7 @@ export function DashboardMobileNav() {
           <MenuIcon size={21} strokeWidth={1.7} aria-hidden="true" />
         </span>
         {t("Lainnya", "More")}
-      </button>
+      </UnstyledButton>
     </nav>
   )
 }

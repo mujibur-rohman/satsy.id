@@ -7,16 +7,9 @@ import {
   NotebookPenIcon,
   FolderSearchIcon,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Button } from "@/components/mantine/primitives"
+import { Select } from "@mantine/core"
+import { ToggleGroup, ToggleGroupItem } from "@/components/mantine/overlays"
 import { useSaveSurvey } from "@/hooks/use-onboarding"
 import { useSession } from "@/hooks/use-session"
 import type { OnboardingNeed } from "@/lib/api/types"
@@ -67,8 +60,6 @@ export function StepSurvey() {
     () => timeZoneOptions(locale, selectedTimezone),
     [locale, selectedTimezone]
   )
-  const selectedTimezoneOption =
-    timezoneOptions.find((option) => option.value === selectedTimezone) ?? null
   const save = useSaveSurvey()
 
   return (
@@ -138,37 +129,25 @@ export function StepSurvey() {
               "Used for schedules and reminders. If it looks right, just continue."
             )}
           </p>
-          <Combobox
-            items={timezoneOptions}
-            value={selectedTimezoneOption}
-            onValueChange={(option) => option && setTimezone(option.value)}
-            isItemEqualToValue={(option, current) =>
-              option.value === current.value
-            }
-          >
-            <ComboboxInput
-              className="h-12 w-full sm:max-w-md"
-              aria-label={t("Zona waktu", "Timezone")}
-              aria-describedby="timezone-hint"
-              placeholder={t(
-                "Cari kota atau zona waktu",
-                "Search city or timezone"
-              )}
-              disabled={save.isPending}
-            />
-            <ComboboxContent>
-              <ComboboxEmpty>
-                {t("Zona waktu tidak ditemukan.", "No timezone found.")}
-              </ComboboxEmpty>
-              <ComboboxList>
-                {(option: { value: string; label: string }) => (
-                  <ComboboxItem key={option.value} value={option}>
-                    {option.label}
-                  </ComboboxItem>
-                )}
-              </ComboboxList>
-            </ComboboxContent>
-          </Combobox>
+          <Select
+            data={timezoneOptions}
+            value={timezone}
+            onChange={(value) => value && setTimezone(value)}
+            searchable
+            allowDeselect={false}
+            aria-label={t("Zona waktu", "Timezone")}
+            aria-describedby="timezone-hint"
+            placeholder={t(
+              "Cari kota atau zona waktu",
+              "Search city or timezone"
+            )}
+            disabled={save.isPending}
+            className="w-full sm:max-w-md"
+            nothingFoundMessage={t(
+              "Zona waktu tidak ditemukan.",
+              "No timezone found."
+            )}
+          />
         </fieldset>
       </div>
     </OnboardingShell>

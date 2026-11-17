@@ -1,18 +1,16 @@
 import { Mascot } from "@/components/mascot"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   CompoundAlert,
   CompoundAlertTitle,
   CompoundAlertDescription,
-} from "@/components/ui/compound-alert"
-import {
   Empty,
   EmptyHeader,
   EmptyTitle,
   EmptyDescription,
   EmptyContent,
-} from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
+  Skeleton,
+} from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 
 export function AgendaLoading() {
