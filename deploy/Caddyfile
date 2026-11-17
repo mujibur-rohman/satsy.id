@@ -1,15 +1,4 @@
-# TLS otomatis dari Let's Encrypt. Verifikasinya HTTP-01 ke ketiga nama di
-# bawah, jadi A record harus sudah menyebar sebelum kontainer ini pertama kali
-# dijalankan — percobaan gagal berulang kena rate limit yang dihitung mingguan.
-
-{
-	email {$ACME_EMAIL}
-	# Caddy menulis log akses ke stdout; rotasinya diurus log-driver Docker.
-	servers {
-		trusted_proxies static private_ranges
-	}
-}
-
+# Imported by the existing host Caddy; preserve all other sites.
 (keamanan) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -24,7 +13,7 @@ satsy.id {
 	import keamanan
 	header X-Frame-Options DENY
 	encode zstd gzip
-	reverse_proxy web:3000
+	reverse_proxy 127.0.0.1:13000
 }
 
 # ---- REST API -----------------------------------------------------------------
@@ -38,7 +27,7 @@ api.satsy.id {
 		max_size 25MB
 	}
 
-	reverse_proxy api:3100
+	reverse_proxy 127.0.0.1:13100
 }
 
 # ---- WAHA: dashboard & Swagger ------------------------------------------------
@@ -54,24 +43,5 @@ waha.satsy.id {
 		max_size 25MB
 	}
 
-	reverse_proxy waha:3000
-}
-
-# ---- Sainsfera (sainsfera.web.id) ---------------------------------------------
-# A separate project on this VPS (/srv/sainsfera, compose project "sainsfera").
-# Its app container joins the "satsy" network under the alias "sainsfera-app".
-sainsfera.web.id {
-	import keamanan
-	encode zstd gzip
-
-	# Large product files go straight to R2. Admin uploads through the app stop at 32 MB.
-	request_body {
-		max_size 40MB
-	}
-
-	reverse_proxy sainsfera-app:3000
-}
-
-www.sainsfera.web.id {
-	redir https://sainsfera.web.id{uri} permanent
+	reverse_proxy 127.0.0.1:13200
 }

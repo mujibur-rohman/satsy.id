@@ -97,6 +97,9 @@ jobs:
     needs: [build, scan]
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
 
@@ -117,7 +120,7 @@ jobs:
         run: |
           mkdir -p stage
           cp deploy/docker-compose.prod.yml stage/docker-compose.yml
-          cp deploy/Caddyfile deploy/deploy.sh deploy/backup.sh deploy/backup-upload.mjs deploy/preflight.sh stage/
+          cp deploy/Caddyfile deploy/deploy.sh deploy/backup.sh deploy/backup-upload.mjs deploy/preflight.sh deploy/verify-backup.sh stage/
           mkdir -p stage/waha-patches
           cp projects/waha/patches/basicAuth.js stage/waha-patches/
 

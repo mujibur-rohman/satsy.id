@@ -2,13 +2,13 @@
 #
 # Berbeda dari docker-compose.yml di root repo — yang itu milik pengembangan
 # lokal dan tidak boleh dipakai ulang di sini. Perbedaan yang paling penting:
-# di berkas ini hanya Caddy yang punya `ports:`. Aturan yang ditulis Docker
+# semua port HTTP di berkas ini hanya diikat ke loopback host. Aturan yang ditulis Docker
 # masuk ke rantai DOCKER-USER dan melewati UFW, jadi memetakan Postgres ke host
 # di mesin ini berarti membukanya ke internet. Akses dari laptop lewat SSH
 # tunnel, bukan lewat port yang dibuka.
 #
-# Batas resource disesuaikan untuk VPS baru 2 vCPU / RAM 4 GB.
-# Total plafon container sekitar 3.4 GiB; swap menjadi jaring pengaman.
+# VPS berbagi dengan aplikasi lain. Caddy host menangani TLS dan memakai
+# port loopback 13000 (web), 13100 (API), 13200 (WAHA).
 
 name: satsy
 
@@ -18,6 +18,9 @@ x-api-image: &api-image ghcr.io/mujibur-rohman/satsy-api:${IMAGE_TAG:?IMAGE_TAG 
 x-api-common: &api-common
   image: *api-image
   restart: unless-stopped
+  logging:
+    driver: local
+    options: {max-size: '10m', max-file: '3'}
   env_file: ./env/api.env
   environment:
     # V8 memilih GC lebih agresif daripada tumbuh sampai kena mem_limit dan
@@ -30,34 +33,14 @@ x-api-common: &api-common
   networks: [satsy]
 
 services:
-  # ---- reverse proxy ---------------------------------------------------------
-  caddy:
-    image: caddy:2-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
-    container_name: satsy-caddy
-    restart: unless-stopped
-    ports:
-      - '80:80'
-      - '443:443'
-    environment:
-      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL belum diisi di .env}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      # Sertifikat hidup di volume: kehilangannya berarti meminta ulang ke
-      # Let's Encrypt setiap restart, dan rate limit-nya per minggu.
-      - satsy-caddy-data:/data
-      - satsy-caddy-config:/config
-    mem_limit: 96m
-    networks: [satsy]
-    depends_on:
-      web: { condition: service_healthy }
-      api: { condition: service_healthy }
-      waha: { condition: service_healthy }
-
   # ---- data ------------------------------------------------------------------
   postgres:
     image: pgvector/pgvector:pg16@sha256:7b822b0aac60967beb1ea5e576b8602c94c300a157d187f385ae3e0da199b90a
     container_name: satsy-postgres
     restart: unless-stopped
+    logging: &service-logging
+      driver: local
+      options: {max-size: '10m', max-file: '3'}
     env_file: ./env/postgres.env
     # Ditulis sebagai flag, bukan postgres.conf yang di-mount: sebuah conf file
     # menggantikan seluruh berkas bawaan image, jadi satu setelan yang lupa
@@ -90,6 +73,7 @@ services:
     image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
     container_name: satsy-redis
     restart: unless-stopped
+    logging: *service-logging
     # BullMQ memegang delayed job pengingat di sini, dan job yang hilang adalah
     # pengingat yang tidak pernah berbunyi. maxmemory-policy noeviction supaya
     # Redis menolak tulisan baru saat penuh alih-alih membuang job diam-diam.
@@ -115,6 +99,7 @@ services:
   api:
     <<: *api-common
     container_name: satsy-api
+    ports: ['127.0.0.1:13100:3100']
     command: ['node', 'dist/main']
     healthcheck:
       test: ['CMD-SHELL', 'curl -sf http://localhost:3100/api/v1/health/ready || exit 1']
@@ -164,9 +149,11 @@ services:
     mem_limit: 384m
 
   web:
+    ports: ['127.0.0.1:13000:3000']
     image: ghcr.io/mujibur-rohman/satsy-web:${IMAGE_TAG:?IMAGE_TAG belum diisi di .env}
     container_name: satsy-web
     restart: unless-stopped
+    logging: *service-logging
     env_file: ./env/web.env
     environment:
       NODE_OPTIONS: --max-old-space-size=256
@@ -182,9 +169,11 @@ services:
 
   # ---- kanal WhatsApp --------------------------------------------------------
   waha:
+    ports: ['127.0.0.1:13200:3000']
     image: ${WAHA_IMAGE:?WAHA_IMAGE harus dipin ke digest image yang telah diuji}
     container_name: satsy-waha
     restart: unless-stopped
+    logging: *service-logging
     env_file: ./env/waha.env
     environment:
       WHATSAPP_DEFAULT_ENGINE: NOWEB
@@ -230,5 +219,3 @@ volumes:
   satsy-redis-data:
   satsy-waha-sessions:
   satsy-waha-media:
-  satsy-caddy-data:
-  satsy-caddy-config:

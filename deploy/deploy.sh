@@ -70,13 +70,16 @@ log "Deploy $TAG (sebelumnya: ${PREV_TAG:-belum ada})"
 set_tag "$TAG"
 
 log "Menarik image"
-if ! $COMPOSE pull --quiet postgres redis caddy waha api web; then
+if ! $COMPOSE pull --quiet postgres redis waha api web; then
   [[ -z "$PREV_TAG" ]] || set_tag "$PREV_TAG"
   exit 1
 fi
 
 log "Menguji image di staging terisolasi"
-bash /opt/satsy/preflight.sh "$TAG"
+if ! bash /opt/satsy/preflight.sh "$TAG"; then
+  [[ -z "$PREV_TAG" ]] || set_tag "$PREV_TAG"
+  exit 1
+fi
 
 log "Menyalakan data layer"
 $COMPOSE up -d postgres redis
@@ -96,21 +99,31 @@ if ! $COMPOSE run --rm --no-deps api npm run db:migrate:prod; then
 fi
 
 log "Menukar proses aplikasi"
-$COMPOSE up -d --remove-orphans
-
-# Caddyfile di-mount sebagai berkas tunggal, dan rsync menggantinya lewat
-# rename — kontainer tetap memegang inode lama, jadi `caddy reload` pun membaca
-# isi lama. Hanya restart yang memasang ulang berkasnya. Dilakukan hanya bila
-# isinya berubah supaya deploy biasa tidak memutus koneksi HTTPS.
-if [[ "$(sha256sum Caddyfile | cut -d' ' -f1)" != \
-      "$(docker exec satsy-caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | cut -d' ' -f1)" ]]; then
-  log "Caddyfile berubah — restart caddy"
-  $COMPOSE restart caddy
+if ! $COMPOSE up -d --remove-orphans; then
+  rollback
 fi
+
+# Add only this site's fragment to the existing host reverse proxy.
+# Keep a copy so a failed validation/reload can restore the previous fragment.
+CADDY_SITE=/etc/caddy/sites-enabled/satsy.caddy
+CADDY_PREVIOUS=$(mktemp)
+had_caddy_site=false
+if sudo test -f "$CADDY_SITE"; then
+  sudo cat "$CADDY_SITE" > "$CADDY_PREVIOUS"
+  had_caddy_site=true
+fi
+sudo install -m 644 Caddyfile "$CADDY_SITE"
+if ! sudo caddy validate --config /etc/caddy/Caddyfile || ! sudo systemctl reload caddy; then
+  if $had_caddy_site; then sudo install -m 644 "$CADDY_PREVIOUS" "$CADDY_SITE"; else sudo rm -f "$CADDY_SITE"; fi
+  rm -f "$CADDY_PREVIOUS"
+  sudo systemctl reload caddy || true
+  rollback
+fi
+rm -f "$CADDY_PREVIOUS"
 
 log "Memeriksa kesehatan"
 ok=true
-for c in satsy-api satsy-web satsy-gateway satsy-waha satsy-caddy satsy-scheduler satsy-agent-worker satsy-ingest-worker; do
+for c in satsy-api satsy-web satsy-gateway satsy-waha satsy-scheduler satsy-agent-worker satsy-ingest-worker; do
   wait_healthy "$c" || ok=false
 done
 $ok || rollback
@@ -144,8 +157,8 @@ if ! $smoke_ok; then
   exit 1
 fi
 
-log "Membersihkan image lama"
-docker image prune -af --filter 'until=168h' >/dev/null 2>&1 || true
+# This is a shared Docker host. Keep older images for rollback and never run
+# a global image prune that could remove another application's artifacts.
 
 log "Selesai — $TAG aktif"
 $COMPOSE ps
