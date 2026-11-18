@@ -36,7 +36,9 @@ export function SettingsEnergyView() {
     <div className="flex max-w-3xl flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-h3">Energy</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-h3">
+            Energy
+          </CardTitle>
           <CardDescription>
             {t(
               "Lihat sisa energy bulan ini, kapan terisi lagi, dan aktivitas apa yang memakainya.",

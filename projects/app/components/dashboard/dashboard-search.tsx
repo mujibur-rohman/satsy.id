@@ -111,13 +111,16 @@ export function DashboardSearch() {
         variant="outlined"
         className="ml-auto min-h-11 min-w-11 gap-2 text-muted-foreground sm:min-w-52 sm:justify-start"
         onClick={() => changeOpen(true)}
-        aria-label={t("Buka pencarian", "Open search")}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
+        <span className="sr-only">{t("Buka pencarian", "Open search")} </span>
         <SearchIcon data-icon="inline-start" />
         <span className="hidden sm:inline">{t("Cari…", "Search…")}</span>
-        <kbd className="ml-auto hidden rounded border border-border px-1.5 text-xs font-normal sm:inline">
+        <kbd
+          aria-hidden="true"
+          className="ml-auto hidden rounded border border-border px-1.5 text-xs font-normal sm:inline"
+        >
           ⌘/Ctrl K
         </kbd>
       </Button>

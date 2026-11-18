@@ -89,7 +89,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     {
       variant = "filled",
       color = "primary",
-      size = "md",
+      size = "sm",
       iconOnly,
       loading,
       leftIcon,
@@ -103,14 +103,19 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const shared = {
       ...props,
       ref,
-      size: size ?? "md",
+      size: size ?? "sm",
       variant: variants[variant ?? "filled"],
       color: variant === "destructive" ? "red" : colors[color ?? "primary"],
       loading: !!loading,
       className: cn("workspace-button", className),
     }
     return iconOnly ? (
-      <ActionIcon {...shared}>{leftIcon ?? children}</ActionIcon>
+      <ActionIcon
+        {...shared}
+        size={{ xs: 24, sm: 30, md: 34, lg: 38, xl: 42 }[size ?? "sm"]}
+      >
+        {leftIcon ?? children}
+      </ActionIcon>
     ) : (
       <MantineButton
         {...shared}

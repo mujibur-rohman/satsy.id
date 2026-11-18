@@ -1,5 +1,6 @@
 "use client"
 
+import { useTheme } from "next-themes"
 import { usePathname } from "next/navigation"
 import {
   createTheme,
@@ -11,6 +12,7 @@ import {
   Input,
   Paper,
   NavLink,
+  localStorageColorSchemeManager,
 } from "@mantine/core"
 import { DatesProvider } from "@mantine/dates"
 import { Notifications } from "@mantine/notifications"
@@ -25,8 +27,15 @@ const theme = createTheme({
   headings: {
     fontFamily: "var(--font-plus-jakarta-sans), sans-serif",
     fontWeight: "650",
+    sizes: {
+      h1: { fontSize: "24px", lineHeight: "1.3" },
+      h2: { fontSize: "20px", lineHeight: "1.35" },
+      h3: { fontSize: "17px", lineHeight: "1.4" },
+      h4: { fontSize: "15px", lineHeight: "1.4" },
+    },
   },
   defaultRadius: "md",
+  fontSizes: { xs: "12px", sm: "13px", md: "14px", lg: "16px", xl: "20px" },
   radius: { xs: "6px", sm: "8px", md: "10px", lg: "16px", xl: "24px" },
   colors: {
     satsy: [
@@ -116,12 +125,12 @@ const theme = createTheme({
   variantColorResolver: (input) => {
     const resolved = defaultVariantColorsResolver(input)
     const textColors: Record<string, string> = {
-      satsy: "#b24a16",
-      warm: "#6b5344",
-      green: "#1b5f41",
-      red: "#8e2626",
-      yellow: "#7a5407",
-      mint: "#0f5c4c",
+      satsy: "var(--primary-text)",
+      warm: "var(--muted-foreground)",
+      green: "var(--success-text)",
+      red: "var(--destructive-text)",
+      yellow: "var(--warning-text)",
+      mint: "var(--mint-text)",
     }
     if (input.variant !== "filled" && input.color && textColors[input.color])
       return {
@@ -132,30 +141,53 @@ const theme = createTheme({
     if (input.color !== "satsy") return resolved
     return {
       ...resolved,
-      color: input.variant === "filled" ? "#3d2b1f" : "#b24a16",
-      hoverColor: input.variant === "filled" ? "#3d2b1f" : "#b24a16",
+      color:
+        input.variant === "filled"
+          ? "var(--primary-foreground)"
+          : "var(--primary-text)",
+      hoverColor:
+        input.variant === "filled"
+          ? "var(--primary-foreground)"
+          : "var(--primary-text)",
     }
   },
   components: {
     Portal: Portal.extend({ defaultProps: { className: "workspace-theme" } }),
     Button: Button.extend({
-      defaultProps: { size: "md", fw: 600 },
-      styles: { label: { gap: 8 }, inner: { gap: 8 } },
+      defaultProps: { size: "sm", fw: 600 },
+      styles: { label: { gap: 6 }, inner: { gap: 6 } },
+      vars: (_theme, props) =>
+        (!props.color || props.color === "satsy") &&
+        (!props.variant || props.variant === "filled")
+          ? {
+              root: {
+                "--button-bg": "var(--action-primary)",
+                "--button-color": "#fff",
+                "--button-hover": "var(--action-primary-hover)",
+                "--button-hover-color": "#fff",
+              },
+            }
+          : { root: {} },
     }),
-    ActionIcon: ActionIcon.extend({ defaultProps: { size: 40, radius: "md" } }),
+    ActionIcon: ActionIcon.extend({ defaultProps: { size: 32, radius: "md" } }),
     Input: Input.extend({
-      defaultProps: { size: "md" },
+      defaultProps: { size: "sm" },
       styles: {
         input: {
-          minHeight: 44,
-          background: "#fff",
-          borderColor: "#eadccb",
-          color: "#3d2b1f",
+          minHeight: 36,
+          background: "var(--card)",
+          borderColor: "var(--border)",
+          color: "var(--foreground)",
         },
       },
     }),
-    Paper: Paper.extend({ defaultProps: { radius: "lg", shadow: "none" } }),
-    NavLink: NavLink.extend({ defaultProps: { variant: "light" } }),
+    Paper: Paper.extend({
+      defaultProps: { radius: "md", shadow: "none" },
+      styles: { root: { background: "var(--card)" } },
+    }),
+    NavLink: NavLink.extend({
+      defaultProps: { variant: "light", color: "satsy" },
+    }),
   },
 })
 
@@ -169,11 +201,20 @@ const publicRoutes = new Set([
 export function ProductUIProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { locale } = useI18n()
+  const { resolvedTheme } = useTheme()
   const internal = !publicRoutes.has(pathname) && !pathname.startsWith("/f/")
   return (
     <MantineProvider
       theme={theme}
-      forceColorScheme="light"
+      defaultColorScheme="auto"
+      colorSchemeManager={localStorageColorSchemeManager({ key: "theme" })}
+      forceColorScheme={
+        resolvedTheme === "dark"
+          ? "dark"
+          : resolvedTheme === "light"
+            ? "light"
+            : undefined
+      }
       cssVariablesResolver={() => ({
         variables: {},
         light: {
@@ -184,7 +225,15 @@ export function ProductUIProvider({ children }: { children: React.ReactNode }) {
           "--mantine-color-default-border": "#eadccb",
           "--mantine-color-default-hover": "#fff6ec",
         },
-        dark: {},
+        dark: {
+          "--mantine-color-body": "#1b1310",
+          "--mantine-color-text": "#f5e9de",
+          "--mantine-color-dimmed": "#bfa893",
+          "--mantine-primary-color-contrast": "#1b1310",
+          "--mantine-color-default": "#291d18",
+          "--mantine-color-default-border": "#3f2e25",
+          "--mantine-color-default-hover": "#33241d",
+        },
       })}
     >
       <DatesProvider

@@ -194,12 +194,25 @@ const srv = createServer(async (req, res) => {
   else if (path === "/energy") data = energy
   else if (path === "/billing")
     data = {
-      plan: "pro",
-      planExpiresAt: future(720),
+      configured: true,
+      prices: {
+        small_monthly: 19000,
+        small_yearly: 190000,
+        pro_monthly: 49000,
+        pro_yearly: 490000,
+        max_monthly: 149000,
+        max_yearly: 1490000
+      },
+      subscription: {
+        plan: "pro_monthly",
+        status: "active",
+        currentPeriodEnd: future(720),
+        cancelAtPeriodEnd: false
+      },
+      upgrade: null,
       storagePurgeAt: null,
       energy,
-      storage: { usedBytes: 12000000, limitBytes: 15000000000 },
-      cancellation: null
+      storage: { usedBytes: 12000000, limitBytes: 15000000000 }
     }
   else if (path === "/channels")
     data = [

@@ -57,15 +57,15 @@ export function TodaySummary({
     <Paper
       component="section"
       withBorder
-      p={{ base: "lg", sm: 24 }}
+      p={{ base: "md", sm: 20 }}
       className="workspace-summary"
       aria-label={t("Ringkasan dashboard", "Dashboard summary")}
     >
-      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing={24}>
+      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing={18}>
         <Group gap="md" wrap="nowrap" className="workspace-summary-progress">
           <RingProgress
-            size={86}
-            thickness={6}
+            size={68}
+            thickness={5}
             roundCaps
             sections={[{ value: ready ? progress : 0, color: "satsy.5" }]}
             label={
@@ -118,7 +118,7 @@ export function TodaySummary({
                   {row.label}
                 </Text>
                 {ready ? (
-                  <Text fw={650} size="28px" lh={1.4} className="tabular-nums">
+                  <Text fw={650} size="24px" lh={1.4} className="tabular-nums">
                     {row.value}
                   </Text>
                 ) : (

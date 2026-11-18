@@ -313,8 +313,13 @@ komponen baru.**
 
 Dashboard, onboarding, dan checkout menggunakan Mantine 9. Theme bersama ada
 pada `components/mantine/provider.tsx`; warna utama tetap `#f97a3d`, teks
-`#3d2b1f`, serta warna status Satsy. Area produk selalu memakai latar putih,
-termasuk ketika preferensi browser gelap. Tema halaman publik tetap terpisah.
+`#3d2b1f`, serta warna status Satsy. Area produk memakai latar putih pada tema
+terang dan mengikuti tema gelap ketika dipilih. Toggle dan preferensi tema dibagikan dengan halaman publik.
+
+Ukuran desktop memakai heading 24 px, teks dasar 14 px, tombol 34 px, dan input
+36 px. Perangkat sentuh tetap mendapat target tombol minimal 44 px. Tombol
+utama memakai label putih dengan oranye `#c45117` agar kontrasnya terbaca; aksen
+utama Satsy tetap memakai token tema yang sama.
 
 `components/mantine/primitives.tsx` dan `overlays.tsx` menerjemahkan kontrak
 komponen form yang sudah dipakai ke komponen Mantine. Interaksi, fokus keyboard,
@@ -325,5 +330,6 @@ React Big Calendar; grafik keuangan menggunakan Mantine Charts.
 
 Jalankan lint, typecheck, build, dan tes tugas/jadwal/i18n di aplikasi.
 Suite `projects/e2e` melalui `npm run test:mobile-ui` menguji delapan halaman
-pada 360/390/768/1280 px, navigasi, form, aksesibilitas, serta latar putih pada
-preferensi browser terang dan gelap. Suite memakai API sintetis terisolasi.
+pada 360/390/768/1280 px, delapan halaman lanjutan di desktop, navigasi, form,
+aksesibilitas, kepadatan desktop, dan persistensi tema terang/gelap. Suite memakai
+API sintetis terisolasi.

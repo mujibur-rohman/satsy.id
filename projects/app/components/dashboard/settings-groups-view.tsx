@@ -153,7 +153,7 @@ export function SettingsGroupsView() {
                 )}{" "}
                 <Link
                   href={ROUTES.subscription}
-                  className="text-primary underline underline-offset-4"
+                  className="text-primary-text underline underline-offset-4"
                 >
                   {t("Lihat paket", "View plans")}
                 </Link>
@@ -245,7 +245,7 @@ export function SettingsGroupsView() {
                           href={activation.botUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-primary underline underline-offset-4"
+                          className="text-primary-text underline underline-offset-4"
                         >
                           {t("Buka Telegram", "Open Telegram")}
                         </a>

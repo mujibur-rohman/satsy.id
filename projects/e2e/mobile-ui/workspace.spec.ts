@@ -13,9 +13,9 @@ const routes = [
 ];
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`White workspace fits phones and desktop with ${colorScheme} browser preference`, async ({
+  test(`Workspace follows ${colorScheme} theme and fits phones and desktop`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
@@ -27,7 +27,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.locator(".workspace-shell")).toBeVisible();
         await expect(page.locator(".workspace-shell")).toHaveCSS(
           "background-color",
-          "rgb(255, 255, 255)",
+          colorScheme === "dark" ? "rgb(27, 19, 16)" : "rgb(255, 255, 255)",
         );
         expect(
           await page.evaluate(
@@ -35,6 +35,12 @@ for (const colorScheme of ["light", "dark"] as const) {
           ),
           `${route} at ${width}px`,
         ).toBe(true);
+        if (width === 1280 && ["/dashboard", "/tugas"].includes(route)) {
+          await page.screenshot({
+            path: testInfo.outputPath(`${route.slice(1)}-${colorScheme}.png`),
+            fullPage: true,
+          });
+        }
         const nav = page.getByRole("navigation", { name: "Navigasi utama" });
         if (width < 768) await expect(nav).toBeVisible();
         else await expect(nav).toBeHidden();
@@ -46,7 +52,10 @@ for (const colorScheme of ["light", "dark"] as const) {
             .soft(
               audit.violations.map((v) => ({
                 id: v.id,
-                targets: v.nodes.map((n) => n.target),
+                targets: v.nodes.map((n) => ({
+                  target: n.target,
+                  summary: n.failureSummary,
+                })),
               })),
               `Accessibility on ${route}`,
             )
@@ -91,7 +100,7 @@ test("Bottom navigation and More menu keep the selected page clear", async ({
   await nav.getByRole("button", { name: "Menu lainnya" }).click();
   const menu = page.getByRole("dialog");
   await expect(menu).toBeVisible();
-  await menu.getByRole("link", { name: "Pengingat", exact: true }).click();
+  await menu.getByRole("link", { name: /^Pengingat(?:\s+\d+)?$/ }).click();
   await expect(menu).not.toBeVisible();
   await expect(page).toHaveURL(/\/pengingat$/);
   await nav.getByRole("button", { name: "Menu lainnya" }).click();
@@ -199,3 +208,133 @@ test("Reminder selection exposes bulk actions and retains the Satsy color", asyn
   await selectAll.uncheck();
   await expect(selectAll).not.toBeChecked();
 });
+
+test("Product theme toggle persists and styles dialogs consistently", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto("/dashboard");
+  await page
+    .getByRole("button", { name: "Aktifkan mode gelap", exact: true })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-mantine-color-scheme",
+    "dark",
+  );
+  await expect(page.locator(".workspace-shell")).toHaveCSS(
+    "background-color",
+    "rgb(27, 19, 16)",
+  );
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-mantine-color-scheme",
+    "dark",
+  );
+  await page
+    .getByRole("button", { name: "Tambah tugas", exact: true })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tugas baru" });
+  await expect(dialog).toHaveCSS("background-color", "rgb(41, 29, 24)");
+  await dialog
+    .getByRole("textbox", { name: "Nama tugas" })
+    .fill("Draft untuk uji tema");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-mantine-color-scheme",
+    "dark",
+  );
+  await expect(dialog.getByRole("textbox", { name: "Nama tugas" })).toHaveCSS(
+    "background-color",
+    "rgb(41, 29, 24)",
+  );
+  await dialog.getByRole("button", { name: "Batal", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Aktifkan mode terang", exact: true })
+    .click();
+  await expect(page.locator(".workspace-shell")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+});
+
+test("Desktop density is compact and tabs have one baseline", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS(
+    "font-size",
+    "24px",
+  );
+  const create = page
+    .getByRole("button", { name: "Tambah tugas", exact: true })
+    .first();
+  expect((await create.boundingBox())!.height).toBeLessThanOrEqual(36);
+  const tabs = page.getByRole("tablist").first();
+  await expect(tabs).toHaveCSS("border-bottom-width", "1px");
+  expect(
+    await tabs.evaluate((el) => getComputedStyle(el, "::before").display),
+  ).toBe("none");
+  await create.click();
+  const dialog = page.getByRole("dialog", { name: "Tugas baru" });
+  await dialog
+    .getByRole("textbox", { name: "Nama tugas" })
+    .fill("Draft tombol");
+  const save = dialog.getByRole("button", {
+    name: "Simpan tugas",
+    exact: true,
+  });
+  await expect(save).toHaveCSS("color", "rgb(255, 255, 255)");
+  expect((await save.boundingBox())!.height).toBeLessThanOrEqual(36);
+  await dialog.getByRole("button", { name: "Batal", exact: true }).click();
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`Secondary product pages follow ${colorScheme} theme`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1280, height: 844 });
+    for (const route of [
+      "/pengaturan/preferensi",
+      "/pengaturan/koneksi",
+      "/pengaturan/energy",
+      "/langganan",
+      "/data-privasi",
+      "/riwayat",
+      "/file/sampah",
+      "/pencarian",
+    ]) {
+      await page.goto(route);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.locator(".workspace-shell")).toHaveCSS(
+        "background-color",
+        colorScheme === "dark" ? "rgb(27, 19, 16)" : "rgb(255, 255, 255)",
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        route,
+      ).toBe(true);
+      const audit = await new AxeBuilder({ page })
+        .include(".workspace-shell")
+        .analyze();
+      expect
+        .soft(
+          audit.violations.map((v) => ({
+            id: v.id,
+            targets: v.nodes.map((n) => ({
+              target: n.target,
+              summary: n.failureSummary,
+            })),
+          })),
+          route,
+        )
+        .toEqual([]);
+    }
+  });
+}

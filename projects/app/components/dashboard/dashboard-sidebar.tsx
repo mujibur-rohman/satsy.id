@@ -132,7 +132,7 @@ export function DashboardSidebar() {
   }
   return (
     <Stack h="100%" gap={0} className="workspace-sidebar-content">
-      <Group h={76} px={24} className="workspace-sidebar-brand">
+      <Group h={56} px={18} className="workspace-sidebar-brand">
         <Text
           component={Link}
           href={ROUTES.landing}
@@ -142,8 +142,8 @@ export function DashboardSidebar() {
           Satsy
         </Text>
       </Group>
-      <ScrollArea type="hover" flex={1} px={12} py={16}>
-        <Stack gap={24}>
+      <ScrollArea type="hover" flex={1} px={12} py={12}>
+        <Stack gap={20}>
           {[
             { label: t("Pekerjaan", "Workspace"), items: WORK },
             { label: t("Akun", "Account"), items: ACCOUNT },
@@ -174,9 +174,8 @@ export function DashboardSidebar() {
                       </Badge>
                     ) : undefined
                   const common = {
-                    "aria-label": t(...item.label),
                     label: t(...item.label),
-                    leftSection: <Icon size={19} strokeWidth={1.7} />,
+                    leftSection: <Icon size={17} strokeWidth={1.7} />,
                     active,
                     rightSection,
                     className: "workspace-nav-link",
@@ -185,6 +184,8 @@ export function DashboardSidebar() {
                     <NavLink
                       key={item.label[0]}
                       {...common}
+                      component="button"
+                      type="button"
                       defaultOpened={active}
                       childrenOffset={28}
                     >

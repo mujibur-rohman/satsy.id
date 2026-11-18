@@ -112,7 +112,7 @@ export function TodayView() {
   ]
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-7">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <header className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">

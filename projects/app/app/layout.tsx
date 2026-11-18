@@ -75,7 +75,7 @@ export default async function RootLayout({
       className={cn("antialiased", fontSans.variable, fontHeading.variable)}
     >
       <head>
-        <ColorSchemeScript forceColorScheme="light" />
+        <ColorSchemeScript defaultColorScheme="auto" localStorageKey="theme" />
       </head>
       <body>
         <Providers locale={locale}>{children}</Providers>

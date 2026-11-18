@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { AppShell, Box, Burger, Drawer, Group, Text } from "@mantine/core"
+import { ProductThemeToggle } from "@/components/mantine/theme-toggle"
 import { WorkspaceNavigationContext } from "./workspace-navigation"
 import Link from "next/link"
 import { DashboardMobileNav } from "./dashboard-mobile-nav"
@@ -93,9 +94,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <AppShell
         className="workspace-shell"
         layout="alt"
-        header={{ height: 76 }}
+        header={{ height: 56 }}
         navbar={{
-          width: 252,
+          width: 224,
           breakpoint: "sm",
           collapsed: { mobile: true, desktop: !openDesktop },
         }}
@@ -128,6 +129,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </Text>
             <Box flex={1} />
             <DashboardSearch />
+            <ProductThemeToggle />
           </Group>
         </AppShell.Header>
         <AppShell.Navbar className="workspace-sidebar" visibleFrom="sm">

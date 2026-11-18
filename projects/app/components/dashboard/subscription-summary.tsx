@@ -92,7 +92,9 @@ export function SubscriptionSummary() {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center gap-3">
-            <CardTitle className="text-h2">{planName(plan, locale)}</CardTitle>
+            <CardTitle role="heading" aria-level={2} className="text-h2">
+              {planName(plan, locale)}
+            </CardTitle>
             {canceled ? (
               <Badge variant="outline">{t("Dibatalkan", "Cancelled")}</Badge>
             ) : billing.subscription?.status === "past_due" ? (
@@ -172,7 +174,7 @@ export function SubscriptionSummary() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-h3">
+          <CardTitle role="heading" aria-level={2} className="text-h3">
             {t("Penyimpanan file", "File storage")}
           </CardTitle>
           <CardDescription>

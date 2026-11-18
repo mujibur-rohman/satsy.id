@@ -39,7 +39,6 @@ function ThemeHotkey() {
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (document.querySelector("[data-workspace-ui]")) return
       if (event.defaultPrevented || event.repeat) {
         return
       }

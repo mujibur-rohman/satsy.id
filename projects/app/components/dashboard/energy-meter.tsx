@@ -145,7 +145,7 @@ function CostList({
               aria-hidden="true"
               className={cn(
                 "mt-0.5 size-3.5 shrink-0",
-                spends ? "text-primary-text" : "text-faint-foreground"
+                spends ? "text-primary-text" : "text-muted-foreground"
               )}
             />
             {item}
@@ -186,7 +186,7 @@ export function StorageMeter({ storage }: { storage: StorageSummary }) {
         color={percent >= 100 ? ENERGY_INDICATOR.empty : ENERGY_INDICATOR.ok}
         aria-label={t(`Penyimpanan file, ${value}`, `File storage, ${value}`)}
       />
-      <p className="text-caption text-faint-foreground">
+      <p className="text-caption text-muted-foreground">
         {t(
           "Voice note, foto, dan dokumen yang kamu kirim atau unggah.",
           "Voice notes, photos, and documents you send or upload."
