@@ -34,6 +34,14 @@ test("amount parsing does not turn negative or fractional values into valid expe
   for (const invalid of ["-35000", "35,5", "35.5", "1e6", "0", "", "2147483648", "Rp35000"]) assert.equal(parseFinanceAmount(invalid), null)
 })
 
+test("formatted currency fields validate the canonical value without reinterpreting decimal fractions as thousands", () => {
+  assert.equal(parseFinanceAmount("35000", { allowGrouping: false }), 35000)
+  assert.equal(parseFinanceAmount("2147483647", { allowGrouping: false }), 2147483647)
+  for (const invalid of ["35.000", "35.123", "35000.5", "-5000", "0", "", "2147483648"]) {
+    assert.equal(parseFinanceAmount(invalid, { allowGrouping: false }), null)
+  }
+})
+
 test("CSV escapes formulas and shows a readable local date and time without timezone", () => {
   const row = { occurredAt: "2026-08-31T18:00:00Z", type: "expense", amountIdr: 35000, merchant: '=HYPERLINK("bad")', category: "makanan", paymentSource: "cash, wallet\nline" }
   const csv = financeCsv([row], "Asia/Jakarta")

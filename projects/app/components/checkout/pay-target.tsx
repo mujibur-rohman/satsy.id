@@ -2,6 +2,7 @@
 
 import { ExternalLinkIcon } from "lucide-react"
 
+import { formatRupiah } from "@/lib/format"
 import { CopyRow } from "@/components/copy-row"
 import { useI18n } from "@/components/locale-provider"
 import { buttonVariants } from "@/components/mantine/primitives"
@@ -83,6 +84,7 @@ export function PayTarget({
         <CopyRow
           label={t("Jumlah transfer", "Amount")}
           value={String(payment.amountIdr)}
+          displayValue={formatRupiah(payment.amountIdr)}
         />
         <p className="text-caption text-muted-foreground">
           {t(

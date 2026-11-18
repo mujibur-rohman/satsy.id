@@ -324,6 +324,12 @@ const srv = createServer(async (req, res) => {
     { code: "OVO", name: "OVO", group: "ewallet", iconUrl: null, minAmount: 1000, maxAmount: null },
     { code: "ALFAMART", name: "Alfamart", group: "retail", iconUrl: null, minAmount: 1000, maxAmount: null },
   ]
+  else if (/^\/billing\/payments\/[0-9a-f-]{36}(?:\/check)?$/.test(path)) data = {
+    id: path.split("/")[3], plan: "pro_monthly", kind: "purchase", energyUnits: null,
+    amountIdr: 35000, status: "pending", method: "briva", paymentName: "BRI Virtual Account",
+    qrUrl: null, payCode: "0008888123456", checkoutUrl: null, instructions: [],
+    invoice: "SATSY-UI-TEST", reference: "UI-TEST", expiresAt: future(24), paidAt: null, createdAt: now
+  }
   else if (path === "/billing/payments") data = []
   else if (path === "/health/live") data = { ok: true }
   else {

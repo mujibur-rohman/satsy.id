@@ -7,7 +7,15 @@ import { useI18n } from "@/components/locale-provider"
 import { Button } from "@/components/mantine/primitives"
 
 /** Satu nilai yang biasanya diketik ulang di aplikasi lain, dengan tombol salin. */
-export function CopyRow({ label, value }: { label: string; value: string }) {
+export function CopyRow({
+  label,
+  value,
+  displayValue = value,
+}: {
+  label: string
+  value: string
+  displayValue?: string
+}) {
   const { t } = useI18n()
 
   async function copy() {
@@ -29,7 +37,7 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-caption text-muted-foreground">{label}</span>
         <span className="text-body-lg break-all text-foreground" data-numeric>
-          {value}
+          {displayValue}
         </span>
       </div>
       <Button

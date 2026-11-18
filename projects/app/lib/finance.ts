@@ -61,9 +61,13 @@ export function financeBounds(from: string, to: string, timezone: string) {
   }
 }
 
-export function parseFinanceAmount(value: string) {
+export function parseFinanceAmount(
+  value: string,
+  { allowGrouping = true }: { allowGrouping?: boolean } = {}
+) {
   // Accept digits and Indonesian thousands separators, never strip a minus or decimals silently.
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(value.trim())) return null
+  const pattern = allowGrouping ? /^(?:\d+|\d{1,3}(?:\.\d{3})+)$/ : /^\d+$/
+  if (!pattern.test(value.trim())) return null
   const amount = Number(value.replaceAll(".", ""))
   return Number.isSafeInteger(amount) && amount > 0 && amount <= 2147483647
     ? amount

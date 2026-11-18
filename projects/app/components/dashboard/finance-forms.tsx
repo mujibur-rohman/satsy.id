@@ -1,5 +1,6 @@
 "use client"
 
+import { CurrencyInput } from "@/components/currency-input"
 import { useState } from "react"
 import {
   Button,
@@ -73,7 +74,7 @@ export function FinanceTransactionDialog({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    const amountIdr = parseFinanceAmount(amount)
+    const amountIdr = parseFinanceAmount(amount, { allowGrouping: false })
     if (!amountIdr || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dateTime))
       return setError(
         t(
@@ -139,14 +140,14 @@ export function FinanceTransactionDialog({
               <FieldLabel htmlFor="finance-amount">
                 {t("Nominal (Rp)", "Amount (IDR)")}
               </FieldLabel>
-              <Input
+              <CurrencyInput
                 id="finance-amount"
                 inputMode="numeric"
                 autoFocus
                 required
                 value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                placeholder="35.000"
+                onChange={setAmount}
+                placeholder="Rp 35.000"
                 aria-invalid={!!error}
               />
             </Field>
@@ -207,7 +208,7 @@ export function FinanceTransactionDialog({
             </Field>
           </FieldGroup>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-destructive-text">
               {error}
             </p>
           )}
@@ -257,7 +258,7 @@ export function FinanceBudgetDialog({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    const limitIdr = parseFinanceAmount(amount)
+    const limitIdr = parseFinanceAmount(amount, { allowGrouping: false })
     if (!limitIdr)
       return setError(
         t(
@@ -307,14 +308,14 @@ export function FinanceBudgetDialog({
               <FieldLabel htmlFor="budget-amount">
                 {t("Batas pengeluaran (Rp)", "Spending limit (IDR)")}
               </FieldLabel>
-              <Input
+              <CurrencyInput
                 id="budget-amount"
                 autoFocus
                 inputMode="numeric"
                 required
                 value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                placeholder="2.000.000"
+                onChange={setAmount}
+                placeholder="Rp 2.000.000"
                 aria-invalid={!!error}
               />
             </Field>
@@ -374,7 +375,7 @@ export function FinanceBudgetDialog({
             )}
           </FieldGroup>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-destructive-text">
               {error}
             </p>
           )}
