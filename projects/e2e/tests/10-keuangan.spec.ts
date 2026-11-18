@@ -107,7 +107,7 @@ test.describe("10 Keuangan UI", () => {
   test("FIN-005 Edit transaksi @P0", async ({ page, user, apiAs }) => {
     const api = await apiAs(user)
     const txn = await createTxn(api, { type: "expense", amountIdr: 50000, merchant: "Kopi", category: "makanan" })
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/transaksi")
     await row(page, "Kopi").getByRole("button", { name: "Edit transaksi" }).click()
     const dialog = page.getByRole("dialog").filter({ has: page.getByRole("textbox", { name: "Nominal (Rp)" }) })
     await choose(page, dialog.getByRole("combobox", { name: "Jenis" }), "Pemasukan")
@@ -126,6 +126,7 @@ test.describe("10 Keuangan UI", () => {
     expect(wallClock(new Date(all[0].occurredAt)).ymd).toBe(wallClock(yesterday).ymd)
     const totals = await summary(api)
     expect([totals.income, totals.expense]).toEqual([75000, 0])
+    await page.goto("/keuangan")
     await expect(figure(page, "Pengeluaran tercatat")).toHaveText(rp(0))
   })
 
@@ -133,7 +134,7 @@ test.describe("10 Keuangan UI", () => {
     const api = await apiAs(user)
     await api.post("finance/budgets", { data: { cadence: "monthly", limitIdr: 100000 } })
     await createTxn(api, { type: "expense", amountIdr: 40000, merchant: "Bensin", category: "transportasi" })
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/transaksi")
     // Note: this confirmation is a plain dialog, not an alertdialog.
     const confirm = page.getByRole("dialog", { name: /Hapus Bensin/ })
 
@@ -148,6 +149,7 @@ test.describe("10 Keuangan UI", () => {
     await expect.poll(async () => (await txns(api)).length).toBe(0)
     await expect(page.getByText("Bensin", { exact: true })).toHaveCount(0)
     expect((await summary(api)).budgets[0].spentIdr).toBe(0)
+    await page.goto("/keuangan/budget")
     await expect(page.getByRole("main")).toContainText(loose("Rp 0 / Rp 100.000"))
   })
 
@@ -156,7 +158,7 @@ test.describe("10 Keuangan UI", () => {
     for (let i = 1; i <= 23; i++) await createTxn(api, { type: "expense", amountIdr: 1000 * i, merchant: `Jajan ${i}`, category: "makanan" })
     await createTxn(api, { type: "expense", amountIdr: 90000, merchant: "Grab ke kantor", category: "transportasi" })
     await createTxn(api, { type: "income", amountIdr: 200000, merchant: "Freelance logo", category: "freelance" })
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/transaksi")
     const counter = page.getByText(/\d+–\d+ \/ \d+ transaksi/)
     await expect(counter).toContainText("/ 25 transaksi")
 
@@ -209,7 +211,7 @@ test.describe("10 Keuangan UI", () => {
     await createTxn(api, { type: "expense", amountIdr: 35000, merchant: "Warteg, \"Bu Sri\"", category: "makanan" })
     await createTxn(api, { type: "expense", amountIdr: 90000, merchant: "Grab", category: "transportasi" })
     await createTxn(api, { type: "income", amountIdr: 1234567, merchant: "Gaji", category: "gaji" })
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/transaksi")
     await choose(page, page.getByRole("combobox", { name: "Jenis" }), "Pengeluaran")
     await expect(page.getByText(/\/ 2 transaksi/)).toBeVisible()
 
@@ -256,7 +258,7 @@ test.describe("10 Keuangan UI", () => {
   test("FIN-011 Budget mingguan total @P0", async ({ page, user, apiAs }) => {
     const api = await apiAs(user)
     await createTxn(api, { type: "expense", amountIdr: 250000, category: "belanja", merchant: "Pasar" })
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/budget")
     await page.getByRole("button", { name: "Buat budget" }).click()
     const dialog = page.getByRole("dialog", { name: "Buat budget" })
     await dialog.getByRole("textbox", { name: "Batas pengeluaran (Rp)" }).fill("1000000")
@@ -274,7 +276,7 @@ test.describe("10 Keuangan UI", () => {
     const api = await apiAs(user)
     await createTxn(api, { type: "expense", amountIdr: 300000, category: "makanan", merchant: "Restoran" })
     await createTxn(api, { type: "expense", amountIdr: 700000, category: "transportasi", merchant: "Tiket" })
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/budget")
     await page.getByRole("button", { name: "Buat budget" }).click()
     const dialog = page.getByRole("dialog", { name: "Buat budget" })
     await dialog.getByRole("textbox", { name: "Batas pengeluaran (Rp)" }).fill("2000000")
@@ -291,7 +293,7 @@ test.describe("10 Keuangan UI", () => {
     const api = await apiAs(user)
     await api.post("finance/budgets", { data: { cadence: "monthly", limitIdr: 500000 } })
     await createTxn(api, { type: "expense", amountIdr: 100000, category: "makanan", merchant: "Bakso" })
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/budget")
     await page.getByRole("button", { name: "Edit budget" }).click()
     const dialog = page.getByRole("dialog").filter({ has: page.getByRole("textbox", { name: "Batas pengeluaran (Rp)" }) })
     await dialog.getByRole("textbox", { name: "Batas pengeluaran (Rp)" }).fill("200000")
@@ -309,7 +311,7 @@ test.describe("10 Keuangan UI", () => {
     const api = await apiAs(user)
     await api.post("finance/budgets", { data: { cadence: "monthly", limitIdr: 100000, category: "hiburan" } })
     await createTxn(api, { type: "expense", amountIdr: 80000, category: "hiburan", merchant: "Konser" })
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/budget")
     await expect(page.getByRole("main")).toContainText(loose("Rp 20.000 tersisa"))
 
     await createTxn(api, { type: "expense", amountIdr: 50000, category: "hiburan", merchant: "Karaoke" })
@@ -342,7 +344,7 @@ test.describe("10 Keuangan UI", () => {
         [user.id, merchant, attachment]
       )
     }
-    await page.goto("/keuangan")
+    await page.goto("/keuangan/transaksi")
     const receipt = page.getByRole("img", { name: "Struk struk.png" })
     await expect(receipt).toBeVisible()
     expect(await receipt.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)

@@ -8,6 +8,8 @@ const routes = [
   "/catatan",
   "/acara",
   "/keuangan",
+  "/keuangan/transaksi",
+  "/keuangan/budget",
   "/file",
   "/pengaturan/akun",
 ];

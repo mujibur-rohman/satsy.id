@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/app-link"
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
 import { LEGAL_CONTACT } from "@/lib/legal/contact"

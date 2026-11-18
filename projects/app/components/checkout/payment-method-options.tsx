@@ -93,7 +93,7 @@ export function PaymentMethodOptions({
           name="channel"
           value={channel.code}
           onChange={onChange}
-          className="grid-cols-1 min-[420px]:grid-cols-2"
+          columns={{ base: 1, xs: 2 }}
           options={inGroup.map((option) => ({
             value: option.code,
             title: shortName(option),

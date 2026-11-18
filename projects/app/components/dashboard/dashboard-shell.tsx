@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { AppShell, Box, Burger, Drawer, Group, Text } from "@mantine/core"
 import { ProductThemeToggle } from "@/components/mantine/theme-toggle"
 import { WorkspaceNavigationContext } from "./workspace-navigation"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { DashboardMobileNav } from "./dashboard-mobile-nav"
 import { usePathname } from "next/navigation"
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
@@ -62,6 +62,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       [ROUTES.notes]: t("Catatan", "Notes"),
       [ROUTES.events]: t("Acara", "Events"),
       [ROUTES.finance]: t("Keuangan", "Finance"),
+      [ROUTES.financeTransactions]: t("Transaksi", "Transactions"),
+      [ROUTES.financeBudgets]: t("Budget", "Budgets"),
       [ROUTES.files]: t("File", "Files"),
       [ROUTES.settings]: t("Pengaturan", "Settings"),
       [ROUTES.settingsPreferences]: t("Preferensi Satsy", "Satsy preferences"),
@@ -84,6 +86,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         [ROUTES.notes]: t("Catatan", "Notes"),
         [ROUTES.events]: t("Acara", "Events"),
         [ROUTES.finance]: t("Keuangan", "Finance"),
+        [ROUTES.financeTransactions]: t("Transaksi", "Transactions"),
+        [ROUTES.financeBudgets]: t("Budget", "Budgets"),
         [ROUTES.files]: t("Manajemen File", "Files"),
         [ROUTES.subscription]: t("Langganan", "Subscription"),
         [ROUTES.history]: t("Riwayat", "History"),
@@ -140,7 +144,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             id="workspace-main"
             className={cn(
               "workspace-content flex min-w-0 flex-1 flex-col gap-6",
-              pathname === ROUTES.finance && "workspace-finance-content"
+              pathname.startsWith(ROUTES.finance) && "workspace-finance-content"
             )}
           >
             {children}

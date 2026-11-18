@@ -30,7 +30,7 @@ export function PlanOptions({
       name="plan"
       value={tier}
       onChange={onChange}
-      className="sm:grid-cols-3"
+
       options={(["small", "pro", "max"] as const).map((value) => ({
         value,
         title: planName(value, locale),
@@ -87,7 +87,7 @@ export function PeriodOptions({
       name="period"
       value={period}
       onChange={onChange}
-      className="sm:grid-cols-2"
+      columns={{ base: 1, sm: 2 }}
       options={[
         {
           value: "monthly",

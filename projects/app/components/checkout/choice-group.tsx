@@ -5,6 +5,7 @@ import {
   Group,
   Radio,
   SimpleGrid,
+  type SimpleGridProps,
   Stack,
   Text,
   ThemeIcon,
@@ -24,6 +25,7 @@ export function ChoiceGroup<T extends string>({
   onChange,
   options,
   className,
+  columns = 1,
 }: {
   legend: string
   name: string
@@ -31,6 +33,7 @@ export function ChoiceGroup<T extends string>({
   onChange: (value: T) => void
   options: Choice<T>[]
   className?: string
+  columns?: SimpleGridProps["cols"]
 }) {
   return (
     <Radio.Group
@@ -40,15 +43,16 @@ export function ChoiceGroup<T extends string>({
       label={legend}
       classNames={{ label: "mb-3 text-h3" }}
     >
-      <SimpleGrid cols={1} spacing="sm" className={className}>
+      <SimpleGrid cols={columns} spacing="sm" className={className}>
         {options.map((option) => (
           <Radio.Card
             key={option.value}
             value={option.value}
+            className="workspace-choice-card"
             radius="md"
             p="md"
           >
-            <Group wrap="nowrap" gap="md">
+            <Group wrap="nowrap" gap="sm" className="workspace-choice-content">
               <Radio.Indicator />
               {option.icon && (
                 <ThemeIcon variant="light" color="warm" size={36}>
@@ -72,7 +76,11 @@ export function ChoiceGroup<T extends string>({
                   </Text>
                 )}
               </Box>
-              {option.aside && <Stack gap={0}>{option.aside}</Stack>}
+              {option.aside && (
+                <Stack gap={0} className="workspace-choice-aside">
+                  {option.aside}
+                </Stack>
+              )}
             </Group>
           </Radio.Card>
         ))}

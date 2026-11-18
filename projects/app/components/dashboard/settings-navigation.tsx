@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { UnstyledButton } from "@mantine/core"
 import { usePathname } from "next/navigation"
 import { useI18n } from "@/components/locale-provider"

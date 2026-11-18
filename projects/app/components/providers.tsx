@@ -3,6 +3,7 @@
 import * as React from "react"
 import { QueryClientProvider } from "@tanstack/react-query"
 
+import { NavigationProgressProvider } from "@/components/navigation-progress"
 import { LocaleProvider } from "@/components/locale-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ProductUIProvider } from "@/components/mantine/provider"
@@ -31,7 +32,11 @@ export function Providers({
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <CompoundTooltipProvider>
-            <ProductUIProvider>{children}</ProductUIProvider>
+            <ProductUIProvider>
+              <NavigationProgressProvider>
+                {children}
+              </NavigationProgressProvider>
+            </ProductUIProvider>
           </CompoundTooltipProvider>
         </ThemeProvider>
         {process.env.NODE_ENV === "development" ? (

@@ -116,6 +116,9 @@ function unpaid(): GatewayStatus {
 
 class FakeMail {
   sent: string[] = [];
+  async enqueueOnce(): Promise<boolean> {
+    return false;
+  }
   async enqueue(_message: unknown, key: string): Promise<void> {
     this.sent.push(key);
   }
@@ -347,8 +350,15 @@ describe('Energy and billing (e2e)', () => {
     expect(mail.sent).toEqual([`payment-paid:${first.id}`]);
   });
 
-  it('credits a paid energy purchase once and allows spending the extra balance', async () => {
-    await expect(billing.checkoutEnergy(user, 99, 'QRIS2', randomUUID())).rejects.toThrow('Minimal');
+  it('lets a Free user top up after exhausting the base allowance and spend the extra balance exactly once', async () => {
+    expect(user.plan).toBe('free');
+    for (let index = 0; index < 20; index++) {
+      expect((await energy.spend(user)).allowed).toBe(true);
+    }
+    expect((await energy.spend(user)).allowed).toBe(false);
+    await expect(
+      billing.checkoutEnergy(user, 99, 'QRIS2', randomUUID()),
+    ).rejects.toThrow('Minimal');
     const requestKey = randomUUID();
     const payment = await billing.checkoutEnergy(
       user,
@@ -371,11 +381,11 @@ describe('Energy and billing (e2e)', () => {
     expect(await energy.summary(user)).toMatchObject({
       limit: 120,
       purchased: 100,
-      remaining: 120,
+      remaining: 100,
     });
-    await source
-      .getRepository(EnergyUsage)
-      .update({ userId: user.id, period: cycleOf(user) }, { spent: 20 });
+    expect(
+      (await source.getRepository(User).findOneByOrFail({ id: user.id })).plan,
+    ).toBe('free');
     expect(await energy.spend(user)).toMatchObject({
       allowed: true,
       remaining: 99,

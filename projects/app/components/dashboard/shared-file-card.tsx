@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { DownloadIcon } from "lucide-react"
 import { toast } from "@/components/mantine/notifications"
 

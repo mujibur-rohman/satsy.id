@@ -1,7 +1,7 @@
 "use client"
 
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import Link from "@/components/app-link"
+import { useRouter } from "@/hooks/use-app-router"
 import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"

@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { usePathname } from "next/navigation"
 import {
   Badge,
@@ -16,7 +16,6 @@ import {
   CalendarCheckIcon,
   CreditCardIcon,
   ReceiptTextIcon,
-  ZapIcon,
   ListTodoIcon,
   BellIcon,
   CalendarDaysIcon,
@@ -74,6 +73,14 @@ const WORK: NavItem[] = [
     label: ["Keuangan", "Finance"],
     icon: WalletCardsIcon,
     href: ROUTES.finance,
+    children: [
+      { label: ["Ringkasan", "Overview"], href: ROUTES.finance },
+      {
+        label: ["Transaksi", "Transactions"],
+        href: ROUTES.financeTransactions,
+      },
+      { label: ["Budget", "Budgets"], href: ROUTES.financeBudgets },
+    ],
   },
   {
     label: ["Manajemen File", "Files"],
@@ -83,11 +90,6 @@ const WORK: NavItem[] = [
 ]
 
 const ACCOUNT: NavItem[] = [
-  {
-    label: ["Energy", "Energy"],
-    icon: ZapIcon,
-    href: ROUTES.settingsEnergy,
-  },
   {
     label: ["Riwayat", "History"],
     icon: ReceiptTextIcon,
@@ -105,6 +107,7 @@ const ACCOUNT: NavItem[] = [
     href: ROUTES.settings,
     children: [
       { label: ["Akun", "Account"], href: ROUTES.settings },
+      { label: ["Energy", "Energy"], href: ROUTES.settingsEnergy },
       {
         label: ["Preferensi Satsy", "Satsy preferences"],
         href: ROUTES.settingsPreferences,

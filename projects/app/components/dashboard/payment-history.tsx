@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { ChevronRightIcon, ReceiptTextIcon } from "lucide-react"
 
 import { PaymentStatusBadge } from "@/components/checkout/payment-status-badge"

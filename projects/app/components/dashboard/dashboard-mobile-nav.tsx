@@ -2,7 +2,7 @@
 
 import { UnstyledButton } from "@mantine/core"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { usePathname } from "next/navigation"
 import {
   CalendarCheckIcon,
@@ -33,7 +33,9 @@ export function DashboardMobileNav() {
       label: t("Keuangan", "Finance"),
     },
   ]
-  const moreActive = !pages.some(({ href }) => pathname === href)
+  const moreActive = !pages.some(
+    ({ href }) => pathname === href || pathname.startsWith(href + "/")
+  )
   return (
     <nav
       className="workspace-bottom-nav"
@@ -43,7 +45,11 @@ export function DashboardMobileNav() {
         <Link
           key={href}
           href={href}
-          aria-current={pathname === href ? "page" : undefined}
+          aria-current={
+            pathname === href || pathname.startsWith(href + "/")
+              ? "page"
+              : undefined
+          }
           onClick={() => setOpenMobile(false)}
         >
           <span>

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/hooks/use-app-router"
 import {
   CalendarCheckIcon,
   FileTextIcon,

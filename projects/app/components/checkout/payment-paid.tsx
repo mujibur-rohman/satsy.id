@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { useI18n } from "@/components/locale-provider"

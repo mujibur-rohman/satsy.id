@@ -1,7 +1,7 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { useEffect, useState } from "react"
 import { useI18n } from "@/components/locale-provider"
 import {

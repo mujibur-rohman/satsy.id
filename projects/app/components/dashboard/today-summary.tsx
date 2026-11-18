@@ -1,5 +1,5 @@
 "use client"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { ArrowUpRightIcon, BellRingIcon, ListTodoIcon } from "lucide-react"
 import {
   Box,

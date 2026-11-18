@@ -1,5 +1,6 @@
 "use client"
 
+import { UnstyledButton } from "@mantine/core"
 import { useState, type ReactNode } from "react"
 import { ChevronDownIcon } from "lucide-react"
 import {
@@ -25,7 +26,10 @@ export function WorkspaceDisclosure({
       onOpenChange={setOpen}
       className="workspace-disclosure"
     >
-      <CollapsibleTrigger className="workspace-disclosure-trigger">
+      <CollapsibleTrigger
+        render={<UnstyledButton />}
+        className="workspace-disclosure-trigger"
+      >
         {title}
         <ChevronDownIcon size={18} aria-hidden="true" />
       </CollapsibleTrigger>

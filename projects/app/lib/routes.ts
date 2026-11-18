@@ -18,6 +18,8 @@ export const ROUTES = {
   notes: "/catatan",
   events: "/acara",
   finance: "/keuangan",
+  financeTransactions: "/keuangan/transaksi",
+  financeBudgets: "/keuangan/budget",
   /** Manajer berkas: akar, berisi folder bawaan dan semua berkas. */
   files: "/file",
   pdfTools: "/pdf-tools",

@@ -1,8 +1,8 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import Link from "@/components/app-link"
+import { useRouter } from "@/hooks/use-app-router"
 import { ArrowLeftIcon } from "lucide-react"
 import { toast } from "@/components/mantine/notifications"
 

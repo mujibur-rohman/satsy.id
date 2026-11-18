@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/app-link"
 
 import { LegalContact } from "@/components/legal/legal-contact"
 import { Mascot } from "@/components/mascot"

@@ -205,7 +205,7 @@ export const Textarea = React.forwardRef<
     <MantineTextarea
       {...props}
       ref={ref}
-      className={className}
+      classNames={{ input: className }}
       autosize
       minRows={props.rows ?? 3}
       maxRows={12}

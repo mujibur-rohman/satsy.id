@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { ArrowRightIcon, TriangleAlertIcon } from "lucide-react"
 import { useI18n } from "@/components/locale-provider"
 import type { Item } from "@/lib/api/types"

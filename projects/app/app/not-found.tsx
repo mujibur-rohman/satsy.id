@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/app-link"
 
 import { Mascot } from "@/components/mascot"
 import { Localized } from "@/components/localized"

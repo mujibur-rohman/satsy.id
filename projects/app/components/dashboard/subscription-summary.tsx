@@ -40,7 +40,7 @@ import { formatDate, formatRupiah } from "@/lib/format"
 import { planName } from "@/lib/plans"
 import { useI18n } from "@/components/locale-provider"
 import { checkoutRoute } from "@/lib/routes"
-import Link from "next/link"
+import Link from "@/components/app-link"
 
 export function SubscriptionSummary() {
   const { locale, t } = useI18n()

@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useSyncExternalStore } from "react"
-import { useParams, usePathname, useRouter } from "next/navigation"
+import { useRouter } from "@/hooks/use-app-router"
+import { useParams, usePathname } from "next/navigation"
 import { cn } from "cn"
 import { toast } from "@/components/mantine/notifications"
 import {

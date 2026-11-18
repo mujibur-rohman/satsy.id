@@ -3,7 +3,7 @@
 import { UnstyledButton } from "@mantine/core"
 
 import { useState } from "react"
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { ArrowUpRightIcon, NotebookPenIcon } from "lucide-react"
 import { useI18n } from "@/components/locale-provider"
 import {

@@ -313,6 +313,13 @@ const srv = createServer(async (req, res) => {
   else if (path === "/finance/transactions")
     data = { ...page("items", transactions, url), nextOffset: null }
   else if (path === "/finance/budgets") data = []
+  else if (path === "/billing/channels") data = [
+    { code: "QRIS2", name: "QRIS", group: "qris", iconUrl: null, minAmount: 1000, maxAmount: 5000000 },
+    { code: "BRIVA", name: "BRI Virtual Account", group: "virtual_account", iconUrl: null, minAmount: 1000, maxAmount: null },
+    { code: "BNIVA", name: "BNI Virtual Account", group: "virtual_account", iconUrl: null, minAmount: 1000, maxAmount: null },
+    { code: "OVO", name: "OVO", group: "ewallet", iconUrl: null, minAmount: 1000, maxAmount: null },
+    { code: "ALFAMART", name: "Alfamart", group: "retail", iconUrl: null, minAmount: 1000, maxAmount: null },
+  ]
   else if (path === "/billing/payments") data = []
   else if (path === "/health/live") data = { ok: true }
   else {

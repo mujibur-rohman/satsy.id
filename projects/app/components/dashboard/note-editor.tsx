@@ -133,7 +133,8 @@ export function NoteEditor({
                   "Tulis apa pun yang ingin kamu simpan…",
                   "Write anything you want to keep…"
                 )}
-                className="min-h-64 resize-y leading-relaxed sm:min-h-80"
+                rows={6}
+                className="resize-y leading-relaxed"
               />
             </Field>
             <Field>

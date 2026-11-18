@@ -2,14 +2,12 @@
 import { TextInput } from "@mantine/core"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
+import { useRouter } from "@/hooks/use-app-router"
 import { toast } from "@/components/mantine/notifications"
 
 import { useI18n } from "@/components/locale-provider"
 import {
   Button,
-  ButtonGroup,
-  ButtonGroupButton,
   Card,
   CardContent,
   CardDescription,
@@ -22,7 +20,9 @@ import { billingApi } from "@/lib/api/billing"
 import { messageForUser } from "@/lib/api/error"
 import { formatRupiah } from "@/lib/format"
 import { paymentRoute } from "@/lib/routes"
-import { DashboardSelect } from "./dashboard-select"
+import { PaymentMethodOptions } from "@/components/checkout/payment-method-options"
+import { channelsByGroup } from "@/lib/checkout"
+import { ToggleGroup, ToggleGroupItem } from "@/components/mantine/overlays"
 
 const ENERGY_OPTIONS = [100, 200, 500] as const
 
@@ -43,6 +43,8 @@ export function EnergyPurchase() {
   const selected = available.some((channel) => channel.code === method)
     ? method
     : available[0]?.code
+  const groups = channelsByGroup(channels.data ?? [], amount)
+  const channel = available.find((item) => item.code === selected)
   const valid = Number.isSafeInteger(units) && units >= 100 && units <= 100000
 
   async function buy() {
@@ -67,8 +69,8 @@ export function EnergyPurchase() {
         <CardTitle>{t("Beli energy tambahan", "Buy more energy")}</CardTitle>
         <CardDescription>
           {t(
-            "Energy tambahan berlaku sampai isi ulang berikutnya.",
-            "Extra energy lasts until the next refill."
+            "Tersedia untuk semua paket, termasuk Gratis. Energy tambahan berlaku sampai isi ulang berikutnya.",
+            "Available on every plan, including Free. Extra energy lasts until the next refill."
           )}
         </CardDescription>
       </CardHeader>
@@ -86,34 +88,40 @@ export function EnergyPurchase() {
             step={1}
             value={units}
             onChange={(event) => setUnits(Number(event.target.value))}
-            className="min-h-11 rounded-lg border border-border bg-background px-3 text-foreground"
+            description={t(
+              "Minimal 100 energy. Rp100 per energy.",
+              "Minimum 100 energy. Rp100 per energy."
+            )}
+            error={
+              !valid
+                ? t(
+                    "Isi bilangan bulat 100–100.000.",
+                    "Enter a whole number from 100 to 100,000."
+                  )
+                : undefined
+            }
           />
         </label>
-        <ButtonGroup
+        <ToggleGroup
+          value={[String(units)]}
+          onValueChange={(value) => value[0] && setUnits(Number(value[0]))}
           aria-label={t("Pilihan jumlah energy", "Energy amount presets")}
-          className="w-full"
+          className="workspace-energy-presets w-full"
         >
           {ENERGY_OPTIONS.map((option) => (
-            <ButtonGroupButton
-              key={option}
-              type="button"
-              selected={units === option}
-              onClick={() => setUnits(option)}
-              className="min-h-11 flex-1"
-            >
+            <ToggleGroupItem key={option} value={String(option)}>
               {option} energy
-            </ButtonGroupButton>
+            </ToggleGroupItem>
           ))}
-        </ButtonGroup>
+        </ToggleGroup>
         <p className="text-body font-semibold" data-numeric>
           {formatRupiah(valid ? amount : 0, locale)}
         </p>
-        {billing?.configured && available.length > 0 ? (
-          <DashboardSelect
-            label={t("Metode pembayaran", "Payment method")}
-            value={selected ?? ""}
+        {billing?.configured && channel ? (
+          <PaymentMethodOptions
+            groups={groups}
+            channel={channel}
             onChange={setMethod}
-            options={available.map((channel) => [channel.code, channel.name])}
           />
         ) : billing?.configured && !channels.isPending ? (
           <p className="text-caption text-muted-foreground">

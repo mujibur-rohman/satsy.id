@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { LandingMobileMenu } from "@/components/landing/landing-mobile-menu"
 
 import { PublicLanguageSwitcher } from "@/components/public-language-switcher"

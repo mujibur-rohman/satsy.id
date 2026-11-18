@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/app-link"
 import { CheckIcon } from "lucide-react"
 
 import { Button, buttonVariants } from "@/components/mantine/primitives"
