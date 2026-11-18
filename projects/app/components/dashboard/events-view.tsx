@@ -7,7 +7,14 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 import { toast } from "@/components/mantine/notifications"
 import type { View } from "react-big-calendar"
 
-import { Button, Skeleton } from "@/components/mantine/primitives"
+import {
+  Button,
+  Skeleton,
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+} from "@/components/mantine/primitives"
 import { useI18n } from "@/components/locale-provider"
 import { useItems, useUpdateItem } from "@/hooks/use-items"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -95,6 +102,14 @@ export function EventsView() {
     }
   }
 
+  const agendaStart = new Date(`${anchor}T12:00:00Z`)
+  const agendaEnd = new Date(`${moveAnchor("agenda", anchor, 1)}T12:00:00Z`)
+  agendaEnd.setUTCDate(agendaEnd.getUTCDate() - 1)
+  const agendaLabel = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).formatRange(agendaStart, agendaEnd)
   const periodLabel =
     view === "month"
       ? monthLabel(anchor.slice(0, 7), locale)
@@ -102,7 +117,7 @@ export function EventsView() {
         ? weekLabel(anchor, locale)
         : view === "day"
           ? dayLabel(anchor, locale)
-          : t("30 hari ke depan", "The next 30 days")
+          : t("Agenda", "Agenda")
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -143,6 +158,9 @@ export function EventsView() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
             <div className="min-w-0">
               <h2 className="text-h3 capitalize">{periodLabel}</h2>
+              {view === "agenda" && (
+                <p className="text-xs text-muted-foreground">{agendaLabel}</p>
+              )}
               {anchor !== today && (
                 <UnstyledButton
                   type="button"
@@ -197,6 +215,27 @@ export function EventsView() {
                 {t("Coba lagi", "Try again")}
               </Button>
             </div>
+          ) : view === "agenda" && items.length === 0 ? (
+            <Empty className="workspace-calendar-empty">
+              <EmptyHeader>
+                <EmptyTitle>{t("Belum ada acara", "No events yet")}</EmptyTitle>
+                <EmptyDescription>
+                  {t(
+                    "Tidak ada acara pada rentang ini.",
+                    "There are no events in this date range."
+                  )}
+                </EmptyDescription>
+              </EmptyHeader>
+              <Button
+                variant="outlined"
+                onClick={() =>
+                  setEditing({ mode: "new", range: draftFor(anchor) })
+                }
+              >
+                <PlusIcon data-icon="inline-start" />
+                {t("Buat acara", "Create event")}
+              </Button>
+            </Empty>
           ) : (
             <CalendarBoard
               events={items}

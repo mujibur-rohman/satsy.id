@@ -1,10 +1,9 @@
 "use client"
 
-import { UnstyledButton } from "@mantine/core"
+import { Radio, UnstyledButton } from "@mantine/core"
 
 import { useState } from "react"
-import { cn } from "cn"
-import { CheckIcon } from "lucide-react"
+import { CheckIcon, FolderIcon } from "lucide-react"
 
 import { useI18n } from "@/components/locale-provider"
 import { Button } from "@/components/mantine/primitives"
@@ -88,22 +87,38 @@ export function MoveDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <ul className="max-h-[50dvh] overflow-y-auto rounded-xl border border-border p-1">
-          <Choice
-            label={t("Paling atas", "Top level")}
-            depth={0}
-            selected={target === null}
-            onSelect={() => setTarget(null)}
-          />
-          <Branch
-            folders={folders}
-            parentId={null}
-            depth={1}
-            forbidden={forbidden}
-            target={target}
-            onSelect={setTarget}
-          />
-        </ul>
+        <Radio.Group
+          value={target ?? "__root__"}
+          onChange={(value) => setTarget(value === "__root__" ? null : value)}
+          aria-label={t("Folder tujuan", "Destination folder")}
+        >
+          <ul className="workspace-folder-picker">
+            <li>
+              <Choice
+                value="__root__"
+                label={t("Semua file", "All files")}
+                icon={FolderIcon}
+                depth={0}
+                selected={target === null}
+              />
+            </li>
+            <Branch
+              folders={folders}
+              parentId={null}
+              depth={1}
+              forbidden={forbidden}
+              target={target}
+            />
+          </ul>
+        </Radio.Group>
+        {currentParentId !== undefined && target === currentParentId && (
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "Pilihan sudah berada di folder ini. Pilih folder tujuan lain.",
+              "The selection is already in this folder. Choose another destination."
+            )}
+          </p>
+        )}
 
         <DialogFooter>
           <Button
@@ -137,14 +152,12 @@ function Branch({
   depth,
   forbidden,
   target,
-  onSelect,
 }: {
   folders: Folder[]
   parentId: string | null
   depth: number
   forbidden: Set<string>
   target: string | null
-  onSelect: (id: string) => void
 }) {
   const { locale } = useI18n()
 
@@ -153,12 +166,12 @@ function Branch({
       {childrenOf(folders, parentId).map((folder) => (
         <li key={folder.id}>
           <Choice
+            value={folder.id}
             label={folderName(folder, locale)}
             icon={FOLDER_ICONS[folderIconKey(folder)]}
             depth={depth}
             disabled={forbidden.has(folder.id)}
             selected={target === folder.id}
-            onSelect={() => onSelect(folder.id)}
           />
           <ul>
             <Branch
@@ -167,7 +180,6 @@ function Branch({
               depth={depth + 1}
               forbidden={forbidden}
               target={target}
-              onSelect={onSelect}
             />
           </ul>
         </li>
@@ -177,37 +189,54 @@ function Branch({
 }
 
 function Choice({
+  value,
   label,
   icon: Icon,
   depth,
   selected,
   disabled,
-  onSelect,
 }: {
+  value: string
   label: string
   icon?: React.ComponentType<{ className?: string }>
   depth: number
   selected: boolean
   disabled?: boolean
-  onSelect: () => void
 }) {
-  return (
-    <UnstyledButton
-      type="button"
-      disabled={disabled}
-      onClick={onSelect}
-      style={{ paddingInlineStart: `${depth * 16 + 12}px` }}
-      className={cn(
-        "flex min-h-11 w-full items-center gap-2 rounded-lg pr-3 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        selected
-          ? "bg-secondary text-primary-text"
-          : "text-foreground hover:bg-muted",
-        disabled && "pointer-events-none opacity-40"
-      )}
-    >
+  const content = (
+    <>
       {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : null}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {selected ? <CheckIcon className="size-4 shrink-0" /> : null}
-    </UnstyledButton>
+      {selected ? (
+        <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
+      ) : null}
+    </>
+  )
+  const style = { paddingInlineStart: `${depth * 16 + 12}px` }
+  // Disabled destinations stay outside Mantine Card's name-based arrow navigation.
+  if (disabled)
+    return (
+      <UnstyledButton
+        type="button"
+        disabled
+        role="radio"
+        aria-checked={false}
+        aria-label={label}
+        style={style}
+        className="workspace-folder-choice opacity-40"
+      >
+        {content}
+      </UnstyledButton>
+    )
+  return (
+    <Radio.Card
+      value={value}
+      withBorder={false}
+      aria-label={label}
+      style={style}
+      className="workspace-folder-choice"
+    >
+      {content}
+    </Radio.Card>
   )
 }

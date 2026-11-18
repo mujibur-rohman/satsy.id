@@ -82,7 +82,8 @@ export function CalendarBoard({
   // and re-run its layout for nothing.
   const anchorDate = useMemo(() => new Date(`${date}T00:00:00`), [date])
   const openAt = useMemo(
-    () => new Date(`1970-01-01T${String(SCROLL_TO_HOUR).padStart(2, "0")}:00:00`),
+    () =>
+      new Date(`1970-01-01T${String(SCROLL_TO_HOUR).padStart(2, "0")}:00:00`),
     []
   )
 
@@ -99,7 +100,7 @@ export function CalendarBoard({
   }
 
   return (
-    <div className="satsy-calendar p-2 sm:p-4">
+    <div className="satsy-calendar p-2 sm:p-4" data-calendar-view={view}>
       <DragAndDropCalendar
         localizer={calendarLocalizer}
         culture={locale}
@@ -147,7 +148,9 @@ export function CalendarBoard({
           ),
         })}
         components={{ event: CalendarEventContent }}
-        style={{ height: "clamp(30rem, 68vh, 46rem)" }}
+        style={{
+          height: view === "agenda" ? "auto" : "clamp(30rem, 68vh, 46rem)",
+        }}
       />
     </div>
   )

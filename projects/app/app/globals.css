@@ -143,6 +143,8 @@
     --primary: #f97a3d;
     --primary-foreground: #3d2b1f;
     --primary-hover: #e8661f;
+    --action-primary: #c45117;
+    --action-primary-hover: #b24a16;
     /* Satu-satunya oranye yang boleh jadi teks. #F97A3D tidak pernah boleh. */
     --primary-text: #b24a16;
 
@@ -1654,10 +1656,15 @@
   }
 }
 
-/* The shared button's legacy primary utilities use white text. Keep the
-   landing CTA contrast tied to the accessible Satsy foreground tokens. */
-.landing-page .satsy-sign-in[data-cta-variant="filled"] {
-    color: var(--primary-foreground);
+/* Public and product primary actions share the same readable white label. */
+.landing-page :is(.satsy-sign-in[data-cta-variant="filled"], [data-slot="button"][data-color="primary"][data-variant="filled"]):not(:disabled) {
+    color: #fff;
+    background: var(--action-primary);
+    border-color: transparent;
+}
+.landing-page :is(.satsy-sign-in[data-cta-variant="filled"], [data-slot="button"][data-color="primary"][data-variant="filled"]):not(:disabled):hover {
+    color: #fff;
+    background: var(--action-primary-hover);
 }
 .landing-page .satsy-sign-in[data-cta-variant="outlined"] {
     color: var(--primary-text);
@@ -2234,8 +2241,6 @@
 
 /* Mantine product UI inherits the shared theme; light workspace uses a white canvas. */
 .workspace-theme {
-  --action-primary: #c45117;
-  --action-primary-hover: #b24a16;
   --mint-text: var(--mint-foreground);
   --font-heading: var(--font-plus-jakarta-sans);
   color: var(--foreground);
@@ -2784,4 +2789,198 @@ body:has([data-workspace-ui]) {
 .workspace-theme
   .workspace-link-button--filled.workspace-link-button--primary:hover {
   background: var(--action-primary-hover);
+}
+
+/* Compact file controls keep search visible at intermediate desktop widths. */
+.workspace-file-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.workspace-file-search {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+.workspace-file-display {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  grid-column: 2;
+  grid-row: 2;
+}
+.workspace-file-controls > .workspace-filters {
+  display: contents;
+}
+.workspace-file-controls .workspace-filter-trigger {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+.workspace-file-controls
+  .workspace-filters[data-expanded]
+  > .workspace-filter-panel {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.workspace-folder-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+.workspace-folder-tile {
+  box-shadow: none;
+}
+.workspace-theme .workspace-file-view {
+  width: auto;
+  flex: none;
+}
+.workspace-theme .workspace-file-view .mantine-SegmentedControl-label {
+  padding-inline: 9px;
+}
+.workspace-theme .workspace-file-view .mantine-SegmentedControl-control {
+  flex: none;
+}
+.workspace-theme .workspace-file-view .mantine-SegmentedControl-innerLabel {
+  min-width: 16px;
+}
+
+/* Icon/text toggles use one active treatment and no divider/shadow stack. */
+.workspace-theme .workspace-segmented {
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--background);
+}
+.workspace-theme .workspace-segmented .mantine-SegmentedControl-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 5px 10px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.workspace-theme
+  .workspace-segmented
+  .mantine-SegmentedControl-label[data-active] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.workspace-theme .workspace-segmented .mantine-SegmentedControl-indicator {
+  background: var(--secondary);
+  box-shadow: none;
+  border: 0;
+}
+.workspace-segmented-option,
+.workspace-segmented-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.workspace-segmented-content > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.workspace-theme .workspace-calendar-empty {
+  min-height: 180px;
+  padding: 32px 20px;
+  border: 0;
+  border-radius: 0;
+}
+.satsy-calendar[data-calendar-view="agenda"] .rbc-agenda-view {
+  border: 0;
+  border-radius: 0;
+}
+
+.workspace-folder-picker {
+  max-height: 45dvh;
+  overflow-y: auto;
+  padding: 4px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.workspace-folder-picker ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.workspace-theme .workspace-folder-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: start;
+}
+.workspace-theme .workspace-folder-choice + .workspace-folder-choice {
+  margin-top: 3px;
+}
+.workspace-theme .workspace-folder-choice[data-checked] {
+  background: var(--secondary);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.workspace-theme
+  .workspace-folder-choice:hover:not([data-checked]):not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 5%, var(--card));
+}
+.workspace-theme .workspace-folder-choice:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+@media (min-width: 768px) {
+  .workspace-file-controls .workspace-file-search {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .workspace-file-display {
+    grid-row: 1;
+  }
+  .workspace-file-controls
+    .workspace-filters[data-expanded]
+    > .workspace-filter-panel {
+    grid-row: 2;
+    grid-template-columns: 160px 160px;
+  }
+}
+@media (min-width: 1440px) {
+  .workspace-file-controls {
+    grid-template-columns: minmax(240px, 1fr) 340px auto;
+  }
+  .workspace-file-controls
+    .workspace-filters[data-expanded]
+    > .workspace-filter-panel {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .workspace-file-display {
+    grid-column: 3;
+  }
+}
+@media (max-width: 479px) {
+  .workspace-calendar-views .workspace-segmented-content > svg {
+    display: none;
+  }
+  .workspace-theme .workspace-calendar-views .mantine-SegmentedControl-label {
+    padding-inline: 7px;
+  }
+}
+@media (pointer: coarse) {
+  .workspace-theme .workspace-segmented .mantine-SegmentedControl-label,
+  .workspace-theme .workspace-folder-choice {
+    min-height: 40px;
+  }
 }

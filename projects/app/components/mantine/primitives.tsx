@@ -613,6 +613,11 @@ export const InputGroupInput = React.forwardRef<
       ref={ref}
       variant="unstyled"
       data-slot="input-group-control"
+      styles={{
+        root: { alignSelf: "stretch" },
+        wrapper: { height: "100%" },
+        input: { minHeight: 0, height: "100%", background: "transparent" },
+      }}
       className={cn("min-w-0 flex-1", className)}
     />
   )

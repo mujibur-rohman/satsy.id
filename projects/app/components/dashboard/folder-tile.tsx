@@ -82,8 +82,8 @@ export function FolderTile({
     <div
       ref={dropRef}
       className={cn(
-        "relative flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-colors hover:bg-muted/50",
-        view === "grid" && "min-h-20",
+        "workspace-folder-tile relative flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-card p-3 transition-colors hover:bg-muted/30",
+        view === "grid" && "min-h-16",
         selected && "border-primary bg-secondary/60 ring-1 ring-primary/20",
         isOver && "border-primary bg-secondary",
         isDragging && "opacity-40"
@@ -126,14 +126,14 @@ export function FolderTile({
       >
         <span
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-full",
+            "flex size-8 shrink-0 items-center justify-center rounded-lg",
             locked
               ? "bg-secondary text-primary-text"
               : "bg-muted text-muted-foreground"
           )}
           aria-hidden="true"
         >
-          <Icon className="size-5" />
+          <Icon className="size-4" />
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-label text-foreground">{name}</span>
@@ -146,8 +146,13 @@ export function FolderTile({
       </UnstyledButton>
 
       {locked ? (
-        <span className="shrink-0 pr-1 text-caption text-muted-foreground">
-          <Lock className="h-4 w-4" />
+        <span
+          className="shrink-0 text-muted-foreground"
+          role="img"
+          aria-label={t("Folder bawaan", "Built-in folder")}
+          title={t("Folder bawaan", "Built-in folder")}
+        >
+          <Lock className="size-3.5" aria-hidden="true" />
         </span>
       ) : (
         <DropdownMenu>

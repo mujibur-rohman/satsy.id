@@ -15,6 +15,7 @@ import {
   ListIcon,
   SearchIcon,
   ListChecksIcon,
+  MoreHorizontalIcon,
   Trash2Icon,
   UploadIcon,
 } from "lucide-react"
@@ -27,7 +28,14 @@ import {
   InputGroupInput,
 } from "@/components/mantine/primitives"
 import type { AttachmentKind, AttachmentSort, Folder } from "@/lib/api/types"
-import { ToggleGroup, ToggleGroupItem } from "@/components/mantine/overlays"
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/mantine/overlays"
 import { folderName, type FileViewMode } from "@/lib/files"
 
 const SORTS: { value: AttachmentSort; label: [string, string] }[] = [
@@ -84,7 +92,7 @@ export function FileToolbar({
   const { t } = useI18n()
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="workspace-file-toolbar flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-h1 text-foreground">{t("File", "Files")}</h1>
@@ -95,18 +103,13 @@ export function FileToolbar({
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-          <Button variant="outlined" onClick={onToggleTrash}>
-            {inTrash ? (
+        <div className="flex items-center gap-2 lg:justify-end">
+          {inTrash ? (
+            <Button variant="outlined" onClick={onToggleTrash}>
               <HardDriveIcon data-icon="inline-start" />
-            ) : (
-              <Trash2Icon data-icon="inline-start" />
-            )}
-            {inTrash
-              ? t("Kembali ke file", "Back to files")
-              : t("Sampah", "Trash")}
-          </Button>
-          {!inTrash && (
+              {t("Kembali ke file", "Back to files")}
+            </Button>
+          ) : (
             <>
               <Button variant="outlined" onClick={onNewFolder}>
                 <FolderPlusIcon data-icon="inline-start" />
@@ -118,6 +121,26 @@ export function FileToolbar({
                   {t("Unggah", "Upload")}
                 </Button>
               )}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="text"
+                      color="default-gray"
+                      iconOnly
+                      aria-label={t("Opsi file", "File options")}
+                    />
+                  }
+                >
+                  <MoreHorizontalIcon />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={onToggleTrash}>
+                    <Trash2Icon />
+                    {t("Sampah", "Trash")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           )}
         </div>
@@ -126,8 +149,8 @@ export function FileToolbar({
       <Breadcrumb path={path} inTrash={inTrash} onOpen={onOpen} />
 
       {!inTrash && (
-        <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center">
-          <InputGroup className="min-h-12 w-full md:flex-1">
+        <div className="workspace-file-controls">
+          <InputGroup className="workspace-file-search">
             <InputGroupAddon>
               <SearchIcon />
             </InputGroupAddon>
@@ -141,18 +164,45 @@ export function FileToolbar({
               )}
             />
           </InputGroup>
-          <WorkspaceFilters
-            count={Number(sort !== "newest") + Number(kind !== "all")}
-          >
+          <div className="workspace-file-display">
             <Button
               variant={selecting ? "light" : "outlined"}
-              className="min-h-12"
               aria-pressed={selecting}
               onClick={onToggleSelection}
             >
               <ListChecksIcon data-icon="inline-start" />
-              {selecting ? t("Memilih", "Selecting") : t("Pilih", "Select")}
+              {selecting
+                ? t("Selesai memilih", "Done selecting")
+                : t("Pilih", "Select")}
             </Button>
+            <ToggleGroup
+              value={[view]}
+              onValueChange={(value) =>
+                value[0] && onViewChange(value[0] as FileViewMode)
+              }
+              variant="outline"
+              size="sm"
+              spacing={0}
+              aria-label={t("Pilih tampilan file", "Choose file view")}
+              className="workspace-file-view"
+            >
+              <ToggleGroupItem
+                value="grid"
+                aria-label={t("Tampilan grid", "Grid view")}
+              >
+                <Grid2X2Icon />
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="list"
+                aria-label={t("Tampilan daftar", "List view")}
+              >
+                <ListIcon />
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
+          <WorkspaceFilters
+            count={Number(sort !== "newest") + Number(kind !== "all")}
+          >
             <Select
               value={sort}
               data={SORTS.map((option) => ({
@@ -163,7 +213,6 @@ export function FileToolbar({
               allowDeselect={false}
               leftSection={<ArrowDownUpIcon size={16} />}
               aria-label={t("Urutkan", "Sort")}
-              className="w-44"
             />
             <Select
               value={kind}
@@ -177,34 +226,7 @@ export function FileToolbar({
               allowDeselect={false}
               leftSection={<FilterIcon size={16} />}
               aria-label={t("Filter jenis file", "Filter file type")}
-              className="w-40"
             />
-            <ToggleGroup
-              value={[view]}
-              onValueChange={(value) =>
-                value[0] && onViewChange(value[0] as FileViewMode)
-              }
-              variant="outline"
-              size="sm"
-              spacing={0}
-              aria-label={t("Pilih tampilan file", "Choose file view")}
-              className="ml-auto"
-            >
-              <ToggleGroupItem
-                value="grid"
-                aria-label={t("Tampilan grid", "Grid view")}
-                className="min-h-12 min-w-11 px-2.5"
-              >
-                <Grid2X2Icon />
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="list"
-                aria-label={t("Tampilan daftar", "List view")}
-                className="min-h-12 min-w-11 px-2.5"
-              >
-                <ListIcon />
-              </ToggleGroupItem>
-            </ToggleGroup>
           </WorkspaceFilters>
         </div>
       )}

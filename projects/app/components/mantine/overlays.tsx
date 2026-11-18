@@ -341,7 +341,19 @@ export function ToggleGroup({
       const p = (child as React.ReactElement<ToggleItemProps>).props
       return {
         value: p.value,
-        label: p.children,
+        label: (
+          <span className="workspace-segmented-option">
+            {p["aria-label"] ? (
+              <span className="sr-only">{p["aria-label"]}</span>
+            ) : null}
+            <span
+              className="workspace-segmented-content"
+              aria-hidden={p["aria-label"] ? true : undefined}
+            >
+              {p.children}
+            </span>
+          </span>
+        ),
         disabled: disabled || p.disabled,
       }
     })
@@ -373,6 +385,7 @@ export function ToggleGroup({
       {...props}
       disabled={disabled}
       size={size}
+      withItemsBorders={false}
       value={value?.[0]}
       defaultValue={defaultValue?.[0]}
       onChange={(next) => onValueChange?.([next])}
