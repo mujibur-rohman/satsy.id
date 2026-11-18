@@ -1,5 +1,7 @@
 "use client"
 
+import { UI_FEATURES } from "@/lib/ui-features"
+
 import { ChannelConnections } from "./channel-connections"
 import { CalendarConnection } from "./calendar-connection"
 
@@ -238,7 +240,7 @@ function SettingsForm({
           if (changed) setConfirmSave(true)
         }}
       >
-        {group === "connections" ? (
+        {group === "connections" && UI_FEATURES.googleCalendar ? (
           <SettingsSection
             icon={<CalendarDaysIcon />}
             title={t("Google Calendar", "Google Calendar")}

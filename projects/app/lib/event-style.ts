@@ -1,3 +1,4 @@
+import { UI_FEATURES } from "@/lib/ui-features"
 import type { Item } from "@/lib/api/types"
 
 /**
@@ -99,7 +100,12 @@ export function eventSource(item: Item): EventSource {
 }
 
 export function sourceLabel(source: EventSource, english: boolean): string {
-  if (source === "google") return "Google Calendar"
+  if (source === "google")
+    return UI_FEATURES.googleCalendar
+      ? "Google Calendar"
+      : english
+        ? "Imported event"
+        : "Acara impor"
   if (source === "chat") return english ? "From a chat" : "Dari chat"
   return english ? "Added here" : "Ditambah di sini"
 }

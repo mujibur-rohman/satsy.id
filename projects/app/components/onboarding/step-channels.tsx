@@ -63,8 +63,8 @@ export function StepChannels({
               "Choose one active channel: Telegram or WhatsApp. Chats and reminders only use your selected channel."
             )
           : t(
-              "Mulai dari Telegram. Satsy siap bantu langsung dari chat kamu.",
-              "Start with Telegram. Satsy is ready to help right from your chat."
+              "Hubungkan Telegram untuk menerima pengingat. Paket Gratis mendapat 0 energy bulanan; beli tambahan atau berlangganan untuk memakai chat AI.",
+              "Connect Telegram to receive reminders. Free includes 0 monthly energy; top up or subscribe to use AI chat."
             )
       }
       actions={

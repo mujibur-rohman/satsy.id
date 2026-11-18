@@ -29,24 +29,17 @@ async function spend(api: APIRequestContext, userId: string, spent: number) {
   )
 }
 
-const refillDate = (iso: string) =>
-  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", timeZone: "Asia/Jakarta" }).format(new Date(`${iso}T12:00:00+07:00`))
-
 test.describe("12 Energy", () => {
   test("ENG-001 Tampilan saldo @P0", async ({ page, user, apiAs }) => {
     const api = await apiAs(user)
-    await spend(api, user.id, 7)
     const e = await energy(api)
-    expect(e).toMatchObject({ tier: "free", limit: 20, spent: 7, remaining: 13 })
-
+    expect(e).toMatchObject({ tier: "free", limit: 0, spent: 0, remaining: 0 })
     await page.goto("/pengaturan/energy")
     const meter = page.getByRole("region", { name: "Energy bulan ini" })
-    await expect(meter).toContainText(loose("13 dari 20 energy tersisa"))
-    await expect(meter.getByRole("progressbar", { name: "Sisa energy 13 dari 20" })).toBeVisible()
-    await expect(meter).toContainText(`7 terpakai bulan ini. Terisi penuh lagi ${refillDate(e.refillsOn)}.`)
-    // The sidebar says the same.
-    await expect(page.getByRole("link", { name: /Energy Sisa 13\/20/ })).toBeVisible()
-    await expect(page.getByLabel("Paket Gratis")).toBeVisible()
+    await expect(meter).toContainText(loose("0 dari 0 energy tersisa"))
+    await expect(meter).toContainText("Paket Gratis mendapat 0 energy bulanan")
+    await expect(meter).not.toContainText("Terisi penuh lagi")
+    await expect(page.getByRole("link", { name: /Energy Sisa 0\/0/ })).toBeVisible()
   })
 
   manual("ENG-002", "Satu balasan chat memakai satu energy", "Dicek di suite chat.")
@@ -72,20 +65,21 @@ test.describe("12 Energy", () => {
   manual("ENG-005", "Reminder delivery tidak memakai energy", "Pengiriman pesan pengingat dicek di suite chat.")
 
   test("ENG-006 Saldo rendah @P1", async ({ page, user, apiAs }) => {
-    // Free: 20 a month, "low" is the last 10% → 2 left.
-    await spend(await apiAs(user), user.id, 18)
+    // Small: 100 a month, low means 10 left.
+    await sql("update users set plan = 'small', plan_expires_at = now() + interval '1 month' where id = $1", [user.id])
+    await spend(await apiAs(user), user.id, 90)
     await page.goto("/pengaturan/energy")
     await expect(page.getByRole("region", { name: "Energy bulan ini" })).toContainText("Hampir habis")
-    await expect(page.getByRole("link", { name: /Energy Sisa 2\/20/ })).toBeVisible()
+    await expect(page.getByRole("link", { name: /Energy Sisa 10\/100/ })).toBeVisible()
   })
 
   test("ENG-007 Energy habis @P0", async ({ page, user, apiAs }) => {
     const api = await apiAs(user)
-    await spend(api, user.id, 20)
+    await spend(api, user.id, 0)
     const e = await energy(api)
     await page.goto("/pengaturan/energy")
     await expect(page.getByRole("region", { name: "Energy bulan ini" })).toContainText("Habis")
-    await expect(page.getByRole("link", { name: /Energy/ }).filter({ hasText: /Habis · terisi/ })).toBeVisible()
+    await expect(page.getByRole("link", { name: /Energy/ }).filter({ hasText: /0 energy bulanan/ })).toBeVisible()
     // A way out: buy more, or upgrade.
     await expect(page.getByRole("button", { name: "Lanjut ke pembayaran" })).toBeVisible()
     expect(e.refillsOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -100,7 +94,7 @@ test.describe("12 Energy", () => {
   })
 
   test("ENG-008 Refill bulanan @P0", async ({ makeUser, apiAs }) => {
-    // A cycle that started 31 days ago is over: the new one starts full.
+    // Free stays at zero even after a new monthly cycle.
     const user = await makeUser()
     await sql("update users set energy_anchor_at = now() - interval '31 days' where id = $1", [user.id])
     const api = await apiAs(user)
@@ -108,7 +102,7 @@ test.describe("12 Energy", () => {
     await sql("insert into energy_usage (user_id, period, spent) values ($1, ($2::date - interval '1 month')::date, 20)", [user.id, current.period])
 
     const after = await energy(api)
-    expect(after.remaining).toBe(20)
+    expect(after.remaining).toBe(0)
     expect(after.spent).toBe(0)
     expect(new Date(after.refillsOn).getTime()).toBeGreaterThan(Date.now())
     const days = (new Date(after.refillsOn).getTime() - new Date(after.period).getTime()) / 86_400_000

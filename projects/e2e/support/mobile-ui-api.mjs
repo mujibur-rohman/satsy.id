@@ -180,18 +180,22 @@ const srv = createServer(async (req, res) => {
       body = {}
     }
   }
+  const locale = req.headers.cookie?.includes("satsy_locale=en-US") ? "en-US" : user.locale
+  const free = req.headers.cookie?.includes("ui_test_free=1")
+  const requestUser = { ...user, locale, ...(free ? { plan: "free", planExpiresAt: null } : {}) }
+  const requestEnergy = free ? { ...energy, tier: "free", limit: 0, purchased: 0, spent: 0, remaining: 0 } : energy
   let data
-  if (path === "/auth/me") data = user
+  if (path === "/auth/me") data = requestUser
   else if (path === "/users/preferences")
     data = {
       persona: "ramah",
       timezone: user.timezone,
-      locale: user.locale,
+      locale,
       primaryChannel: user.primaryChannel
     }
   else if (path === "/users/account")
     data = { email: user.email, displayName: user.displayName }
-  else if (path === "/energy") data = energy
+  else if (path === "/energy") data = requestEnergy
   else if (path === "/billing")
     data = {
       configured: true,
@@ -203,7 +207,7 @@ const srv = createServer(async (req, res) => {
         max_monthly: 149000,
         max_yearly: 1490000
       },
-      subscription: {
+      subscription: free ? null : {
         plan: "pro_monthly",
         status: "active",
         currentPeriodEnd: future(720),
@@ -211,7 +215,7 @@ const srv = createServer(async (req, res) => {
       },
       upgrade: null,
       storagePurgeAt: null,
-      energy,
+      energy: requestEnergy,
       storage: { usedBytes: 12000000, limitBytes: 15000000000 }
     }
   else if (path === "/channels")

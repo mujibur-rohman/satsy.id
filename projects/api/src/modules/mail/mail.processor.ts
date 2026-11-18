@@ -1,3 +1,5 @@
+import { DataSource } from 'typeorm';
+import { currentReminderUser } from '../billing/plan-reminder-window.js';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
@@ -11,13 +13,22 @@ import { ResendClient } from './resend.client.js';
 export class MailProcessor extends WorkerHost {
   private readonly logger = new Logger(MailProcessor.name);
 
-  constructor(private readonly resend: ResendClient) {
+  constructor(
+    private readonly resend: ResendClient,
+    private readonly source: DataSource,
+  ) {
     super();
   }
 
   async process(job: Job<MailJob>): Promise<void> {
-    const { idempotencyKey, ...message } = job.data;
+    const { idempotencyKey, subscriptionReminder, ...message } = job.data;
+    if (
+      subscriptionReminder &&
+      !(await currentReminderUser(this.source, subscriptionReminder))
+    )
+      return;
     const id = await this.resend.send(message, idempotencyKey);
-    if (id) this.logger.log(`Mail ${idempotencyKey} accepted by Resend as ${id}`);
+    if (id)
+      this.logger.log(`Mail ${idempotencyKey} accepted by Resend as ${id}`);
   }
 }

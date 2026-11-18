@@ -19,8 +19,8 @@ export function LandingHowItWorks({ locale }: { locale: SupportedLocale }) {
       icon: LinkIcon,
       title: t("Sambungkan chat", "Connect your chat"),
       body: t(
-        "Telegram gratis. WhatsApp mulai paket Small.",
-        "Telegram is free. WhatsApp starts with Small."
+        "Pengingat Telegram gratis. Chat AI memakai energy; WhatsApp mulai Small.",
+        "Telegram reminders are free. AI chat uses energy; WhatsApp starts with Small."
       ),
     },
     {

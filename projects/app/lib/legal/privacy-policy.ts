@@ -39,8 +39,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: "p",
           text: [
-            `Kebijakan ini berlaku untuk seluruh layanan Satsy: situs satsy.id, dashboard web, asisten Satsy di Telegram dan WhatsApp, serta integrasi yang kamu sambungkan, seperti Google Calendar. Layanan ini dikelola oleh ${LEGAL_CONTACT.operator}. Dalam kebijakan ini, “kami” berarti ${LEGAL_CONTACT.operator}, dan “kamu” berarti pengguna.`,
-            `This policy covers all Satsy services: the satsy.id website, the web dashboard, the Satsy assistant on Telegram and WhatsApp, and integrations you connect, such as Google Calendar. The service is operated by ${LEGAL_CONTACT.operator}. In this policy, “we” means ${LEGAL_CONTACT.operator}, and “you” means the user.`,
+            `Kebijakan ini berlaku untuk seluruh layanan Satsy: situs satsy.id, dashboard web, asisten Satsy di Telegram dan WhatsApp, serta integrasi yang kamu sambungkan. Layanan ini dikelola oleh ${LEGAL_CONTACT.operator}. Dalam kebijakan ini, “kami” berarti ${LEGAL_CONTACT.operator}, dan “kamu” berarti pengguna.`,
+            `This policy covers all Satsy services: the satsy.id website, the web dashboard, the Satsy assistant on Telegram and WhatsApp, and integrations you connect. The service is operated by ${LEGAL_CONTACT.operator}. In this policy, “we” means ${LEGAL_CONTACT.operator}, and “you” means the user.`,
           ],
         },
       ],
@@ -81,8 +81,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "Preferences and onboarding answers: language, time zone, Satsy's speaking style, and the needs you select.",
             ],
             [
-              "Data kalender: acara dari Google Calendar, hanya kalau kamu menyambungkannya.",
-              "Calendar data: events from Google Calendar, only if you connect it.",
+              "Data integrasi: data dari layanan eksternal, hanya kalau kamu menyambungkannya.",
+              "Integration data: data from external services, only if you connect them.",
             ],
             [
               "Data pembayaran langganan: paket, nominal, metode, dan status pembayaran. Satsy tidak meminta detail kartu atau rekening untuk pembayaran langganan. Nomor rekening yang sengaja kamu simpan sebagai catatan tetap menjadi bagian dari kontenmu.",
@@ -133,8 +133,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "Storing, searching, and displaying data in the dashboard.",
             ],
             [
-              "Menyinkronkan acara dengan Google Calendar kalau kamu menyambungkannya.",
-              "Syncing events with Google Calendar if you connect it.",
+              "Memproses data dari layanan eksternal sesuai integrasi yang kamu sambungkan.",
+              "Processing external service data for integrations you connect.",
             ],
             [
               "Memproses pembayaran dan mengatur paket langganan.",
@@ -175,8 +175,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "Performance of a contract: storing items, sending reminders, and running the features you request.",
             ],
             [
-              "Persetujuan: menyambungkan Google Calendar, dan membuka isi datamu untuk bantuan teknis. Persetujuan ini bisa kamu tarik kapan saja.",
-              "Consent: connecting Google Calendar, and opening your content for technical support. You can withdraw this consent at any time.",
+              "Persetujuan: menyambungkan layanan eksternal, dan membuka isi datamu untuk bantuan teknis. Persetujuan ini bisa kamu tarik kapan saja.",
+              "Consent: connecting external services, and opening your content for technical support. You can withdraw this consent at any time.",
             ],
             [
               "Kepentingan yang sah: keamanan, pencegahan penyalahgunaan, dan statistik pemakaian agregat.",
@@ -236,8 +236,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "Amazon Web Services (S3) — attachment storage in an encrypted private bucket.",
             ],
             [
-              "Google — masuk dengan akun Google dan sinkronisasi Google Calendar.",
-              "Google — Google sign-in and Google Calendar sync.",
+              "Google — masuk dengan akun Google dan layanan terhubung yang kamu izinkan.",
+              "Google — Google sign-in and connected services you authorize.",
             ],
             [
               "Telegram dan WhatsApp — mengantar pesan antara kamu dan Satsy.",
@@ -291,8 +291,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "All connections are encrypted in transit with TLS.",
             ],
             [
-              "Database dan lampiran dienkripsi saat tersimpan. Token Google Calendar dienkripsi terpisah di aplikasi.",
-              "The database and attachments are encrypted at rest. Google Calendar tokens are separately encrypted within the application.",
+              "Database dan lampiran dienkripsi saat tersimpan. Token integrasi dienkripsi terpisah di aplikasi.",
+              "The database and attachments are encrypted at rest. Integration tokens are separately encrypted within the application.",
             ],
             [
               "Tautan unduhan file kedaluwarsa dalam 5 menit. Tautan berbagi file aktif sampai kamu mencabutnya.",
@@ -370,8 +370,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               "Deletion: delete items one by one, or delete your account and all its data from the Data & privacy page.",
             ],
             [
-              "Menarik persetujuan: putuskan Google Calendar atau kanal chat kapan saja dari pengaturan.",
-              "Withdrawing consent: disconnect Google Calendar or a chat channel at any time from settings.",
+              "Menarik persetujuan: putuskan konektor aktif dari pengaturan; untuk integrasi lain, cabut akses dari akun penyedia layanan.",
+              "Withdrawing consent: disconnect active connectors in settings; for other integrations, revoke access in the service provider account.",
             ],
             [
               "Keberatan dan pengaduan: hubungi kami lewat kontak di bawah. Kamu juga berhak mengajukan pengaduan ke lembaga pelindungan data pribadi yang berwenang.",

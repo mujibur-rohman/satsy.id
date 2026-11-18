@@ -20,8 +20,8 @@ export function LandingCta({ locale }: { locale: SupportedLocale }) {
             </h2>
             <p>
               {t(
-                "Mulai gratis di Telegram. WhatsApp tersedia di paket berbayar.",
-                "Start free on Telegram. WhatsApp is available on paid plans."
+                "Mulai dari dashboard gratis. Tambah energy untuk chat AI; WhatsApp tersedia di paket berbayar.",
+                "Start with the free dashboard. Add energy for AI chat; WhatsApp is available on paid plans."
               )}
             </p>
             <SignInCta className="landing-primary-cta" />

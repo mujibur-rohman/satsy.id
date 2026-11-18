@@ -69,8 +69,8 @@ export const TERMS: LegalDocument = {
         {
           kind: "p",
           text: [
-            "Satsy adalah asisten pribadi berbasis chat yang membantu mengelola pengingat, tugas, acara, catatan, dan file, serta tersambung ke layanan lain seperti Google Calendar. Fitur bisa bertambah, berubah, atau dihentikan seiring pengembangan layanan. Untuk perubahan yang mengurangi fitur paket berbayar yang sedang berjalan, kami memberi tahu kamu terlebih dahulu.",
-            "Satsy is a chat-based personal assistant that helps manage reminders, tasks, events, notes, and files, and connects to other services such as Google Calendar. Features may be added, changed, or discontinued as the service evolves. For changes that reduce features of an active paid plan, we will notify you in advance.",
+            "Satsy adalah asisten pribadi berbasis chat yang membantu mengelola pengingat, tugas, acara, catatan, dan file. Fitur bisa bertambah, berubah, atau dihentikan seiring pengembangan layanan. Untuk perubahan yang mengurangi fitur paket berbayar yang sedang berjalan, kami memberi tahu kamu terlebih dahulu.",
+            "Satsy is a chat-based personal assistant that helps manage reminders, tasks, events, notes, and files. Features may be added, changed, or discontinued as the service evolves. For changes that reduce features of an active paid plan, we will notify you in advance.",
           ],
         },
       ],
@@ -205,8 +205,8 @@ export const TERMS: LegalDocument = {
               "Satsy is available on Free, Small, Pro, and Max plans. Each plan's features and price are shown on the plans page when you choose or pay.",
             ],
             [
-              "Setiap paket mendapat jatah energy bulanan. Energy terisi penuh lagi sebulan sekali pada tanggal periode paketmu dimulai — untuk paket Gratis, tanggal kamu mendaftar — dihitung di zona waktumu. Membayar periode baru memulai siklus energy baru. Satu energy terpakai untuk setiap pesan yang dijawab AI, entah diketik, voice note, atau file. Sisa energy tidak dibawa ke siklus berikutnya.",
-              "Every plan gets a monthly energy allowance. It refills once a month on the day your plan period started — for Free, the day you signed up — measured in your timezone. Paying for a new period starts a new energy cycle. One energy is used for each message the AI answers, whether typed, a voice note, or a file. Unused energy does not carry over to the next cycle.",
+              "Paket Gratis mendapat 0 energy bulanan. Paket berbayar mendapat jatah energy yang terisi ulang sebulan sekali pada tanggal periode paketmu dimulai, dihitung di zona waktumu. Membayar periode baru memulai siklus energy baru. Satu energy terpakai untuk setiap pesan yang dijawab AI, entah diketik, voice note, atau file. Sisa energy tidak dibawa ke siklus berikutnya.",
+              "Free includes 0 monthly energy. Paid plans receive an energy allowance that refills once a month on the day the plan period started, measured in your timezone. Paying for a new period starts a new energy cycle. One energy is used for each message the AI answers, whether typed, a voice note, or a file. Unused energy does not carry over to the next cycle.",
             ],
             [
               "Saat energy habis, Satsy berhenti membalas sampai energy terisi lagi, kamu membeli energy tambahan, atau paket dinaikkan. Energy tambahan seharga Rp100 per unit dengan minimal pembelian Rp10.000 berlaku sampai isi ulang berikutnya dan tidak dibawa ke siklus berikutnya. Pesanmu tetap tersimpan, dan pengingat tetap dikirim.",

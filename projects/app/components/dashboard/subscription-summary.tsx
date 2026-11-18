@@ -111,8 +111,8 @@ export function SubscriptionSummary() {
                 )
               : plan === "free"
                 ? t(
-                    `Small ${formatRupiah(billing.prices.small_monthly)} sebulan: 100 energy, WhatsApp dan Telegram, file 5 GB, serta sinkron Google Calendar.`,
-                    `Small ${formatRupiah(billing.prices.small_monthly, locale)} a month: 100 energy, WhatsApp and Telegram, 5 GB of files, and Google Calendar sync.`
+                    `Small ${formatRupiah(billing.prices.small_monthly)} sebulan: 100 energy, WhatsApp dan Telegram, dan file 5 GB.`,
+                    `Small ${formatRupiah(billing.prices.small_monthly, locale)} a month: 100 energy, WhatsApp and Telegram, and 5 GB of files.`
                   )
                 : plan === "small"
                   ? t(
@@ -335,8 +335,8 @@ function CancelPlanButton({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                `${name} tetap aktif sampai ${date}. Setelah itu akun langsung turun ke Gratis tanpa masa tenggang: WhatsApp berhenti, energy jadi 20 per bulan, dan kalau file-mu lebih dari 50 MB, file paling lama dihapus 7 hari kemudian sampai muat. Pembayaran yang sudah masuk tidak dikembalikan. Kamu bisa melanjutkan langganan lagi sebelum tanggal itu.`,
-                `${name} stays active until ${date}. After that your account moves straight to Free with no grace period: WhatsApp stops, energy drops to 20 a month, and if your files are over 50 MB, the oldest are deleted 7 days later until the rest fits. Payments already made aren't refunded. You can resume before that date.`
+                `${name} tetap aktif sampai ${date}. Setelah itu akun langsung turun ke Gratis tanpa masa tenggang: WhatsApp berhenti, jatah energy bulanan jadi 0, dan kalau file-mu lebih dari 50 MB, file paling lama dihapus 7 hari kemudian sampai muat. Pembayaran yang sudah masuk tidak dikembalikan. Kamu bisa melanjutkan langganan lagi sebelum tanggal itu.`,
+                `${name} stays active until ${date}. After that your account moves straight to Free with no grace period: WhatsApp stops, the monthly energy allowance becomes 0, and if your files are over 50 MB, the oldest are deleted 7 days later until the rest fits. Payments already made aren't refunded. You can resume before that date.`
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

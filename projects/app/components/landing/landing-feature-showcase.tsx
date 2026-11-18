@@ -1,5 +1,7 @@
 "use client"
 
+import { UI_FEATURES } from "@/lib/ui-features"
+
 import { useState } from "react"
 import {
   ArrowUpRightIcon,
@@ -77,8 +79,12 @@ export function LandingFeatureShowcase({
         "A little order for your calendar."
       ),
       description: t(
-        "Atur acara dan sinkronkan dengan Google Calendar.",
-        "Plan events and sync them with Google Calendar."
+        UI_FEATURES.googleCalendar
+          ? "Atur acara dan sinkronkan dengan Google Calendar."
+          : "Atur acara dan pantau agenda lewat chat atau dashboard.",
+        UI_FEATURES.googleCalendar
+          ? "Plan events and sync them with Google Calendar."
+          : "Plan events and review your agenda in chat or the dashboard."
       ),
       message: t(
         "besok jam 3 sampai 4 meeting sama vendor",
@@ -234,7 +240,6 @@ export function LandingFeatureShowcase({
             <p className="landing-whatsapp-caption">
               {t("Contoh percakapan WhatsApp", "WhatsApp conversation example")}
             </p>
-
           </div>
         </div>
         <p className="landing-feature-outcome">

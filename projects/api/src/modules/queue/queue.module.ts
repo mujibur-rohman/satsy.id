@@ -9,6 +9,7 @@ export const INGEST_QUEUE = 'ingest';
 export const WAHA_QUEUE = 'waha-inbox';
 export const CALENDAR_QUEUE = 'calendar-sync';
 export const MAIL_QUEUE = 'mail';
+export const PLAN_REMINDERS_QUEUE = 'plan-reminders';
 export const GROUPS_QUEUE = 'groups';
 
 /**
@@ -47,6 +48,7 @@ export const GROUPS_QUEUE = 'groups';
       { name: WAHA_QUEUE },
       { name: CALENDAR_QUEUE },
       { name: MAIL_QUEUE },
+      { name: PLAN_REMINDERS_QUEUE },
       { name: GROUPS_QUEUE },
     ),
   ],

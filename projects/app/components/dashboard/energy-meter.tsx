@@ -56,15 +56,20 @@ export function EnergyMeter({ energy }: { energy: EnergySummary }) {
         />
 
         <p className="text-caption text-muted-foreground">
-          {level === "empty"
+          {energy.tier === "free"
             ? t(
-                `Satsy berhenti membalas sampai ${refill}. Pengingat tetap berbunyi, dan pesanmu tetap tersimpan.`,
-                `Satsy stops replying until ${refill}. Reminders still go off, and your messages are still saved.`
+                `Paket Gratis mendapat 0 energy bulanan. Beli energy tambahan atau berlangganan untuk memakai asisten AI. Dashboard dan pengingat tetap tersedia.${energy.purchased > 0 ? ` Energy tambahan berlaku sampai ${refill}.` : ""}`,
+                `Free includes 0 monthly energy. Top up or subscribe to use the AI assistant. Dashboard access and reminders stay available.${energy.purchased > 0 ? ` Purchased energy lasts until ${refill}.` : ""}`
               )
-            : t(
-                `${energy.spent} terpakai bulan ini. Terisi penuh lagi ${refill}.`,
-                `${energy.spent} used this month. Refills on ${refill}.`
-              )}
+            : level === "empty"
+              ? t(
+                  `Satsy berhenti membalas sampai ${refill}. Pengingat tetap berbunyi, dan pesanmu tetap tersimpan.`,
+                  `Satsy stops replying until ${refill}. Reminders still go off, and your messages are still saved.`
+                )
+              : t(
+                  `${energy.spent} terpakai bulan ini. Terisi penuh lagi ${refill}.`,
+                  `${energy.spent} used this month. Refills on ${refill}.`
+                )}
         </p>
         {energy.purchased > 0 ? (
           <p className="text-caption text-muted-foreground">

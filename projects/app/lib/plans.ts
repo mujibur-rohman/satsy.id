@@ -1,3 +1,4 @@
+import { UI_FEATURES } from "@/lib/ui-features"
 /**
  * Isi paket dipakai di tiga tempat: halaman depan, layar pilih paket di
  * onboarding, dan halaman langganan. Satu definisi supaya ketiganya tidak
@@ -24,11 +25,11 @@ export const FREE_PLAN: PlanCopy = {
   price: "Rp0",
   priceNote: "Buat harimu teratur",
   features: [
-    "20 energy per bulan",
+    "0 energy bulanan · isi ulang bila perlu",
     "Penyimpanan file 50 MB",
-    "Sinkron Google Calendar",
-    "Telegram saja",
-    "Akses semua fitur",
+    ...(UI_FEATURES.googleCalendar ? ["Sinkron Google Calendar"] : []),
+    "Pengingat lewat Telegram",
+    "Kelola semua fitur lewat dashboard",
   ],
 }
 
@@ -42,7 +43,7 @@ export const PRO_PLAN: PlanCopy = {
     "300 energy per bulan",
     "Penyimpanan file 15 GB",
     "WhatsApp dan Telegram",
-    "Sinkron Google Calendar",
+    ...(UI_FEATURES.googleCalendar ? ["Sinkron Google Calendar"] : []),
     "Akses semua fitur",
   ],
 }
@@ -57,7 +58,7 @@ export const SMALL_PLAN: PlanCopy = {
     "100 energy per bulan",
     "Penyimpanan file 5 GB",
     "WhatsApp dan Telegram",
-    "Sinkron Google Calendar",
+    ...(UI_FEATURES.googleCalendar ? ["Sinkron Google Calendar"] : []),
     "Akses semua fitur",
   ],
 }
@@ -79,7 +80,7 @@ export const MAX_PLAN: PlanCopy = {
 
 /**
  * Satu kalimat yang menjelaskan energy, dipakai di bawah setiap daftar paket.
- * Tanpanya "20 energy" cuma angka tanpa satuan.
+ * Tanpanya "100 energy" cuma angka tanpa satuan.
  */
 export function energyExplainer(locale: SupportedLocale): string {
   return translate(
@@ -96,11 +97,11 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
     price: "Rp0",
     priceNote: "To start organizing your day",
     features: [
-      "20 energy a month",
+      "0 monthly energy · top up when needed",
       "50 MB of file storage",
-      "Google Calendar sync",
-      "Telegram only",
-      "Access to all features",
+      ...(UI_FEATURES.googleCalendar ? ["Google Calendar sync"] : []),
+      "Reminders on Telegram",
+      "Manage every feature in the dashboard",
     ],
   },
   small: {
@@ -113,7 +114,7 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
       "100 energy a month",
       "5 GB of file storage",
       "WhatsApp and Telegram",
-      "Google Calendar sync",
+      ...(UI_FEATURES.googleCalendar ? ["Google Calendar sync"] : []),
       "Access to all features",
     ],
   },
@@ -127,7 +128,7 @@ const EN_PLANS: Record<PlanTier, PlanCopy> = {
       "300 energy a month",
       "15 GB of file storage",
       "WhatsApp and Telegram",
-      "Google Calendar sync",
+      ...(UI_FEATURES.googleCalendar ? ["Google Calendar sync"] : []),
       "Access to all features",
     ],
   },

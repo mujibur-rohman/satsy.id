@@ -182,32 +182,20 @@ describe('Energy and billing (e2e)', () => {
     await moduleRef.close();
   });
 
-  it('stops a free account at 20 energy and warns on the way down', async () => {
-    await source.getRepository(EnergyUsage).save({
-      userId: user.id,
-      period: cycleOf(user),
-      spent: PLAN_LIMITS.free.energyPerMonth - 3,
-    });
-
-    expect(await energy.spend(user)).toMatchObject({
-      allowed: true,
-      remaining: 2,
-      notice: 'low',
-    });
-    expect(await energy.spend(user)).toMatchObject({ notice: null });
-    expect(await energy.spend(user)).toMatchObject({
+  it('gives a fresh Free account zero monthly energy and blocks AI spending', async () => {
+    expect(await energy.summary(user)).toMatchObject({
+      limit: 0,
+      purchased: 0,
+      spent: 0,
       remaining: 0,
-      notice: 'last',
     });
     expect(await energy.spend(user)).toMatchObject({
       allowed: false,
       tier: 'free',
     });
-    expect(await energy.summary(user)).toMatchObject({
-      limit: 20,
-      spent: 20,
-      remaining: 0,
-    });
+    expect(
+      await source.getRepository(EnergyUsage).countBy({ userId: user.id }),
+    ).toBe(0);
   });
 
   it('stops a paid account too, instead of falling back to a cheaper model', async () => {
@@ -236,6 +224,8 @@ describe('Energy and billing (e2e)', () => {
   });
 
   it('rolls energy back with a failed turn', async () => {
+    user.plan = 'small';
+    await source.getRepository(User).save(user);
     await expect(
       inTransaction(source, async () => {
         await energy.spend(user);
@@ -248,12 +238,13 @@ describe('Energy and billing (e2e)', () => {
   it('refills a month after the cycle started, not on the 1st', async () => {
     // Signed up on the 20th: the cycle turns over on the 20th, whatever the
     // calendar month is doing.
+    user.plan = 'small';
     user.energyAnchorAt = new Date('2026-08-20T03:00:00.000Z');
     await source.getRepository(User).save(user);
     await source.getRepository(EnergyUsage).save({
       userId: user.id,
       period: cycleOf(user),
-      spent: PLAN_LIMITS.free.energyPerMonth,
+      spent: PLAN_LIMITS.small.energyPerMonth,
     });
     const nextCycle = new Date(`${energyCycle(user).refillsOn}T12:00:00Z`);
 
@@ -352,9 +343,6 @@ describe('Energy and billing (e2e)', () => {
 
   it('lets a Free user top up after exhausting the base allowance and spend the extra balance exactly once', async () => {
     expect(user.plan).toBe('free');
-    for (let index = 0; index < 20; index++) {
-      expect((await energy.spend(user)).allowed).toBe(true);
-    }
     expect((await energy.spend(user)).allowed).toBe(false);
     await expect(
       billing.checkoutEnergy(user, 99, 'QRIS2', randomUUID()),
@@ -379,7 +367,7 @@ describe('Energy and billing (e2e)', () => {
     await billing.refresh(user.id, payment.id);
     await billing.refresh(user.id, payment.id);
     expect(await energy.summary(user)).toMatchObject({
-      limit: 120,
+      limit: 100,
       purchased: 100,
       remaining: 100,
     });
@@ -392,9 +380,9 @@ describe('Energy and billing (e2e)', () => {
     });
     const nextCycle = new Date(`${energyCycle(user).refillsOn}T12:00:00Z`);
     expect(await energy.summary(user, nextCycle)).toMatchObject({
-      limit: 20,
+      limit: 0,
       purchased: 0,
-      remaining: 20,
+      remaining: 0,
     });
   });
 

@@ -281,7 +281,7 @@ test.describe("13 Langganan & Checkout", () => {
 
     await expect.poll(async () => (await userRow(user.id)).plan).toBe("free")
     expect((await api.post("channels/whatsapp/link-code")).status()).toBe(403)
-    expect(await energyLimit(api)).toBe(20)
+    expect(await energyLimit(api)).toBe(0)
     expect((await (await api.get("billing")).json()).storage.limitBytes).toBe(52_428_800)
     const notes = (await (await api.get("memories")).json()).notes as { id: string }[]
     expect(notes.map((n) => n.id)).toContain(note.id)

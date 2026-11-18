@@ -5,6 +5,8 @@ import { UnstyledButton } from "@mantine/core"
 import { useMemo, useState } from "react"
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 import { toast } from "@/components/mantine/notifications"
+import { cn } from "@/lib/utils"
+import { UI_FEATURES } from "@/lib/ui-features"
 import type { View } from "react-big-calendar"
 
 import {
@@ -150,7 +152,13 @@ export function EventsView() {
         />
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div
+        className={cn(
+          "grid items-start gap-6",
+          (view === "month" || view === "week" || UI_FEATURES.googleCalendar) &&
+            "lg:grid-cols-[minmax(0,1fr)_22rem]"
+        )}
+      >
         <section
           className="overflow-hidden rounded-xl border border-border bg-card"
           aria-label={t("Kalender acara", "Event calendar")}
@@ -259,22 +267,26 @@ export function EventsView() {
 
         {/* The panel belongs to the grids that only hint at an event. The day
             and agenda views already read one out in full. */}
-        <aside className="flex flex-col gap-6">
-          {(view === "month" || view === "week") && (
-            <DayAgendaPanel
-              day={selected}
-              events={selectedEvents}
-              zone={zone}
-              today={today}
-              category={category === ALL_CATEGORIES ? null : category}
-              onEdit={(item) => setEditing({ mode: "edit", item })}
-              onAdd={() =>
-                setEditing({ mode: "new", range: draftFor(selected) })
-              }
-            />
-          )}
-          <CalendarSyncCard />
-        </aside>
+        {(view === "month" ||
+          view === "week" ||
+          UI_FEATURES.googleCalendar) && (
+          <aside className="flex flex-col gap-6">
+            {(view === "month" || view === "week") && (
+              <DayAgendaPanel
+                day={selected}
+                events={selectedEvents}
+                zone={zone}
+                today={today}
+                category={category === ALL_CATEGORIES ? null : category}
+                onEdit={(item) => setEditing({ mode: "edit", item })}
+                onAdd={() =>
+                  setEditing({ mode: "new", range: draftFor(selected) })
+                }
+              />
+            )}
+            <CalendarSyncCard />
+          </aside>
+        )}
       </div>
 
       {editing && (

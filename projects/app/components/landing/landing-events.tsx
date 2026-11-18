@@ -1,3 +1,4 @@
+import { UI_FEATURES } from "@/lib/ui-features"
 import { CalendarDaysIcon, CheckIcon, RefreshCwIcon } from "lucide-react"
 
 import { translate, type SupportedLocale } from "@/lib/i18n"
@@ -50,8 +51,12 @@ export function LandingEvents({ locale }: { locale: SupportedLocale }) {
           </h2>
           <p className="mt-4 max-w-[50ch] text-body-lg text-pretty text-muted-foreground">
             {t(
-              "Buat acara, cek jadwal, dan atur ulang rencana lewat percakapan. Hubungkan Google Calendar agar agenda yang kamu pakai sehari-hari ikut tersinkron.",
-              "Create events, check your schedule, and adjust your plans through conversation. Connect Google Calendar to sync the agenda you use every day."
+              UI_FEATURES.googleCalendar
+                ? "Buat acara, cek jadwal, dan atur ulang rencana lewat percakapan. Hubungkan Google Calendar agar agenda yang kamu pakai sehari-hari ikut tersinkron."
+                : "Buat acara, cek jadwal, dan atur ulang rencana lewat percakapan atau dashboard.",
+              UI_FEATURES.googleCalendar
+                ? "Create events, check your schedule, and adjust your plans through conversation. Connect Google Calendar to sync the agenda you use every day."
+                : "Create events, check your schedule, and adjust your plans in chat or the dashboard."
             )}
           </p>
           <ul className="mt-8 flex flex-col gap-4">
@@ -60,7 +65,14 @@ export function LandingEvents({ locale }: { locale: SupportedLocale }) {
                 "Buat dan ubah acara lewat chat atau dashboard",
                 "Create and edit events in chat or the dashboard"
               ),
-              t("Sinkron dengan Google Calendar", "Sync with Google Calendar"),
+              ...(UI_FEATURES.googleCalendar
+                ? [
+                    t(
+                      "Sinkron dengan Google Calendar",
+                      "Sync with Google Calendar"
+                    ),
+                  ]
+                : []),
               t(
                 "Lihat agenda harian, mingguan, dan bulanan",
                 "View your daily, weekly, and monthly agenda"
@@ -151,13 +163,15 @@ export function LandingEvents({ locale }: { locale: SupportedLocale }) {
                 </li>
               ))}
             </ol>
-            <p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-caption text-success-text">
-              <RefreshCwIcon className="size-4 shrink-0" aria-hidden="true" />
-              {t(
-                "Terhubung dengan Google Calendar",
-                "Connected to Google Calendar"
-              )}
-            </p>
+            {UI_FEATURES.googleCalendar && (
+              <p className="mt-6 flex items-center gap-2 border-t border-border pt-5 text-caption text-success-text">
+                <RefreshCwIcon className="size-4 shrink-0" aria-hidden="true" />
+                {t(
+                  "Terhubung dengan Google Calendar",
+                  "Connected to Google Calendar"
+                )}
+              </p>
+            )}
           </LandingDashboardFrame>
         </div>
       </div>

@@ -1,7 +1,11 @@
+import type { PlanReminderJob } from '../billing/plan-reminder-window.js';
+
 export const MAIL_SEND_JOB = 'mail.send';
 
 export interface MailMessage {
   to: string | string[];
+  /** Revalidated before sending scheduled subscription reminders. */
+  subscriptionReminder?: PlanReminderJob;
   subject: string;
   html: string;
   /** Plain-text alternative. Mail without one scores worse in spam filters. */

@@ -15,7 +15,7 @@ export type PlanTier = (typeof PLAN_TIERS)[number];
  * the model reading and answering, not the row it writes.
  */
 export interface PlanLimits {
-  /** Refills on the 1st of each month, in the user's timezone. */
+  /** Refills on the plan cycle day, in the user's timezone. */
   energyPerMonth: number;
   storageBytes: number;
 
@@ -36,7 +36,7 @@ const GIGABYTE = 1024 ** 3;
 
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
   free: {
-    energyPerMonth: 20,
+    energyPerMonth: 0,
     storageBytes: 50 * MEGABYTE,
     whatsapp: false,
     calendarSync: true,

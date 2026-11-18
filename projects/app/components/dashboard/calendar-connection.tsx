@@ -1,5 +1,7 @@
 "use client"
 
+import { UI_FEATURES } from "@/lib/ui-features"
+
 import {
   Badge,
   Button,
@@ -17,6 +19,10 @@ import { messageForUser } from "@/lib/api/error"
 import { toast } from "@/components/mantine/notifications"
 
 export function CalendarConnection() {
+  return UI_FEATURES.googleCalendar ? <CalendarConnectionContent /> : null
+}
+
+function CalendarConnectionContent() {
   const { t } = useI18n()
   const connection = useCalendarConnection()
   const disconnect = useDisconnectCalendar()

@@ -1,3 +1,4 @@
+import { UI_FEATURES } from "@/lib/ui-features"
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query"
 import { notFound, redirect } from "next/navigation"
 
@@ -101,7 +102,9 @@ export default async function Page({
     await Promise.all([
       queryClient.prefetchQuery(preferencesQuery()),
       queryClient.prefetchQuery(channelsQuery()),
-      queryClient.prefetchQuery(calendarConnectionQuery()),
+      ...(UI_FEATURES.googleCalendar
+        ? [queryClient.prefetchQuery(calendarConnectionQuery())]
+        : []),
     ])
   }
   if (config.group === "energy") {

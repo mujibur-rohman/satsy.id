@@ -61,12 +61,17 @@ export function EnergyPill() {
             level === "low" ? "text-warning-text" : "text-destructive-text"
           )}
         >
-          {level === "low"
+          {energy.tier === "free"
             ? t(
-                `Hampir habis · terisi ${refill}`,
-                `Running low · refills ${refill}`
+                "0 energy bulanan · isi ulang atau berlangganan",
+                "0 monthly energy · top up or subscribe"
               )
-            : t(`Habis · terisi ${refill}`, `Empty · refills ${refill}`)}
+            : level === "low"
+              ? t(
+                  `Hampir habis · terisi ${refill}`,
+                  `Running low · refills ${refill}`
+                )
+              : t(`Habis · terisi ${refill}`, `Empty · refills ${refill}`)}
         </span>
       )}
     </Link>

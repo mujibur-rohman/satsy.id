@@ -4,7 +4,11 @@ import { renderEmail, type RenderedEmail } from './layout.js';
 type PaidTier = Exclude<PlanTier, 'free'>;
 type BillingPeriod = 'monthly' | 'yearly';
 
-const TIER_NAME: Record<PaidTier, string> = { small: 'Small', pro: 'Pro', max: 'Max' };
+const TIER_NAME: Record<PaidTier, string> = {
+  small: 'Small',
+  pro: 'Pro',
+  max: 'Max',
+};
 const PERIOD_NAME: Record<BillingPeriod, string> = {
   monthly: 'bulanan',
   yearly: 'tahunan',
@@ -12,8 +16,8 @@ const PERIOD_NAME: Record<BillingPeriod, string> = {
 
 /** F11 §4: what stops on Free. Structured data is never part of it. */
 const FREE_PLAN_STOPS =
-  'Satsy hanya bisa dipakai lewat Telegram, energy jadi 20 per bulan, dan penyimpanan file jadi 50 MB.';
-const FREE_PLAN_CHANGES = `${FREE_PLAN_STOPS} Pengingat, tugas, catatan, dan sinkron Google Calendar tetap jalan.`;
+  'Satsy hanya bisa dipakai lewat Telegram, jatah energy bulanan jadi 0, dan penyimpanan file jadi 50 MB.';
+const FREE_PLAN_CHANGES = `${FREE_PLAN_STOPS} Dashboard, pengingat, tugas, dan catatan tetap tersedia. Energy tambahan yang dibeli mengikuti masa berlaku siklusnya.`;
 const FREE_PLAN_FILES =
   'Kalau file-mu lebih dari 50 MB, file paling lama dihapus 7 hari kemudian sampai muat.';
 
@@ -23,18 +27,27 @@ interface Recipient {
   timeZone?: string;
 }
 
-export function welcomeEmail(input: Recipient & { dashboardUrl: string }): RenderedEmail {
+export function welcomeEmail(
+  input: Recipient & { dashboardUrl: string },
+): RenderedEmail {
   return renderEmail({
     subject: 'Selamat datang di Satsy',
     preheader: 'Satu chat untuk pengingat, tugas, jadwal, dan catatanmu.',
-    mascot: { name: 'chat', alt: 'Satsy si tupai sedang membalas chat di ponselnya' },
+    mascot: {
+      name: 'chat',
+      alt: 'Satsy si tupai sedang membalas chat di ponselnya',
+    },
     heading: `Halo, ${firstName(input.name)}. Satsy siap bantu`,
     paragraphs: [
       'Mulai sekarang, pengingat, tugas, jadwal, dan catatan bisa kamu titipkan lewat chat. Tulis seperti ngobrol biasa, Satsy yang merapikannya.',
       'Contohnya: “ingatkan bayar listrik tanggal 20 jam 9 pagi” atau “catat nomor WA Pak Budi 0812 3456 7890”.',
     ],
-    action: { label: 'Sambungkan WhatsApp atau Telegram', url: input.dashboardUrl },
-    reason: 'Kamu menerima email ini karena baru membuat akun Satsy dengan alamat ini.',
+    action: {
+      label: 'Sambungkan WhatsApp atau Telegram',
+      url: input.dashboardUrl,
+    },
+    reason:
+      'Kamu menerima email ini karena baru membuat akun Satsy dengan alamat ini.',
   });
 }
 
@@ -55,7 +68,10 @@ export function paymentReceivedEmail(
   return renderEmail({
     subject: `Pembayaran diterima, Satsy ${tier} aktif sampai ${until}`,
     preheader: `${formatRupiah(input.amountIdr)} untuk Satsy ${tier} ${PERIOD_NAME[input.period]}.`,
-    mascot: { name: 'happy', alt: 'Satsy si tupai melompat senang di tengah konfeti' },
+    mascot: {
+      name: 'happy',
+      alt: 'Satsy si tupai melompat senang di tengah konfeti',
+    },
     heading: `Satsy ${tier} sudah aktif`,
     paragraphs: [
       `Terima kasih, ${firstName(input.name)}. Pembayaranmu sudah kami terima, dan semua fitur ${tier} bisa langsung kamu pakai.`,
@@ -70,7 +86,8 @@ export function paymentReceivedEmail(
     ],
     action: { label: 'Lihat langganan', url: input.billingUrl },
     closing: ['Simpan email ini sebagai bukti pembayaran.'],
-    reason: 'Kamu menerima email ini karena ada pembayaran langganan Satsy dari akunmu.',
+    reason:
+      'Kamu menerima email ini karena ada pembayaran langganan Satsy dari akunmu.',
   });
 }
 
@@ -115,8 +132,11 @@ export function paymentPendingEmail(
       text: 'kode ini tidak bisa dipakai lagi dan kamu perlu membuat tagihan baru.',
     },
     action: { label: 'Lihat cara bayar', url: input.checkoutUrl },
-    closing: ['Sudah bayar? Abaikan email ini. Bukti pembayaran menyusul begitu dananya masuk.'],
-    reason: 'Kamu menerima email ini karena membuat tagihan langganan Satsy dari akunmu.',
+    closing: [
+      'Sudah bayar? Abaikan email ini. Bukti pembayaran menyusul begitu dananya masuk.',
+    ],
+    reason:
+      'Kamu menerima email ini karena membuat tagihan langganan Satsy dari akunmu.',
   });
 }
 
@@ -132,7 +152,11 @@ export function planExpiringEmail(
 ): RenderedEmail {
   const tier = TIER_NAME[input.tier];
   const date = formatDate(input.expiresAt, input.timeZone);
-  const when = relativeDay(input.expiresAt, input.now ?? new Date(), input.timeZone);
+  const when = relativeDay(
+    input.expiresAt,
+    input.now ?? new Date(),
+    input.timeZone,
+  );
   const afterwards = input.graceDays
     ? `Setelah itu ada masa tenggang ${input.graceDays} hari, lalu akunmu kembali ke paket Gratis.`
     : 'Setelah itu akunmu kembali ke paket Gratis.';
@@ -159,7 +183,8 @@ export function planCanceledEmail(
   const date = formatDate(input.endsAt, input.timeZone);
   return renderEmail({
     subject: `Langganan Satsy ${tier} dibatalkan, aktif sampai ${date}`,
-    preheader: 'Semua fitur tetap jalan sampai akhir periode. Berubah pikiran? Lanjutkan kapan saja.',
+    preheader:
+      'Semua fitur tetap jalan sampai akhir periode. Berubah pikiran? Lanjutkan kapan saja.',
     heading: 'Langgananmu sudah dibatalkan',
     paragraphs: [
       `${firstName(input.name)}, pembatalan Satsy ${tier} sudah kami catat. Semua fitur ${tier} tetap bisa kamu pakai sampai ${date}, lalu akunmu turun ke paket Gratis tanpa masa tenggang.`,
@@ -175,7 +200,9 @@ export function planCanceledEmail(
       text: `${FREE_PLAN_CHANGES} ${FREE_PLAN_FILES}`,
     },
     action: { label: 'Lanjutkan langganan', url: input.resumeUrl },
-    closing: ['Bukan kamu yang membatalkan? Buka halaman langganan dan lanjutkan dari sana, lalu ganti sandi akun Google-mu.'],
+    closing: [
+      'Bukan kamu yang membatalkan? Buka halaman langganan dan lanjutkan dari sana, lalu ganti sandi akun Google-mu.',
+    ],
     reason: `Kamu menerima email ini karena langganan Satsy ${tier} di akunmu dibatalkan.`,
   });
 }
@@ -221,7 +248,10 @@ export function storagePurgeTomorrowEmail(
   return renderEmail({
     subject: 'Sebagian file tersimpanmu di Satsy dihapus besok',
     preheader: `Dihapus permanen ${date}. Kurangi sampai di bawah 50 MB, atau berlangganan lagi.`,
-    mascot: { name: 'document', alt: 'Satsy si tupai memeluk tumpukan dokumen' },
+    mascot: {
+      name: 'document',
+      alt: 'Satsy si tupai memeluk tumpukan dokumen',
+    },
     heading: 'Sebagian file-mu dihapus besok',
     paragraphs: [
       `${firstName(input.name)}, paket Gratis menyimpan file sampai 50 MB, dan file-mu masih lebih dari itu. Pada ${date}, file paling lama dihapus permanen sampai totalnya muat.`,
@@ -247,7 +277,10 @@ export function whatsappDisconnectedEmail(
   return renderEmail({
     subject: 'WhatsApp Satsy sedang tidak bisa dihubungi',
     preheader: 'Pakai Telegram dulu supaya pengingatmu tetap sampai.',
-    mascot: { name: 'notFound', alt: 'Satsy si tupai menggaruk kepala dengan bingung' },
+    mascot: {
+      name: 'notFound',
+      alt: 'Satsy si tupai menggaruk kepala dengan bingung',
+    },
     heading: 'WhatsApp Satsy sedang terputus',
     paragraphs: [
       `${firstName(input.name)}, nomor WhatsApp yang kamu pakai untuk ngobrol dengan Satsy sedang tidak bisa dipakai. Kami sedang memulihkannya.`,
@@ -259,7 +292,9 @@ export function whatsappDisconnectedEmail(
       text: 'pengingat dan balasan Satsy tidak bisa sampai lewat WhatsApp.',
     },
     action: { label: 'Pindah ke Telegram', url: input.settingsUrl },
-    closing: ['Data dan pengingatmu aman. Begitu kamu pindah kanal, semuanya lanjut dari sana.'],
+    closing: [
+      'Data dan pengingatmu aman. Begitu kamu pindah kanal, semuanya lanjut dari sana.',
+    ],
     reason: 'Kamu menerima email ini karena memakai Satsy lewat WhatsApp.',
   });
 }
@@ -270,7 +305,10 @@ export function calendarDisconnectedEmail(
   return renderEmail({
     subject: 'Koneksi ke Google Calendar putus',
     preheader: 'Jadwal dari chat belum masuk ke kalendermu. Hubungkan ulang.',
-    mascot: { name: 'notFound', alt: 'Satsy si tupai menggaruk kepala dengan bingung' },
+    mascot: {
+      name: 'notFound',
+      alt: 'Satsy si tupai menggaruk kepala dengan bingung',
+    },
     heading: 'Google Calendar tidak tersambung lagi',
     paragraphs: [
       `${firstName(input.name)}, Satsy tidak bisa lagi membaca atau menambah jadwal di Google Calendar kamu. Biasanya ini terjadi karena akses Satsy dicabut dari pengaturan akun Google.`,
@@ -280,14 +318,22 @@ export function calendarDisconnectedEmail(
       label: 'Selama belum tersambung,',
       text: 'jadwal yang kamu buat lewat chat tidak ikut masuk ke Google Calendar.',
     },
-    action: { label: 'Hubungkan ulang Google Calendar', url: input.reconnectUrl },
-    reason: 'Kamu menerima email ini karena menghubungkan Google Calendar ke akun Satsy.',
+    action: {
+      label: 'Hubungkan ulang Google Calendar',
+      url: input.reconnectUrl,
+    },
+    reason:
+      'Kamu menerima email ini karena menghubungkan Google Calendar ke akun Satsy.',
   });
 }
 
 /** UU PDP: a record that the right of access was honoured, and a tripwire if it was not them. */
 export function dataExportedEmail(
-  input: Recipient & { format: 'json' | 'csv'; exportedAt: Date; privacyUrl: string },
+  input: Recipient & {
+    format: 'json' | 'csv';
+    exportedAt: Date;
+    privacyUrl: string;
+  },
 ): RenderedEmail {
   const when = formatDateTime(input.exportedAt, input.timeZone);
   return renderEmail({
@@ -298,12 +344,18 @@ export function dataExportedEmail(
       `${firstName(input.name)}, salinan data akun Satsy-mu baru saja diunduh dari halaman Data & Privasi.`,
     ],
     details: [
-      { label: 'Format', value: input.format === 'csv' ? 'CSV (item)' : 'JSON (seluruh data)' },
+      {
+        label: 'Format',
+        value: input.format === 'csv' ? 'CSV (item)' : 'JSON (seluruh data)',
+      },
       { label: 'Waktu', value: when },
     ],
     action: { label: 'Buka Data & Privasi', url: input.privacyUrl },
-    closing: ['Bukan kamu? Periksa keamanan akun Google-mu, karena akun Satsy masuk lewat akun Google itu.'],
-    reason: 'Kamu menerima email ini karena ada ekspor data dari akun Satsy-mu.',
+    closing: [
+      'Bukan kamu? Periksa keamanan akun Google-mu, karena akun Satsy masuk lewat akun Google itu.',
+    ],
+    reason:
+      'Kamu menerima email ini karena ada ekspor data dari akun Satsy-mu.',
   });
 }
 
@@ -322,7 +374,8 @@ export function accountDeletedEmail(
     details: [{ label: 'Dihapus', value: when }],
     action: { label: 'Kunjungi satsy.id', url: input.homeUrl },
     closing: ['Bukan kamu yang menghapus? Balas email ini secepatnya.'],
-    reason: 'Kamu menerima email ini karena akun Satsy dengan alamat ini dihapus. Ini email terakhir dari kami.',
+    reason:
+      'Kamu menerima email ini karena akun Satsy dengan alamat ini dihapus. Ini email terakhir dari kami.',
   });
 }
 
@@ -356,9 +409,15 @@ function formatDateTime(date: Date, timeZone = 'Asia/Jakarta'): string {
 }
 
 /** "hari ini", "besok" or "3 hari lagi", counted in calendar days where the reader lives. */
-function relativeDay(target: Date, now: Date, timeZone = 'Asia/Jakarta'): string {
+function relativeDay(
+  target: Date,
+  now: Date,
+  timeZone = 'Asia/Jakarta',
+): string {
   const day = (date: Date) => {
-    const [year, month, dayOfMonth] = new Intl.DateTimeFormat('en-CA', { timeZone })
+    const [year, month, dayOfMonth] = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+    })
       .format(date)
       .split('-')
       .map(Number);

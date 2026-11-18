@@ -53,11 +53,13 @@ describe('plan rules', () => {
     expect(storageLimitBytes(small, now)).toBe(5 * 1024 ** 3);
     expect(canUseWhatsApp(small, now)).toBe(true);
     expect(planLimits(small, now).calendarSync).toBe(true);
-    expect(planTier({ ...small, planExpiresAt: fourDaysAgo }, now)).toBe('free');
+    expect(planTier({ ...small, planExpiresAt: fourDaysAgo }, now)).toBe(
+      'free',
+    );
   });
 
-  it('gives 20, 300 and 1000 energy a month', () => {
-    expect(energyLimit({ plan: 'free', planExpiresAt: null }, now)).toBe(20);
+  it('gives 0, 300 and 1000 energy a month', () => {
+    expect(energyLimit({ plan: 'free', planExpiresAt: null }, now)).toBe(0);
     expect(energyLimit({ plan: 'pro', planExpiresAt: null }, now)).toBe(300);
     expect(energyLimit({ plan: 'max', planExpiresAt: inAWeek }, now)).toBe(
       1000,
@@ -66,7 +68,7 @@ describe('plan rules', () => {
 
   it('gives a lapsed plan the free energy back', () => {
     expect(energyLimit({ plan: 'pro', planExpiresAt: fourDaysAgo }, now)).toBe(
-      20,
+      0,
     );
   });
 

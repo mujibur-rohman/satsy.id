@@ -14,6 +14,8 @@ import { MessagesRepository } from '../messages/messages.repository.js';
 import { planTier } from '../users/plan.js';
 
 export interface DeliveryRequest {
+  /** Explicit connected channel for account notices; regular reminders use the preference. */
+  channel?: Channel;
   text: string;
   buttons?: QuickAction[];
   proactiveKind?: ProactiveKind;
@@ -50,30 +52,44 @@ export class DeliveryService {
 
   async deliver(user: User, request: DeliveryRequest): Promise<DeliveryResult> {
     if (user.accountKind === 'group') {
-      const [group] = await this.source.query<{
-        channel: string;
-        status: string;
-        owner_user_id: string;
-      }[]>(
+      const [group] = await this.source.query<
+        {
+          channel: string;
+          status: string;
+          owner_user_id: string;
+        }[]
+      >(
         `SELECT channel, status, owner_user_id FROM groups WHERE workspace_user_id = $1`,
         [user.id],
       );
       const channels = this.config?.get<ChannelsConfig>('channels');
-      const enabled = group?.channel === 'telegram'
-        ? channels?.telegramGroupPrivacyConfirmed === true
-        : channels?.whatsappGroupsEnabled === true;
+      const enabled =
+        group?.channel === 'telegram'
+          ? channels?.telegramGroupPrivacyConfirmed === true
+          : channels?.whatsappGroupsEnabled === true;
       const owner = group?.owner_user_id
-        ? await this.source.getRepository(User).findOneBy({ id: group.owner_user_id })
+        ? await this.source
+            .getRepository(User)
+            .findOneBy({ id: group.owner_user_id })
         : null;
-      if (!enabled || group?.status !== 'active' || !owner || planTier(owner) !== 'max') {
+      if (
+        !enabled ||
+        group?.status !== 'active' ||
+        !owner ||
+        planTier(owner) !== 'max'
+      ) {
         throw new NoChannelAvailableError(user.id);
       }
     }
     const links = await this.linking.listChannels(user.id);
 
     // Refresh the account: a scheduled job may hold the old selection.
-    const current = await this.source.getRepository(User).findOneBy({ id: user.id });
-    const selected = links.find(link => link.channel === current?.primaryChannel);
+    const current = await this.source
+      .getRepository(User)
+      .findOneBy({ id: user.id });
+    const selected = links.find(
+      (link) => link.channel === (request.channel ?? current?.primaryChannel),
+    );
     for (const link of selected ? [selected] : []) {
       const fellBack = false;
       const text = request.text;

@@ -26,11 +26,11 @@ const cycle = (anchor: string, at: string, timezone = 'Asia/Jakarta') =>
   energyCycle({ timezone, energyAnchorAt: new Date(anchor) }, new Date(at));
 
 /** A service whose month already has `spent` energy used. */
-const setup = (user: User, spent: number | null) => {
+const setup = (user: User, spent: number | null, purchased = 0) => {
   const query = vi.fn().mockResolvedValue(undefined);
   const manager = {
     getRepository: () => ({
-      findOneBy: async () => (spent === null ? null : { spent }),
+      findOneBy: async () => (spent === null ? null : { spent, purchased }),
     }),
     query,
   } as unknown as EntityManager;
@@ -116,6 +116,24 @@ describe('EnergyService', () => {
     });
   });
 
+  it('grants no free energy even in a new cycle, while purchased energy remains spendable', async () => {
+    const user = account();
+    expect(await setup(user, null).service.summary(user, now)).toMatchObject({
+      limit: 0,
+      purchased: 0,
+      remaining: 0,
+    });
+    expect(await setup(user, null).service.spend(user, now)).toMatchObject({
+      allowed: false,
+      tier: 'free',
+    });
+    expect(await setup(user, 0, 100).service.spend(user, now)).toMatchObject({
+      allowed: true,
+      limit: 100,
+      remaining: 99,
+    });
+  });
+
   it('raises what is left the moment a plan is upgraded', async () => {
     const free = account();
     const max = account({ plan: 'max' });
@@ -129,14 +147,14 @@ describe('EnergyService', () => {
   });
 
   it('spends one unit and counts it against this month', async () => {
-    const user = account();
+    const user = account({ plan: 'small' });
     const { service, query } = setup(user, 5);
 
     expect(await service.spend(user, now)).toEqual({
       allowed: true,
-      tier: 'free',
-      limit: 20,
-      remaining: 14,
+      tier: 'small',
+      limit: 100,
+      remaining: 94,
       refillsOn: '2026-10-09',
       notice: null,
     });
@@ -149,7 +167,7 @@ describe('EnergyService', () => {
   it('stops every plan alike when the tank is empty, without spending', async () => {
     for (const plan of ['free', 'pro', 'max'] as const) {
       const user = account({ plan });
-      const limit = { free: 20, pro: 300, max: 1000 }[plan];
+      const limit = { free: 0, pro: 300, max: 1000 }[plan];
       const { service, query } = setup(user, limit);
 
       expect(await service.spend(user, now)).toMatchObject({
@@ -162,17 +180,17 @@ describe('EnergyService', () => {
   });
 
   it('says so once when energy runs low, and once more on the last unit', async () => {
-    const user = account();
+    const user = account({ plan: 'small' });
 
     const notice = async (spent: number) => {
       const spend = await setup(user, spent).service.spend(user, now);
       return spend.allowed ? spend.notice : 'refused';
     };
 
-    expect(lowEnergyThreshold(20)).toBe(2);
-    expect(await notice(17)).toBe('low');
-    expect(await notice(16)).toBe(null);
-    expect(await notice(19)).toBe('last');
+    expect(lowEnergyThreshold(100)).toBe(10);
+    expect(await notice(89)).toBe('low');
+    expect(await notice(88)).toBe(null);
+    expect(await notice(99)).toBe('last');
   });
 });
 

@@ -15,22 +15,22 @@ export function LandingFaq({ locale }: { locale: SupportedLocale }) {
     [
       t("Perlu install aplikasi baru?", "Do I need another app?"),
       t(
-        "Nggak. Daftar dengan Google, sambungkan Telegram atau WhatsApp, lalu mulai chat. Kamu juga bisa menghubungkan Google Calendar dari pengaturan.",
-        "No. Sign up with Google, connect Telegram or WhatsApp, and start chatting. You can also connect Google Calendar in settings."
+        "Nggak. Daftar dengan Google untuk memakai dashboard. Hubungkan Telegram atau WhatsApp dan sediakan energy untuk memakai asisten AI lewat chat.",
+        "No. Sign up with Google to use the dashboard. Connect Telegram or WhatsApp and add energy to use the AI chat assistant."
       ),
     ],
     [
       t("Beneran bisa gratis?", "Can I really use it for free?"),
       t(
-        "Iya. Paket Gratis punya 20 energy per bulan dan penyimpanan 50 MB, lewat Telegram. WhatsApp tersedia mulai paket Small seharga Rp15.000 per bulan.",
-        "Yes. Free includes 20 energy a month and 50 MB storage, on Telegram. WhatsApp is available from the Small plan at Rp15,000 per month."
+        "Iya. Dashboard dan pengingat lewat Telegram bisa dipakai gratis, dengan penyimpanan 50 MB. Paket Gratis mendapat 0 energy bulanan; beli energy tambahan atau berlangganan untuk memakai asisten AI. WhatsApp tersedia mulai Small seharga Rp15.000 per bulan.",
+        "Yes. The dashboard and Telegram reminders are free, with 50 MB storage. Free includes 0 monthly energy; top up or subscribe to use the AI assistant. WhatsApp starts with Small at Rp15,000 per month."
       ),
     ],
     [
       t("Energy itu apa?", "What is energy?"),
       t(
-        "1 pesan yang dibalas = 1 energy, termasuk voice note dan file. Pengingat yang berbunyi dan aktivitas dashboard tidak memakai energy. Jatah terisi ulang tiap bulan di tanggal siklus paketmu; untuk Gratis, tanggal kamu daftar.",
-        "Each answered message uses 1 energy, including voice notes and files. Reminder notifications and dashboard activities use no energy. It refills monthly on your plan's cycle day; for Free, the day you signed up."
+        "1 pesan yang dibalas = 1 energy, termasuk voice note dan file. Pengingat yang berbunyi dan aktivitas dashboard tidak memakai energy. Jatah paket berbayar terisi ulang tiap bulan di tanggal siklus paketmu. Paket Gratis tidak mendapat jatah energy bulanan.",
+        "Each answered message uses 1 energy, including voice notes and files. Reminder notifications and dashboard activities use no energy. Paid plans refill monthly on the plan's cycle day. Free has no monthly energy allowance."
       ),
     ],
     [

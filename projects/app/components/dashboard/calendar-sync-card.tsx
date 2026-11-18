@@ -1,5 +1,7 @@
 "use client"
 
+import { UI_FEATURES } from "@/lib/ui-features"
+
 import { CalendarSyncIcon, RefreshCwIcon } from "lucide-react"
 import { toast } from "@/components/mantine/notifications"
 
@@ -24,6 +26,10 @@ import { messageForUser } from "@/lib/api/error"
  * wants while looking at a grid that may or may not be current.
  */
 export function CalendarSyncCard() {
+  return UI_FEATURES.googleCalendar ? <CalendarSyncCardContent /> : null
+}
+
+function CalendarSyncCardContent() {
   const { locale, t } = useI18n()
   const connection = useCalendarConnection()
   const sync = useSyncCalendar()
