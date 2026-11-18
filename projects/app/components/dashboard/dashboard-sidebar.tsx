@@ -86,6 +86,10 @@ const WORK: NavItem[] = [
     label: ["Manajemen File", "Files"],
     icon: PaperclipIcon,
     href: ROUTES.files,
+    children: [
+      { label: ["File saya", "My files"], href: ROUTES.files },
+      { label: ["Sampah", "Trash"], href: ROUTES.filesTrash },
+    ],
   },
 ]
 
@@ -157,8 +161,15 @@ export function DashboardSidebar() {
               </Text>
               <Stack gap={3}>
                 {group.items.map((item) => {
+                  const activeChild = item.children
+                    ?.filter(
+                      (child) =>
+                        pathname === child.href ||
+                        pathname.startsWith(child.href + "/")
+                    )
+                    .sort((a, b) => b.href.length - a.href.length)[0]?.href
                   const active = item.children
-                    ? item.children.some((child) => pathname === child.href)
+                    ? !!activeChild
                     : !!item.href &&
                       (pathname === item.href ||
                         pathname.startsWith(item.href + "/"))
@@ -198,9 +209,9 @@ export function DashboardSidebar() {
                           component={Link}
                           href={child.href}
                           label={t(...child.label)}
-                          active={pathname === child.href}
+                          active={activeChild === child.href}
                           aria-current={
-                            pathname === child.href ? "page" : undefined
+                            activeChild === child.href ? "page" : undefined
                           }
                           onClick={() => setOpenMobile(false)}
                           className="workspace-nav-child"
