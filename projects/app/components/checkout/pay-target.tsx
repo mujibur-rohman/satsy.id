@@ -35,7 +35,7 @@ export function PayTarget({
       })}
     >
       {payment.qrUrl || payment.payCode
-        ? t("Buka halaman bayar Tripay", "Open Tripay's payment page")
+        ? t("Buka halaman pembayar", "Open payment page")
         : t(`Bayar di ${method}`, `Pay with ${method}`)}
       <ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
     </a>
