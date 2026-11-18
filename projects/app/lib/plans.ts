@@ -25,7 +25,6 @@ export const FREE_PLAN: PlanCopy = {
   price: "Rp0",
   priceNote: "Buat harimu teratur",
   features: [
-    "0 energy bulanan · isi ulang bila perlu",
     "Penyimpanan file 50 MB",
     ...(UI_FEATURES.googleCalendar ? ["Sinkron Google Calendar"] : []),
     "Pengingat lewat Telegram",
