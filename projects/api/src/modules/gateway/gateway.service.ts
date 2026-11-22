@@ -143,6 +143,8 @@ export class GatewayService {
           gatewayCopy(user?.locale).saveContact,
           'save-contact',
         );
+        // The card turns "save this number" into a single tap.
+        await this.reply(inbound, '', 'contact-card', { name: 'satsy' });
       }
       this.logger.log(`Linked ${inbound.channel} chat to user ${userId}`);
     } catch (error) {
@@ -202,6 +204,7 @@ export class GatewayService {
     inbound: InboundMessage,
     text: string,
     part?: string,
+    ownContactCard?: { name: string },
   ): Promise<void> {
     const adapter = this.channels.get(inbound.channel);
     if (!adapter)
@@ -210,6 +213,7 @@ export class GatewayService {
     await adapter.send(inbound.channelUserId, {
       text,
       idempotencyKey: part ? `${key}:${part}` : key,
+      ...(ownContactCard && { ownContactCard }),
     });
   }
 

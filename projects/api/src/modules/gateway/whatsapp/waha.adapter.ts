@@ -183,6 +183,13 @@ export class WahaAdapter implements ChannelAdapter {
     return { ...result, deduplicated: duplicate };
   }
 
+  /** The bot's own number in digits only, from the live session or config. */
+  private async ownNumber(): Promise<string | undefined> {
+    const me = await this.api.getMe().catch(() => null);
+    const live = /^(\d+)@(c\.us|s\.whatsapp\.net)$/.exec(me?.id ?? '')?.[1];
+    return live || this.api.config.whatsappPoolNumber?.replace(/\D/g, '') || undefined;
+  }
+
   private async sendOnce(
     to: string,
     message: OutboundMessage,
@@ -192,7 +199,26 @@ export class WahaAdapter implements ChannelAdapter {
     // never handed to WhatsApp at all. This is the real egress.
     await this.pacer.pace(this.api.session);
     let id = '';
-    if (message.media) {
+    if (message.ownContactCard) {
+      const number = await this.ownNumber();
+      if (!number) {
+        this.logger.warn('Skipped a contact card: the bot number is unknown');
+        return { channelMessageId: '', deduplicated: false };
+      }
+      const sent = await this.api.request<unknown>('/api/sendContactVcard', {
+        session: this.api.session,
+        chatId: to,
+        contacts: [
+          {
+            fullName: message.ownContactCard.name,
+            organization: '',
+            phoneNumber: `+${number}`,
+            whatsappId: number,
+          },
+        ],
+      });
+      id = wahaMessageId(sent) ?? '';
+    } else if (message.media) {
       const sent = await this.api.request<unknown>('/api/sendFile', {
         session: this.api.session,
         chatId: to,

@@ -66,6 +66,12 @@ export interface OutboundMessage {
   buttons?: QuickAction[];
   media?: OutboundMedia;
   /**
+   * Sends the bot's own number as a contact card, saved under `name`. Only the
+   * WhatsApp adapter renders it: there the bot is a phone number worth saving.
+   * Sent instead of `text`, so put any words in a message of their own.
+   */
+  ownContactCard?: { name: string };
+  /**
    * Required, not optional. A worker can die after sending and before marking
    * the job done; without this key the retry sends the same reminder twice.
    */

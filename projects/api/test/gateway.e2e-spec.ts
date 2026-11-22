@@ -273,12 +273,15 @@ describe('Channel gateway (e2e)', () => {
         channel: 'whatsapp',
       });
 
-      expect(whatsapp.texts).toHaveLength(2);
+      expect(whatsapp.texts).toHaveLength(3);
       expect(whatsapp.texts[0]).toContain('Akun kamu udah nyambung');
       expect(whatsapp.texts[1]).toBe(GATEWAY_COPY.saveContact);
-      // Two replies to one message: each needs its own key, or one is dropped.
+      expect(whatsapp.sent[2]?.message.ownContactCard).toEqual({
+        name: 'satsy',
+      });
+      // Three replies to one message: each needs its own key, or one is dropped.
       const keys = whatsapp.sent.map((entry) => entry.message.idempotencyKey);
-      expect(new Set(keys).size).toBe(2);
+      expect(new Set(keys).size).toBe(3);
     });
 
     it('sends an expired code back to the web for a new one', async () => {

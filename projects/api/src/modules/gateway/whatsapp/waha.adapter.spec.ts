@@ -352,6 +352,41 @@ describe('WhatsApp file and formatting regression', () => {
       caption: '*Dokumen* kamu',
     });
   });
+  it('sends the bot number as a contact card', async () => {
+    const { api, adapter } = setup();
+    vi.spyOn(api, 'getMe').mockResolvedValue({ id: '6281111@c.us' });
+    const request = vi
+      .spyOn(api, 'request')
+      .mockResolvedValue({ id: 'card-sent' });
+    await adapter.send('628123@c.us', {
+      text: '',
+      idempotencyKey: 'card-1',
+      ownContactCard: { name: 'satsy' },
+    });
+    expect(request).toHaveBeenCalledExactlyOnceWith('/api/sendContactVcard', {
+      session: 'default',
+      chatId: '628123@c.us',
+      contacts: [
+        {
+          fullName: 'satsy',
+          organization: '',
+          phoneNumber: '+6281111',
+          whatsappId: '6281111',
+        },
+      ],
+    });
+  });
+  it('skips the contact card when the bot number is unknown', async () => {
+    const { api, adapter } = setup();
+    vi.spyOn(api, 'getMe').mockRejectedValue(new Error('offline'));
+    const request = vi.spyOn(api, 'request');
+    await adapter.send('628123@c.us', {
+      text: '',
+      idempotencyKey: 'card-2',
+      ownContactCard: { name: 'satsy' },
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
   it('converts Markdown bold before sending text', async () => {
     const { api, adapter } = setup();
     const request = vi
