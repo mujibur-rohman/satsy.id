@@ -28,6 +28,8 @@ function indonesianGatewayCopy() {
               '',
               'Mau mulai apa hari ini?',
             ].join('\n'),
+    saveContact:
+      'Satu lagi: simpan nomor ini di kontak kamu sebagai "satsy" ya, biar pengingatnya gampang dikenali dan nggak ketuker sama chat lain.',
     alreadyLinked:
       'Akun kamu udah nyambung ke sini. Tinggal kirim aja apa pun yang kamu mau.',
     linkCodeRejected:
@@ -88,6 +90,8 @@ function englishGatewayCopy(): GatewayCopy {
               '',
               'What should we start with today?',
             ].join('\n'),
+    saveContact:
+      'One more thing: save this number to your contacts as "satsy", so my reminders are easy to spot and never get lost among other chats.',
     alreadyLinked:
       'Your account is already connected here. Send me anything you need.',
     linkCodeRejected:

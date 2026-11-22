@@ -387,6 +387,7 @@ Migrasi `OnboardingNeeds1759000000000` menambah kolom tanpa menimpa persona akun
 | Akun Telegram sudah tertaut ke akun satsy lain | Tolak dengan penjelasan; jangan pindahkan diam-diam |
 | `/start` dikirim berulang oleh akun tak dikenal | Balas maksimum sekali per jam per akun Telegram; sisanya diabaikan tanpa balasan |
 | Nomor WhatsApp yang belum tertaut mengirim pesan | Tidak dibalas sama sekali. Nomor bot adalah nomor HP asli, jadi pesan salah kirim tidak boleh dijawab. Hanya kode tautan (`SATSY-XXXX`) yang diproses. |
+| WhatsApp baru saja tertaut | Setelah pesan sambutan, kirim satu pesan terpisah yang menyarankan menyimpan nomor ini di kontak sebagai "satsy", supaya pengingat tidak datang dari nomor tanpa nama. Telegram tidak mendapat pesan ini. |
 | Trial habis saat WhatsApp sedang aktif | Kanal WhatsApp dinonaktifkan, pengguna diberi tahu lewat Telegram, data percakapan tetap utuh |
 | Pengguna paket gratis mengirim lampiran atau voice note | Tolak sebelum media diunduh, sebut jenis inputnya, tawarkan trial ([F02](F02-smart-capture.md#ketersediaan-per-paket)) |
 | Pengguna memilih WhatsApp saja lalu nomornya terblokir | Pemberitahuan lewat email terverifikasi dan status di dashboard, berisi nomor baru dan ajakan mengirim pesan duluan. Tidak pernah dengan menghubungi dari nomor pool lain. |

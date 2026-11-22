@@ -135,6 +135,15 @@ export class GatewayService {
         inbound,
         firstActionWelcome(user?.locale, persona, preference?.needs),
       );
+      // A WhatsApp bot is a phone number. Until it is a saved contact, its
+      // reminders arrive from a bare number that is easy to miss or mistrust.
+      if (inbound.channel === 'whatsapp') {
+        await this.reply(
+          inbound,
+          gatewayCopy(user?.locale).saveContact,
+          'save-contact',
+        );
+      }
       this.logger.log(`Linked ${inbound.channel} chat to user ${userId}`);
     } catch (error) {
       await this.reply(
@@ -188,13 +197,19 @@ export class GatewayService {
     await this.queue.enqueue(turn);
   }
 
-  private async reply(inbound: InboundMessage, text: string): Promise<void> {
+  /** `part` tells apart two replies to the same inbound message. */
+  private async reply(
+    inbound: InboundMessage,
+    text: string,
+    part?: string,
+  ): Promise<void> {
     const adapter = this.channels.get(inbound.channel);
     if (!adapter)
       throw new Error(`No adapter registered for ${inbound.channel}`);
+    const key = `gate:${inbound.channel}:${inbound.channelUserId}:${inbound.channelMessageId}`;
     await adapter.send(inbound.channelUserId, {
       text,
-      idempotencyKey: `gate:${inbound.channel}:${inbound.channelUserId}:${inbound.channelMessageId}`,
+      idempotencyKey: part ? `${key}:${part}` : key,
     });
   }
 

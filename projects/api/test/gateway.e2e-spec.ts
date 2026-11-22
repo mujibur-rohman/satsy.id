@@ -16,6 +16,11 @@ import { Item, Message, User } from '../src/database/entities/index.js';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { AgentService } from '../src/modules/agent/agent.service.js';
 import { ChannelLinkingService } from '../src/modules/channels/channel-linking.service.js';
+import { ChannelLinkCodesRepository } from '../src/modules/channels/channel-link-codes.repository.js';
+import {
+  expiryFromNow,
+  whatsappLinkCode,
+} from '../src/modules/channels/link-code.js';
 import { ItemsService } from '../src/modules/items/items.service.js';
 import { GatewayModule } from '../src/modules/gateway/gateway.module.js';
 import { ChannelRegistry } from '../src/modules/gateway/channel-registry.js';
@@ -240,6 +245,40 @@ describe('Channel gateway (e2e)', () => {
       );
       const link = await linking.identify('telegram', telegramChat);
       expect(link?.userId).toBe(rina.id);
+    });
+
+    it('does not ask a Telegram user to save a contact', async () => {
+      const { code } = await linking.offerTelegram(rina.id);
+
+      await handle(inbound(chat(), `/start ${code}`));
+
+      expect(adapter.texts).toHaveLength(1);
+    });
+
+    /** A saved contact makes reminders from a bare phone number easy to trust. */
+    it('asks a newly linked WhatsApp user to save the number', async () => {
+      const whatsapp = new FakeAdapter('whatsapp');
+      registry.register(whatsapp);
+      // WhatsApp needs a paid plan; redeeming refuses a free account.
+      await dataSource.getRepository(User).update(rina.id, {
+        plan: 'max',
+        planExpiresAt: new Date(Date.now() + 30 * 86_400_000),
+      });
+      const { code } = await moduleRef
+        .get(ChannelLinkCodesRepository)
+        .issue(rina.id, 'whatsapp', whatsappLinkCode(), expiryFromNow(15));
+
+      await handle({
+        ...inbound(`${Date.now()}@c.us`, code),
+        channel: 'whatsapp',
+      });
+
+      expect(whatsapp.texts).toHaveLength(2);
+      expect(whatsapp.texts[0]).toContain('Akun kamu udah nyambung');
+      expect(whatsapp.texts[1]).toBe(GATEWAY_COPY.saveContact);
+      // Two replies to one message: each needs its own key, or one is dropped.
+      const keys = whatsapp.sent.map((entry) => entry.message.idempotencyKey);
+      expect(new Set(keys).size).toBe(2);
     });
 
     it('sends an expired code back to the web for a new one', async () => {
