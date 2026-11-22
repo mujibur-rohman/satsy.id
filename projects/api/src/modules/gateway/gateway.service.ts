@@ -150,8 +150,14 @@ export class GatewayService {
    * F01 §4.7 and §7. No account is created, the message is not stored, and the
    * invitation goes out at most once an hour — a stranger sending `/start`
    * twenty times gets one answer, not twenty.
+   *
+   * WhatsApp gets no invitation at all: the number is a real phone number, so
+   * anyone who texts it by mistake would get a reply from a stranger. satsy
+   * only talks on WhatsApp once the number is linked.
    */
   private async refuse(inbound: InboundMessage): Promise<void> {
+    if (inbound.channel === 'whatsapp') return;
+
     const key = `${inbound.channel}:${inbound.channelUserId}`;
     const last = this.lastGateReply.get(key) ?? 0;
 

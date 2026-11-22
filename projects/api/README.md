@@ -379,7 +379,9 @@ message stored, and gets nothing processed. Without the gate, anyone who finds
 the bot username can spend the AI budget under an identity nobody can bill.
 
 A stranger gets the sign-up invitation at most once an hour (F01 §7) — twenty
-`/start` messages earn one answer, not twenty. `/start lnk_…` redeems the code
+`/start` messages earn one answer, not twenty. This invitation is Telegram
+only: an unlinked WhatsApp number gets no reply at all, because the bot number
+is a real phone number and a wrong-number text should not be answered. `/start lnk_…` redeems the code
 through `ChannelLinkingService`, and a chat that already belongs to another
 account is refused rather than moved quietly.
 

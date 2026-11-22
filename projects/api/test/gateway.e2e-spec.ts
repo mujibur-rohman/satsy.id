@@ -30,7 +30,7 @@ import type {
 
 /** Records what satsy would have said, so the gate can be tested without Telegram. */
 class FakeAdapter implements ChannelAdapter {
-  readonly channel = 'telegram' as const;
+  constructor(readonly channel: 'telegram' | 'whatsapp' = 'telegram') {}
   readonly sent: { to: string; message: OutboundMessage }[] = [];
 
   async start(): Promise<void> {}
@@ -206,6 +206,24 @@ describe('Channel gateway (e2e)', () => {
       await handle(inbound(stranger, '/start'));
 
       expect(await linking.identify('telegram', stranger)).toBeNull();
+    });
+
+    /** A WhatsApp number is a real phone number: never answer a stranger there. */
+    it('stays silent to an unlinked WhatsApp number', async () => {
+      const whatsapp = new FakeAdapter('whatsapp');
+      registry.register(whatsapp);
+      const message: InboundMessage = {
+        ...inbound(`${Date.now()}@c.us`, 'halo, ini siapa?'),
+        channel: 'whatsapp',
+      };
+
+      await handle(message);
+
+      expect(whatsapp.sent).toHaveLength(0);
+      const stored = await dataSource
+        .getRepository(Message)
+        .countBy({ channelMessageId: message.channelMessageId });
+      expect(stored).toBe(0);
     });
   });
 
