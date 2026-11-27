@@ -230,7 +230,7 @@ Pengguna kirim voice note di WhatsApp
   → tandai selesai
 ```
 
-Target latensi ujung ke ujung: **< 4 detik untuk teks, < 8 detik untuk voice note.** Di atas itu terasa rusak. Kalau Ingest melebihi 3 detik, kirim tanda "sedang mengetik" lebih dulu.
+Target latensi ujung ke ujung: **< 4 detik untuk teks, < 8 detik untuk voice note.** Di atas itu terasa rusak. Kalau Ingest melebihi 3 detik, kirim tanda "sedang mengetik" lebih dulu. Selama model menyusun balasan, tanda "sedang mengetik" dikirim saat panggilan dimulai dan diulang tiap 4 detik sampai balasan siap.
 
 ### 5.2 Pengingat keluar
 

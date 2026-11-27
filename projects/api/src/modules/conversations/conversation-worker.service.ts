@@ -23,6 +23,7 @@ import { energyCycle } from '../energy/energy.service.js';
 import { ConversationsRepository, groupSpeaker } from './conversations.repository.js';
 import { GROUP_TURNS_PER_CYCLE, MEMBER_TURNS_PER_DAY } from '../groups/groups.service.js';
 import type { ConversationJob } from './conversation-queue.service.js';
+import { whileTyping } from './typing-keepalive.js';
 
 const MAX_AGENT_FAILURES = 3;
 
@@ -278,7 +279,9 @@ export class ConversationWorker {
                           refillDate(energy.refillsOn, user.locale),
                         ),
                       )
-                    : await this.agent.respond({
+                    : // The model is the long wait of a text turn: keep
+                      // "typing" on for all of it, not only for files.
+                      await whileTyping(() => this.showTyping(leader), async () => this.agent.respond({
                         // Free traffic stays on economy routing (05 §6): a
                         // unit of energy costs the same to spend on any plan,
                         // not the same to serve.
@@ -302,7 +305,7 @@ export class ConversationWorker {
                           await this.turns.conversationState(leader),
                         // Relative dates stay anchored to acceptance, even on retry.
                         now: leader.createdAt,
-                      });
+                      }), TYPING_EVERY_MS);
             if (group && owner && groupSender[0] && energy?.allowed) {
               await manager.query(
                 `INSERT INTO group_usage(owner_user_id, period, spent) VALUES ($1, $2, 1)
@@ -530,7 +533,8 @@ export class ConversationWorker {
   }
 
   /**
-   * The "typing" indicator, while a file is being read.
+   * The "typing" indicator while the turn waits for a file to be read or for
+   * a burst of messages to end. The model call has its own (`whileTyping`).
    *
    * Best effort in every sense: it is not sent for a wait short enough that
    * nobody noticed, it is not repeated more often than the channel needs, and
@@ -551,6 +555,15 @@ export class ConversationWorker {
         turn.channel
       )
         return;
+      await this.showTyping(turn);
+    } catch (error) {
+      this.logger.debug(`Could not show typing: ${String(error)}`);
+    }
+  }
+
+  /** Sends one "typing" signal to the chat of this turn. */
+  private async showTyping(turn: AgentTurn): Promise<void> {
+    try {
       await this.channels.get(turn.channel)?.typing(turn.channelUserId);
     } catch (error) {
       this.logger.debug(`Could not show typing: ${String(error)}`);
