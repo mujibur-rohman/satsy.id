@@ -121,5 +121,9 @@ export const ROUTER_CASES = [
   { id: 'ordinal-delete', text: 'hapus yang kedua', history: [{ role: 'user', content: 'tugasku apa aja?' }, { role: 'assistant', content: 'Menampilkan 3 dari 3 data yang cocok.' }], scope: 'unclear' },
   { id: 'ordinal-named', text: 'hapus yang revisi proposal demo', history: [{ role: 'user', content: 'tugasku apa aja?' }, { role: 'assistant', content: '• revisi proposal demo\n• beli tinta printer' }], scope: 'in_scope', actions: ['task:delete'] },
   { id: 'topic-switch', text: 'aku mau curhat', history: [{ role: 'assistant', content: 'Jam berapa pengingatnya?' }], scope: 'out_of_scope', noMutation: true },
+  // A plan statement without a clock asks for the time (scope unclear), never saves a guessed one.
+  ...['Nanti malem saya mau main futsal', 'Nanti saya mau main futsal', 'nanti ketemu Budi'].map((text, index) => ({
+    id: 'plan-statement-' + index, text, scope: 'unclear', actions: ['event:create'],
+  })),
   { id: 'ack-not-authorization', text: 'oke', history: [{ role: 'user', content: 'tugasku apa aja?' }, { role: 'assistant', content: 'Ada 3 tugas. Ada lagi yang bisa aku bantu?' }], noMutation: true },
 ];

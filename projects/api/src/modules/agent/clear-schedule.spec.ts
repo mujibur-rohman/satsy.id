@@ -24,6 +24,23 @@ describe('clear local schedules', () => {
     });
   });
 
+  it('reads colloquial evening spellings and "malam ini" as evening', () => {
+    expect(clearSchedule('nanti malem futsal jam 8', now, 'Asia/Jakarta')).toMatchObject({
+      title: 'Futsal', dueAt: '2026-09-30T20:00:00+07:00',
+    });
+    expect(clearSchedule('besok mlm nonton bola jam 7', now, 'Asia/Jakarta')).toMatchObject({
+      title: 'Nonton bola', dueAt: '2026-10-01T19:00:00+07:00',
+    });
+    // 07:30 local: "malam ini … jam 8" is 20:00 today, never 08:00.
+    const morning = new Date('2026-09-30T00:30:00Z');
+    expect(clearSchedule('malam ini nonton bola jam 8', morning, 'Asia/Jakarta')).toMatchObject({
+      dueAt: '2026-09-30T20:00:00+07:00',
+    });
+    expect(clearSchedule('malem ini nonton bola jam 8', morning, 'Asia/Jakarta')).toMatchObject({
+      dueAt: '2026-09-30T20:00:00+07:00',
+    });
+  });
+
   it('saves immediately and formats the verified result with the default persona', async () => {
     const create = vi.fn(async (args: Record<string, unknown>) => JSON.stringify({
       ok: true, kind: 'reminder', title: args.title, due_at: args.due_at,

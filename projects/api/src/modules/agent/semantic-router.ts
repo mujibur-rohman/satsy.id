@@ -157,12 +157,13 @@ export function financeRecentCorrection(
     changed = true;
   }
 
-  const clock = /\b(?:jam|pukul)(?:nya)?\s*(?:ke|jadi)?\s*(\d{1,2})(?:[.:](\d{2}))?\s*(pagi|siang|sore|malam|am|pm)?\b/u.exec(message)
-    ?? /\b(\d{1,2})[.:](\d{2})\s*(pagi|siang|sore|malam|am|pm)?\b/u.exec(message);
+  const clock = /\b(?:jam|pukul)(?:nya)?\s*(?:ke|jadi)?\s*(\d{1,2})(?:[.:](\d{2}))?\s*(pagi|siang|sore|malam|malem|mlm|am|pm)?\b/u.exec(message)
+    ?? /\b(\d{1,2})[.:](\d{2})\s*(pagi|siang|sore|malam|malem|mlm|am|pm)?\b/u.exec(message);
   if (clock) {
     hour = Number(clock[1]);
     minute = Number(clock[2] ?? 0);
-    const period = clock[3];
+    // "malem"/"mlm" are colloquial "malam".
+    const period = clock[3]?.replace(/^(?:malem|mlm)$/u, 'malam');
     if (minute > 59 || hour > 23 || (period && (hour < 1 || hour > 12))) return undefined;
     if (period === 'siang' || period === 'sore' || period === 'malam' || period === 'pm') hour = hour === 12 ? 12 : hour + 12;
     else if (period === 'pagi' || period === 'am') hour = hour === 12 ? 0 : hour;

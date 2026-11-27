@@ -34,6 +34,8 @@ describe('isConversationClose', () => {
     'sip makasih',
     'saya cek dulu',
     'udah jelas, terima kasih',
+    'nanti aku mau cek dulu ya',
+    'bentar, aku pikir-pikir dulu',
   ])('recognises a conversational close: %s', (text) => {
     expect(isConversationClose(text)).toBe(true);
   });
@@ -45,6 +47,13 @@ describe('isConversationClose', () => {
     'jam berapa tadi?',
     'tolong kirim file itu',
     'https://satsy.id',
+    // "nanti" as a time, in colloquial spelling, is a plan, not "talk later".
+    'Nanti malem saya mau main futsal',
+    'nanti mlm nonton bola',
+    'nanti subuh berangkat',
+    // "nanti" + an activity is a plan the router should see, even without a time word.
+    'Nanti saya mau main futsal',
+    'nanti ketemu Budi',
   ])('keeps work or ambiguous input in the model path: %s', (text) => {
     expect(isConversationClose(text)).toBe(false);
   });

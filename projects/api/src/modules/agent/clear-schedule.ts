@@ -10,10 +10,11 @@ export interface ClearSchedule {
 
 /** Resolve only explicit local day + daypart + clock combinations. */
 export function clearSchedule(text: string, now: Date, timeZone: string): ClearSchedule | undefined {
-  const match = /^(?:(?:tolong\s+)?(ingatkan|ingetin)(?:\s+(?:aku|saya|gue))?\s+)?(besok\s+(?:pagi|siang|sore|malam)|nanti\s+malam|malam\s+ini)\s+(.+?)\s+(?:jam|pukul)\s+(\d{1,2})(?:[.:]([0-5]\d))?(?:\s*(?:pagi|siang|sore|malam|wib))?[.!]?$/iu.exec(text.trim());
+  const match = /^(?:(?:tolong\s+)?(ingatkan|ingetin)(?:\s+(?:aku|saya|gue))?\s+)?(besok\s+(?:pagi|siang|sore|malam|malem|mlm)|nanti\s+(?:malam|malem|mlm)|(?:malam|malem|mlm)\s+ini)\s+(.+?)\s+(?:jam|pukul)\s+(\d{1,2})(?:[.:]([0-5]\d))?(?:\s*(?:pagi|siang|sore|malam|malem|mlm|wib))?[.!]?$/iu.exec(text.trim());
   if (!match) return undefined;
   const day = match[2]!.toLocaleLowerCase('id-ID');
-  const period = day.split(' ').at(-1)!;
+  // "malam ini" names its daypart first; "malem"/"mlm" are colloquial "malam".
+  const period = /\b(pagi|siang|sore)\b/u.exec(day)?.[1] ?? 'malam';
   const rawHour = Number(match[4]);
   const minute = Number(match[5] ?? '0');
   let hour: number;

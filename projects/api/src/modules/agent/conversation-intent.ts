@@ -12,6 +12,17 @@ const ACKNOWLEDGEMENT_WORDS =
 const META_CONVERSATION_WORDS =
   /\b(nanti|sebentar|dulu|cek|periksa|pastikan|memastikan|mastiin|pikir|pertimbangkan|lanjut)\b/i;
 
+/**
+ * Every word a "talk later" message may contain. Any other word is treated
+ * as an activity ("nanti saya mau main futsal") and goes to the router.
+ */
+const META_CLOSE_VOCABULARY = new Set([
+  'nanti', 'ntar', 'entar', 'sebentar', 'bentar', 'dulu', 'cek', 'periksa', 'pastikan', 'memastikan',
+  'mastiin', 'pikir', 'pikirin', 'pertimbangkan', 'lanjut', 'aku', 'saya', 'gue', 'gw', 'kita', 'kami',
+  'mau', 'mo', 'akan', 'coba', 'ya', 'yah', 'aja', 'saja', 'deh', 'dong', 'sih', 'kok', 'nih', 'lagi',
+  'oke', 'ok', 'okay', 'sip', 'siap', 'baik', 'yaudah', 'udah', 'sudah', 'kabarin', 'kabari', 'ulang',
+]);
+
 const ACTION_WORDS =
   /\b(ingatkan|ingetin|ingat|catat|simpan|buat|bikin|tambah|tulis|ubah|ganti|hapus|selesaikan|selesaikan|tunda|unduh|kirim(?:in|kan)?|cari(?:in|kan)?|tampilkan|jelaskan|rangkum|hubungkan|mulai|jadwalkan|remind|save|create|add|change|delete|complete|snooze|send|find|show|explain)\b/i;
 
@@ -21,8 +32,10 @@ const REDUNDANT_SAVE_CONFIRMATION =
 const GENERIC_POST_MUTATION_FOLLOW_UP =
   /\s*(?:(?:mau|ingin)(?:kah)?\s+(?:aku|saya|gue)\s+.*(?:detail\s+lain|lanjut\s+ke\s+.*(?:lain|lainnya))|(?:ada|mau)\s+(?:yang\s+)?(?:lain|lainnya|lagi)(?:\s+yang\s+.*)?|(?:would\s+you\s+like\s+me\s+to|want\s+me\s+to).*(?:more\s+details|another\s+(?:task|reminder)|anything\s+else)|anything\s+else)\?\s*$/iu;
 
+// Includes colloquial spellings ("malem", "mlm"): with them, "nanti" is a
+// time ("nanti malem main futsal"), not "talk later".
 const TIME_OR_DATA_WORDS =
-  /\b(jam|pukul|besok|lusa|kemarin|hari ini|senin|selasa|rabu|kamis|jumat|sabtu|minggu|pagi|siang|sore|malam|menit|minggu depan|bulan depan|https?:\/\/|www\.)\b/i;
+  /\b(jam|pukul|besok|lusa|kemarin|hari ini|senin|selasa|rabu|kamis|jumat|sabtu|minggu|subuh|pagi|siang|sore|malam|malem|mlm|menit|minggu depan|bulan depan|https?:\/\/|www\.)\b/i;
 
 const CREATE_REMINDER =
   /\b(?:ingatkan|ingetin|remind(?:\s+me)?|jadwalkan\s+(?:sebuah\s+)?pengingat|buat(?:in)?\s+(?:sebuah\s+)?pengingat|bikin(?:in)?\s+(?:sebuah\s+)?pengingat)\b/i;
@@ -36,7 +49,7 @@ const EXPLICIT_REMINDER_TIME =
 const CLOCK_ANSWER =
   /^\s*(?:jam|pukul)\s*(?:[01]?\d|2[0-3])(?:[.:][0-5]\d)?(?:\s*(?:pagi|siang|sore|malam|am|pm))?(?:\s+(?:aja|saja|ya))?[.!]?\s*$/i;
 
-const DAY_PERIOD = /\b(?:pagi|siang|sore|malam|a\.?m\.?|p\.?m\.?)\b/i;
+const DAY_PERIOD = /\b(?:pagi|siang|sore|malam|malem|mlm|a\.?m\.?|p\.?m\.?)\b/i;
 
 const DIRECT_CAPTURE =
   /(?:\b(?:catat|catatkan|tulis|tuliskan|write\s+down|note\s+down)\b|\b(?:simpan|simpankan|save)\s+(?:sebagai\s+)?(?:catatan|note)\b|\b(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|tambah|tambahkan|create|add)\s+(?:sebuah\s+|a\s+)?(?:tugas|task)\b)/i;
@@ -142,7 +155,8 @@ export function isConversationClose(text: string): boolean {
   return (
     ACKNOWLEDGEMENT_WORDS.test(normalized) ||
     (META_CONVERSATION_WORDS.test(normalized) &&
-      normalized.split(' ').length <= 10)
+      normalized.split(' ').length <= 10 &&
+      (normalized.toLowerCase().match(/\p{L}+/gu) ?? []).every((word) => META_CLOSE_VOCABULARY.has(word)))
   );
 }
 

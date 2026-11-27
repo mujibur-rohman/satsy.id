@@ -249,6 +249,8 @@ describe('chat finance tools', () => {
       .toEqual({ day: '2026-09-24', hour: 18, minute: 30 });
     expect(financeRecentCorrection('ubah jamnya ke 12 siang', state))
       .toEqual({ day: '2026-09-25', hour: 12, minute: 0 });
+    expect(financeRecentCorrection('ubah ke jam 8 malem', state)).toEqual({ day: '2026-09-25', hour: 20, minute: 0 });
+    expect(financeRecentCorrection('ganti jam 7 mlm', state)).toEqual({ day: '2026-09-25', hour: 19, minute: 0 });
     expect(financeRecentCorrection('ganti jam 6', state)).toBeUndefined();
     expect(financeRecentCorrection('ganti tanggal ke 31 September', state)).toBeUndefined();
     expect(financeRecentCorrection('ganti tanggal transaksi sewa ke 24 September', state)).toBeUndefined();
