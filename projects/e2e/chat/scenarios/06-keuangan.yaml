@@ -583,3 +583,54 @@
             - F-12
             - F-15
   reason: "menunggu gap G7: hapus transaksi lewat reply kartu"
+- id: RSP-FIN-015
+  title: Struk dengan caption pembayaran langsung dicatat
+  source: T
+  ref: receipt-decision
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: "[struk + caption: bayar makan siang tim]"
+    data: 1 expense terhubung file; 0 pengingat
+    reply: Kartu §3.6 dengan nominal dari struk
+  turns:
+    - attachment:
+        file: struk.jpg
+        caption: bayar makan siang tim
+      expect:
+        db:
+          # The photo is stored, linked to the transaction and filed in a folder.
+          attachments:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              filename: "@present"
+              folder_id: "@present"
+          memories:
+            ingestion: true
+          transactions:
+            mutation: create
+            delta: 1
+            count:
+              equals: 1
+            match:
+              type: expense
+              amount_idr: 45000
+              source_attachment_id: "@present"
+        reply:
+          rules:
+            - F-01
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengeluaran tercatat
+          contains:
+            - Rp45.000

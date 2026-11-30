@@ -47,12 +47,14 @@ import {
   type ResponseUsage,
   type ToolDefinition,
 } from './responses-client.js';
-import { classify, cohort, allowedTools, divergenceOf, financeRecentCorrection, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, isMutation, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState } from './semantic-router.js';
+import { classify, cohort, allowedTools, divergenceOf, financeRecentCorrection, isExternalMarketPriceQuestion, isInvestmentAdviceQuestion, isolatedMutationDatePreset, isMutation, routerReply, situationFor, ROUTER_VERSION, type Intent, type ConversationState, type PendingReceipt } from './semantic-router.js';
 import { maskLongNumbers, permitsCall, decodeResult, financialBudgetReceipt, financialCreateReceipt, financialUpdateReceipt, itemCreateReceipt, memoryMutationReceipt, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 import { currentWeekendRange, nextCalendarWeekday, offsetMinutes, toOffsetIso } from './local-time.js';
 import { addDay, dayStart } from '../finance/finance-period.js';
-import { voiceNoteTranscript, attachmentOnlyBlock, receiptAmount, receiptAnswerAmount, storedAttachmentReply } from './attachment-reply.js';
+import { attachmentWithCaption, rupiah, storedAttachmentReply, voiceNoteTranscript } from './attachment-reply.js';
+import { z } from 'zod';
+import { classifyReceipt, type ReceiptDetails } from './receipt-decision.js';
 import { responseCard, responseField, responseHeading } from './response-heading.js';
 import { clearSchedule, confirmsSchedule } from './clear-schedule.js';
 import { matchesRequestedFile, requestedFileName } from './file-request.js';
@@ -72,10 +74,11 @@ import { containsInternalLeak, privilegedRequestReply, readOnlyUntrustedRequest,
  */
 export const MAX_TOOL_TURNS = 6;
 
-function receiptPaymentSource(text: string): string | undefined {
-  const match = text.match(/\b(?:GoPay|OVO|DANA|ShopeePay|QRIS|cash|tunai|BCA|Mandiri|BNI|BRI)\b/iu);
-  return match?.[0];
-}
+/** How long turn state, including a receipt not recorded yet, stays usable. */
+const STATE_TTL_MS = 30 * 60_000;
+
+/** File types that may show a payment. Vision can mislabel one, so this is not limited to `receipt`. */
+const PAYMENT_PROOF_TYPES = new Set(['receipt', 'invoice', 'screenshot', 'photo', 'document', 'other']);
 
 const FALLBACK_REPLIES = {
   'id-ID': {
@@ -189,10 +192,17 @@ export class AgentService {
         : 'Saran membeli atau menjual investasi di luar cakupanku. Aku bisa bantu mencatat transaksi dan mengelola budgetmu.',
       model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
     }
+    // Receipts are decided by the model before any keyword gate sees the turn.
+    const receipt = await this.handleReceipt(request, freshConversationState(request, now), now, locale);
+    if (receipt.reply) return receipt.reply;
+    return withPendingReceipt(await this.respondToTurn(request, now, locale), receipt.pending, receipt.usage, now);
+  }
+
+  private async respondToTurn(
+    request: AgentRequest, now: Date, locale: 'id-ID' | 'en-US',
+  ): Promise<AgentReply> {
     const asked = request.history?.at(-1);
-    const freshState = request.conversationState && request.conversationState.version === 1 &&
-      now.getTime() - new Date(request.conversationState.at).getTime() < 30 * 60_000
-      ? request.conversationState : undefined;
+    const freshState = freshConversationState(request, now);
     const pending = freshState?.pendingQuestion ?? pendingQuestion(request.history);
     const collapsedText = resolveYearlessFinanceDate(
       collapseFinanceAmountCorrections(request.text), now, request.user.timezone,
@@ -213,30 +223,6 @@ export class AgentService {
       ),
       locale === 'en-US',
     );
-
-    if (freshState?.pendingReceipt) {
-      const answer = withoutIngestedBlocks(request.text).trim();
-      if (/^(?:batal|cancel|no|nope|tidak|nggak|enggak|gak|ga|jangan|(?:ga|gak|nggak|tidak|ndak)\s+(?:jadi|usah|perlu)|nanti\s+(?:aja|saja))(?:\s+(?:dulu|deh|ya|aja))?[.!]?$/iu.test(answer)) {
-        return { text: locale === 'en-US' ? 'Okay, the receipt was not recorded as an expense.' : 'Oke, struknya nggak aku catat sebagai pengeluaran.', model: 'deterministic', usage: emptyUsage(), toolCalls: 0 };
-      }
-      // The total was read from the receipt and offered; a plain yes records it.
-      const offered = freshState.pendingReceipt.amount;
-      if (offered && /^(?:ya|iya|iyah|y|yes|yup|ok|oke|okay|boleh|gas|sip|siap|mau|catat|catat\s+aja|iya\s+catat|ya\s+catat|lanjut)(?:\s+(?:dong|ya|aja|deh|sebagai\s+pengeluaran))?[.!]?$/iu.test(answer)) {
-        const saved = await this.recordReceiptExpense(request, offered, freshState.pendingReceipt.description, now, freshState.pendingReceipt.messageId, freshState.pendingReceipt.paymentSource, freshState.pendingReceipt.occurredAt);
-        if (saved) return saved;
-      }
-      const amount = receiptAnswerAmount(answer);
-      if (amount) {
-        const saved = await this.recordReceiptExpense(request, amount, freshState.pendingReceipt.description, now, freshState.pendingReceipt.messageId, freshState.pendingReceipt.paymentSource, freshState.pendingReceipt.occurredAt);
-        if (saved) return saved;
-      }
-      if (/^(?:ya|iya|yes|oke|ok)(?:\s+sebagai\s+pengeluaran)?[.!]?$/iu.test(answer) ||
-          /^(?:total(?:nya)?|jumlah(?:nya)?|bayar(?:nya)?|nominal(?:nya)?|rp\.?|\d|sekitar|kurang\s+lebih)/iu.test(answer)) {
-        const reply = locale === 'en-US' ? 'What is the total paid on this receipt? Please write the amount in digits.' : 'Berapa total yang dibayar di struk ini? Tulis angkanya, misalnya 40rb.';
-        return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
-          conversationState: { ...freshState, at: now.toISOString(), pendingQuestion: reply } };
-      }
-    }
 
     const authoredText = withoutIngestedBlocks(request.text).trim();
     const [firstLine, ...otherLines] = authoredText.split(/\n/u);
@@ -336,23 +322,6 @@ export class AgentService {
     // A caption that only says "save this" describes that completed ingest;
     // answer from the labelled attachment instead of asking a model to infer
     // success from an empty agent mutation ledger.
-    const receiptBlock = attachmentOnlyBlock(routedText);
-    if (receiptBlock?.detectedType === 'receipt' &&
-        this.tools.some((entry) => entry.definition.name === 'create_financial_transaction')) {
-      const amount = receiptAmount(receiptBlock.text) ?? receiptAmount(receiptBlock.description ?? '');
-      // Product decision (2026-10-24): a captionless receipt is stored as a
-      // file and the expense is offered, not recorded, until the user agrees.
-      const offer = amount ? storedAttachmentReply(routedText, request.user.locale, request.preference?.persona ?? 'ramah') : undefined;
-      if (amount && offer) {
-        return { text: offer, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
-          conversationState: { version: 1, at: now.toISOString(), actions: [{ entity: 'finance', operation: 'create', explicitMutation: true }],
-            pendingQuestion: offer, pendingReceipt: { messageId: request.messageId, description: receiptBlock.description ?? 'Struk belanja', paymentSource: receiptPaymentSource(receiptBlock.text), occurredAt: now.toISOString(), amount }, successfulMutations: [], results: [] } };
-      }
-      const reply = locale === 'en-US' ? 'I can record this receipt as an expense. What is the total paid?' : 'Struknya bisa aku catat sebagai pengeluaran. Berapa total yang dibayar?';
-      return { text: reply, model: 'deterministic', usage: emptyUsage(), toolCalls: 0,
-        conversationState: { version: 1, at: now.toISOString(), actions: [{ entity: 'finance', operation: 'create', explicitMutation: true }],
-          pendingQuestion: reply, pendingReceipt: { messageId: request.messageId, description: receiptBlock.description ?? 'Struk belanja', paymentSource: receiptPaymentSource(receiptBlock.text), occurredAt: now.toISOString() }, successfulMutations: [], results: [] } };
-    }
     const storedFileReply = storedAttachmentReply(
       routedText,
       request.user.locale,
@@ -984,25 +953,111 @@ export class AgentService {
     };
   }
 
-  private async recordReceiptExpense(
-    request: AgentRequest, amount: number, description: string, now: Date,
-    sourceMessageId?: string, paymentSource?: string, occurredAt?: string,
-  ): Promise<AgentReply | undefined> {
+  /**
+   * Lets the model decide what to do with a new or pending receipt. Returns a
+   * reply when the receipt is the whole turn. Otherwise the turn continues as
+   * usual and `pending` stays available for a later reply.
+   */
+  private async handleReceipt(
+    request: AgentRequest, state: ConversationState | undefined, now: Date, locale: 'id-ID' | 'en-US',
+  ): Promise<{ reply?: AgentReply; pending?: PendingReceipt; usage: ResponseUsage }> {
+    const usage = emptyUsage();
     const tool = this.tools.find((entry) => entry.definition.name === 'create_financial_transaction');
-    if (!tool) return undefined;
-    const category = /makan|makanan|minuman|food|drink|restoran|cafe|kopi|pizza|donat|bread|bakery/iu.test(description)
-      ? 'makanan' : null;
-    const args = {
-      type: 'expense', amount_idr: amount, occurred_at: occurredAt ?? now.toISOString(),
-      merchant: null, description: category ? 'Makan dan minum' : 'Belanja dari struk',
-      category, payment_source: paymentSource ?? null,
+    if (!tool) return { usage };
+    const open = state?.pendingReceipt && now.getTime() - Date.parse(state.pendingReceipt.receivedAt) < STATE_TTL_MS
+      ? state.pendingReceipt : undefined;
+
+    const hasIngestedContent = withoutIngestedBlocks(request.text) !== request.text;
+    const upload = hasIngestedContent ? attachmentWithCaption(request.text) : undefined;
+    const type = upload?.block.detectedType ?? '';
+    const isReceipt = type === 'receipt';
+    const readsUpload = !!upload && (upload.caption
+      // A caption may refer to several files; the normal agent handles those.
+      ? PAYMENT_PROOF_TYPES.has(type) && request.text.split('<isi-lampiran').length === 2 && !request.text.includes('<isi-tautan')
+      : isReceipt);
+    // Another decision already waiting for an answer takes priority over an older receipt.
+    const answersOpen = !hasIngestedContent && !!open && !state?.pendingConfirmation && !state?.pendingLink;
+    if (!readsUpload && !answersOpen) return { pending: open, usage };
+
+    const captionless = readsUpload && !upload.caption;
+    const known = readsUpload ? undefined : open;
+    const result = await classifyReceipt(this.client, this.config, {
+      userMessage: readsUpload ? upload.caption : request.text,
+      ...(readsUpload ? { attachment: upload.block } : { pendingReceipt: known }),
+      // A file sent alone must not inherit the purpose of an earlier message.
+      history: captionless ? undefined : request.history,
+      now, timezone: request.user.timezone,
+    });
+    accumulate(usage, result.usage);
+    const { action, details } = result;
+    this.logger.log(JSON.stringify({ event: 'receipt_decision', messageId: request.messageId,
+      upload: readsUpload, action: action ?? 'failed', missing: details?.missing ?? null }));
+
+    const occurredAt = details?.occurredAt ?? known?.occurredAt;
+    const validDate = !occurredAt || (z.iso.datetime({ offset: true }).safeParse(occurredAt).success &&
+      Date.parse(occurredAt) <= now.getTime());
+    const pending: PendingReceipt = {
+      messageId: known ? known.messageId : request.messageId,
+      receivedAt: known?.receivedAt ?? now.toISOString(),
+      type: details?.type ?? known?.type ?? 'expense',
+      description: clipped(details?.description, 500) ?? known?.description,
+      merchant: clipped(details?.merchant, 80) ?? known?.merchant,
+      category: clipped(details?.category, 60) ?? known?.category,
+      paymentSource: clipped(details?.paymentSource, 80) ?? known?.paymentSource,
+      occurredAt: validDate ? occurredAt : undefined,
+      amount: details?.amountIdr ?? known?.amount,
     };
-    const result = decodeResult(await tool.run(args, { user: request.user, now, messageId: sourceMessageId }));
+
+    if (!captionless && (action === 'other' || (!action && !(readsUpload && isReceipt)))) {
+      // An unrelated reply must not change the stored details of the receipt.
+      return { pending: readsUpload && isReceipt && details?.isPaymentProof ? pending : open, usage };
+    }
+    const english = locale === 'en-US';
+    const reply = (text: string, keep: boolean): { reply: AgentReply; usage: ResponseUsage } => ({
+      usage,
+      reply: { text, model: 'deterministic', usage, toolCalls: 0, conversationState: {
+        version: 1, at: now.toISOString(),
+        actions: keep ? [{ entity: 'finance', operation: 'create', explicitMutation: false }] : [],
+        pendingQuestion: keep ? text : null, ...(keep ? { pendingReceipt: pending } : {}),
+        successfulMutations: [], results: [],
+      } },
+    });
+
+    if (action === 'decline') {
+      return reply(english ? 'Okay, I didn’t record the receipt.' : 'Oke, struknya nggak aku catat.', false);
+    }
+    // Product decision (2026-10-24): a captionless receipt is only ever offered.
+    if (captionless || action !== 'record' || !details) {
+      const card = captionless && pending.amount && pending.type === 'expense'
+        ? storedAttachmentReply(request.text, request.user.locale, request.preference?.persona ?? 'ramah', pending.amount)
+        : undefined;
+      return reply(card ?? receiptOffer(pending, english), true);
+    }
+    const missing = details.missing !== 'none' ? details.missing
+      : !pending.amount ? 'amount' : !validDate ? 'date' : undefined;
+    if (missing || !pending.amount) return reply(receiptQuestion(missing ?? 'amount', english), true);
+
+    const recorded = await this.recordReceipt(request, tool, pending, pending.amount, now, english);
+    return { usage, reply: { ...recorded, usage } };
+  }
+
+  private async recordReceipt(
+    request: AgentRequest, tool: AgentTool, receipt: PendingReceipt, amount: number, now: Date, english: boolean,
+  ): Promise<AgentReply> {
+    const args = {
+      type: receipt.type, amount_idr: amount, occurred_at: receipt.occurredAt ?? receipt.receivedAt,
+      merchant: receipt.merchant ?? null,
+      description: receipt.description ?? (english ? 'Receipt' : 'Transaksi dari struk'),
+      category: receipt.category ?? null, payment_source: receipt.paymentSource ?? null,
+    };
+    const result = decodeResult(await tool.run(args, { user: request.user, now, messageId: receipt.messageId }));
     if (result.ok !== true) {
-      return { text: supportedLocale(request.user.locale) === 'en-US'
+      return { text: english
         ? 'I could not record the receipt yet. Please try again.'
         : 'Struknya belum berhasil dicatat. Coba lagi ya.',
-      model: 'deterministic', usage: emptyUsage(), toolCalls: 1 };
+      model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
+      conversationState: { version: 1, at: now.toISOString(), actions: [], pendingQuestion: null,
+        pendingReceipt: receipt, successfulMutations: [], results: [] } };
     }
     const intent: Intent = { scope: 'in_scope', confidence: 1,
       actions: [{ entity: 'finance', operation: 'create', explicitMutation: true }],
@@ -1010,10 +1065,10 @@ export class AgentService {
       hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
       dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none' };
     const evidence: ToolEvidence[] = [{ name: tool.definition.name, args, result }];
-    const text = financialCreateReceipt(evidence, supportedLocale(request.user.locale) === 'en-US', request.user.timezone, request.preference?.persona ?? 'ramah');
-    return { text: text ?? (supportedLocale(request.user.locale) === 'en-US' ? 'Expense recorded.' : 'Pengeluaran tercatat.'),
-      model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
-      conversationState: stateFromEvidence(intent, evidence, text ?? '', now) };
+    const text = financialCreateReceipt(evidence, english, request.user.timezone, request.preference?.persona ?? 'ramah')
+      ?? (english ? 'Transaction recorded.' : 'Transaksi tercatat.');
+    return { text, model: 'deterministic', usage: emptyUsage(), toolCalls: 1,
+      conversationState: stateFromEvidence(intent, evidence, text, now) };
   }
 
   private async correctRecentFinanceTime(
@@ -1810,6 +1865,55 @@ function accumulate(total: ResponseUsage, usage: ResponseUsage): void {
   total.outputTokens += usage.outputTokens;
   total.cachedTokens += usage.cachedTokens;
   total.reasoningTokens += usage.reasoningTokens;
+}
+
+function freshConversationState(request: AgentRequest, now: Date): ConversationState | undefined {
+  const state = request.conversationState;
+  return state?.version === 1 && now.getTime() - new Date(state.at).getTime() < STATE_TTL_MS ? state : undefined;
+}
+
+/** Carries a receipt past a turn about something else, unless that turn recorded a transaction. */
+function withPendingReceipt(
+  reply: AgentReply, pending: PendingReceipt | undefined, usage: ResponseUsage, now: Date,
+): AgentReply {
+  const total = { ...reply.usage };
+  accumulate(total, usage);
+  const recorded = reply.conversationState?.successfulMutations?.some((name) =>
+    name === 'create_financial_transaction' || name === 'create_financial_transactions');
+  if (!pending || recorded) return { ...reply, usage: total };
+  const state: ConversationState = reply.conversationState ??
+    { version: 1, at: now.toISOString(), actions: [], pendingQuestion: null, results: [] };
+  return { ...reply, usage: total, conversationState: { ...state, pendingReceipt: pending } };
+}
+
+function clipped(value: string | null | undefined, max: number): string | undefined {
+  const text = value?.trim().slice(0, max);
+  // Small models sometimes write the word instead of a JSON null.
+  return text && text.toLowerCase() !== 'null' ? text : undefined;
+}
+
+function receiptOffer(receipt: PendingReceipt, english: boolean): string {
+  if (!receipt.amount) return english
+    ? 'I can record this receipt. What is the total?'
+    : receipt.type === 'income'
+      ? 'Ini bisa aku catat sebagai pemasukan. Berapa total yang diterima?'
+      : 'Struknya bisa aku catat sebagai pengeluaran. Berapa total yang dibayar?';
+  const total = rupiah(receipt.amount);
+  return english
+    ? `The total is ${total}. Would you like me to record it as ${receipt.type === 'income' ? 'income' : 'an expense'}?`
+    : `Totalnya ${total}. Mau aku catat sebagai ${receipt.type === 'income' ? 'pemasukan' : 'pengeluaran'}?`;
+}
+
+function receiptQuestion(missing: Exclude<ReceiptDetails['missing'], 'none'>, english: boolean): string {
+  switch (missing) {
+    case 'amount': return english ? 'What is the total on this receipt?' : 'Berapa total di struk ini?';
+    case 'date': return english
+      ? 'What is the transaction date? Please include the month and year.'
+      : 'Tanggal transaksinya kapan? Tulis tanggal, bulan, dan tahunnya ya.';
+    case 'own_transfer': return english
+      ? 'Is this a transfer between your own accounts, or a payment to someone else?'
+      : 'Ini transfer ke rekeningmu sendiri atau pembayaran ke pihak lain?';
+  }
 }
 
 function emptyUsage(): ResponseUsage {

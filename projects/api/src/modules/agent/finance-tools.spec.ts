@@ -18,6 +18,19 @@ const intent = (entity: 'finance' | 'budget', operation: 'create' | 'read' | 'up
   hasOutOfScopePart: false, allResults: false, readMode: 'none', requestedLimit: null,
   dueAfter: null, dueBefore: null, timePreset: 'none', mutationDatePreset: 'none',
 });
+/** Scripts the receipt model calls in order; the model, not keyword matching, decides. */
+const receiptModel = (...replies: ({ request: string } | Record<string, unknown>)[]) => ({
+  isConfigured: true,
+  create: replies.reduce((mock, reply) => mock.mockResolvedValueOnce({
+    text: null, usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, reasoningTokens: 0 },
+    toolCalls: [{ type: 'function_call', call_id: 'receipt',
+      name: 'request' in reply ? 'classify_receipt_request' : 'read_receipt',
+      arguments: JSON.stringify('request' in reply ? { userWants: 'test', ...reply } : {
+        isPaymentProof: true, missing: 'none', type: 'expense', amountIdr: null, description: null,
+        merchant: null, category: null, occurredAt: null, paymentSource: null, ...reply,
+      }) }],
+  }), vi.fn()),
+});
 const user = { id: 'owner', timezone: 'Asia/Jakarta' } as User;
 const context = { user, now: new Date('2026-09-26T00:30:00.000Z') };
 
@@ -46,7 +59,8 @@ describe('chat finance tools', () => {
   it('offers a captionless receipt and records it once after the user agrees', async () => {
     const create = vi.fn().mockResolvedValue({ id: 'receipt-1', type: 'expense', amountIdr: 40000,
       description: 'Makan dan minum', occurredAt: '2026-09-26T15:25:00.000Z', paymentSource: 'GOPAY' });
-    const model = { isConfigured: true, create: vi.fn() };
+    const details = { amountIdr: 40000, category: 'makanan', description: 'Makan dan minum', paymentSource: 'GOPAY' };
+    const model = receiptModel(details, { request: 'offer_accepted' }, details);
     const agent = new AgentService(model as unknown as ResponsesClient, [
       new CreateFinancialTransactionTool({ create } as unknown as FinanceService),
     ], { isConfigured: false } as MemoriesService,
@@ -66,14 +80,19 @@ describe('chat finance tools', () => {
     }), 'photo-message');
     expect(agreed.text).toContain('Rp40.000');
     expect(agreed.text).toContain('GOPAY');
-    expect(model.create).not.toHaveBeenCalled();
+    expect(model.create).toHaveBeenCalledTimes(3);
   });
   it('uses the second receipt and its photo after a shorthand total answer', async () => {
     const create = vi.fn().mockImplementation(async (_user, dto, sourceMessageId) => ({
       id: sourceMessageId === 'first-photo' ? 'receipt-1' : 'receipt-2',
       ...dto, attachment: { id: sourceMessageId === 'first-photo' ? 'first-file' : 'second-file' },
     }));
-    const model = { isConfigured: true, create: vi.fn() };
+    const model = receiptModel(
+      { amountIdr: 70000, description: 'Karis Jaya Shop' },
+      { missing: 'amount' },
+      { request: 'offer_accepted' }, { missing: 'amount' },
+      { request: 'missing_detail' }, { amountIdr: 40000 },
+    );
     const agent = new AgentService(model as unknown as ResponsesClient, [
       new CreateFinancialTransactionTool({ create } as unknown as FinanceService),
     ], { isConfigured: false } as MemoriesService,
@@ -97,12 +116,12 @@ describe('chat finance tools', () => {
     // The first receipt was only offered; the user moved on without agreeing.
     expect(create).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
-      amountIdr: 40000, merchant: undefined, description: 'Belanja dari struk',
+      amountIdr: 40000, merchant: undefined, description: 'Transaksi dari struk',
       occurredAt: secondPhotoTime.toISOString(),
     }), 'second-photo');
     expect(third.text).toContain('Rp40.000');
     expect(third.text).not.toContain('Karis Jaya Shop');
-    expect(model.create).not.toHaveBeenCalled();
+    expect(model.create).toHaveBeenCalledTimes(6);
   });
   it('resolves a yearless finance date to the latest day that has passed locally', () => {
     const now = new Date('2026-09-26T15:11:00Z');

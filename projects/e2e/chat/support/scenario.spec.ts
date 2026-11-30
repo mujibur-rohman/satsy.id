@@ -3,7 +3,7 @@ import { loadScenarios, validateCatalog, scenarioSchema } from "./scenario.ts"
 
 const scenarios = loadScenarios()
 test("every catalogue ID occurs once across eleven YAML sections", () =>
-  expect(validateCatalog(scenarios)).toEqual({ cases: 185, files: 11 }))
+  expect(validateCatalog(scenarios)).toEqual({ cases: 186, files: 11 }))
 test("unknown fields, rules, sources and turn shapes fail clearly", () => {
   const sample = scenarios[0]
   for (const bad of [

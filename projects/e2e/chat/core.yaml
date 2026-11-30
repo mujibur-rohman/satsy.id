@@ -133,6 +133,9 @@ groups:
   - name: Struk → catat pengeluaran
     rep: RSP-FILE-002
     covers: [RSP-FIN-013, RSP-HUM-052, RSP-HUM-053]
+  - name: Struk dengan caption pembayaran → langsung dicatat
+    rep: RSP-FIN-015
+    covers: []
   - name: PDF invoice / tagihan
     rep: RSP-FILE-003
     covers: [RSP-FILE-006]

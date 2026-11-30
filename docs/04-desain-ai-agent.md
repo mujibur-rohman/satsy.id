@@ -360,7 +360,20 @@ Klasifikasi saja tidak cukup; tiga lapisan berikut berjalan di luar prompt.
 
 Selain riwayat chat, tiap giliran menyimpan ringkasan terstruktur pada `agent_turns.reply.conversationState`: aksi terakhir, pertanyaan yang menggantung, serta ID, total, dan offset berikutnya dari hasil tool. State dipakai kalau umurnya di bawah 30 menit. Ini membuat "yang tadi satu lagi apa?", "jam 8 aja", dan "hapus yang kedua" tetap tersambung tanpa berharap model membaca ulang riwayat dengan sempurna.
 
-### 8.5 Rollout
+Struk yang belum dicatat disimpan di `pendingReceipt`: ID pesan foto dan rincian yang sudah dibaca, tanpa teks OCR lengkap. Datanya tetap tersedia selama 30 menit, meskipun ada balasan tentang hal lain. Data ini dihapus setelah ada transaksi yang dicatat atau pengguna menolak, dan diganti kalau ada struk baru.
+
+### 8.5 Keputusan struk
+
+Pesan tentang struk diproses di `receipt-decision.ts` sebelum router umum, dengan dua panggilan model terpisah:
+
+1. **`classify_receipt_request`** menentukan apakah pengguna ingin mencatat struk. Panggilan ini hanya menerima percakapan tanpa blok lampiran. Isi file tidak dikirim langsung, tetapi balasan asisten sebelumnya masih bisa memuat ringkasannya.
+2. **`read_receipt`** membaca nominal, tanggal, dan rincian lain dari struk. Panggilan ini tidak bisa menyetujui pencatatan, tetapi bisa membatalkannya kalau file bukan bukti pembayaran atau datanya belum jelas.
+
+Keduanya dipisah karena saat diuji dengan `gpt-4o-mini`, satu panggilan gabungan sering memilih mencatat hanya karena ada struk. Kode tetap memastikan bahwa struk tanpa caption hanya ditawarkan, tanggalnya valid dan tidak di masa depan, dan kegagalan model tidak memicu pencatatan di langkah ini. Pesan yang berisi permintaan lain diteruskan ke router umum.
+
+Evaluasi dengan model asli: jalankan `npm run build`, lalu `node --env-file=.env scripts/eval-receipt-decision.mjs --live`.
+
+### 8.6 Rollout
 
 | Env | Arti |
 |-----|------|

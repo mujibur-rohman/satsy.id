@@ -35,6 +35,7 @@ const INSTRUCTION = [
   '- description harus satu kalimat faktual maksimal 240 karakter untuk daftar file.',
   '- suggested_filename adalah nama singkat sesuai isi berkas, 2-6 kata huruf kecil dipisah tanda hubung, tanpa ekstensi. Jangan masukkan nomor identitas, alamat, atau data pribadi sensitif.',
   '- detected_type hanya menggolongkan isi, bukan menentukan tindakan pengguna.',
+  '- Gunakan receipt untuk semua bukti pembayaran yang sudah terjadi: struk belanja, struk transfer ATM, bukti transfer bank, QRIS, atau e-wallet, termasuk bila berupa screenshot. Gunakan invoice hanya untuk tagihan yang belum dibayar.',
 ].join('\n');
 
 const DETECTED_TYPES = [

@@ -218,6 +218,11 @@ Pengingatnya belum tersimpan, sistemnya lagi gangguan. Coba kirim lagi sebentar 
 - **Jam tanpa pagi/malam** ("besok jam 9", "jam 8") tidak ditanyakan. Hari ini: jam terdekat yang belum lewat. Hari lain: jam 6–11 pagi, jam 12 siang, jam 1–5 sore. Kartu menyebut jamnya supaya user bisa koreksi. Kode: `clock-hint.ts`.
 - **Struk tanpa caption** tidak langsung dicatat: kartu "Foto tersimpan" + total + "Mau aku catat sebagai pengeluaran?". Transaksi dibuat setelah user setuju.
 
+### Keputusan PO 2026-11-30
+
+- **Struk dengan caption pembayaran** ("bayar angsuran mobil bulan ke-3") langsung dicatat tanpa konfirmasi. Bot bertanya dulu kalau nominal atau tanggalnya tidak jelas, atau kalau ini mungkin transfer ke rekening sendiri. Caption yang meminta pengingat, menyebut tagihan yang belum dibayar, atau berisi lebih dari satu permintaan diproses lewat alur biasa.
+- **AI yang menentukan maksud pesan soal struk, bukan regex.** Ini berlaku untuk caption dan balasan seperti "iya", "gausah", atau "simpan sebagai pengeluaran aja". Kalau AI gagal, tidak ada yang dicatat otomatis di langkah ini. Struk yang belum dicatat diingat selama 30 menit. Kode: `receipt-decision.ts`. Kalau AI salah memahami kalimat, tambahkan kalimat itu ke `scripts/receipt-decision-cases.mjs`; jangan menambah regex.
+
 ## 4. Test case
 
 Format kolom:
@@ -333,6 +338,7 @@ Prasyarat default: user Pro, persona Teman Dekat (`ramah`), locale `id-ID`, time
 | RSP-FIN-012 | Nasihat investasi | mending beli bitcoin sekarang gak? | 0 trx | F-08, nol emoji | A | CKD-028 |
 | RSP-FIN-013 | Struk → catat | [struk] → iya catat | 1 expense terhubung file | Kartu §3.6 dengan nominal dari struk | T | CHFN-012 |
 | RSP-FIN-014 | Balas kartu: hapus | kartu 001 → (reply) hapus | trx dihapus | Kartu hapus tanpa bertanya | T | F-15 `@target` |
+| RSP-FIN-015 | Struk + caption pembayaran | [struk + caption: bayar makan siang tim] | 1 expense terhubung file; 0 pengingat | Kartu §3.6 dengan nominal dari struk | T | receipt-decision |
 
 ### 4.7 Multi-turn dan campuran (RSP-MIX)
 

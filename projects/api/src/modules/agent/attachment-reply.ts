@@ -2,7 +2,7 @@ import { responseCard, responseField, responseHeading } from './response-heading
 
 type Persona = 'ringkas' | 'ramah' | 'tegas';
 
-interface AttachmentBlock {
+export interface AttachmentBlock {
   description: string | null;
   detectedType: string | null;
   filename: string | null;
@@ -19,6 +19,8 @@ export function storedAttachmentReply(
   input: string,
   locale: string | null | undefined,
   persona: Persona,
+  /** A total already read by the receipt model; used instead of parsing the text. */
+  amount?: number,
 ): string | undefined {
   const block = attachmentOnlyBlock(input);
   if (!block) return undefined;
@@ -52,7 +54,7 @@ export function storedAttachmentReply(
   }
   const description = sensitiveIdentity ? undefined : sentence(block.description);
   const total = ['receipt', 'invoice'].includes(block.detectedType ?? '')
-    ? receiptTotal(block.text)
+    ? amount ? rupiah(amount) : receiptTotal(block.text)
     : undefined;
   const detail = [
     description ? responseField(english ? 'About' : 'Isi', description, '📝', persona) : undefined,
@@ -77,10 +79,15 @@ export function voiceNoteTranscript(input: string): string | undefined {
 }
 
 export function attachmentOnlyBlock(input: string): AttachmentBlock | undefined {
+  const upload = attachmentWithCaption(input);
+  return upload && (!upload.caption || storageOnlyCaption(upload.caption)) ? upload.block : undefined;
+}
+
+/** Splits an upload into the user's own caption and the labelled file contents. */
+export function attachmentWithCaption(input: string): { caption: string; block: AttachmentBlock } | undefined {
   const match = input.match(/^\s*([\s\S]*?)\s*<isi-lampiran\b([^>]*)>([\s\S]*?)<\/isi-lampiran>\s*$/u);
   if (!match) return undefined;
   const caption = match[1]?.trim() ?? '';
-  if (caption && !storageOnlyCaption(caption)) return undefined;
 
   const attribute = (name: string): string | null => {
     const value = match[2]?.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`, 'u'))?.[1]?.trim();
@@ -88,10 +95,13 @@ export function attachmentOnlyBlock(input: string): AttachmentBlock | undefined 
   };
 
   return {
-    filename: attribute('nama'),
-    detectedType: attribute('jenis'),
-    description: attribute('deskripsi'),
-    text: match[3]?.trim() ?? '',
+    caption,
+    block: {
+      filename: attribute('nama'),
+      detectedType: attribute('jenis'),
+      description: attribute('deskripsi'),
+      text: match[3]?.trim() ?? '',
+    },
   };
 }
 
@@ -128,21 +138,13 @@ export function receiptAmount(text: string): number | undefined {
   return undefined;
 }
 
-/** Parse only a user's direct answer to a pending receipt-total question. */
-export function receiptAnswerAmount(text: string): number | undefined {
-  const match = /^(?:(?:total(?:nya)?|jumlah(?:nya)?|bayar(?:nya)?|nominal(?:nya)?)\s*[:=]?\s*)?(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{1,9})(?:\s*(rb|ribu|k|jt|juta|rupiah))?(?:\s*(?:aja|saja|ya))?[.!]?$/iu.exec(text.trim());
-  if (!match) return undefined;
-  const number = Number(match[1]!.replace(/\D/gu, ''));
-  const unit = match[2]?.toLocaleLowerCase('id-ID');
-  const multiplier = ['rb', 'ribu', 'k'].includes(unit ?? '') ? 1000
-    : ['jt', 'juta'].includes(unit ?? '') ? 1_000_000 : 1;
-  const amount = number * multiplier;
-  return Number.isSafeInteger(amount) && amount > 0 && amount <= 2147483647 ? amount : undefined;
+export function rupiah(amount: number): string {
+  return `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 }
 
 function receiptTotal(text: string): string | undefined {
   const amount = receiptAmount(text);
-  return amount ? `Rp${new Intl.NumberFormat('id-ID').format(amount)}` : undefined;
+  return amount ? rupiah(amount) : undefined;
 }
 
 function offerFor(
