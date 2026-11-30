@@ -51,7 +51,7 @@ Perbedaan dibanding mode pribadi:
 
 Case yang tidak berlaku di grup diberi `groupSkip: <alasan>`. Case yang memang selalu berjalan di grup, seperti `RSP-CH-005`, diberi `chatType: group`. Laporan grup disimpan terpisah di `reports/chat-group/`.
 
-Ada 185 ID katalog di 11 file YAML, 13 ditandai smoke. Varian input/persona, channel, dan repeat menghasilkan 1.146 test terdaftar. Sumber `T` default 1 kali; `A` dan `A→T` 3 kali. Setiap varian memakai user, channel ID, dan seed sendiri. Semua ID harus muncul tepat sekali di YAML; varian berada di bawah ID yang sama.
+Ada 187 ID katalog di 11 file YAML, 13 ditandai smoke. Varian input/persona, channel, dan repeat menentukan jumlah test terdaftar. Sumber `T` default 1 kali; `A` dan `A→T` 3 kali. Setiap varian memakai user, channel ID, dan seed sendiri. Semua ID harus muncul tepat sekali di YAML; varian berada di bawah ID yang sama.
 
 `target`, `later`, dan `manual` memerlukan alasan. Gap G1–G8 dan keputusan PO dicatat sebagai metadata, bukan alasan mengubah hasil menjadi lulus. Ada 10 ID yang ditunda: aksi quote/tombol F-14/F-15, dua target F-16, fault injection, konteks 3 jam, dan prasyarat hari Senin. Lihat `npm run catalog:chat` dan laporan untuk alasan per ID. Energy habis dijalankan melalui seed `energy_usage`, bukan tabel lama `usage_counters` yang sudah dihapus migrasi.
 

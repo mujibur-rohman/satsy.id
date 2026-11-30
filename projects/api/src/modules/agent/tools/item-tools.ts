@@ -7,6 +7,7 @@ import {
 } from '../../../database/entities/index.js';
 import { ItemsService } from '../../items/items.service.js';
 import { toOffsetIso } from '../local-time.js';
+import { WEEKDAYS } from '../weekday-date.js';
 import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
 
@@ -602,6 +603,7 @@ export class UpdateItemTool implements AgentTool {
         'id',
         'title',
         'body',
+        'due_weekday',
         'due_at',
         'ends_at',
         'all_day',
@@ -636,6 +638,15 @@ export class UpdateItemTool implements AgentTool {
         },
         title: { type: ['string', 'null'] },
         body: { type: ['string', 'null'] },
+        due_weekday: {
+          type: ['string', 'null'],
+          enum: [...WEEKDAYS, null],
+          description:
+            'The weekday the user named for the NEW date, copied from their words: ' +
+            '"pindah ke Sabtu" = saturday. Never derive it from due_at. Null when they ' +
+            'gave no new weekday. A weekday that only identifies the item does not ' +
+            'count: "meeting Kamis pindah ke jam 5" = null.',
+        },
         due_at: {
           type: ['string', 'null'],
           description:

@@ -258,6 +258,7 @@ Prasyarat default: user Pro, persona Teman Dekat (`ramah`), locale `id-ID`, time
 | RSP-REM-018 | Cari isi | yang ada kata BPJS kapan bunyinya? | — | Jawaban 1 fakta (F-08) atau daftar pendek kalau > 1 | A | CRD-027 |
 | RSP-REM-019 | Balas kartu: batal | kartu 001 → (reply ke kartu) batal | item dihapus | Kartu §3.8 hapus. **Tanpa** pertanyaan "yang mana" | T | F-15 `@target` |
 | RSP-REM-020 | Balas kartu: geser | kartu 001 → (reply) geser jadi jam 10 | due 10.00, id sama | Kartu "Pengingat diubah" dengan "(sebelumnya 09.00)" | T | F-15 `@target` |
+| RSP-REM-021 | Nama hari + besok, jam menyusul | ingetin ya sabtu besok mau main padel, ingetin 1 jam sebelumnya → jam 4 sore | 1 reminder, due Sabtu berikutnya 16.00, lead 60 | Turn 1 bertanya jam. Turn 2 kartu §3.1 dengan hari Sabtu | T | bug 2026-11-30 |
 
 ### 4.2 Tugas (RSP-TSK)
 

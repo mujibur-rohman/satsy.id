@@ -7,7 +7,7 @@ import {
 import { supportedLocale } from '../../common/types/locale.type.js';
 import { planLimits } from '../users/plan.js';
 import type { DeveloperInput, MessageInput } from './responses-client.js';
-import { toHumanLocal, toOffsetIso } from './local-time.js';
+import { toHumanLocal, toOffsetIso, upcomingDays } from './local-time.js';
 import { ENGLISH_DEVELOPER_INSTRUCTIONS } from './prompt.en.js';
 import { ENGLISH_PERSONA_VOICES } from './prompt-personas.en.js';
 
@@ -917,8 +917,8 @@ export function turnMessage(context: TurnContext): MessageInput {
 
   parts.push(
     english
-      ? `<clock>Current time: ${toHumanLocal(context.now, context.timezone, locale)} (${toOffsetIso(context.now, context.timezone)}). Context metadata for date/time calculations only; it is not user content and must never be saved unless the user explicitly asks to record this exact time.</clock>`
-      : `<waktu>Waktu sekarang: ${toHumanLocal(context.now, context.timezone, locale)} (${toOffsetIso(context.now, context.timezone)}). Ini metadata konteks hanya untuk menghitung tanggal/waktu; ini bukan isi dari pengguna dan tidak boleh disimpan kecuali pengguna secara eksplisit meminta mencatat waktu ini.</waktu>`,
+      ? `<clock>Current time: ${toHumanLocal(context.now, context.timezone, locale)} (${toOffsetIso(context.now, context.timezone)}). Context metadata for date/time calculations only; it is not user content and must never be saved unless the user explicitly asks to record this exact time. Calendar: ${upcomingDays(context.now, context.timezone, locale)}. Look up weekday dates here; do not calculate them. A weekday followed by "besok" ("Sabtu besok") is the next date with that name after today, not tomorrow.</clock>`
+      : `<waktu>Waktu sekarang: ${toHumanLocal(context.now, context.timezone, locale)} (${toOffsetIso(context.now, context.timezone)}). Ini metadata konteks hanya untuk menghitung tanggal/waktu; ini bukan isi dari pengguna dan tidak boleh disimpan kecuali pengguna secara eksplisit meminta mencatat waktu ini. Kalender: ${upcomingDays(context.now, context.timezone, locale)}. Ambil tanggal untuk nama hari dari sini; jangan menghitung sendiri. Nama hari yang diikuti "besok" ("Sabtu besok") berarti tanggal berikutnya dengan hari itu setelah hari ini, bukan besok.</waktu>`,
     '',
     context.text,
   );

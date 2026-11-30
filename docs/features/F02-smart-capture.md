@@ -88,6 +88,7 @@ Ini bagian yang paling banyak menimbulkan bug, dan paling menentukan apakah prod
 | "abis magrib" | Hari ini, 18:30 |
 | "abis subuh" | Besok, 05:30 |
 | "tanggal 20" | Tanggal 20 bulan ini kalau belum lewat, kalau sudah lewat bulan depan |
+| "Sabtu besok" | Sabtu berikutnya setelah hari ini, bukan besok |
 | "tiap senin" | RRULE `FREQ=WEEKLY;BYDAY=MO` |
 | "tiap awal bulan" | RRULE `FREQ=MONTHLY;BYMONTHDAY=1` |
 | "2 jam lagi" | Waktu sekarang + 2 jam |
@@ -97,6 +98,7 @@ Aturan yang berlaku umum:
 - Jam kosong (tanpa "pagi/siang/sore/malam") ditafsirkan sebagai jam yang paling masuk akal untuk manusia bangun — "jam 3" berarti 15:00, bukan 03:00.
 - Waktu yang jatuh di masa lalu digeser ke kemunculan berikutnya, tidak pernah dibuat di masa lalu.
 - Waktu sekarang diberikan ke model di **pesan terakhir**, bukan di system prompt, demi caching. Lihat [04](../04-desain-ai-agent.md#3-struktur-prompt--caching).
+- Model tidak menghitung tanggal untuk nama hari. Pesan terakhir memuat kalender 14 hari, dan model mengisi `due_weekday` dengan hari yang disebut pengguna (`null` kalau tidak ada). Kalau hari di `due_at` berbeda, kode menggeser `due_at` dan `ends_at` ke hari itu yang terdekat dan belum lewat sebelum `create_item` atau `update_item` dijalankan. Jam dan durasi tetap. Catatan yang hanya mengulang tanggal salah dikosongkan. Item berulang mengikuti RRULE. Kode: `weekday-date.ts`.
 
 Semua baris di tabel ini harus jadi kasus uji. Ini aset regresi yang harus tumbuh dari kesalahan nyata di beta.
 

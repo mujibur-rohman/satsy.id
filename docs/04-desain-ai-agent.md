@@ -229,8 +229,8 @@ Tool didefinisikan dengan `type: "function"` dan `strict: true` sebagai field to
 
 | Tool | Kegunaan | Catatan |
 |------|----------|---------|
-| `create_item` | Buat reminder / task / note / event | Satu tool untuk empat jenis; `kind` sebagai parameter |
-| `update_item` | Ubah judul, waktu, status, prioritas | |
+| `create_item` | Buat reminder / task / note / event | Satu tool untuk empat jenis; `kind` sebagai parameter. `due_weekday` dipakai kode untuk memeriksa hari di `due_at` ([F02](features/F02-smart-capture.md)) |
+| `update_item` | Ubah judul, waktu, status, prioritas | `due_weekday` memeriksa tanggal baru, sama seperti `create_item` |
 | `complete_item` | Tandai selesai | Dipisah dari update karena paling sering dipakai |
 | `snooze_item` | Tunda | Menerima durasi relatif |
 | `delete_item` | Soft delete | |

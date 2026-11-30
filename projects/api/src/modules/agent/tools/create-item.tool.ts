@@ -3,6 +3,7 @@ import { translateApiMessage } from '../../../common/copy/api-errors.copy.js';
 import { ITEM_KINDS } from '../../../database/entities/index.js';
 import { ItemsService } from '../../items/items.service.js';
 import { toOffsetIso } from '../local-time.js';
+import { WEEKDAYS } from '../weekday-date.js';
 import { eventStartQuestion, reminderTimeQuestion } from '../conversation-intent.js';
 import type { ToolDefinition } from '../responses-client.js';
 import type { AgentTool, ToolContext } from './agent-tool.js';
@@ -37,6 +38,7 @@ export class CreateItemTool implements AgentTool {
         'kind',
         'title',
         'body',
+        'due_weekday',
         'due_at',
         'ends_at',
         'all_day',
@@ -52,12 +54,22 @@ export class CreateItemTool implements AgentTool {
           type: 'string',
           description: 'A concise, recognisable name for the activity. Keep the main activity and person here; move secondary details such as location, agenda, or instructions to body. Example: "lunch sama Budi di Sushi Tei" becomes title "Lunch dengan Budi" and body "Lokasi: Sushi Tei". A follow-up such as "10 AM" supplies the schedule, never the activity title; recover the activity from conversation history.',
         },
-        body: { type: ['string', 'null'], description: 'Only useful details not already stated in title, such as location, agenda, instructions, or exact URLs. Never paraphrase or repeat the title here. Use null when no extra detail remains. Preserve these details when this call follows a date/time clarification.' },
+        body: { type: ['string', 'null'], description: 'Only useful details not already stated in title, such as location, agenda, instructions, or exact URLs. Never paraphrase or repeat the title here, and never repeat the date, weekday, or time already in due_at. Use null when no extra detail remains. Preserve these details when this call follows a date/time clarification.' },
+        due_weekday: {
+          type: ['string', 'null'],
+          enum: [...WEEKDAYS, null],
+          description:
+            'The weekday the user named for this item’s own date, copied from their ' +
+            'words, including an earlier message this one completes: "Sabtu besok" = ' +
+            'saturday. Never derive it from due_at. Null when they gave no weekday ' +
+            'for it, such as "besok" or "tanggal 5". A weekday about something else ' +
+            'does not count: "besok beli kado buat acara Sabtu" = null.',
+        },
         due_at: {
           type: ['string', 'null'],
           description:
-            'ISO 8601 with the user timezone offset. Calculate it from Current ' +
-            'time in the last message. For recurring items this is the event ' +
+            'ISO 8601 with the user timezone offset. Use Current time and the ' +
+            'Calendar in the last message. For recurring items this is the event ' +
             'time; the date is adjusted to the first matching occurrence.',
         },
         ends_at: {

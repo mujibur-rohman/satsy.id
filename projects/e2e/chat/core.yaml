@@ -37,6 +37,9 @@ groups:
   - name: Jawaban klarifikasi melanjutkan permintaan awal
     rep: RSP-REM-010
     covers: [RSP-MIX-006, RSP-HUM-002, RSP-HUM-048]
+  - name: Nama hari menentukan tanggal
+    rep: RSP-REM-021
+    covers: []
   - name: Waktu lampau
     rep: RSP-REM-011
     covers: []

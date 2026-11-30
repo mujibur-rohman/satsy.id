@@ -887,3 +887,60 @@
             - F-15
             - F-14
   reason: "menunggu gap G7: aksi reply-to kartu (F-14/F-15)"
+- id: RSP-REM-021
+  title: Nama hari + besok, jam menyusul
+  source: T
+  ref: bug 2026-11-30
+  tags: []
+  knownGaps: []
+  user: {}
+  catalog:
+    input: ingetin ya sabtu besok mau main padel, ingetin 1 jam sebelumnya → jam 4 sore
+    data: 1 reminder, due Sabtu berikutnya 16.00, lead 60
+    reply: Turn 1 bertanya jam. Turn 2 kartu §3.1 dengan hari Sabtu
+  turns:
+    - user: ingetin ya sabtu besok mau main padel, ingetin 1 jam sebelumnya
+      expect:
+        db:
+          items:
+            count:
+              equals: 0
+        reply:
+          rules:
+            - F-05
+            - F-10
+            - F-11
+            - F-12
+            - F-08
+          card: false
+          contains:
+            - "?"
+    - user: jam 4 sore
+      expect:
+        db:
+          items:
+            mutation: create
+            delta: 1
+            count:
+              kind: reminder
+              equals: 1
+            match:
+              kind: reminder
+              title: /padel/i
+              due: sabtu depan 16:00
+              lead_minutes: 60
+        reply:
+          rules:
+            - F-01
+            - F-02
+            - F-03
+            - F-04
+            - F-05
+            - F-06
+            - F-10
+            - F-11
+            - F-12
+          card: true
+          heading: Pengingat terpasang
+          contains:
+            - /Sabtu.*16\.00/

@@ -143,6 +143,26 @@ export function toHumanLocal(
   );
 }
 
+/**
+ * `Senin 2026-11-30 (hari ini); Selasa 2026-12-01 (besok); …` for 14 days.
+ * The model looks a weekday up here instead of calculating its date.
+ */
+export function upcomingDays(
+  now: Date,
+  timeZone: string,
+  locale: 'id-ID' | 'en-US' = 'id-ID',
+): string {
+  const local = partsIn(now, timeZone);
+  const english = locale === 'en-US';
+  const names = english ? DAYS_EN : DAYS_ID;
+  const labels = english ? [' (today)', ' (tomorrow)'] : [' (hari ini)', ' (besok)'];
+
+  return Array.from({ length: 14 }, (_, index) => {
+    const day = new Date(Date.UTC(local.year, local.month - 1, local.day + index, 12));
+    return `${names[day.getUTCDay()]} ${day.toISOString().slice(0, 10)}${labels[index] ?? ''}`;
+  }).join('; ');
+}
+
 /** A compact clock time in the user's locale. */
 export function toShortClock(
   date: Date,

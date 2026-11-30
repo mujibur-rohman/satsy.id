@@ -51,6 +51,7 @@ import { classify, cohort, allowedTools, divergenceOf, financeRecentCorrection, 
 import { maskLongNumbers, permitsCall, decodeResult, financialBudgetReceipt, financialCreateReceipt, financialUpdateReceipt, itemCreateReceipt, memoryMutationReceipt, groundedReply, outcomeLedger, replyIssues, rows, stateFromEvidence, successfulMutations, unverifiedSuccess, type ToolEvidence } from './turn-evidence.js';
 import { toolLogLine } from './tool-log.js';
 import { currentWeekendRange, nextCalendarWeekday, offsetMinutes, toOffsetIso } from './local-time.js';
+import { alignToWeekday } from './weekday-date.js';
 import { addDay, dayStart } from '../finance/finance-period.js';
 import { attachmentWithCaption, rupiah, storedAttachmentReply, voiceNoteTranscript } from './attachment-reply.js';
 import { z } from 'zod';
@@ -854,6 +855,9 @@ export class AgentService {
             return separator > 0 ? `${mutationDate}${value.slice(separator)}` : value;
           };
           args = { ...args, due_at: onDate(args.due_at), ends_at: onDate(args.ends_at) };
+          toolArguments = JSON.stringify(args);
+        } else if (['create_item', 'update_item'].includes(call.name) && typeof args.due_weekday === 'string') {
+          args = alignToWeekday(args, now, request.user.timezone);
           toolArguments = JSON.stringify(args);
         }
         const started = Date.now();
