@@ -25,6 +25,7 @@ import { GroupWorkspaces1790553600000 } from './1790553600000-GroupWorkspaces.js
 import { EnergyPurchases1790553600001 } from './1790553600001-EnergyPurchases.js';
 import { RemoveToolsFolder1790812800000 } from './1790812800000-RemoveToolsFolder.js';
 import { AdminDocumentJobMetrics1790899200000 } from './1790899200000-AdminDocumentJobMetrics.js';
+import { EnergyEmptyNotice1796601600000 } from './1796601600000-EnergyEmptyNotice.js';
 import { LandingVisits1790985600000 } from './1790985600000-LandingVisits.js';
 import { RemoveContacts1760500000000 } from './1760500000000-RemoveContacts.js';
 import { FileFolders1759700000000 } from './1759700000000-FileFolders.js';
@@ -104,4 +105,5 @@ export const migrations = [
   RemoveToolsFolder1790812800000,
   AdminDocumentJobMetrics1790899200000,
   LandingVisits1790985600000,
+  EnergyEmptyNotice1796601600000,
 ];

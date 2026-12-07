@@ -202,6 +202,13 @@ Skenario: Energy habis menghentikan semua paket
   Dan tidak ada energy yang berkurang untuk penolakan itu
   Dan pengingat yang sudah dijadwalkan tetap berbunyi
 
+Skenario: Energy habis diberitahukan lengkap sekali sehari
+  Diberikan energy pengguna habis dan dia sudah mendapat penolakan lengkap hari ini
+  Ketika dia mengirim pesan, voice note, atau file lagi di hari yang sama
+  Maka satsy membalas satu baris: pesan tersimpan, energy masih habis, dan tanggal isi ulang
+  Dan esok harinya pesan pertama kembali mendapat penolakan lengkap
+  Dan keputusannya tercatat di hub sebagai SAT-Q15
+
 Skenario: Energy habis menolak voice note sebelum diunduh
   Diberikan energy pengguna habis
   Ketika dia mengirim voice note

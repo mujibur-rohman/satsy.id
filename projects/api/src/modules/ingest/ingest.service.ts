@@ -33,8 +33,12 @@ export type IngestOutcome =
   | { state: 'ready' }
   /** Work is queued. Come back and look again. */
   | { state: 'waiting' }
-  /** Nothing readable will arrive; say this and move on. */
-  | { state: 'failed'; reply: string };
+  /**
+   * Nothing readable will arrive; say this and move on. `outOfEnergy` marks a
+   * file refused because energy is spent, which the worker tells in full only
+   * once a day (SAT-1).
+   */
+  | { state: 'failed'; reply: string; outOfEnergy?: true };
 
 /**
  * The agent worker's view of ingestion: it never downloads or transcribes
@@ -123,7 +127,14 @@ export class IngestService {
 
     const refused = settled.find((row) => row!.extractionStatus !== 'done');
 
-    if (refused) return { state: 'failed', reply: replyFor(refused, locale, this.webFilesUrl()) };
+    if (refused) {
+      const reply = replyFor(refused, locale, this.webFilesUrl());
+
+      return refused.extractionStatus === 'skipped' &&
+        refused.extractionError === 'energy'
+        ? { state: 'failed', reply, outOfEnergy: true }
+        : { state: 'failed', reply };
+    }
 
     // Every file was read, so its text is on the message — unless there was
     // nothing in it to read.

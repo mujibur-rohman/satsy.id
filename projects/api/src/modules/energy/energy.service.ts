@@ -134,6 +134,11 @@ function iso({ year, month, day }: LocalDate): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/** Whether two moments fall on the same calendar day where the user lives. */
+export function sameLocalDay(a: Date, b: Date, timezone: string): boolean {
+  return iso(localDate(a, timezone)) === iso(localDate(b, timezone));
+}
+
 /** The low-energy line for an allowance: never below one. */
 export function lowEnergyThreshold(limit: number): number {
   return Math.max(1, Math.ceil(limit * LOW_ENERGY_SHARE));
@@ -210,6 +215,37 @@ export class EnergyService {
     await manager
       .getRepository(EnergyUsage)
       .delete({ userId: user.id, period });
+  }
+
+  /**
+   * Whether this "out of energy" reply is the first of the user's local day,
+   * and claims the day if it is (SAT-1, SAT-Q15).
+   *
+   * The first refusal of a day says everything: what was sent, when energy
+   * comes back, how to get more. Repeating that paragraph on every message
+   * reads like being scolded (F02 §4), so later refusals that day are one
+   * line. Call inside the turn's transaction, so a turn that fails leaves the
+   * day unclaimed. The update only lands while the stored value is still the
+   * one read, so two turns racing for the same day cannot both win.
+   */
+  async claimEmptyNotice(
+    user: Pick<User, 'id' | 'timezone' | 'energyEmptyToldAt'>,
+    now = new Date(),
+  ): Promise<boolean> {
+    const told = user.energyEmptyToldAt;
+
+    if (told && sameLocalDay(told, now, user.timezone)) return false;
+
+    const manager = transactionManager() ?? this.source.manager;
+    // TypeORM hands back `[rows, affectedCount]` for an UPDATE ... RETURNING.
+    const [rows] = await manager.query<[{ id: string }[], number]>(
+      `UPDATE users SET energy_empty_told_at = $2
+        WHERE id = $1 AND energy_empty_told_at IS NOT DISTINCT FROM $3::timestamptz
+      RETURNING id`,
+      [user.id, now, told],
+    );
+
+    return rows.length > 0;
   }
 
   /**

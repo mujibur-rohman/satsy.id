@@ -12,6 +12,11 @@ export interface EnergyCopy {
   empty: (tier: PlanTier, refillsOn: string) => string;
   low: (remaining: number, refillsOn: string) => string;
   last: (tier: PlanTier, refillsOn: string) => string;
+  /**
+   * Every later "out of energy" reply on the same day, after `empty` (or the
+   * ingest refusal) was sent once in full (SAT-Q15). One line, never silence.
+   */
+  stillEmpty: (tier: PlanTier, refillsOn: string) => string;
 }
 
 export const ENERGY_COPY: EnergyCopy = {
@@ -29,6 +34,10 @@ export const ENERGY_COPY: EnergyCopy = {
       : tier === 'max'
         ? `⚡ Itu energy terakhirmu di periode ini. Beli tambahan di Pengaturan Energy atau tunggu ${refillsOn}.`
         : `⚡ Itu energy terakhirmu di periode ini. Beli tambahan, upgrade paket, atau tunggu ${refillsOn}.`,
+  stillEmpty: (tier, refillsOn) =>
+    tier === 'free'
+      ? 'Tersimpan. Energy masih habis.'
+      : `Tersimpan. Energy masih habis, terisi lagi ${refillsOn}.`,
 };
 
 export const ENERGY_COPY_EN: EnergyCopy = {
@@ -46,6 +55,10 @@ export const ENERGY_COPY_EN: EnergyCopy = {
       : tier === 'max'
         ? `⚡ That was your last energy this cycle. Buy more in Energy settings or wait until ${refillsOn}.`
         : `⚡ That was your last energy this cycle. Buy more, upgrade your plan, or wait until ${refillsOn}.`,
+  stillEmpty: (tier, refillsOn) =>
+    tier === 'free'
+      ? 'Saved. Still out of energy.'
+      : `Saved. Still out of energy until ${refillsOn}.`,
 };
 
 export function energyCopy(locale: string | undefined): EnergyCopy {

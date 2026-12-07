@@ -262,8 +262,26 @@ export class ConversationWorker {
               groupAllowed && !action && !mediaFailure && text
                 ? await this.energy.spend(owner ?? user)
                 : null;
+            // Out of energy is said in full once a day; the rest of that day
+            // gets one line (SAT-1, SAT-Q15). Text, voice notes and files
+            // share the same day. Groups keep their own limit reply.
+            const outOfEnergy =
+              !group &&
+              !action &&
+              ((media.state === 'failed' && media.outOfEnergy === true) ||
+                energy?.allowed === false);
+            let stillEmpty: string | null = null;
+            if (outOfEnergy && !(await this.energy.claimEmptyNotice(user))) {
+              const summary = await this.energy.summary(user);
+              stillEmpty = energyMessages.stillEmpty(
+                summary.tier,
+                refillDate(summary.refillsOn, user.locale),
+              );
+            }
             const reply = action
               ? plainReply(await this.runAction(current, action[1], action[2]))
+              : stillEmpty
+                ? plainReply(stillEmpty)
               : mediaFailure
                 ? plainReply(mediaFailure)
                 : !groupAllowed

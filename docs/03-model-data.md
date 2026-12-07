@@ -26,6 +26,7 @@ CREATE TABLE users (
   storage_purge_at  TIMESTAMPTZ,             -- 7 hari setelah efektif Free
   storage_purge_warned_at TIMESTAMPTZ,
   storage_purge_final_warning_at TIMESTAMPTZ,
+  energy_empty_told_at TIMESTAMPTZ,          -- terakhir diberi tahu penuh bahwa energy habis (SAT-1)
   trial_used_at     TIMESTAMPTZ,                           -- null = belum pernah trial
   primary_channel   TEXT NOT NULL DEFAULT 'telegram',      -- telegram | whatsapp
   onboarded_at      TIMESTAMPTZ,

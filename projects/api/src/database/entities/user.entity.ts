@@ -82,6 +82,14 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   storagePurgeFinalWarningAt: Date | null;
 
+  /**
+   * When this user was last told in full that their energy is spent. The
+   * first such reply of a local day is the full one; the rest that day are
+   * one line (SAT-1, SAT-Q15). Null until it first happens.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  energyEmptyToldAt: Date | null;
+
   @Column({ type: 'text', default: 'telegram' })
   primaryChannel: Channel;
 

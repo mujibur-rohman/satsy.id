@@ -176,10 +176,6 @@ describe('Ingest readiness', () => {
         INGEST_COPY.tooLarge,
       ],
       [
-        { extractionStatus: 'skipped', extractionError: 'energy' },
-        INGEST_COPY.energy,
-      ],
-      [
         { extractionStatus: 'skipped', extractionError: 'unavailable' },
         INGEST_COPY.unavailable,
       ],
@@ -223,7 +219,30 @@ describe('Ingest readiness', () => {
     expect(await service.prepare(photo, accepted)).toEqual({
       state: 'failed',
       reply: INGEST_COPY.fileEnergy,
+      outOfEnergy: true,
     });
+  });
+
+  it('marks a voice note refused for want of energy, so the worker can tell it once a day', async () => {
+    const { service } = setup([
+      row({ extractionStatus: 'skipped', extractionError: 'energy' }),
+    ]);
+
+    expect(await service.prepare(message(), accepted)).toEqual({
+      state: 'failed',
+      reply: INGEST_COPY.energy,
+      outOfEnergy: true,
+    });
+  });
+
+  it('does not mark other refusals as out of energy', async () => {
+    const { service } = setup([
+      row({ extractionStatus: 'skipped', extractionError: 'too_long' }),
+    ]);
+
+    expect(await service.prepare(message(), accepted)).not.toHaveProperty(
+      'outOfEnergy',
+    );
   });
 
   it('still asks for text when the attachment is a kind nothing can read yet', async () => {
@@ -254,6 +273,10 @@ describe('Ingest readiness', () => {
 
     expect(
       await service.prepare(message(), accepted, accepted, 'en-US'),
-    ).toEqual({ state: 'failed', reply: INGEST_COPY_EN.energy });
+    ).toEqual({
+      state: 'failed',
+      reply: INGEST_COPY_EN.energy,
+      outOfEnergy: true,
+    });
   });
 });

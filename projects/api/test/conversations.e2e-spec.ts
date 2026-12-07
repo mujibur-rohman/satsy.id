@@ -9,10 +9,13 @@ import { validateEnv } from '../src/config/env.validation.js';
 import { DatabaseModule } from '../src/database/database.module.js';
 import {
   AgentTurn,
+  Attachment,
   Item,
   Message,
   User,
 } from '../src/database/entities/index.js';
+import { ENERGY_COPY } from '../src/modules/energy/energy.copy.js';
+import { INGEST_COPY } from '../src/modules/ingest/ingest.copy.js';
 import {
   AgentService,
   type AgentRequest,
@@ -438,6 +441,63 @@ describe('Durable conversations (e2e)', () => {
     await run(turn);
     expect(respond).not.toHaveBeenCalled();
     expect(adapter.sent[0].text).toContain('pesan teks');
+  });
+
+  it('says "out of energy" in full once a day, then one line, for text and files alike (SAT-1)', async () => {
+    // A fresh account is on Free, which has no monthly energy (F11 §2).
+    const spent = () =>
+      source.query<{ spent: number }[]>(
+        'SELECT spent FROM energy_usage WHERE user_id = $1',
+        [user.id],
+      );
+    const photo = async () => {
+      const message = {
+        ...inbound(''),
+        text: undefined,
+        media: [{ id: `photo-${randomUUID()}`, kind: 'image' as const }],
+      };
+      await gateway.handle(message);
+      const turn = await turns.findOneOrFail(user.id, {
+        channelMessageId: message.channelMessageId,
+      });
+      // What the ingest worker writes when it refuses a file for want of
+      // energy, before any download.
+      await source.getRepository(Attachment).save({
+        userId: user.id,
+        sourceMessageId: turn.inboundMessageId,
+        channelMediaId: message.media[0]!.id,
+        filename: 'photo.jpg',
+        mimeType: 'image/jpeg',
+        extractionStatus: 'skipped',
+        extractionError: 'energy',
+      });
+      return turn;
+    };
+
+    // AC1: the first message of the day gets the full refusal.
+    await run(await accept('catat beli susu'));
+    expect(adapter.sent.at(-1)?.text).toBe(ENERGY_COPY.empty('free', ''));
+
+    // AC2: the next one the same day gets one short line, never silence.
+    await apart();
+    await run(await accept('ingatkan bayar listrik'));
+    expect(adapter.sent.at(-1)?.text).toBe(ENERGY_COPY.stillEmpty('free', ''));
+
+    // AC4: a photo after a refused text shares the same record.
+    await apart();
+    await run(await photo());
+    expect(adapter.sent.at(-1)?.text).toBe(ENERGY_COPY.stillEmpty('free', ''));
+    expect(adapter.sent).toHaveLength(3);
+
+    // AC3: the next day starts over, and a file gets its own full wording.
+    vi.setSystemTime(new Date(Date.now() + 86_400_000));
+    await apart();
+    await run(await photo());
+    expect(adapter.sent.at(-1)?.text).toBe(INGEST_COPY.fileEnergy);
+
+    // AC5: none of it asked the model or spent energy.
+    expect(respond).not.toHaveBeenCalled();
+    expect((await spent())[0]?.spent ?? 0).toBe(0);
   });
 
   it('retains pre-inbox history within the same user boundary', async () => {

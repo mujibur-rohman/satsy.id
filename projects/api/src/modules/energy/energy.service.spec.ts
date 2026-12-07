@@ -5,6 +5,7 @@ import {
   EnergyService,
   energyCycle,
   lowEnergyThreshold,
+  sameLocalDay,
 } from './energy.service.js';
 import type { PlanAccountService } from './plan-account.service.js';
 
@@ -27,7 +28,7 @@ const cycle = (anchor: string, at: string, timezone = 'Asia/Jakarta') =>
 
 /** A service whose month already has `spent` energy used. */
 const setup = (user: User, spent: number | null, purchased = 0) => {
-  const query = vi.fn().mockResolvedValue(undefined);
+  const query = vi.fn().mockResolvedValue([[{ id: user.id }], 1]);
   const manager = {
     getRepository: () => ({
       findOneBy: async () => (spent === null ? null : { spent, purchased }),
@@ -194,7 +195,79 @@ describe('EnergyService', () => {
   });
 });
 
+describe('sameLocalDay', () => {
+  it('compares calendar days where the user lives, not in UTC', () => {
+    // 00:00 and 23:59 on 7 December in Jakarta (UTC+7).
+    const start = new Date('2026-12-06T17:00:00Z');
+    const end = new Date('2026-12-07T16:59:00Z');
+    const next = new Date('2026-12-07T17:00:00Z');
+
+    expect(sameLocalDay(start, end, 'Asia/Jakarta')).toBe(true);
+    expect(sameLocalDay(end, next, 'Asia/Jakarta')).toBe(false);
+    expect(sameLocalDay(start, end, 'UTC')).toBe(false);
+  });
+});
+
+describe('EnergyService.claimEmptyNotice (SAT-1, SAT-Q15)', () => {
+  it('claims the first "out of energy" reply of the day', async () => {
+    const user = account({ energyEmptyToldAt: null });
+    const { service, query } = setup(user, 0);
+
+    expect(await service.claimEmptyNotice(user, now)).toBe(true);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('energy_empty_told_at'),
+      ['user-1', now, null],
+    );
+  });
+
+  it('does not claim it again the same day, without touching the database', async () => {
+    const user = account({
+      energyEmptyToldAt: new Date('2026-09-15T01:00:00Z'),
+    });
+    const { service, query } = setup(user, 0);
+
+    expect(await service.claimEmptyNotice(user, now)).toBe(false);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('claims it again on the next local day', async () => {
+    // 16:30 UTC on the 14th is 23:30 on the 14th in Jakarta: yesterday.
+    const told = new Date('2026-09-14T16:30:00Z');
+    const user = account({ energyEmptyToldAt: told });
+    const { service, query } = setup(user, 0);
+
+    expect(await service.claimEmptyNotice(user, now)).toBe(true);
+    expect(query).toHaveBeenCalledWith(expect.any(String), [
+      'user-1',
+      now,
+      told,
+    ]);
+  });
+
+  it('loses the claim to a turn that took it first', async () => {
+    const user = account({ energyEmptyToldAt: null });
+    const { service, query } = setup(user, 0);
+    query.mockResolvedValueOnce([[], 0]);
+
+    expect(await service.claimEmptyNotice(user, now)).toBe(false);
+  });
+});
+
 describe('energy copy', () => {
+  it('keeps the repeat reply to one short line with the refill date', () => {
+    for (const copy of [ENERGY_COPY, ENERGY_COPY_EN]) {
+      for (const tier of ['small', 'pro', 'max'] as const) {
+        const line = copy.stillEmpty(tier, '20 Desember');
+
+        expect(line).toContain('20 Desember');
+        expect(line.length).toBeLessThan(copy.empty(tier, '20 Desember').length / 2);
+        expect(line).not.toContain('\n');
+      }
+      // Free has no monthly refill, so there is no date to give.
+      expect(copy.stillEmpty('free', '20 Desember')).not.toContain('20 Desember');
+    }
+  });
+
   it('writes the refill date the way the reader would', () => {
     expect(refillDate('2026-10-01', 'id-ID')).toBe('1 Oktober');
     expect(refillDate('2026-10-01', 'en-US')).toBe('October 1');

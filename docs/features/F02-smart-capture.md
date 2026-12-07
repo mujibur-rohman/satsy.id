@@ -51,7 +51,7 @@ Paket gratis hanya menerima teks dan link, dan **penolakan terjadi sebelum media
 
 Penolakan harus menyebut **apa yang barusan dikirim**, bukan menampilkan aturan umum. "Voice note cuma ada di Pro" bekerja; "fitur ini tidak tersedia di paket Anda" adalah cara memberi tahu orang bahwa produknya tidak peduli.
 
-> **Belum dibangun:** meredam penolakan jadi sekali per jenis input per hari. Sekarang setiap foto yang dikirim pengguna gratis dijawab dengan penolakan yang sama, dan orang yang mengirim lima foto berturut-turut diberi tahu lima kali. Itu terbaca seperti dimarahi. Perbaikannya butuh catatan "sudah pernah diberi tahu" yang belum ada di kode; sampai itu dibangun, ini adalah kekasaran yang diketahui, bukan perilaku yang dirancang.
+> **Diredam sekali sehari (SAT-1):** paket gratis sekarang ditolak lewat energy, bukan per jenis input ([F11 §2](F11-langganan-dan-pembayaran.md)). Penolakan lengkap hanya dikirim untuk pesan pertama hari itu, di zona waktu pengguna. Pesan berikutnya di hari yang sama dibalas satu baris ("Tersimpan. Energy masih habis."). Teks, voice note, dan file memakai catatan yang sama, `users.energy_empty_told_at`. Keputusan: hub SAT-Q15.
 
 ## 5. Aturan klasifikasi
 
