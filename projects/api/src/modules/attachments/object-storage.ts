@@ -67,7 +67,7 @@ export abstract class ObjectStorage {
  *
  * The hash is the filename because the same file sent twice has to land on
  * the same object; the user prefix is what makes a bucket policy or a deletion
- * under UU PDP ([06](../../../docs/06-privasi-keamanan-pdp.md)) a prefix
+ * under UU PDP (satsy-hub `docs/06-privasi-keamanan-pdp.md`) a prefix
  * operation instead of a search.
  */
 export function attachmentKey(

@@ -1,7 +1,7 @@
 # @satsy/app — dashboard web
 
 Next.js App Router sebagai klien REST API ([02 §3.6](../../docs/02-arsitektur-teknis.md#36-dashboard-web),
-[F10](../../docs/features/F10-dashboard-web.md)). Tidak ada koneksi database
+[F10](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F10-dashboard-web.md)). Tidak ada koneksi database
 dari sisi web — semua data lewat `projects/api`.
 
 Identitas merek mengacu pada [CLAUDE.md](./CLAUDE.md). Untuk area produk,
@@ -202,7 +202,7 @@ logikanya.
 
 ## Onboarding
 
-`/onboarding` menjalankan tiga layar [F01 §4](../../docs/features/F01-onboarding-dan-kanal.md#4-alur):
+`/onboarding` menjalankan tiga layar [F01 §4](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F01-onboarding-dan-kanal.md#4-alur):
 survei, paket, kanal. Layar yang ditampilkan ditentukan
 `nextStep` dari `GET /onboarding`, bukan state di klien — jadi tab yang ditutup
 di tengah jalan melanjutkan dari tempat yang benar. Setelah layar kanal,

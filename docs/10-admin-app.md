@@ -16,7 +16,7 @@ Dokumen ini merencanakan aplikasi internal untuk memantau dan mengoperasikan sat
 
 **Batasan yang membentuk semua keputusan di bawah.** Tiga batasan ini tidak bisa ditawar:
 
-- **Hanya metadata, bukan isi data pengguna.** [06 §8](06-privasi-keamanan-pdp.md#8-kontrol-akses-internal) menyatakan tidak ada akses baca ke isi data pengguna secara default, termasuk untuk pengembang. Jadi admin app menampilkan *jumlah, status, waktu, biaya, dan error*, tetapi tidak menampilkan isi pesan, judul pengingat, isi catatan, nama file, maupun teks hasil ekstraksi. "Monitoring semuanya" di dokumen ini berarti semua *keadaan sistem*, bukan semua *isi*. Akses ke isi hanya lewat izin pengguna per kejadian ([§4.16](#416-akses-dukungan-dengan-izin-fase-3)).
+- **Hanya metadata, bukan isi data pengguna.** [06 §8](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md#8-kontrol-akses-internal) menyatakan tidak ada akses baca ke isi data pengguna secara default, termasuk untuk pengembang. Jadi admin app menampilkan *jumlah, status, waktu, biaya, dan error*, tetapi tidak menampilkan isi pesan, judul pengingat, isi catatan, nama file, maupun teks hasil ekstraksi. "Monitoring semuanya" di dokumen ini berarti semua *keadaan sistem*, bukan semua *isi*. Akses ke isi hanya lewat izin pengguna per kejadian ([§4.16](#416-akses-dukungan-dengan-izin-fase-3)).
 - **Semua tulis lewat aturan bisnis yang sudah ada.** Alasannya sama dengan [02 §3.5](02-arsitektur-teknis.md#35-rest-api): kalau admin punya jalur `UPDATE` sendiri ke database, aturan kuota, penjadwalan ulang pengingat, dan audit trail harus ditulis dua kali. Aksi admin memanggil service yang sudah ada (`BillingService`, `ItemsService`, dan lainnya), bukan query mentah.
 - **Satu VPS 8 GB.** Tidak ada ruang untuk Metabase (JVM, 1 GB lebih) atau stack Loki + Prometheus + Grafana lengkap. Admin app harus ringan, dan agregasi berat dihitung sekali sehari, bukan setiap kali halaman dibuka.
 
@@ -83,7 +83,7 @@ Kedua sisi **gagal tertutup**: kalau `ADMIN_API_KEY` kosong atau lebih pendek da
 5. `proxy.ts` (Next.js 16 memakai nama `proxy`, bukan `middleware`; lihat `node_modules/next/dist/docs/01-app/01-getting-started/16-proxy.md`) memverifikasi tanda tangan dan `exp` di setiap rute kecuali `/login`. Kalau tidak sah, pengguna dialihkan ke `/login`.
 6. "Keluar" menghapus cookie.
 
-Sesi tidak disimpan di server, sama seperti sesi pengguna ([F10 §8](features/F10-dashboard-web.md)). Konsekuensinya, kamu tidak bisa mencabut satu sesi tertentu. Tombol darurat untuk semua sesi adalah **mengganti `ADMIN_SESSION_SECRET` lalu restart kontainer `admin`**: semua cookie langsung tidak sah. Ini memenuhi [06 §9](06-privasi-keamanan-pdp.md#9-penanganan-insiden): sesi bisa dicabut dalam hitungan menit.
+Sesi tidak disimpan di server, sama seperti sesi pengguna ([F10 §8](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F10-dashboard-web.md)). Konsekuensinya, kamu tidak bisa mencabut satu sesi tertentu. Tombol darurat untuk semua sesi adalah **mengganti `ADMIN_SESSION_SECRET` lalu restart kontainer `admin`**: semua cookie langsung tidak sah. Ini memenuhi [06 §9](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md#9-penanganan-insiden): sesi bisa dicabut dalam hitungan menit.
 
 ### 3.3 Guard di API
 
@@ -106,7 +106,7 @@ api.satsy.id {
 
 ### 3.5 Celah yang perlu ditutup: API key saja belum memenuhi 06 §8
 
-[06 §8](06-privasi-keamanan-pdp.md#8-kontrol-akses-internal) mewajibkan akses produksi lewat autentikasi multi-faktor. API key adalah satu faktor saja. Admin app ini melihat data seluruh pengguna, jadi satu kunci yang bocor sama dengan kebocoran data. Login pakai API key tetap bisa dipertahankan asal ada satu lapisan lagi di depannya. Pilih salah satu, dari yang paling disarankan:
+[06 §8](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md#8-kontrol-akses-internal) mewajibkan akses produksi lewat autentikasi multi-faktor. API key adalah satu faktor saja. Admin app ini melihat data seluruh pengguna, jadi satu kunci yang bocor sama dengan kebocoran data. Login pakai API key tetap bisa dipertahankan asal ada satu lapisan lagi di depannya. Pilih salah satu, dari yang paling disarankan:
 
 | Opsi | Cara | Kelebihan | Kekurangan |
 |------|------|-----------|------------|
@@ -148,7 +148,7 @@ Layar pertama setelah login. Satu angka besar untuk hal yang paling butuh perhat
 - **Kartu angka hari ini** (zona `Asia/Jakarta`), masing-masing dengan pembanding kemarin dan 7 hari lalu:
   - Pendaftar baru, pengguna aktif harian (≥1 pesan masuk), pesan masuk, giliran AI
   - Pembayaran lunas (jumlah dan Rp), langganan aktif per paket, MRR
-  - Biaya AI hari ini (Rp), biaya per pengguna berbayar aktif bulan ini dibanding target ≤ Rp12.000 ([01 §10](01-spesifikasi-produk.md#10-metrik-keberhasilan))
+  - Biaya AI hari ini (Rp), biaya per pengguna berbayar aktif bulan ini dibanding target ≤ Rp12.000 ([01 §10](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/01-spesifikasi-produk.md#10-metrik-keberhasilan))
   - Pengingat terkirim hari ini dan persentase tepat waktu
 - **Butuh perhatian:** alert yang sedang aktif, job gagal 1 jam terakhir, pembayaran `pending` yang lewat `expires_at` tanpa callback, koneksi kalender `needs_reauth`.
 - Grafik 30 hari: pengguna aktif harian, pendaftar, dan pendapatan.
@@ -188,7 +188,7 @@ Sumber: `Queue.getJobCounts()`, `getJobs()`, dan metrics BullMQ. Status: **ada**
 - Pacer: pesan keluar jam ini dan hari ini dibanding `WHATSAPP_HOURLY_SOFT_LIMIT` dan `WHATSAPP_DAILY_SOFT_LIMIT`, serta panjang antrian `waha-inbox`. **Perlu**: pacer mengekspos hitungannya ke Redis kalau belum.
 - Status mode gangguan dari `whatsapp-outage.service`: aktif atau tidak, sejak kapan, berapa pengguna yang sudah diberi tahu lewat email.
 - **Aksi:** restart sesi WAHA (dengan konfirmasi).
-- Nanti, setelah pool nomor [F12](features/F12-ketahanan-kanal-whatsapp.md) ada: tabel `wa_numbers` dengan status, `daily_sent`/`daily_limit`, `block_rate`, `reply_rate`, dan pengguna yang ditugaskan.
+- Nanti, setelah pool nomor [F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md) ada: tabel `wa_numbers` dengan status, `daily_sent`/`daily_limit`, `block_rate`, `reply_rate`, dan pengguna yang ditugaskan.
 
 ### 4.5 Pengingat
 
@@ -197,14 +197,14 @@ Pengingat adalah jalur kritis, jadi layar ini mengukur ketepatan waktu, bukan se
 - **Jatuh tempo 1 jam ke depan:** jumlah per 5 menit (grafik batang), untuk melihat lonjakan.
 - **Ketepatan waktu 24 jam / 7 hari:** distribusi keterlambatan `notified_at − (due_at − lead_minutes)` dalam p50, p95, p99, dan persentase ≤ 60 detik. **Ada**.
 - **Terlewat:** pengingat `active`, `notified_at IS NULL`, dan jatuh tempo lebih dari 5 menit lalu (didukung indeks `idx_items_undelivered`). Tabel menampilkan item id, user id, keterlambatan, dan kanal. Judul pengingat **tidak** ditampilkan.
-- **Pengguna yang pengingatnya dijeda** karena tidak aktif (`users.reminders_paused_at`, [F12 §6](features/F12-ketahanan-kanal-whatsapp.md)): jumlah dan daftar.
+- **Pengguna yang pengingatnya dijeda** karena tidak aktif (`users.reminders_paused_at`, [F12 §6](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md)): jumlah dan daftar.
 - Jumlah pengingat berulang aktif.
 - **Aksi:** kirim ulang satu pengingat yang terlewat (enqueue ulang lewat `ReminderSchedulerService`), dan jalankan sweep pengingat terlewat untuk satu pengguna.
 
 ### 4.6 Ingest & file
 
 - Job ingest per jenis (voice note, foto, PDF, link) dalam 24 jam dan 7 hari.
-- `attachments.extraction_status`: pending/done/failed/skipped, dan rincian `extraction_error` (`too_long`, `too_large`, `quota`, `unsupported`, `unavailable`). [F02 §12](features/F02-smart-capture.md) menargetkan capture yang tidak jadi apa-apa sama dengan nol, dan angka ini yang membuktikannya. **Ada**.
+- `attachments.extraction_status`: pending/done/failed/skipped, dan rincian `extraction_error` (`too_long`, `too_large`, `quota`, `unsupported`, `unavailable`). [F02 §12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F02-smart-capture.md) menargetkan capture yang tidak jadi apa-apa sama dengan nol, dan angka ini yang membuktikannya. **Ada**.
 - Attachment yang `pending` lebih dari 10 menit (ingest macet).
 - Detik STT bulan ini (`usage_counters.stt_seconds`) dan `file_reads`. **Ada**.
 - **Penyimpanan:** total `size_bytes` per paket, 20 pengguna dengan penyimpanan terbesar (user id dan ukuran saja), dan pertumbuhan per hari.
@@ -233,7 +233,7 @@ Layar yang paling sering dibuka untuk dukungan.
 - Kolom: email, nama tampilan, paket dan tanggal berakhir, kanal, daftar, aktif terakhir, giliran AI bulan ini.
 - Ekspor CSV hasil filter (tercatat di audit sebagai `admin_export`).
 
-**Detail pengguna** (setiap kali dibuka tercatat `admin_read` dengan target `user:<id>`, supaya [06 §9](06-privasi-keamanan-pdp.md#9-penanganan-insiden) bisa menjawab "data siapa yang dilihat")
+**Detail pengguna** (setiap kali dibuka tercatat `admin_read` dengan target `user:<id>`, supaya [06 §9](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md#9-penanganan-insiden) bisa menjawab "data siapa yang dilihat")
 - **Profil:** id, email, nama, zona waktu, locale, persona, tanggal daftar, `onboarded_at`, `onboarding_step`, aktif terakhir.
 - **Paket:** paket, `plan_expires_at`, `plan_canceled_at`, `trial_used_at`, baris `subscriptions` (harga terkunci, periode), riwayat `payments`.
 - **Kanal:** `channel_links` (kanal, username, terverifikasi, aktif), koneksi kalender dan statusnya.
@@ -263,7 +263,7 @@ Yang sengaja **tidak** ada: mengedit item, memori, atau pesan pengguna, dan logi
 - **Pembayaran:** tabel dengan filter status (`pending`, `paid`, `failed`, `expired`, `refunded`), metode, dan rentang tanggal. Kolom: waktu, user, paket, nominal, metode, `gateway_order_id`, `gateway_reference`, `paid_at`.
 - **Funnel pembayaran:** dibuat → lunas dan dibuat → kedaluwarsa, per metode. Metode dengan tingkat kedaluwarsa tinggi menandakan instruksi bayar yang membingungkan.
 - **Langganan:** berakhir dalam 7 hari (belum diperpanjang), dibatalkan bulan ini (`plan_canceled_at`), `past_due`, upgrade Pro → Max bulan ini.
-- **Konversi:** trial → berbayar (dari `trial_used_at` ke pembayaran pertama), gratis → berbayar dibanding target ≥ 8% ([01 §10](01-spesifikasi-produk.md#10-metrik-keberhasilan)).
+- **Konversi:** trial → berbayar (dari `trial_used_at` ke pembayaran pertama), gratis → berbayar dibanding target ≥ 8% ([01 §10](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/01-spesifikasi-produk.md#10-metrik-keberhasilan)).
 - **Anomali:** pembayaran `paid` yang tidak diikuti perubahan `users.plan`, dan pembayaran `pending` yang lewat `expires_at` lebih dari 1 jam tanpa callback. Keduanya tanda callback Tripay gagal.
 
 Status: **ada**, kecuali konversi per kohort yang lebih murah dihitung dari rollup.
@@ -293,7 +293,7 @@ Semua di layar ini memakai hitungan dan id, tanpa argumen tool dan tanpa isi bal
 
 ### 4.13 Aktivasi & retensi
 
-Mengukur metrik di [01 §10](01-spesifikasi-produk.md#10-metrik-keberhasilan) dan membandingkannya dengan target.
+Mengukur metrik di [01 §10](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/01-spesifikasi-produk.md#10-metrik-keberhasilan) dan membandingkannya dengan target.
 
 - **Funnel onboarding:** daftar → survey → pilih paket → tautkan kanal → pesan pertama → capture pertama. Konversi per langkah per minggu.
 - **Waktu ke capture pertama** sejak kanal ditautkan: median dan persentase < 60 detik.
@@ -341,7 +341,7 @@ Layar Alert menampilkan alert aktif, riwayat 7 hari, dan tombol "diamkan 1 jam" 
 
 ### 4.16 Akses dukungan dengan izin (fase 3)
 
-Satu-satunya jalan untuk melihat isi data, sesuai [06 §8](06-privasi-keamanan-pdp.md#8-kontrol-akses-internal):
+Satu-satunya jalan untuk melihat isi data, sesuai [06 §8](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md#8-kontrol-akses-internal):
 
 1. Pengguna memberi izin lewat chat atau dashboard ("izinkan tim satsy melihat datamu selama 24 jam untuk laporan ini").
 2. Tercatat di tabel `support_grants (user_id, scope, reason, granted_at, expires_at, revoked_at)` dan di `audit_log` sebagai `consent_change`.
@@ -663,7 +663,7 @@ Setiap fase bisa dirilis sendiri. Fase 1 sudah menjawab pertanyaan "apakah siste
 - [ ] Aktivasi & retensi: funnel, kohort, pemakaian fitur
 - [ ] Tren 30/90 hari di Ringkasan, Pendapatan, dan Biaya AI
 - [ ] Akses dukungan dengan izin ([§4.16](#416-akses-dukungan-dengan-izin-fase-3))
-- [ ] Pool nomor WhatsApp begitu [F12](features/F12-ketahanan-kanal-whatsapp.md) diimplementasikan
+- [ ] Pool nomor WhatsApp begitu [F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md) diimplementasikan
 - [ ] Feature flag runtime (mis. `AGENT_ROUTER_PERCENT`) tanpa redeploy, kalau ternyata sering diubah
 
 ## 10. Saran pelengkap di luar admin app
@@ -678,13 +678,13 @@ Hal yang lebih murah dipasang daripada dibangun, dan menutup celah yang tidak se
 | Kueri lambat | Aktifkan `pg_stat_statements` di image Postgres | Dibutuhkan layar Sistem, dan satu baris konfigurasi |
 | Grafik infrastruktur jangka panjang | Tunda. Kalau dibutuhkan: Netdata (satu kontainer) | Heartbeat dan layar Sistem sudah cukup untuk beta |
 
-Satu aturan untuk semuanya: **log tidak boleh memuat isi pesan** ([06 §8](06-privasi-keamanan-pdp.md#8-kontrol-akses-internal)). Sebelum Sentry atau Dozzle dipasang, pastikan `AGENT_TOOL_LOG_PAYLOAD` mati dan tidak ada log yang mencetak `content`.
+Satu aturan untuk semuanya: **log tidak boleh memuat isi pesan** ([06 §8](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md#8-kontrol-akses-internal)). Sebelum Sentry atau Dozzle dipasang, pastikan `AGENT_TOOL_LOG_PAYLOAD` mati dan tidak ada log yang mencetak `content`.
 
 ## 11. Pertanyaan terbuka
 
 1. **Lapisan jaringan mana yang dipilih?** Tailscale, Cloudflare Access, IP allowlist, atau TOTP ([§3.5](#35-celah-yang-perlu-ditutup-api-key-saja-belum-memenuhi-06-8)). Tanpa salah satunya, login API key saja belum memenuhi 06 §8.
 2. **Apakah email pengguna boleh tampil utuh** di daftar pengguna, atau disamarkan (`mu***@gmail.com`) dan baru ditampilkan utuh di halaman detail yang tercatat `admin_read`?
-3. **Definisi "pengguna aktif"**: cukup ≥ 1 pesan masuk, atau harus ada tindakan (capture atau tindak lanjut pengingat) sesuai kandidat metrik bintang utara di [01 §10](01-spesifikasi-produk.md#10-metrik-keberhasilan)? Definisi ini menentukan isi rollup, jadi perlu diputuskan sebelum Fase 3.
+3. **Definisi "pengguna aktif"**: cukup ≥ 1 pesan masuk, atau harus ada tindakan (capture atau tindak lanjut pengingat) sesuai kandidat metrik bintang utara di [01 §10](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/01-spesifikasi-produk.md#10-metrik-keberhasilan)? Definisi ini menentukan isi rollup, jadi perlu diputuskan sebelum Fase 3.
 4. **Dependensi `recharts` dan `@tanstack/react-table`** disetujui atau tidak ([§7.1](#71-stack))?
 5. **Anggaran biaya AI harian** untuk alert: berapa USD per hari?
-6. **Broadcast ke semua pengguna** (misalnya pengumuman gangguan) sengaja tidak dimasukkan. Pesan massal lewat WhatsApp berisiko memicu pemblokiran nomor ([F12](features/F12-ketahanan-kanal-whatsapp.md)). Kalau tetap dibutuhkan, sebaiknya lewat email atau Telegram saja, dengan pacing.
+6. **Broadcast ke semua pengguna** (misalnya pengumuman gangguan) sengaja tidak dimasukkan. Pesan massal lewat WhatsApp berisiko memicu pemblokiran nomor ([F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md)). Kalau tetap dibutuhkan, sebaiknya lewat email atau Telegram saja, dengan pacing.

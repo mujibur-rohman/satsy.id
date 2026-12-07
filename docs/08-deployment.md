@@ -52,7 +52,7 @@ Internet :80 :443
 
 Perbedaan penting dari `docker-compose.yml` di root repo: di produksi **tidak ada satu pun `ports:`** kecuali milik Caddy. Compose lokal memetakan Postgres ke 5433 dan Redis ke 6380 supaya bisa disentuh dari mesin developer. Di VPS pemetaan itu berarti Postgres terbuka ke internet, karena aturan yang ditulis Docker masuk ke `DOCKER-USER` dan melewati UFW. Akses ke database dari laptop dilakukan lewat SSH tunnel, bukan lewat port yang dibuka.
 
-WAHA di beta ini satu kontainer dengan satu sesi, memakai volume untuk state. Pemisahan ke `waha-1`/`waha-2` dan penyimpanan sesi ke PostgreSQL yang dijelaskan [F12](features/F12-ketahanan-kanal-whatsapp.md) menunggu WAHA Plus — struktur compose di bawah menyiapkan tempatnya, tapi tidak menjalankannya sekarang.
+WAHA di beta ini satu kontainer dengan satu sesi, memakai volume untuk state. Pemisahan ke `waha-1`/`waha-2` dan penyimpanan sesi ke PostgreSQL yang dijelaskan [F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md) menunggu WAHA Plus — struktur compose di bawah menyiapkan tempatnya, tapi tidak menjalankannya sekarang.
 
 ## 4. Anggaran memori
 
@@ -241,7 +241,7 @@ Yang masih kurang dan harus diakui: backup yang hidup di disk yang sama dengan d
 - Log ke `local` driver dengan rotasi, dibaca lewat `docker compose logs`
 - Uptime check eksternal (UptimeRobot gratis) ke `https://api.satsy.id/api/v1/health/live` — pemantauan yang berjalan di mesin yang sama tidak akan memberi tahu saat mesin itu mati
 
-Sentry dan dashboard metrik belum masuk rencana ini. Keduanya butuh keputusan terpisah tentang biaya dan retensi data — dan [06](06-privasi-keamanan-pdp.md) berlaku untuk isi pesan yang mungkin ikut terkirim ke pihak ketiga di dalam stack trace.
+Sentry dan dashboard metrik belum masuk rencana ini. Keduanya butuh keputusan terpisah tentang biaya dan retensi data — dan [06](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md) berlaku untuk isi pesan yang mungkin ikut terkirim ke pihak ketiga di dalam stack trace.
 
 ## 11. Urutan eksekusi
 
@@ -261,7 +261,7 @@ Deploy pertama sengaja manual. Kalau pipeline yang pertama kali menjalankannya, 
 | Hal | Kenapa ditunda |
 |-----|----------------|
 | Menerapkan batas memori 8 GB ke compose | RAM sudah 8 GB; `mem_limit`, heap Node, tuning Postgres, dan `max_connections` di bagian 4 belum dipindahkan ke `docker-compose.prod.yml` |
-| WAHA Plus + sesi di PostgreSQL | Butuh lisensi berbayar; [F12](features/F12-ketahanan-kanal-whatsapp.md) menjelaskan kapan ia jadi wajib |
+| WAHA Plus + sesi di PostgreSQL | Butuh lisensi berbayar; [F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md) menjelaskan kapan ia jadi wajib |
 | Dump backup ke S3 | Bagian 9. Wajib sebelum ada pengguna beta sungguhan |
 | Sentry | Bagian 10. Perlu keputusan retensi data lebih dulu |
 | Staging environment | Di 8 GB memorinya muat, tetapi staging di mesin yang sama berbagi CPU, disk, dan kernel dengan produksi. Uji beban di staging bisa melambatkan pengingat sungguhan. Pilihan yang lebih bersih adalah VPS kecil terpisah |

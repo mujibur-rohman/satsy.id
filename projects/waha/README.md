@@ -4,7 +4,7 @@
 API dan webhook. Ia memegang koneksi WebSocket per nomor, jadi ia proses
 stateful berumur panjang — tidak bisa serverless, tidak bisa di-scale tanpa
 sharding per nomor. Latar belakang dan konsekuensinya ada di
-[F12](../../docs/features/F12-ketahanan-kanal-whatsapp.md).
+[F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md).
 
 ## Jalankan
 
@@ -84,7 +84,7 @@ Volume sesi tidak perlu dihapus.
 
 ## Engine
 
-`NOWEB`, sesuai [F12 §3.2](../../docs/features/F12-ketahanan-kanal-whatsapp.md#32-pemilihan-engine).
+`NOWEB`, sesuai [F12 §3.2](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md#32-pemilihan-engine).
 Engine berbasis browser (`WEBJS`, `WPP`) menjalankan satu Chromium per sesi —
 untuk pool nomor itu berarti puluhan Chromium di satu host, dan rasio sesi per
 server jatuh drastis. `NOWEB` tidak memakai browser sama sekali.
@@ -100,7 +100,7 @@ Silicon, `devlikeapro/waha:noweb` di x86. Diatur lewat `WAHA_IMAGE`.
 Yang berjalan di sini **WAHA Core**, dan sejak rilis **2026.6.1** itu sudah
 mencakup semuanya: sesi tak terbatas, kirim media, dan penyimpanan sesi ke
 PostgreSQL atau MongoDB. Gratis, open source, tanpa image terpisah
-([F12 §3.1](../../docs/features/F12-ketahanan-kanal-whatsapp.md#31-edisi-yang-dibutuhkan)).
+([F12 §3.1](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md#31-edisi-yang-dibutuhkan)).
 
 Tidak ada yang perlu dibeli. Tier Community $5/bulan ada sebagai dukungan
 sukarela dan tidak memberi fitur tambahan. Image `devlikeapro/waha-plus` masih
@@ -124,7 +124,7 @@ sering terjadi.
 
 Isi `WAHA_SESSIONS_POSTGRESQL_URL` supaya state pindah ke
 PostgreSQL dan kontainer bisa berpindah host tanpa memindai ulang
-([F12 §7](../../docs/features/F12-ketahanan-kanal-whatsapp.md#penyimpanan-state-sesi)).
+([F12 §7](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md#penyimpanan-state-sesi)).
 Dari dalam Docker di macOS, database lokal ada di
 `host.docker.internal:5433`.
 
@@ -160,13 +160,13 @@ exactly-once. Pemilihan satu kanal tidak memakai fallback lintas provider.
 WAHA mengambil alih siklus hidup sesi, pemindaian QR, sambung ulang, dan unduh
 media. Yang **tidak** diambil alih: kebijakan perilaku — jeda antar pesan,
 batas harian per nomor, jam tenang, ledakan pagi. WAHA tidak tahu apa-apa
-tentang aturan di [F12 §6](../../docs/features/F12-ketahanan-kanal-whatsapp.md#6-perilaku-yang-mengurangi-risiko-pemblokiran)
+tentang aturan di [F12 §6](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md#6-perilaku-yang-mengurangi-risiko-pemblokiran)
 dan tidak akan menghentikanmu melanggarnya.
 
 ## Risiko yang disadari
 
 Jalur ini melanggar Ketentuan Layanan Meta, dan itu keputusan yang sudah
-dikunci di [01 §6](../../docs/01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci).
+dikunci di [01 §6](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/01-spesifikasi-produk.md#6-keputusan-yang-sudah-dikunci).
 WAHA adalah lapisan kemudahan operasional, **bukan** pengurangan risiko: nomor
 bisa diblokir tanpa peringatan, dan risikonya adalah fungsi dari perilaku
 sistem, bukan dari pustaka yang dipakai.

@@ -2,7 +2,7 @@ import type { LegalDocument } from "@/lib/legal/types"
 
 /**
  * Syarat & ketentuan. Aturan paket, perpanjangan, dan pengembalian dana
- * mengikuti `docs/features/F11-langganan-dan-pembayaran.md` — kalau alurnya
+ * mengikuti satsy-hub `docs/features/F11-langganan-dan-pembayaran.md` — kalau alurnya
  * berubah di sana, ubah juga di sini.
  */
 export const TERMS: LegalDocument = {

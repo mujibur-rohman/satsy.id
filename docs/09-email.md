@@ -43,7 +43,7 @@ satu gangguan, email hanya dikirim sekali.
 **Ekspor data.** Ekspor dibuat langsung saat diminta, jadi tidak ada email
 "ekspor siap". Sebagai gantinya, email dikirim setelah data diunduh. Email ini
 jadi bukti pemenuhan hak akses UU PDP
-([06](06-privasi-keamanan-pdp.md#4-hak-subjek-data)), sekaligus peringatan kalau
+([06](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md#4-hak-subjek-data)), sekaligus peringatan kalau
 yang mengunduh bukan pemilik akun.
 
 ## Yang perlu dicek

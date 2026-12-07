@@ -2,7 +2,7 @@ import type { LegalDocument } from "@/lib/legal/types"
 import { LEGAL_CONTACT } from "@/lib/legal/contact"
 
 /**
- * Kebijakan privasi. Sumber faktanya `docs/06-privasi-keamanan-pdp.md` dan
+ * Kebijakan privasi. Sumber faktanya satsy-hub `docs/06-privasi-keamanan-pdp.md` dan
  * halaman Data & privasi di dashboard — kalau salah satunya berubah (misalnya
  * subprosesor baru atau aturan retensi), ubah juga di sini.
  */

@@ -14,7 +14,7 @@ Semua detail API di dokumen ini diverifikasi terhadap dokumentasi OpenAI Respons
 
 ⚠ Konteks `gpt-4o-mini` belum diverifikasi ke halaman resmi; angka lain sudah.
 
-Harga Sol bersifat **promosi sampai setidaknya 21 November 2026**. Seluruh model biaya di [05](05-unit-economics.md) bergantung pada harga itu, jadi tanggal tersebut adalah tanggal peninjauan ulang yang harus masuk kalender.
+Harga Sol bersifat **promosi sampai setidaknya 21 November 2026**. Seluruh model biaya di [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md) bergantung pada harga itu, jadi tanggal tersebut adalah tanggal peninjauan ulang yang harus masuk kalender.
 
 **Default: routing dua tingkat, `gpt-4o-mini` untuk CRUD dan `gpt-5.6-sol` untuk giliran kompleks.**
 
@@ -26,7 +26,7 @@ Harga Sol bersifat **promosi sampai setidaknya 21 November 2026**. Seluruh model
 
 Penentu rute adalah satu panggilan klasifikasi murah di depan, atau heuristik: pesan pendek tanpa lampiran dan tanpa tanda tanya hampir selalu CRUD.
 
-**Routing di sini berperilaku berbeda dari rencana Claude sebelumnya.** `gpt-4o-mini` sangat murah (Rp5/giliran CRUD, dibanding Rp23 untuk Haiku 4.5), tapi `gpt-5.6-sol` mahal di giliran kompleks (Rp365, dibanding Rp141 untuk Sonnet 5). Karena giliran kompleks mendominasi biaya meskipun hanya 15% volume, hasil bersihnya **lebih mahal** daripada rencana Haiku+Sonnet: Rp59/giliran vs Rp46. [05](05-unit-economics.md#2-biaya-per-giliran) menunjukkan `gpt-4o-mini` + `gpt-5.6-terra` (Rp35/giliran) memberi margin yang jauh lebih sehat kalau kualitas Terra ternyata cukup. Ini keputusan bisnis yang harus diambil sadar, bukan default teknis.
+**Routing di sini berperilaku berbeda dari rencana Claude sebelumnya.** `gpt-4o-mini` sangat murah (Rp5/giliran CRUD, dibanding Rp23 untuk Haiku 4.5), tapi `gpt-5.6-sol` mahal di giliran kompleks (Rp365, dibanding Rp141 untuk Sonnet 5). Karena giliran kompleks mendominasi biaya meskipun hanya 15% volume, hasil bersihnya **lebih mahal** daripada rencana Haiku+Sonnet: Rp59/giliran vs Rp46. [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md#2-biaya-per-giliran) menunjukkan `gpt-4o-mini` + `gpt-5.6-terra` (Rp35/giliran) memberi margin yang jauh lebih sehat kalau kualitas Terra ternyata cukup. Ini keputusan bisnis yang harus diambil sadar, bukan default teknis.
 
 ### 1.1 Revisi: model tidak lagi berpindah di tengah percakapan
 
@@ -44,9 +44,9 @@ Validasinya enum, jadi salah ketik gagal saat boot. Yang tidak bisa ditangkap di
 
 `gpt-4o-mini` tersisa untuk satu pemanggil: `degraded`, penurunan fair-use setelah kuota giliran bulanan habis (F11 §5). Env-nya ikut berganti nama — `OPENAI_MODEL_SIMPLE` → `OPENAI_MODEL_DEGRADED` — karena variabel yang tidak lagi merutekan giliran sederhana tapi masih bernama `SIMPLE` adalah jebakan yang menunggu orang berikutnya. Di sana balasan datar memang konsekuensi yang disengaja, bukan bug — dan hanya di jalur itu `temperature` dikirim (0.2), karena model non-reasoning defaultnya 1.0 dan itulah sumber variasi kata terbesar yang tersisa.
 
-**Konsekuensi biaya, dan ini harus diambil sadar:** ~70% giliran yang tadinya Rp5 sekarang jalan di `gpt-5.6-sol`. Angka Rp59/giliran di [05](05-unit-economics.md#2-biaya-per-giliran) tidak berlaku lagi dan harus dihitung ulang. Tuas yang paling jelas sekarang bukan lagi menurunkan sebagian giliran ke model murah — itu yang barusan kita bongkar — melainkan memindahkan seluruh jalur ke `gpt-5.6-terra`, yang tetap satu suara untuk semua giliran.
+**Konsekuensi biaya, dan ini harus diambil sadar:** ~70% giliran yang tadinya Rp5 sekarang jalan di `gpt-5.6-sol`. Angka Rp59/giliran di [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md#2-biaya-per-giliran) tidak berlaku lagi dan harus dihitung ulang. Tuas yang paling jelas sekarang bukan lagi menurunkan sebagian giliran ke model murah — itu yang barusan kita bongkar — melainkan memindahkan seluruh jalur ke `gpt-5.6-terra`, yang tetap satu suara untuk semua giliran.
 
-**Peringatan tentang cache saat routing:** cache prompt terikat model. Setiap model menulis entri cache sendiri, jadi cascade dua model berarti dua kali biaya tulis cache. Ini sudah diperhitungkan di [05](05-unit-economics.md).
+**Peringatan tentang cache saat routing:** cache prompt terikat model. Setiap model menulis entri cache sendiri, jadi cascade dua model berarti dua kali biaya tulis cache. Ini sudah diperhitungkan di [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md).
 
 ## 2. Konfigurasi permintaan
 
@@ -66,7 +66,7 @@ const response = await client.responses.create({
 Catatan per parameter:
 
 - **`reasoning: { effort }`** — nilai yang didukung GPT-5.6: `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Untuk balasan chat pendek, `low` sudah cukup. Naikkan ke `medium` atau `high` hanya untuk penyusunan review dan tanya jawab dokumen. **Mengubah `reasoning.effort` di tengah percakapan membatalkan cache**, jadi tetapkan per rute, jangan diubah-ubah dalam satu percakapan.
-- **Token penalaran ditagih sebagai token output.** Ini perbedaan biaya yang paling mudah terlewat: `max_output_tokens` 4096 dibagi antara penalaran dan teks balasan, dan jumlahnya muncul di `usage.output_tokens_details.reasoning_tokens`. Anggaran token di [05](05-unit-economics.md) sudah menyertakan perkiraan ini, tapi angkanya masih tebakan sampai diukur.
+- **Token penalaran ditagih sebagai token output.** Ini perbedaan biaya yang paling mudah terlewat: `max_output_tokens` 4096 dibagi antara penalaran dan teks balasan, dan jumlahnya muncul di `usage.output_tokens_details.reasoning_tokens`. Anggaran token di [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md) sudah menyertakan perkiraan ini, tapi angkanya masih tebakan sampai diukur.
 - **`max_output_tokens`** — 4096 cukup untuk balasan chat. Jangan diperkecil sampai memotong balasan di tengah kalimat; ingat penalaran ikut memakan jatah ini.
 - **`gpt-4o-mini` bukan model penalaran.** Jangan kirim `reasoning` ke rute CRUD — hemat, dan tidak ada yang hilang untuk pekerjaan sesederhana itu.
 - **Structured outputs** memakai `text: { format: { type: "json_schema", strict: true, schema } }`.
@@ -139,7 +139,7 @@ Sisa kuota sengaja tidak ikut. Blok ini berada tepat sebelum cache breakpoint, j
 
 Harga juga tidak ikut, dengan alasan berbeda: ia akan basi diam-diam setiap kali daftar harga berubah, dan model akan menyebutkan angka lama dengan percaya diri penuh. **Penawaran upgrade dikirim sebagai template dari service, bukan dikarang model.**
 
-**Batas paket ada di prompt supaya model tidak perlu mencoba dulu.** Anggaran giliran AI sudah diperiksa sebelum model dipanggil, tapi kuota per jenis tidak bisa: sebelum model menjawab, tidak ada yang tahu bahwa "besok jam 9 meeting" akan jadi sebuah pengingat. Penegakannya ada di `ItemsService`, dan penolakannya kembali sebagai hasil tool ([F11 §7](features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)).
+**Batas paket ada di prompt supaya model tidak perlu mencoba dulu.** Anggaran giliran AI sudah diperiksa sebelum model dipanggil, tapi kuota per jenis tidak bisa: sebelum model menjawab, tidak ada yang tahu bahwa "besok jam 9 meeting" akan jadi sebuah pengingat. Penegakannya ada di `ItemsService`, dan penolakannya kembali sebagai hasil tool ([F11 §7](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)).
 
 Yang mengurangi panggilan tool sia-sia adalah blok batas di atas: model yang tahu paket ini hanya boleh 3 pengingat sehari bisa mengatakannya lebih dulu, atau menawarkan jalan lain — menyimpan sebagai catatan, mengganti item yang ada — alih-alih memanggil `create_item` dan melaporkan kegagalan.
 
@@ -189,7 +189,7 @@ dirusak tanpa sadar.
 
 Presedensi `role: "developer"` memotong dua arah. Aturan kerja di sini memang harus menang atas apa pun — tapi itu juga berarti satu aturan **nada** yang tertinggal di sini akan diam-diam mengalahkan ketiga blok persona di `input[1]`.
 
-Itu yang terjadi sampai 2026-09-08. Blok ini pernah memuat `GAYA BALASAN` dengan "Pendek. Dua sampai empat kalimat", aturan emoji, dan larangan pembuka — 160 baris melawan 8 baris persona. Tiga peran yang [F09-usulan §3](features/F09-usulan-persona-berkarakter.md) rancang berbeda tajam kembali terdengar seperti satu bot, persis seperti yang diperingatkan §1 dokumen itu.
+Itu yang terjadi sampai 2026-09-08. Blok ini pernah memuat `GAYA BALASAN` dengan "Pendek. Dua sampai empat kalimat", aturan emoji, dan larangan pembuka — 160 baris melawan 8 baris persona. Tiga peran yang [F09-usulan §3](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F09-usulan-persona-berkarakter.md) rancang berbeda tajam kembali terdengar seperti satu bot, persis seperti yang diperingatkan §1 dokumen itu.
 
 Sekarang pembagiannya tegas:
 
@@ -229,13 +229,13 @@ Tool didefinisikan dengan `type: "function"` dan `strict: true` sebagai field to
 
 | Tool | Kegunaan | Catatan |
 |------|----------|---------|
-| `create_item` | Buat reminder / task / note / event | Satu tool untuk empat jenis; `kind` sebagai parameter. `due_weekday` dipakai kode untuk memeriksa hari di `due_at` ([F02](features/F02-smart-capture.md)) |
+| `create_item` | Buat reminder / task / note / event | Satu tool untuk empat jenis; `kind` sebagai parameter. `due_weekday` dipakai kode untuk memeriksa hari di `due_at` ([F02](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F02-smart-capture.md)) |
 | `update_item` | Ubah judul, waktu, status, prioritas | `due_weekday` memeriksa tanggal baru, sama seperti `create_item` |
 | `complete_item` | Tandai selesai | Dipisah dari update karena paling sering dipakai |
 | `snooze_item` | Tunda | Menerima durasi relatif |
 | `delete_item` | Soft delete | |
 | `search_items` | Cari item dengan filter | Untuk "tugas apa aja minggu ini" |
-| `search_memory` | Pencarian hybrid ke memori & dokumen | Lihat [F06](features/F06-memori-dan-pencarian.md) |
+| `search_memory` | Pencarian hybrid ke memori & dokumen | Lihat [F06](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F06-memori-dan-pencarian.md) |
 | `save_memory` | Simpan fakta atau preferensi | Dipanggil saat pengguna menyatakan sesuatu yang tahan lama |
 | `get_agenda` | Ambil agenda rentang waktu | Menjawab "hari ini ada apa" |
 | `update_preferences` | Ubah persona | |
@@ -296,7 +296,7 @@ Rekomendasi: **loop sendiri**, karena hook logging dan penanganan error yang kit
 
 ## 6. Pengambilan memori
 
-Detail di [F06](features/F06-memori-dan-pencarian.md). Yang penting untuk agent:
+Detail di [F06](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F06-memori-dan-pencarian.md). Yang penting untuk agent:
 
 Memori **tidak** diambil untuk setiap giliran. Pengambilan hanya berjalan kalau ada tanda pesan itu merujuk masa lalu: kata tanya, kata rujukan ("yang kemarin", "file itu"), atau nama entitas yang sudah dikenal. Untuk "ingetin besok jam 9", pengambilan memori adalah biaya murni tanpa manfaat.
 
@@ -315,7 +315,7 @@ Ketika berjalan, batasnya **maksimum 5 potongan, total ≤ 1.500 token.** Godaan
 
 **Catatan yang harus dibaca sebelum implementasi.** Rencana Claude sebelumnya mengandalkan *mid-conversation system message* sebagai kanal instruksi yang aman terhadap injeksi. Role `developer` di OpenAI memberi presedensi, tapi presedensi bukan hal yang sama dengan jaminan kanal terpisah — dan penempatannya di awal prompt berarti ia tidak bisa dipakai untuk menyisipkan instruksi di tengah percakapan tanpa membatalkan cache.
 
-Konsekuensinya, pertahanan terhadap injeksi di sini bertumpu sepenuhnya pada **pembungkusan data yang disiplin**: setiap isi dokumen, hasil OCR, dan hasil pencarian web dibungkus penanda eksplisit dan diberi label sebagai data. Ini harus diuji dengan dokumen yang sengaja berisi instruksi jahat sebelum fitur manajemen file ([F07](features/F07-manajemen-file.md)) dirilis.
+Konsekuensinya, pertahanan terhadap injeksi di sini bertumpu sepenuhnya pada **pembungkusan data yang disiplin**: setiap isi dokumen, hasil OCR, dan hasil pencarian web dibungkus penanda eksplisit dan diberi label sebagai data. Ini harus diuji dengan dokumen yang sengaja berisi instruksi jahat sebelum fitur manajemen file ([F07](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F07-manajemen-file.md)) dirilis.
 
 ## 8. Router intent semantik
 
@@ -436,8 +436,8 @@ Dokumen ini sebelumnya ditulis untuk Claude. Pola yang terbawa dari sana dan har
 
 ## 10. Yang belum diverifikasi
 
-1. **Jumlah token penalaran di `effort: "low"`.** Perkiraan 60 token (CRUD) dan 250 token (kompleks) di [05](05-unit-economics.md) adalah tebakan. Token penalaran ditagih sebagai output — di Sol itu $20/1M — jadi tebakan yang meleset 2× langsung menggeser margin. Ukur di beta.
+1. **Jumlah token penalaran di `effort: "low"`.** Perkiraan 60 token (CRUD) dan 250 token (kompleks) di [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md) adalah tebakan. Token penalaran ditagih sebagai output — di Sol itu $20/1M — jadi tebakan yang meleset 2× langsung menggeser margin. Ukur di beta.
 2. **Konteks `gpt-4o-mini`.** Ditulis 128K di bagian 1 tanpa verifikasi ke halaman resmi.
-3. **Kualitas `gpt-5.6-terra` untuk giliran kompleks.** Kalau cukup, [05](05-unit-economics.md) menunjukkan margin naik dari 45% ke 60%. Ini uji yang paling bernilai sebelum peluncuran.
+3. **Kualitas `gpt-5.6-terra` untuk giliran kompleks.** Kalau cukup, [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md) menunjukkan margin naik dari 45% ke 60%. Ini uji yang paling bernilai sebelum peluncuran.
 4. **Perilaku `strict: true` pada `gpt-4o-mini`.** Diasumsikan didukung; belum diuji.
 5. **Ambang harga long-context Sol.** Di atas ambang tertentu harga naik ke $8/$30. Percakapan satsy jauh di bawahnya, tapi ringkasan dokumen panjang bisa menyentuhnya.

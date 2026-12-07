@@ -6,7 +6,7 @@ Versi 0.2 · 2026-09-04
 
 Empat batasan menentukan hampir semua keputusan di dokumen ini.
 
-1. **Sesi WhatsApp adalah proses stateful berumur panjang.** satsy memakai [WAHA](https://waha.devlike.pro/) — server self-hosted yang membungkus otomasi WhatsApp Web di belakang REST API dan webhook. WAHA memegang koneksi WebSocket per nomor, jadi ia tidak bisa dijalankan di serverless dan tidak bisa di-scale tanpa sharding per-nomor. Detail di [F12](features/F12-ketahanan-kanal-whatsapp.md).
+1. **Sesi WhatsApp adalah proses stateful berumur panjang.** satsy memakai [WAHA](https://waha.devlike.pro/) — server self-hosted yang membungkus otomasi WhatsApp Web di belakang REST API dan webhook. WAHA memegang koneksi WebSocket per nomor, jadi ia tidak bisa dijalankan di serverless dan tidak bisa di-scale tanpa sharding per-nomor. Detail di [F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md).
 2. **Pekerjaan terjadwal adalah jalur kritis, bukan pelengkap.** Pengingat yang telat 10 menit adalah cacat produk.
 3. **Biaya AI adalah biaya variabel terbesar.** Arsitektur harus membuat caching prompt bekerja secara struktural, bukan sebagai optimasi belakangan.
 4. **Kanal harus bisa ditukar.** WhatsApp non-resmi mungkin harus diganti ke API resmi dengan pemberitahuan mendadak.
@@ -188,7 +188,7 @@ Detail implementasi dan konvensi ada di [`projects/api/README.md`](../projects/a
 
 Next.js App Router. Menangani landing page, sesi login, dan dashboard. Seluruh
 data diambil lewat REST API — tidak ada koneksi database dari sisi web. Bisa
-serverless: tidak ada state berumur panjang di sini. Detail di [F10](features/F10-dashboard-web.md).
+serverless: tidak ada state berumur panjang di sini. Detail di [F10](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F10-dashboard-web.md).
 
 ## 4. Stack yang direkomendasikan
 
@@ -202,11 +202,11 @@ serverless: tidak ada state berumur panjang di sini. Detail di [F10](features/F1
 | Web | Next.js 15 App Router | Landing dan dashboard; klien REST API, tanpa akses database |
 | Database | PostgreSQL 16 + pgvector | Relasional dan pencarian vektor tanpa layanan kedua |
 | Antrean & penjadwalan | BullMQ di atas Redis | Delayed job, retry, dead-letter queue — sudah matang |
-| Penyimpanan objek | AWS S3 | **Diputuskan** — akun AWS sudah ada, jadi tidak menambah vendor baru. Biaya egress-nya nyata, tidak seperti R2; lihat catatan penyimpanan di [05](05-unit-economics.md#3-biaya-ai-percakapan-per-bulan). Kode berbicara S3, jadi pindah ke R2 atau MinIO cuma ganti endpoint |
-| LLM | OpenAI (`gpt-4o-mini` / `gpt-5.6-sol`) | Lihat [04](04-desain-ai-agent.md) dan [05](05-unit-economics.md) |
+| Penyimpanan objek | AWS S3 | **Diputuskan** — akun AWS sudah ada, jadi tidak menambah vendor baru. Biaya egress-nya nyata, tidak seperti R2; lihat catatan penyimpanan di [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md#3-biaya-ai-percakapan-per-bulan). Kode berbicara S3, jadi pindah ke R2 atau MinIO cuma ganti endpoint |
+| LLM | OpenAI (`gpt-4o-mini` / `gpt-5.6-sol`) | Lihat [04](04-desain-ai-agent.md) dan [05](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/05-unit-economics.md) |
 | STT | Whisper (self-host atau Groq) | Kualitas bahasa Indonesia |
 | Embedding | Model multilingual dengan dukungan bahasa Indonesia kuat | Wajib diuji dengan kalimat campur kode |
-| Kanal WhatsApp | WAHA Plus, engine `NOWEB` | Multi-sesi, kirim media, dan penyimpanan sesi ke Postgres hanya ada di Plus. Engine tanpa browser supaya banyak sesi muat per host. Lihat [F12](features/F12-ketahanan-kanal-whatsapp.md#32-pemilihan-engine) |
+| Kanal WhatsApp | WAHA Plus, engine `NOWEB` | Multi-sesi, kirim media, dan penyimpanan sesi ke Postgres hanya ada di Plus. Engine tanpa browser supaya banyak sesi muat per host. Lihat [F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md#32-pemilihan-engine) |
 | Pembayaran | Tripay | Closed payment QRIS, callback bertanda tangan, dan pemeriksaan status transaksi |
 | Hosting worker | VPS (Singapura atau Indonesia) | WAHA dan scheduler butuh proses stateful |
 | Hosting web | Vercel | Cocok untuk Next.js |
@@ -264,9 +264,9 @@ Vercel
 
 WAHA sanggup menjalankan banyak sesi dalam satu kontainer, tapi sengaja dibatasi 10–20 per kontainer: satu kontainer yang memegang semua sesi adalah titik kegagalan tunggal yang mematikan seluruh WhatsApp sekaligus saat restart.
 
-State sesi disimpan di PostgreSQL lewat dukungan penyimpanan WAHA, bukan di volume file, supaya kontainer bisa pindah host tanpa memindai QR ulang. Tersedia di Core sejak rilis 2026.6.1 ([F12 §3.1](features/F12-ketahanan-kanal-whatsapp.md)).
+State sesi disimpan di PostgreSQL lewat dukungan penyimpanan WAHA, bukan di volume file, supaya kontainer bisa pindah host tanpa memindai QR ulang. Tersedia di Core sejak rilis 2026.6.1 ([F12 §3.1](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md)).
 
-Ukuran VPS sengaja tidak dicantumkan. Konsumsi memori per sesi WhatsApp bervariasi terlalu jauh antar engine dan beban untuk direncanakan dari angka yang beredar di internet — ukur sendiri di beta ([F12](features/F12-ketahanan-kanal-whatsapp.md#32-pemilihan-engine)).
+Ukuran VPS sengaja tidak dicantumkan. Konsumsi memori per sesi WhatsApp bervariasi terlalu jauh antar engine dan beban untuk direncanakan dari angka yang beredar di internet — ukur sendiri di beta ([F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md#32-pemilihan-engine)).
 
 ## 7. Observability
 
@@ -290,10 +290,10 @@ Metrik cache disebut khusus karena kegagalan caching prompt tidak memunculkan er
 | OpenAI API timeout | Retry 2× dengan backoff; kalau tetap gagal, balas "Lagi ada gangguan, coba lagi sebentar ya" dan simpan pesan untuk diproses ulang |
 | OpenAI kembalikan item konten bertipe `refusal` | Catat, balas dengan pesan netral, jangan tampilkan detail internal. Fallback ke model lain ditulis di sisi klien — tidak ada fallback sisi server. |
 | Tool gagal (mis. database down) | Kembalikan `function_call_output` yang isinya menjelaskan kegagalan supaya model bisa meneruskannya ke pengguna; jangan diam |
-| Sesi WhatsApp putus | [F12](features/F12-ketahanan-kanal-whatsapp.md) — failover, lalu beri tahu pengguna lewat Telegram |
+| Sesi WhatsApp putus | [F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md) — failover, lalu beri tahu pengguna lewat Telegram |
 | STT gagal | Balas "Suaranya kurang jelas, boleh diketik?" — jangan diam |
 | Pengiriman pesan gagal | Retry dengan `idempotencyKey`; setelah 3× gagal, masuk dead-letter dan kirim lewat kanal cadangan |
-| Pengguna melebihi kuota | Balas dengan penjelasan dan tautan upgrade; jangan abaikan pesannya. Anggaran giliran AI diperiksa sebelum model dipanggil; kuota per jenis ditegakkan di `ItemsService`, satu tempat untuk REST maupun tool ([F11 §7](features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)) |
+| Pengguna melebihi kuota | Balas dengan penjelasan dan tautan upgrade; jangan abaikan pesannya. Anggaran giliran AI diperiksa sebelum model dipanggil; kuota per jenis ditegakkan di `ItemsService`, satu tempat untuk REST maupun tool ([F11 §7](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F11-langganan-dan-pembayaran.md#7-penegakan-kuota)) |
 | Giliran AI gagal setelah kuota dipotong | Kembalikan kuotanya. Pengguna tidak boleh membayar kegagalan sistem, dan counter yang hanya naik akan menghanguskan kuota orang secara diam-diam |
 
 Aturan yang berlaku umum: **satsy tidak pernah diam.** Pesan yang tidak dibalas lebih merusak kepercayaan daripada balasan yang mengakui kegagalan.

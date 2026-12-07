@@ -71,7 +71,7 @@ CREATE TABLE user_preferences (
 
 Tabel inti. Menyimpan pengingat, tugas, dan acara.
 
-**Catatan tidak ada di sini.** Ia pindah ke `memories` dengan `kind = 'note'`, karena catatan tidak punya status, tenggat, atau jadwal — yang membedakan `items` dari `memories` persis itu: hal yang harus dikerjakan versus hal yang harus diingat ([F06 §2](features/F06-memori-dan-pencarian.md#2-dua-jenis-ingatan)). Menyimpannya di `items` berarti setiap kueri item harus mengecualikan satu jenis yang tidak pernah punya status.
+**Catatan tidak ada di sini.** Ia pindah ke `memories` dengan `kind = 'note'`, karena catatan tidak punya status, tenggat, atau jadwal — yang membedakan `items` dari `memories` persis itu: hal yang harus dikerjakan versus hal yang harus diingat ([F06 §2](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F06-memori-dan-pencarian.md#2-dua-jenis-ingatan)). Menyimpannya di `items` berarti setiap kueri item harus mengecualikan satu jenis yang tidak pernah punya status.
 
 ```sql
 CREATE TYPE item_kind   AS ENUM ('reminder', 'task', 'event');
@@ -176,7 +176,7 @@ atau hasil PDF. Lampiran tanpa `source_caption` hanya disimpan dan dibaca.
 
 File yang ditolak pun tetap dapat baris: terlalu panjang, kuota habis, atau
 jenis yang belum bisa dibaca. Baris itulah satu-satunya jejak capture yang tidak
-jadi apa-apa, dan [F02 §12](features/F02-smart-capture.md) menargetkan angkanya
+jadi apa-apa, dan [F02 §12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F02-smart-capture.md) menargetkan angkanya
 nol — yang cuma bisa dihitung kalau tercatat.
 
 ### memories
@@ -218,7 +218,7 @@ CREATE INDEX idx_memories_fts ON memories
 CREATE INDEX idx_memories_user ON memories (user_id, kind) WHERE deleted_at IS NULL;
 ```
 
-Dua indeks pencarian karena [F06](features/F06-memori-dan-pencarian.md) memakai pencarian hybrid. Pencarian vektor saja gagal pada kata kunci literal seperti nomor invoice; full-text saja gagal pada parafrase.
+Dua indeks pencarian karena [F06](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F06-memori-dan-pencarian.md) memakai pencarian hybrid. Pencarian vektor saja gagal pada kata kunci literal seperti nomor invoice; full-text saja gagal pada parafrase.
 
 `to_tsvector('indonesian', ...)` mengasumsikan konfigurasi teks bahasa Indonesia tersedia. Kalau tidak, `simple` masih bekerja untuk pencocokan literal.
 
@@ -260,7 +260,7 @@ Kolom `cache_read_tokens` dan `cost_micro_usd` ada di sini, bukan di tabel telem
 
 ### subscriptions & payments
 
-Trial 7 hari **tidak** membuat baris di sini — tidak ada gateway dan tidak ada nominal. Trial hidup di `users.plan = 'trial'` dengan `users.plan_expires_at`; lihat [F01](features/F01-onboarding-dan-kanal.md#43-pemilihan-paket).
+Trial 7 hari **tidak** membuat baris di sini — tidak ada gateway dan tidak ada nominal. Trial hidup di `users.plan = 'trial'` dengan `users.plan_expires_at`; lihat [F01](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F01-onboarding-dan-kanal.md#43-pemilihan-paket).
 
 ```sql
 CREATE TABLE subscriptions (
@@ -320,7 +320,7 @@ CREATE TABLE usage_counters (
 );
 ```
 
-`period_kind` ada karena paketnya punya dua ritme: pengingat dan tugas dibatasi per hari, acara dan giliran AI per bulan ([F11](features/F11-langganan-dan-pembayaran.md#2-paket)). Menyimpannya di satu tabel dengan penanda periode lebih sederhana daripada dua tabel yang hampir identik, dan membuat penambahan kuota berperiode lain tidak menuntut migrasi tabel baru.
+`period_kind` ada karena paketnya punya dua ritme: pengingat dan tugas dibatasi per hari, acara dan giliran AI per bulan ([F11](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F11-langganan-dan-pembayaran.md#2-paket)). Menyimpannya di satu tabel dengan penanda periode lebih sederhana daripada dua tabel yang hampir identik, dan membuat penambahan kuota berperiode lain tidak menuntut migrasi tabel baru.
 
 Batas periode dihitung di **zona waktu pengguna** (`users.timezone`), bukan UTC. Pengguna di WIB yang kuotanya pulih pukul 07.00 pagi akan menganggapnya rusak, dan dia benar. Zona waktu yang tidak dikenali jatuh ke UTC alih-alih melempar error — setelan yang rusak boleh membuat batas harinya meleset, tidak boleh membuat produknya berhenti.
 
@@ -409,7 +409,7 @@ occurred_at)`, transaksi `(user_id, category, occurred_at)`, dan notifikasi
 
 ### wa_numbers
 
-Pool nomor WhatsApp. Detail di [F12](features/F12-ketahanan-kanal-whatsapp.md).
+Pool nomor WhatsApp. Detail di [F12](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F12-ketahanan-kanal-whatsapp.md).
 
 ```sql
 CREATE TABLE wa_numbers (
@@ -436,7 +436,7 @@ CREATE TABLE wa_numbers (
 
 ### audit_log
 
-Diwajibkan oleh [06-privasi-keamanan-pdp.md](06-privasi-keamanan-pdp.md).
+Diwajibkan oleh [06-privasi-keamanan-pdp.md](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/06-privasi-keamanan-pdp.md).
 
 ```sql
 CREATE TABLE audit_log (
@@ -468,6 +468,6 @@ users ─┬─< channel_links >── wa_numbers
 ## Migrasi & retensi
 
 - Migrasi dijalankan dengan alat berversi (Drizzle, Prisma Migrate, atau SQL polos berurutan). Tidak ada perubahan skema manual di produksi.
-- **Tidak ada memori yang kedaluwarsa karena paket.** Batas paket adalah jumlah, bukan umur ([F06](features/F06-memori-dan-pencarian.md#apa-yang-dihitung-sebagai-kuota-catatan--memori)) — pengguna gratis punya 5 catatan permanen, bukan catatan tanpa batas yang hilang dalam 30 hari. Tidak ada pekerjaan pembersihan berkala untuk memori pengguna.
+- **Tidak ada memori yang kedaluwarsa karena paket.** Batas paket adalah jumlah, bukan umur ([F06](https://github.com/mujibur-rohman/satsy-hub/blob/main/docs/features/F06-memori-dan-pencarian.md#apa-yang-dihitung-sebagai-kuota-catatan--memori)) — pengguna gratis punya 5 catatan permanen, bukan catatan tanpa batas yang hilang dalam 30 hari. Tidak ada pekerjaan pembersihan berkala untuk memori pengguna.
 - `messages` dipangkas setelah 12 bulan kecuali yang jadi asal-usul item atau memori yang masih hidup.
 - Penghapusan akun mengeksekusi `ON DELETE CASCADE` penuh plus penghapusan objek S3, dicatat di `audit_log`.
