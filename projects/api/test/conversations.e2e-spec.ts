@@ -149,6 +149,11 @@ describe('Durable conversations (e2e)', () => {
       source.getRepository(User).create({
         googleSub: `test-${randomUUID()}`,
         email: 'conversation@example.test',
+        // Free has no monthly energy (F11 §2), and these tests are about the
+        // message path, not the meter: a paid plan with no end lets the model
+        // answer. Tests about running out set the plan back to Free.
+        plan: 'pro',
+        planExpiresAt: null,
       }),
     );
   const link = async (owner: User, address: string) => {
@@ -444,7 +449,8 @@ describe('Durable conversations (e2e)', () => {
   });
 
   it('says "out of energy" in full once a day, then one line, for text and files alike (SAT-1)', async () => {
-    // A fresh account is on Free, which has no monthly energy (F11 §2).
+    // Free has no monthly energy (F11 §2).
+    await source.getRepository(User).update(user.id, { plan: 'free' });
     const spent = () =>
       source.query<{ spent: number }[]>(
         'SELECT spent FROM energy_usage WHERE user_id = $1',
@@ -645,7 +651,9 @@ describe('Durable conversations (e2e)', () => {
 
       expect(await now(turn)).toBe('done');
       expect(respond).not.toHaveBeenCalled();
-      expect(adapter.sent[0].text).toBe(GATEWAY_COPY.itemDone);
+      // The reply follows the user's persona (f5fb38a); a new account has
+      // the default one, `ramah` (user-preference.entity.ts).
+      expect(adapter.sent[0].text).toBe(GATEWAY_COPY.actionDone('ramah'));
     });
 
     it('apologises once for the whole burst when the model will not answer', async () => {
